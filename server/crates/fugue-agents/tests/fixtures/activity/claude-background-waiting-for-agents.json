@@ -1,0 +1,16 @@
+{
+  "about": "The agent's own reply is done and it waits for a background subagent: working dots (background_only), no done until the subagent finishes.",
+  "seeded_from": "background-badge-cases.json (waiting on one background subagent), decision D5",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"t": 50, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}, "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Fix Deck extra tab"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "background.own_turn_over": false, "background.agents": 1, "turn": 1}},
+    {"t": 900, "records": {"": {"state": "working", "app": "claude-code"}, "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Fix Deck extra tab"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "waiting_for_agents", "background.own_turn_over": true, "background.agents": 1, "background.tasks.0.id": "a04b8b6ac2e4becff", "background.tasks.0.kind": "agent", "background.tasks.0.title": "Fix Deck extra tab", "turn": 1, "since": 0, "group": "working"}},
+    {"t": 5000, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background": null}},
+    {"t": 5200, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true, "turn": 1, "background": null}}
+  ]
+}

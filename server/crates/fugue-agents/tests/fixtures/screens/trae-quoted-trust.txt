@@ -1,0 +1,12 @@
+◆ TRAE asks "Do you trust the contents of this directory?" with two options:
+  1. Yes, continue
+  2. No, quit
+  Pick the first one if the folder is yours.
+
+  Worked for 3s
+
+────────────────────────────────────────────────────────────────────────────────
+❯ Find and fix a bug in @filename
+────────────────────────────────────────────────────────────────────────────────
+  GPT-6.1-Sol high · /private/tmp · Context 97% left
+  ☢ Full Access (shift+tab to cycle) · ? for shortcuts · ← for agents

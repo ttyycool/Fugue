@@ -1,0 +1,548 @@
+[
+ {
+  "action": "client.window.new",
+  "keys": [
+   "cmd+n"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.window.close",
+  "keys": [
+   "shift+cmd+w"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.window.fullscreen.toggle",
+  "keys": [
+   "ctrl+cmd+f"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.close",
+  "keys": [
+   "cmd+w"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.close",
+  "keys": [
+   "cmd+w"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.palette.toggle",
+  "keys": [
+   "shift+cmd+p"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.settings",
+  "keys": [
+   "cmd+,"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.diagnostics",
+  "keys": [
+   "shift+cmd+,"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.update.accept",
+  "keys": [
+   "shift+cmd+u"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.update.accept_when_idle",
+  "keys": [
+   "alt+shift+cmd+u"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.notice.dismiss",
+  "keys": [
+   "shift+cmd+."
+  ],
+  "source": "default"
+ },
+ {
+  "action": "session.new",
+  "keys": [
+   "shift+cmd+n"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "session.switch",
+  "keys": [
+   "cmd+k"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.go_to",
+  "keys": [
+   "cmd+p"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "session.refresh",
+  "keys": [
+   "cmd+r"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.new",
+  "keys": [
+   "cmd+t"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.close",
+  "keys": [
+   "alt+cmd+w"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.next",
+  "keys": [
+   "ctrl+tab"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.next",
+  "keys": [
+   "shift+cmd+]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.previous",
+  "keys": [
+   "ctrl+shift+tab"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.previous",
+  "keys": [
+   "shift+cmd+["
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 1
+  },
+  "keys": [
+   "cmd+[Digit1]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 2
+  },
+  "keys": [
+   "cmd+[Digit2]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 3
+  },
+  "keys": [
+   "cmd+[Digit3]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 4
+  },
+  "keys": [
+   "cmd+[Digit4]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 5
+  },
+  "keys": [
+   "cmd+[Digit5]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 6
+  },
+  "keys": [
+   "cmd+[Digit6]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 7
+  },
+  "keys": [
+   "cmd+[Digit7]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": 8
+  },
+  "keys": [
+   "cmd+[Digit8]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.goto",
+  "args": {
+   "index": -1
+  },
+  "keys": [
+   "cmd+[Digit9]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.move.backward",
+  "keys": [
+   "ctrl+shift+pageup"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab.move.forward",
+  "keys": [
+   "ctrl+shift+pagedown"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.right",
+  "keys": [
+   "cmd+d"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.right",
+  "keys": [
+   "shift+cmd+right"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.down",
+  "keys": [
+   "shift+cmd+d"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.down",
+  "keys": [
+   "shift+cmd+down"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.left",
+  "keys": [
+   "shift+cmd+left"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.up",
+  "keys": [
+   "shift+cmd+up"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.split.auto",
+  "keys": [
+   "cmd+enter"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus.left",
+  "keys": [
+   "alt+cmd+left"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus.right",
+  "keys": [
+   "alt+cmd+right"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus.up",
+  "keys": [
+   "alt+cmd+up"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus.down",
+  "keys": [
+   "alt+cmd+down"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.move.left",
+  "keys": [
+   "alt+shift+cmd+left"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.move.right",
+  "keys": [
+   "alt+shift+cmd+right"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.move.up",
+  "keys": [
+   "alt+shift+cmd+up"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.move.down",
+  "keys": [
+   "alt+shift+cmd+down"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus_next",
+  "keys": [
+   "cmd+]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.focus_previous",
+  "keys": [
+   "cmd+["
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.zoom",
+  "keys": [
+   "shift+cmd+enter"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.float",
+  "keys": [
+   "alt+cmd+enter"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.minimize_floating",
+  "keys": [
+   "alt+cmd+m"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.minimize_all_floating",
+  "keys": [
+   "alt+shift+cmd+enter"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.insert_path",
+  "keys": [
+   "ctrl+cmd+i"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.send_key",
+  "args": {
+   "key": "ctrl+u"
+  },
+  "keys": [
+   "cmd+backspace"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.send_key",
+  "args": {
+   "key": "ctrl+a"
+  },
+  "keys": [
+   "cmd+left"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.send_key",
+  "args": {
+   "key": "ctrl+e"
+  },
+  "keys": [
+   "cmd+right"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.send_key",
+  "args": {
+   "key": "alt+b"
+  },
+  "keys": [
+   "alt+left"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.send_key",
+  "args": {
+   "key": "alt+f"
+  },
+  "keys": [
+   "alt+right"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.prompt.previous",
+  "keys": [
+   "cmd+up"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.prompt.next",
+  "keys": [
+   "cmd+down"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.find.open",
+  "keys": [
+   "cmd+f"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.find.next",
+  "keys": [
+   "cmd+g"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.find.previous",
+  "keys": [
+   "shift+cmd+g"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "pane.go_to_directory",
+  "keys": [
+   "shift+cmd+g"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.font.increase",
+  "keys": [
+   "shift+cmd+="
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.font.increase",
+  "keys": [
+   "cmd+="
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.font.decrease",
+  "keys": [
+   "cmd+-"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.font.reset",
+  "keys": [
+   "cmd+[Digit0]"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.sidebar.toggle",
+  "keys": [
+   "cmd+/"
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.sidebar.activity.toggle",
+  "keys": [
+   "cmd+."
+  ],
+  "source": "default"
+ },
+ {
+  "action": "client.tab_style.toggle",
+  "keys": [
+   "shift+cmd+s"
+  ],
+  "source": "default"
+ }
+]

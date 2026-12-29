@@ -1,0 +1,226 @@
+{
+ "about": "TRAE (and Codex code mode) call update_plan inside an exec script as a JS object literal (bare keys); each call replaces the plan; other tool calls in the same script do not matter.",
+ "seeded_from": "a real TRAE CLI rollout (~/.trae/cli/sessions, 2026-11-17): three tools.update_plan({explanation?, plan:[{step,status}]}) calls inside custom_tool_call exec inputs; step texts and explanations anonymised.",
+ "agent": "traex",
+ "steps": [
+  {
+   "t": 0,
+   "records": [
+    {
+     "_trae_batch": {
+      "start": 9000,
+      "index": 0,
+      "len": 2
+     },
+     "timestamp": "2026-11-17T03:09:00.000000Z",
+     "ordinal": 109,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "id": "ctc_09",
+      "call_id": "call_exec09",
+      "name": "exec",
+      "input": "text(await tools.update_plan({plan:[{step:\"下载并校验安装包\",status:\"completed\"},{step:\"准备签名工具并登录账号\",status:\"in_progress\"},{step:\"签名、安装并核对结果\",status:\"pending\"}]}));\nconst r=await Promise.allSettled([\ntools.exec_command({cmd:\"echo hi\",description:\"Say hi\",max_output_tokens:2000,yield_time_ms:10000})\n]);r.forEach((v,i)=>text({i,...v}));\n",
+      "internal_chat_message_metadata_passthrough": {
+       "turn_id": "turn-a"
+      }
+     }
+    },
+    {
+     "timestamp": "2026-11-17T03:09:01.000Z",
+     "ordinal": 110,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_09",
+      "call_id": "call_exec09",
+      "output": [
+       {
+        "type": "input_text",
+        "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"
+       },
+       {
+        "type": "input_text",
+        "text": "{}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.source": "codex_plan",
+    "todos.done": 1,
+    "todos.total": 3,
+    "todos.current": "准备签名工具并登录账号"
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "_trae_batch": {
+      "start": 21000,
+      "index": 0,
+      "len": 2
+     },
+     "timestamp": "2026-11-17T03:21:00.000000Z",
+     "ordinal": 121,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "id": "ctc_21",
+      "call_id": "call_exec21",
+      "name": "exec",
+      "input": "text(await tools.update_plan({explanation:\"安装包已校验；等待用户在本机完成登录。\",plan:[{step:\"下载并校验安装包\",status:\"completed\"},{step:\"准备签名工具并登录账号\",status:\"in_progress\"},{step:\"签名、安装并核对结果\",status:\"pending\"}]}));\n",
+      "internal_chat_message_metadata_passthrough": {
+       "turn_id": "turn-a"
+      }
+     }
+    },
+    {
+     "timestamp": "2026-11-17T03:21:01.000Z",
+     "ordinal": 122,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_21",
+      "call_id": "call_exec21",
+      "output": [
+       {
+        "type": "input_text",
+        "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"
+       },
+       {
+        "type": "input_text",
+        "text": "{}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.explanation": "安装包已校验；等待用户在本机完成登录。",
+    "history.len": 0
+   }
+  },
+  {
+   "t": 2000,
+   "records": [
+    {
+     "_trae_batch": {
+      "start": 26000,
+      "index": 0,
+      "len": 2
+     },
+     "timestamp": "2026-11-17T03:26:00.000000Z",
+     "ordinal": 126,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "id": "ctc_26",
+      "call_id": "call_exec26",
+      "name": "exec",
+      "input": "text(await tools.update_plan({explanation:\"登录已完成，正在核对安装结果。\",plan:[{step:\"下载并校验安装包\",status:\"completed\"},{step:\"准备签名工具并登录账号\",status:\"completed\"},{step:\"签名、安装并核对结果\",status:\"in_progress\"}]}));\n",
+      "internal_chat_message_metadata_passthrough": {
+       "turn_id": "turn-a"
+      }
+     }
+    },
+    {
+     "timestamp": "2026-11-17T03:26:01.000Z",
+     "ordinal": 127,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_26",
+      "call_id": "call_exec26",
+      "output": [
+       {
+        "type": "input_text",
+        "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"
+       },
+       {
+        "type": "input_text",
+        "text": "{}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 2,
+    "prev.todos.done": 1,
+    "history.len": 2
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "_trae_batch": {
+      "start": 26000,
+      "index": 0,
+      "len": 2
+     },
+     "timestamp": "2026-11-17T03:26:00.000000Z",
+     "ordinal": 126,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "id": "ctc_26",
+      "call_id": "call_exec26",
+      "name": "exec",
+      "input": "text(await tools.update_plan({explanation:\"已核验版本与有效期。\",plan:[{step:\"下载并校验安装包\",status:\"completed\"},{step:\"准备签名工具并登录账号\",status:\"completed\"},{step:\"签名、安装并核对结果\",status:\"completed\"}]}));\n",
+      "internal_chat_message_metadata_passthrough": {
+       "turn_id": "turn-a"
+      }
+     }
+    },
+    {
+     "timestamp": "2026-11-17T03:26:01.000Z",
+     "ordinal": 127,
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_26",
+      "call_id": "call_exec26",
+      "output": [
+       {
+        "type": "input_text",
+        "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"
+       },
+       {
+        "type": "input_text",
+        "text": "{}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 3,
+    "todos.total": 3,
+    "todos.items.2.since": 3000
+   }
+  },
+  {
+   "t": 4000,
+   "exit": 0
+  },
+  {
+   "expect": {
+    "todos": null,
+    "history.len": 0
+   }
+  }
+ ]
+}

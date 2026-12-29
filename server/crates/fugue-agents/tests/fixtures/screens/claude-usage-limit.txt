@@ -1,0 +1,12 @@
+⏺ I'll run the tests next.
+
+────────────────────────────────────────────────────────────────────────────────
+  You've hit your Fable limit · resets 4am (Asia/Singapore)
+
+  What do you want to do?
+
+  ❯ 1. Stop and wait for limit to reset
+    2. Switch to extra usage
+    3. Upgrade your plan
+
+  Enter to confirm · Esc to cancel

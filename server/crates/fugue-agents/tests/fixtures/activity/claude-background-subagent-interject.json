@@ -1,0 +1,19 @@
+{
+  "about": "A subagent runs in the background and the user sends a prompt meanwhile: Claude Code says 'working' until the subagent is done, so its turn is not over before.",
+  "seeded_from": "recorded from Claude Code 2.1.354, 2026-12-23 (texts replaced)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 7015, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 7078, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}, "a1": {"state": "working", "app": "claude-code", "title": "A subagent"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 8759, "records": {"": {"state": "working", "app": "claude-code"}, "a1": {"state": "working", "app": "claude-code", "title": "A subagent"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "waiting_for_agents", "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 50532, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 52502, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "background": null, "turn": 1, "own_turn": 1, "unread": true}}
+  ]
+}

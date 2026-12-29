@@ -1,0 +1,166 @@
+{
+  "about": "Program status records of one terminal, as Fugue's control socket hands them to Fugue Agents (block.method program_status), the background phase both apps read from them, and whether both apps' rows show the working dots (they do for every working case: background work alone shows the same dots as an agent at work, no other mark). Read by Fugue's BackgroundBadgeParityTests and Deck's DeckBackgroundBadgeParityTests.",
+  "cases": [
+    {
+      "name": "waiting on one background subagent",
+      "records": {
+        "": {"state": "working", "app": "claude-code"},
+        "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Fix Deck extra tab"}
+      },
+      "phase": "waitingForAgents", "dots": true
+    },
+    {
+      "name": "waiting on subagents with a background shell too",
+      "records": {
+        "": {"state": "working", "app": "claude-code"},
+        "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Show pasted images"},
+        "bdcloxsg2": {"state": "working", "app": "claude-code", "title": "sleep 90"}
+      },
+      "phase": "waitingForAgents", "dots": true
+    },
+    {
+      "name": "waiting on a subagent while another asks for permission",
+      "records": {
+        "": {"state": "working", "app": "claude-code"},
+        "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Explore"},
+        "a2d0000000000000b": {"state": "blocked", "kind": "permission", "app": "claude-code", "title": "Edit files"}
+      },
+      "phase": "waitingForAgents", "dots": true
+    },
+    {
+      "name": "working with a subagent alongside",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "Thinking"},
+        "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Explore"}
+      },
+      "phase": "alongside", "dots": true
+    },
+    {
+      "name": "between steps with only a background shell",
+      "records": {
+        "": {"state": "working", "app": "claude-code"},
+        "bdcloxsg2": {"state": "working", "app": "claude-code", "title": "npm run dev"}
+      },
+      "phase": "alongside", "dots": true
+    },
+    {
+      "name": "turn over, one shell still running",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "1 shell still running"},
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "turn over, shells counted only",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "2 shells still running"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "turn over, background agents counted only",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "2 background agents still running"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "turn over, a subagent and a shell still running",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "1 background agent and 1 shell still running"},
+        "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "qa sleeper"},
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 150"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "turn over and reported done, its shells still running",
+      "records": {
+        "": {"state": "done", "app": "claude-code"},
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"},
+        "bq2": {"state": "working", "app": "claude-code", "title": "npm run dev"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "conversation cleared, a shell still running",
+      "records": {
+        "": {"state": "idle", "app": "claude-code"},
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "done and dismissed, a shell still running",
+      "records": {
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"}
+      },
+      "phase": "turnEnded", "dots": true
+    },
+    {
+      "name": "done beside a subagent and a shell",
+      "records": {
+        "": {"state": "done", "app": "claude-code"},
+        "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Explore"},
+        "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"}
+      },
+      "phase": null, "dots": true
+    },
+    {
+      "name": "codex done beside a task record",
+      "records": {
+        "": {"state": "done", "app": "codex"},
+        "b1": {"state": "working", "app": "codex", "title": "build"}
+      },
+      "phase": null, "dots": true
+    },
+    {
+      "name": "another program at work beside a done",
+      "records": {
+        "": {"state": "done", "app": "claude-code"},
+        "b9": {"state": "working", "app": "make", "title": "build"}
+      },
+      "phase": null, "dots": true
+    },
+    {
+      "name": "plain working",
+      "records": {
+        "": {"state": "working", "app": "claude-code", "msg": "Thinking"}
+      },
+      "phase": null, "dots": true
+    },
+    {
+      "name": "done",
+      "records": {
+        "": {"state": "done", "app": "claude-code"}
+      },
+      "phase": null, "dots": false
+    },
+    {
+      "name": "blocked on the user with a subagent running",
+      "records": {
+        "": {"state": "blocked", "kind": "question", "app": "claude-code"},
+        "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Explore"}
+      },
+      "phase": null, "dots": null,
+      "note": "Not compared: Fugue's row shows its dots for the subagent's working record beside the blocked report, Deck's row shows the blocked state alone (as before the background marks)."
+    },
+    {
+      "name": "another program's working record is not the agent's background work",
+      "records": {
+        "": {"state": "working", "app": "claude-code"},
+        "a9": {"state": "working", "app": "codex", "title": "build"}
+      },
+      "phase": null, "dots": true
+    },
+    {
+      "name": "codex working with a task record",
+      "records": {
+        "": {"state": "working", "app": "codex"},
+        "a1": {"state": "working", "app": "codex", "title": "build"}
+      },
+      "phase": "alongside", "dots": true
+    }
+  ]
+}

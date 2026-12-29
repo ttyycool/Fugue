@@ -1,0 +1,7 @@
+{
+  "severity": "warning",
+  "message": "arguments for \"work_tab\": \"index\" must be integer, not string",
+  "source": "init.lua:12",
+  "action": "work_tab",
+  "key": "cmd+y"
+}

@@ -1,0 +1,243 @@
+[AXStaticText] A shortcut recorded here takes priority over file-based configuration. Search for a key, such as cmd+k, to see everything bound to it. The first result is the one the key performs.
+[AXHeading] Global
+[AXButton] Record a shortcut for Toggle Visibility
+[AXStaticText] Toggle Visibility
+[AXStaticText] Works from any app: shows Fugue, or hides it when it's in front.
+[AXHeading] Window
+[AXButton] Change the shortcut for New Window
+[AXStaticText] New Window
+[AXButton] Change the shortcut for Close Window
+[AXStaticText] Close Window
+[AXButton] Change the shortcut for Toggle Full Screen
+[AXStaticText] Toggle Full Screen
+[AXButton] Change the shortcut for Close
+[AXStaticText] Close
+[AXHeading] App
+[AXButton] Change the shortcut for Command Palette…
+[AXStaticText] Command Palette…
+[AXButton] Change the shortcut for Settings…
+[AXStaticText] Settings…
+[AXButton] Change the shortcut for Fugue Diagnostics
+[AXStaticText] Fugue Diagnostics
+[AXButton] Record a shortcut for Open Onboarding Session…
+[AXStaticText] Open Onboarding Session…
+[AXButton] Record a shortcut for Grant System Permissions…
+[AXStaticText] Grant System Permissions…
+[AXButton] Record a shortcut for Copy Version Info
+[AXStaticText] Copy Version Info
+[AXButton] Record a shortcut for Copy Debug Info
+[AXStaticText] Copy Debug Info
+[AXButton] Record a shortcut for Pair Device with QR Code…
+[AXStaticText] Pair Device with QR Code…
+[AXButton] Change the shortcut for Install Update
+[AXStaticText] Install Update
+[AXButton] Change the shortcut for Relaunch when Idle
+[AXStaticText] Relaunch when Idle
+[AXButton] Change the shortcut for Dismiss Notice
+[AXStaticText] Dismiss Notice
+[AXButton] Record a shortcut for Change Shortcut…
+[AXStaticText] Change Shortcut…
+[AXButton] Record a shortcut for Install Fugue for Agents
+[AXStaticText] Install Fugue for Agents
+[AXButton] Record a shortcut for Restart Server…
+[AXStaticText] Restart Server…
+[AXHeading] Session
+[AXButton] Change the shortcut for New Session
+[AXStaticText] New Session
+[AXButton] Change the shortcut for Change Session…
+[AXStaticText] Change Session…
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Go to Session
+[AXButton] Record a shortcut for Next Session
+[AXStaticText] Next Session
+[AXButton] Record a shortcut for Previous Session
+[AXStaticText] Previous Session
+[AXButton] Record a shortcut for Rename Session
+[AXStaticText] Rename Session
+[AXButton] Record a shortcut for Close Session
+[AXStaticText] Close Session
+[AXButton] Change the shortcut for Refresh Sessions
+[AXStaticText] Refresh Sessions
+[AXButton] Record a shortcut for Open Session on Web…
+[AXStaticText] Open Session on Web…
+[AXButton] Record a shortcut for Collapse Session
+[AXStaticText] Collapse Session
+[AXButton] Record a shortcut for Expand Session
+[AXStaticText] Expand Session
+[AXButton] Record a shortcut for Collapse Other Sessions
+[AXStaticText] Collapse Other Sessions
+[AXHeading] Host
+[AXButton] Record a shortcut for Switch Host
+[AXStaticText] Switch Host
+[AXButton] Record a shortcut for Add Remote Host…
+[AXStaticText] Add Remote Host…
+[AXButton] Record a shortcut for Remove Host…
+[AXStaticText] Remove Host…
+[AXHeading] Tab
+[AXButton] Change the shortcut for New Tab
+[AXStaticText] New Tab
+[AXButton] Change the shortcut for Close Tab
+[AXStaticText] Close Tab
+[AXButton] Record a shortcut for Rename Tab
+[AXStaticText] Rename Tab
+[AXButton] Change the shortcut for Show Next Tab
+[AXStaticText] Show Next Tab
+[AXButton] Change the shortcut for Show Next Tab
+[AXButton] Change the shortcut for Show Previous Tab
+[AXStaticText] Show Previous Tab
+[AXButton] Change the shortcut for Show Previous Tab
+[AXStaticText] Go to Tab
+[AXUnknown] Command 1
+[AXStaticText] index: 1
+[AXUnknown] Command 2
+[AXStaticText] index: 2
+[AXUnknown] Command 3
+[AXStaticText] index: 3
+[AXUnknown] Command 4
+[AXStaticText] index: 4
+[AXUnknown] Command 5
+[AXStaticText] index: 5
+[AXUnknown] Command 6
+[AXStaticText] index: 6
+[AXUnknown] Command 7
+[AXStaticText] index: 7
+[AXUnknown] Command 8
+[AXStaticText] index: 8
+[AXUnknown] Command 9
+[AXStaticText] index: -1
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Move Tab
+[AXButton] Change the shortcut for Move Tab Backward
+[AXStaticText] Move Tab Backward
+[AXButton] Change the shortcut for Move Tab Forward
+[AXStaticText] Move Tab Forward
+[AXButton] Record a shortcut for Move Tab to New Window
+[AXStaticText] Move Tab to New Window
+[AXHeading] Pane
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Split Pane
+[AXButton] Change the shortcut for Split Pane Left
+[AXStaticText] Split Pane Left
+[AXButton] Change the shortcut for Split Pane Right
+[AXStaticText] Split Pane Right
+[AXButton] Change the shortcut for Split Pane Right
+[AXButton] Change the shortcut for Split Pane Up
+[AXStaticText] Split Pane Up
+[AXButton] Change the shortcut for Split Pane Down
+[AXStaticText] Split Pane Down
+[AXButton] Change the shortcut for Split Pane Down
+[AXButton] Change the shortcut for Split Pane Best Fit
+[AXStaticText] Split Pane Best Fit
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Focus Pane
+[AXButton] Change the shortcut for Focus Pane Left
+[AXStaticText] Focus Pane Left
+[AXButton] Change the shortcut for Focus Pane Right
+[AXStaticText] Focus Pane Right
+[AXButton] Change the shortcut for Focus Pane Up
+[AXStaticText] Focus Pane Up
+[AXButton] Change the shortcut for Focus Pane Down
+[AXStaticText] Focus Pane Down
+[AXButton] Change the shortcut for Focus Next Pane
+[AXStaticText] Focus Next Pane
+[AXButton] Change the shortcut for Focus Previous Pane
+[AXStaticText] Focus Previous Pane
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Move Pane
+[AXButton] Change the shortcut for Move Pane Left
+[AXStaticText] Move Pane Left
+[AXButton] Change the shortcut for Move Pane Right
+[AXStaticText] Move Pane Right
+[AXButton] Change the shortcut for Move Pane Up
+[AXStaticText] Move Pane Up
+[AXButton] Change the shortcut for Move Pane Down
+[AXStaticText] Move Pane Down
+[AXButton] Change the shortcut for Float Pane
+[AXStaticText] Float Pane
+[AXButton] Change the shortcut for Minimize Floating Window
+[AXStaticText] Minimize Floating Window
+[AXButton] Change the shortcut for Minimize Floating Windows
+[AXStaticText] Minimize Floating Windows
+[AXButton] Change the shortcut for Zoom Pane
+[AXStaticText] Zoom Pane
+[AXButton] Change the shortcut for Close Pane
+[AXStaticText] Close Pane
+[AXButton] Record a shortcut for Balance Splits
+[AXStaticText] Balance Splits
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Resize Pane
+[AXButton] Record a shortcut for Move Pane to New Tab
+[AXStaticText] Move Pane to New Tab
+[AXButton] Record a shortcut for Move Pane to Tab…
+[AXStaticText] Move Pane to Tab…
+[AXButton] Change the shortcut for Go to Directory…
+[AXStaticText] Go to Directory…
+[AXButton] Change the shortcut for Insert Path…
+[AXStaticText] Insert Path…
+[AXButton] Record a shortcut for Copy Pane ID
+[AXStaticText] Copy Pane ID
+[AXStaticText] Send Key
+[AXUnknown] Command Delete
+[AXStaticText] key: ctrl+u
+[AXUnknown] Command Left Arrow
+[AXStaticText] key: ctrl+a
+[AXUnknown] Command Right Arrow
+[AXStaticText] key: ctrl+e
+[AXUnknown] Option Left Arrow
+[AXStaticText] key: alt+b
+[AXUnknown] Option Right Arrow
+[AXStaticText] key: alt+f
+[AXButton] Record a shortcut for Send Key to Server
+[AXStaticText] Send Key to Server
+[AXButton] Change the shortcut for Jump to Previous Prompt
+[AXStaticText] Jump to Previous Prompt
+[AXButton] Change the shortcut for Jump to Next Prompt
+[AXStaticText] Jump to Next Prompt
+[AXButton] Record a shortcut for Clear Terminal
+[AXStaticText] Clear Terminal
+[AXButton] Record a shortcut for Reset Terminal
+[AXStaticText] Reset Terminal
+[AXHeading] Keys
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Enter Mode
+[AXButton] Record a shortcut for Exit Mode
+[AXStaticText] Exit Mode
+[AXButton] Record a shortcut for Exit All Modes
+[AXStaticText] Exit All Modes
+[AXHeading] Find
+[AXButton] Change the shortcut for Find…
+[AXStaticText] Find…
+[AXButton] Change the shortcut for Find Next
+[AXStaticText] Find Next
+[AXButton] Change the shortcut for Find Previous
+[AXStaticText] Find Previous
+[AXHeading] View
+[AXButton] Change the shortcut for Increase Font Size
+[AXStaticText] Increase Font Size
+[AXButton] Change the shortcut for Increase Font Size
+[AXButton] Change the shortcut for Decrease Font Size
+[AXStaticText] Decrease Font Size
+[AXButton] Change the shortcut for Reset Font Size
+[AXStaticText] Reset Font Size
+[AXButton] Change the shortcut for Toggle Sidebar
+[AXStaticText] Toggle Sidebar
+[AXButton] Change the shortcut for Toggle Activity
+[AXStaticText] Toggle Activity
+[AXButton] Record a shortcut for Show Activity by Session
+[AXStaticText] Show Activity by Session
+[AXButton] Record a shortcut for Show Activity by Priority
+[AXStaticText] Show Activity by Priority
+[AXButton] Record a shortcut for Focus Tab Filter
+[AXStaticText] Focus Tab Filter
+[AXButton] Change the shortcut for Toggle Tab Style
+[AXStaticText] Toggle Tab Style
+[AXButton] Record a shortcut for Change Theme…
+[AXStaticText] Change Theme…
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Import Theme File
+[AXButton] Why this shortcut can't be recorded
+[AXStaticText] Switch Appearance Mode
+[AXButton] Record a shortcut for Copy Config File Path
+[AXStaticText] Copy Config File Path
+[AXButton] Record a shortcut for Reload Config
+[AXStaticText] Reload Config

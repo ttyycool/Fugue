@@ -1,0 +1,34 @@
+{
+  "format": "fugue-reference-native-chrome-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1642",
+  "readOnlyCorroboration": {
+    "runningBuild": "1696",
+    "source": "Native AX geometry and official local client version on 2026-11-01",
+    "fields": ["toolbarHeight", "paneHeaderHeight", "selectedTab.width", "selectedTab.height", "paneActions.size", "paneActions.spacing"]
+  },
+  "capturedAt": "2026-10-31T23:50:03.884473+08:00",
+  "timestampSource": "Reference PNG modification time",
+  "units": "points",
+  "source": "Owned sparkling-isle window; native AX frames and matching owned-window PNG",
+  "window": { "width": 1280, "height": 800 },
+  "toolbarHeight": 46,
+  "paneHeaderHeight": 36,
+  "outerInset": 8,
+  "selectedTab": { "x": 230, "y": 7, "width": 242, "height": 32 },
+  "paneActions": {
+    "size": 22,
+    "spacing": 2,
+    "trailingInset": 7,
+    "centersFromWindowLeft": [1158, 1182, 1206, 1230, 1254],
+    "centerY": 64
+  },
+  "terminal": { "x": 8, "y": 82, "width": 1264, "height": 710 },
+  "terminalCell": {
+    "x": 10, "y": 2, "width": 7, "height": 14,
+    "build": "1696",
+    "coordinateSpace": "Relative to AXTextArea; AXBoundsForRange locations 0 and 1",
+    "source": ".cache/reference-motion-0402475C-AC36-4857-B2D9-4BB732633D1C/report.json"
+  }
+}

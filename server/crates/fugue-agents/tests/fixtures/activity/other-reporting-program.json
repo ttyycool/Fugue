@@ -1,0 +1,9 @@
+{
+  "about": "A non-shell program that reports status under an unknown app is agent Other(app).",
+  "seeded_from": "design 1.6 (plain shell, other programs)",
+  "agent": "other",
+  "steps": [
+    {"t": 0, "process": {"program": "make", "title": "", "group": 51}, "records": {"": {"state": "working", "app": "build"}}},
+    {"expect": {"agent": "build", "phase": "working"}}
+  ]
+}

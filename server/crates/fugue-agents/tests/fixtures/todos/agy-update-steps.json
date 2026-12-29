@@ -1,0 +1,238 @@
+{
+ "about": "Antigravity's update_steps replaces the whole step list (steps have no id; the title names them). The full transcript carries steps as an array, the compact one as a JSON string; a step without status is pending, done is completed, skipped and failed are cancelled (they will not be done). Results and notices that mention the tool change nothing; another conversation (/clear) starts with no list and a new history.",
+ "seeded_from": "agy transcript record shapes (transcript_full.jsonl / transcript.jsonl: step_index, source, type, status, created_at, tool_calls [{name, args}]); update_steps args {steps:[{status?, title}]}; texts are made up.",
+ "agent": "agy",
+ "steps": [
+  {
+   "t": 0,
+   "session": "brain/conv-a",
+   "records": [
+    {
+     "step_index": 0,
+     "source": "USER_EXPLICIT",
+     "type": "USER_INPUT",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:00:00Z",
+     "content": "<USER_REQUEST>\nTidy the config loader\n</USER_REQUEST>"
+    },
+    {
+     "step_index": 1,
+     "source": "MODEL",
+     "type": "PLANNER_RESPONSE",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:00:05Z",
+     "input_tokens": 1200,
+     "output_tokens": 80,
+     "model": "demo-model",
+     "thinking": "Planning the loader cleanup.",
+     "tool_calls": [
+      {
+       "name": "view_file",
+       "args": {
+        "AbsolutePath": "/work/demo/loader.go"
+       }
+      },
+      {
+       "name": "update_steps",
+       "args": {
+        "steps": [
+         {
+          "status": "in_progress",
+          "title": "Read the loader"
+         },
+         {
+          "title": "Split the parser"
+         },
+         {
+          "status": "pending",
+          "title": "Run the tests"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "step_index": 2,
+     "source": "SYSTEM",
+     "type": "GENERIC",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:00:06Z",
+     "content": "package loader\n"
+    },
+    {
+     "step_index": 3,
+     "source": "SYSTEM",
+     "type": "GENERIC",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:00:06Z",
+     "content": "Steps updated."
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.source": "agy_steps",
+    "todos.total": 3,
+    "todos.done": 0,
+    "todos.items.len": 3,
+    "todos.current": "Read the loader",
+    "todos.items.0.status": "in_progress",
+    "todos.items.1.status": "pending",
+    "todos.items.0.id": null,
+    "todos.explanation": null,
+    "todos_changed": true,
+    "history.len": 0
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "step_index": 4,
+     "source": "MODEL",
+     "type": "PLANNER_RESPONSE",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:01:00Z",
+     "input_tokens": 1200,
+     "output_tokens": 80,
+     "model": "demo-model",
+     "tool_calls": [
+      {
+       "name": "update_steps",
+       "args": {
+        "steps": "[{\"status\":\"done\",\"title\":\"Read the loader\"},{\"status\":\"in_progress\",\"title\":\"Split the parser\"},{\"status\":\"pending\",\"title\":\"Run the tests\"}]"
+       }
+      },
+      {
+       "name": "edit_file",
+       "args": {
+        "TargetFile": "/work/demo/loader.go",
+        "Instruction": "split"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.current": "Split the parser",
+    "prev.todos.done": 0,
+    "history.len": 2,
+    "history.0.from": "in_progress",
+    "history.0.to": "completed"
+   }
+  },
+  {
+   "t": 2000,
+   "records": [
+    {
+     "step_index": 5,
+     "source": "SYSTEM",
+     "type": "GENERIC",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:01:01Z",
+     "content": "Steps updated."
+    },
+    {
+     "step_index": 6,
+     "source": "SYSTEM",
+     "type": "SYSTEM_MESSAGE",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:01:02Z",
+     "content": "Reminder: keep the step list current with update_steps."
+    },
+    {
+     "step_index": 7,
+     "source": "SYSTEM",
+     "type": "CHECKPOINT",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:01:03Z",
+     "content": "Summary so far: the loader was read; update_steps tracks the plan."
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.total": 3,
+    "changed": false
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "step_index": 8,
+     "source": "MODEL",
+     "type": "PLANNER_RESPONSE",
+     "status": "DONE",
+     "created_at": "2026-12-19T08:02:00Z",
+     "input_tokens": 1200,
+     "output_tokens": 80,
+     "model": "demo-model",
+     "tool_calls": [
+      {
+       "name": "update_steps",
+       "args": {
+        "steps": [
+         {
+          "status": "done",
+          "title": "Read the loader"
+         },
+         {
+          "status": "done",
+          "title": "Split the parser"
+         },
+         {
+          "status": "skipped",
+          "title": "Run the tests"
+         },
+         {
+          "status": "failed",
+          "title": "Update the docs"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 2,
+    "todos.total": 2,
+    "todos.items.len": 4,
+    "todos.current": null,
+    "todos.items.2.status": "cancelled",
+    "todos.items.3.status": "cancelled",
+    "history.len": 5,
+    "history.4.from": null,
+    "history.4.to": "cancelled"
+   }
+  },
+  {
+   "t": 4000,
+   "session": "brain/conv-b",
+   "records": [
+    {
+     "step_index": 0,
+     "source": "USER_EXPLICIT",
+     "type": "USER_INPUT",
+     "status": "DONE",
+     "created_at": "2026-12-19T09:00:00Z",
+     "content": "<USER_REQUEST>\nSomething else\n</USER_REQUEST>"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos": null,
+    "history.len": 0
+   }
+  }
+ ]
+}

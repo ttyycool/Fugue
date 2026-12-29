@@ -1,0 +1,14 @@
+{
+  "about": "Back at the shell prompt (OSC 133;A) working and blocked reports go; done stays; the shell runs no agent.",
+  "seeded_from": "server apply_status_effects (prompt start keeps 2 and 4)",
+  "agent": "shell",
+  "steps": [
+    {"t": 0, "process": {"program": "zsh", "title": "", "group": 50}, "records": {"job": {"state": "working", "app": "make"}}},
+    {"expect": {"phase": "working", "agent": null}},
+    {"t": 100, "prompt_start": true, "records": {}},
+    {"expect": {"phase": "idle"}},
+    {"t": 200, "records": {"job": {"state": "done", "app": "make"}}},
+    {"t": 300, "prompt_start": true, "records": {"job": {"state": "done", "app": "make"}}},
+    {"expect": {"phase": "done", "since": 200}}
+  ]
+}

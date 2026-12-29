@@ -1,0 +1,19 @@
+{
+  "name": "Lua",
+  "version": "5.1.5",
+  "source": "https://www.lua.org/ftp/lua-5.1.5.tar.gz",
+  "sha256": "2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333",
+  "license": "MIT",
+  "excluded": ["lua.c", "luac.c", "print.c", "Makefile"],
+  "vendorChanges": true,
+  "vendorChangesNote": "Five files differ from the upstream tarball to remove ways for a configuration script to start processes, load native code or install its own hooks. Every other file under vendor/ is byte-identical to upstream. When re-vendoring, reapply these changes and update the hashes; Tests/FugueTests/CLuaProvenanceTests.swift fails if a listed file changes without this record.",
+  "modifiedFiles": [
+    {"file": "ldblib.c", "sha256": "26e8273bba41bdd6d97fe1c1f7a1f1d4fed95653a22d4d8426aebcee4d49a7b3", "change": "Removes debug.debug and debug.sethook with their hook table; the bridge owns the instruction-count hook."},
+    {"file": "liolib.c", "sha256": "490ab3510dfbc32bc8bcac25a4c34a21542a45ca680af8ec41bd850dfe5e7487", "change": "Removes io.popen and its close function."},
+    {"file": "loadlib.c", "sha256": "200c146726662ade3a5a75498f503afcc479cd88e9ab166613cc97a99df7431c", "change": "Removes package.loadlib and the C library loaders; package.cpath is empty, so require loads Lua source only."},
+    {"file": "loslib.c", "sha256": "e1e40afce668d99d2db0d394d6c174a8e7ba7df0daef9c692f75d67b5c641671", "change": "Removes os.execute and os.exit."},
+    {"file": "luaconf.h", "sha256": "2f938f9d2e7e898ea1b283f8fdf08b2440fc4bb8e5fc98fdc827e6052744d0a3", "change": "Removes the LUA_USE_POPEN definition."}
+  ],
+  "bridge": "FugueLua.c",
+  "localLimits": {"bytes":33554432,"instructionsPerEvaluation":5000000}
+}

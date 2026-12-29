@@ -1,0 +1,10 @@
+{
+  "about": "A TRAE answer quoting a trust screen, with TRAE's input box below it, is conversation: not blocked.",
+  "seeded_from": "DeckAgentInterstitialTests.testAConversationOrAReadyAgentIsNotAnInterstitial (quoted)",
+  "agent": "traex",
+  "steps": [
+    {"t": 0, "process": {"program": "traex", "title": "TRAE CLI", "group": 100}},
+    {"t": 100, "screen_file": "trae-quoted-trust.txt"},
+    {"expect": {"phase": "idle", "changed": false}}
+  ]
+}

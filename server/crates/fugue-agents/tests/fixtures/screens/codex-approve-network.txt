@@ -1,0 +1,12 @@
+• Running curl https://api.example.com/v1/status
+
+  Do you want to approve network access to "api.example.com"?
+
+  Reason: the command reaches a host that is not on the list
+
+› 1. Yes, just this once (y)
+  2. Yes, and allow this host for this conversation (a)
+  3. Yes, and allow this host in the future (p)
+  4. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel

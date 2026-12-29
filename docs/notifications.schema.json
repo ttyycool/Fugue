@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue local notification preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "position",
+    "showActivityInTabs",
+    "showSystemNotifications",
+    "badgeDockIcon",
+    "playSounds",
+    "includeIdleProcesses",
+    "showProcessesInActivity",
+    "terminalNotifications",
+    "policies"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-notifications-v1"
+    },
+    "position": {
+      "enum": [
+        "top-left",
+        "top-center",
+        "top-right",
+        "bottom-left",
+        "bottom-center",
+        "bottom-right"
+      ],
+      "default": "bottom-right"
+    },
+    "showActivityInTabs": {
+      "type": "boolean",
+      "default": true
+    },
+    "showSystemNotifications": {
+      "type": "boolean",
+      "default": true
+    },
+    "badgeDockIcon": {
+      "type": "boolean",
+      "default": true
+    },
+    "playSounds": {
+      "type": "boolean",
+      "default": true
+    },
+    "includeIdleProcesses": {
+      "type": "boolean",
+      "default": true
+    },
+    "showProcessesInActivity": {
+      "type": "boolean",
+      "default": true
+    },
+    "terminalNotifications": {
+      "type": "boolean",
+      "default": true
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "working",
+        "blocked",
+        "error",
+        "done"
+      ],
+      "properties": {
+        "working": {
+          "$ref": "#/$defs/policy",
+          "default": {
+            "tabs": true,
+            "notifications": false,
+            "dockBadge": false,
+            "sound": false
+          }
+        },
+        "blocked": {
+          "$ref": "#/$defs/policy",
+          "default": {
+            "tabs": true,
+            "notifications": true,
+            "dockBadge": true,
+            "sound": true
+          }
+        },
+        "error": {
+          "$ref": "#/$defs/policy",
+          "default": {
+            "tabs": true,
+            "notifications": true,
+            "dockBadge": true,
+            "sound": true
+          }
+        },
+        "done": {
+          "$ref": "#/$defs/policy",
+          "default": {
+            "tabs": true,
+            "notifications": true,
+            "dockBadge": true,
+            "sound": true
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tabs",
+        "notifications",
+        "dockBadge",
+        "sound"
+      ],
+      "properties": {
+        "tabs": {
+          "type": "boolean"
+        },
+        "notifications": {
+          "type": "boolean"
+        },
+        "dockBadge": {
+          "type": "boolean"
+        },
+        "sound": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "soundChoice": {
+          "enum": [
+            "attention",
+            "warning",
+            "error",
+            "success",
+            "ready",
+            "loading",
+            "tap"
+          ],
+          "description": "Optional override; absent uses the state default: loading, attention, error, success."
+        }
+      }
+    }
+  }
+}

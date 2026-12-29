@@ -1,0 +1,15 @@
+  ┌─ follow-ups ───────────────────────────────────────────────────────────────┐
+  │ ○ 还有，优化一下输出卡片                                                     │
+  │ enter steer · ↑ select/edit · esc cancel                                   │
+  └────────────────────────────────────────────────────────────────────────────┘
+
+ ⠠⠛ Running  174.01k tokens
+    Tip: Use /mcp to connect Cursor to your tools and data sources.
+
+
+  → Add a follow-up                                              ctrl+c to stop
+
+
+  2 tasks
+  Gemini 4 Neon 1M Extra High · MAX · 25.7%                         Run Everything
+  ~/repos/Fugue · fix/session-restore-last-window

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Actions · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html" aria-current="page">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Actions</h1>
+<p class="lead">Every built-in action, with the name you use in <code>fugue.bind</code>, <code>fugue.unbind</code>, <code>fugue.client.queue</code> and <code>fugue do</code>, and its default shortcut. Sections follow Settings › Shortcuts.</p>
+<p>Examples include <code>pane.split</code> and <code>client.tab.new</code>. Fugue-only actions are prefixed <code>fugue.</code>. Actions that take arguments list them under the title. <code>fugue actions</code> prints the actions the running app accepts, including your <a href="custom-actions.html">custom actions</a>. Some actions run only when they make sense; for example, Zoom Pane needs more than one pane in the tab.</p>
+<div class="note"><p>The built-in shell-editing keys (<kbd>⌘⌫</kbd> → <code>ctrl+u</code>, <kbd>⌘←</kbd> → <code>ctrl+a</code>, <kbd>⌘→</kbd> → <code>ctrl+e</code>, <kbd>⌥←</kbd> → <code>alt+b</code>, <kbd>⌥→</kbd> → <code>alt+f</code>) are the defaults of <a href="#binding-only"><code>pane.send_key</code></a>; Settings shows them as fixed Send Key rows.</p></div>
+<h2 id="global">Global</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Toggle Visibility<span class="detail">Works from any app: shows Fugue, or hides it when it&#x27;s in front.</span></td><td><code>client.visibility.toggle</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="window">Window</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>New Window</td><td><code>client.window.new</code></td><td class="keys"><kbd>⌘N</kbd></td></tr>
+<tr><td>Close Window</td><td><code>client.window.close</code></td><td class="keys"><kbd>⇧⌘W</kbd></td></tr>
+<tr><td>Toggle Full Screen</td><td><code>client.window.fullscreen.toggle</code></td><td class="keys"><kbd>⌃⌘F</kbd></td></tr>
+<tr><td>Close</td><td><code>client.close</code></td><td class="keys"><kbd>⌘W</kbd></td></tr>
+</tbody>
+</table></div>
+<h2 id="app">App</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Command Palette…</td><td><code>client.palette.toggle</code></td><td class="keys"><kbd>⇧⌘P</kbd></td></tr>
+<tr><td>Settings…</td><td><code>client.settings</code></td><td class="keys"><kbd>⌘,</kbd></td></tr>
+<tr><td>Fugue Diagnostics</td><td><code>client.diagnostics</code></td><td class="keys"><kbd>⇧⌘,</kbd></td></tr>
+<tr><td>Open Onboarding Session…</td><td><code>client.onboarding</code></td><td class="keys"></td></tr>
+<tr><td>Grant System Permissions…</td><td><code>client.permissions</code></td><td class="keys"></td></tr>
+<tr><td>Copy Version Info</td><td><code>client.version.copy</code></td><td class="keys"></td></tr>
+<tr><td>Copy Debug Info</td><td><code>client.debug.copy</code></td><td class="keys"></td></tr>
+<tr><td>Dismiss Notice</td><td><code>client.notice.dismiss</code></td><td class="keys"><kbd>⇧⌘.</kbd></td></tr>
+<tr><td>Change Shortcut…</td><td><code>client.shortcuts.edit</code></td><td class="keys"></td></tr>
+<tr><td>Install Fugue for Agents</td><td><code>client.agents.setup</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="session">Session</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>New Session</td><td><code>session.new</code></td><td class="keys"><kbd>⇧⌘N</kbd></td></tr>
+<tr><td>Change Session…</td><td><code>session.switch</code></td><td class="keys"><kbd>⌘K</kbd></td></tr>
+<tr><td>Next Session</td><td><code>session.next</code></td><td class="keys"></td></tr>
+<tr><td>Previous Session</td><td><code>session.previous</code></td><td class="keys"></td></tr>
+<tr><td>Rename Session</td><td><code>session.rename</code></td><td class="keys"></td></tr>
+<tr><td>Close Session</td><td><code>session.close</code></td><td class="keys"></td></tr>
+<tr><td>Refresh Sessions</td><td><code>session.refresh</code></td><td class="keys"><kbd>⌘R</kbd></td></tr>
+<tr><td>Collapse Session</td><td><code>session.collapse</code></td><td class="keys"></td></tr>
+<tr><td>Expand Session</td><td><code>session.expand</code></td><td class="keys"></td></tr>
+<tr><td>Collapse Other Sessions</td><td><code>session.collapse_others</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="tab">Tab</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>New Tab</td><td><code>client.tab.new</code></td><td class="keys"><kbd>⌘T</kbd></td></tr>
+<tr><td>Close Tab</td><td><code>client.tab.close</code></td><td class="keys"><kbd>⌥⌘W</kbd></td></tr>
+<tr><td>Rename Tab</td><td><code>client.tab.rename</code></td><td class="keys"></td></tr>
+<tr><td>Show Next Tab</td><td><code>client.tab.next</code></td><td class="keys"><kbd>⌃⇥</kbd> <kbd>⇧⌘}</kbd></td></tr>
+<tr><td>Show Previous Tab</td><td><code>client.tab.previous</code></td><td class="keys"><kbd>⌃⇧⇥</kbd> <kbd>⇧⌘{</kbd></td></tr>
+<tr><td>Move Tab to New Window</td><td><code>client.tab.move_to_new_window</code></td><td class="keys"></td></tr>
+<tr><td>Move Tab Backward</td><td><code>client.tab.move.backward</code></td><td class="keys"><kbd>⌃⇧PageUp</kbd></td></tr>
+<tr><td>Move Tab Forward</td><td><code>client.tab.move.forward</code></td><td class="keys"><kbd>⌃⇧PageDown</kbd></td></tr>
+<tr><td>Go to Tab<span class="detail">Arguments: <code>index</code>. Selects tab <code>index</code> (1 is the first tab, <code>-1</code> the last).</span></td><td><code>client.tab.goto</code></td><td class="keys"><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd> <kbd>⌘5</kbd> <kbd>⌘6</kbd> <kbd>⌘7</kbd> <kbd>⌘8</kbd> <kbd>⌘9</kbd><span class="detail">⌘1–⌘8, ⌘9 for the last tab</span></td></tr>
+<tr><td>Move Tab<span class="detail">Arguments: <code>direction</code>. <code>backward</code> or <code>forward</code>; the same as Move Tab Backward / Forward.</span></td><td><code>client.tab.move</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="pane">Pane</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Float Pane</td><td><code>pane.float</code></td><td class="keys"><kbd>⌥⌘↩</kbd></td></tr>
+<tr><td>Minimize Floating Window</td><td><code>pane.minimize_floating</code></td><td class="keys"><kbd>⌥⌘M</kbd></td></tr>
+<tr><td>Minimize Floating Windows</td><td><code>pane.minimize_all_floating</code></td><td class="keys"><kbd>⌥⇧⌘↩</kbd></td></tr>
+<tr><td>Zoom Pane</td><td><code>pane.zoom</code></td><td class="keys"><kbd>⇧⌘↩</kbd></td></tr>
+<tr><td>Close Pane</td><td><code>pane.close</code></td><td class="keys"></td></tr>
+<tr><td>Balance Splits</td><td><code>pane.balance</code></td><td class="keys"></td></tr>
+<tr><td>Move Pane to New Tab</td><td><code>fugue.movePaneToNewTab</code></td><td class="keys"></td></tr>
+<tr><td>Move Pane to Tab…</td><td><code>fugue.movePaneToTab</code></td><td class="keys"></td></tr>
+<tr><td>Go to Directory…</td><td><code>pane.go_to_directory</code></td><td class="keys"><kbd>⇧⌘G</kbd></td></tr>
+<tr><td>Insert Path…</td><td><code>pane.insert_path</code></td><td class="keys"><kbd>⌃⌘I</kbd></td></tr>
+<tr><td>Copy Pane ID</td><td><code>pane.copy_id</code></td><td class="keys"></td></tr>
+<tr><td>Jump to Previous Prompt</td><td><code>client.prompt.previous</code></td><td class="keys"><kbd>⌘↑</kbd></td></tr>
+<tr><td>Jump to Next Prompt</td><td><code>client.prompt.next</code></td><td class="keys"><kbd>⌘↓</kbd></td></tr>
+<tr><td>Clear Terminal</td><td><code>com.superlogical.terminal.clear</code></td><td class="keys"></td></tr>
+<tr><td>Reset Terminal</td><td><code>com.superlogical.terminal.reset</code></td><td class="keys"></td></tr>
+<tr><td>Split Pane Left</td><td><code>pane.split.left</code></td><td class="keys"><kbd>⇧⌘←</kbd></td></tr>
+<tr><td>Split Pane Right</td><td><code>pane.split.right</code></td><td class="keys"><kbd>⌘D</kbd> <kbd>⇧⌘→</kbd></td></tr>
+<tr><td>Split Pane Up</td><td><code>pane.split.up</code></td><td class="keys"><kbd>⇧⌘↑</kbd></td></tr>
+<tr><td>Split Pane Down</td><td><code>pane.split.down</code></td><td class="keys"><kbd>⇧⌘D</kbd> <kbd>⇧⌘↓</kbd></td></tr>
+<tr><td>Split Pane Best Fit</td><td><code>pane.split.auto</code></td><td class="keys"><kbd>⌘↩</kbd></td></tr>
+<tr><td>Focus Next Pane</td><td><code>pane.focus_next</code></td><td class="keys"><kbd>⌘]</kbd></td></tr>
+<tr><td>Focus Previous Pane</td><td><code>pane.focus_previous</code></td><td class="keys"><kbd>⌘[</kbd></td></tr>
+<tr><td>Focus Pane Left</td><td><code>pane.focus.left</code></td><td class="keys"><kbd>⌥⌘←</kbd></td></tr>
+<tr><td>Focus Pane Right</td><td><code>pane.focus.right</code></td><td class="keys"><kbd>⌥⌘→</kbd></td></tr>
+<tr><td>Focus Pane Up</td><td><code>pane.focus.up</code></td><td class="keys"><kbd>⌥⌘↑</kbd></td></tr>
+<tr><td>Focus Pane Down</td><td><code>pane.focus.down</code></td><td class="keys"><kbd>⌥⌘↓</kbd></td></tr>
+<tr><td>Move Pane Left</td><td><code>pane.move.left</code></td><td class="keys"><kbd>⌥⇧⌘←</kbd></td></tr>
+<tr><td>Move Pane Right</td><td><code>pane.move.right</code></td><td class="keys"><kbd>⌥⇧⌘→</kbd></td></tr>
+<tr><td>Move Pane Up</td><td><code>pane.move.up</code></td><td class="keys"><kbd>⌥⇧⌘↑</kbd></td></tr>
+<tr><td>Move Pane Down</td><td><code>pane.move.down</code></td><td class="keys"><kbd>⌥⇧⌘↓</kbd></td></tr>
+<tr><td>Split Pane<span class="detail">Arguments: <code>direction</code>. <code>left</code>, <code>right</code>, <code>up</code>, <code>down</code> or <code>auto</code> (best fit).</span></td><td><code>pane.split</code></td><td class="keys"></td></tr>
+<tr><td>Focus Pane<span class="detail">Arguments: <code>direction, wrap?</code>. Focuses the pane in <code>direction</code>. <code>wrap</code> is accepted only as <code>true</code>.</span></td><td><code>pane.focus</code></td><td class="keys"></td></tr>
+<tr><td>Move Pane<span class="detail">Arguments: <code>direction</code>. Moves the focused pane in <code>direction</code>.</span></td><td><code>pane.move</code></td><td class="keys"></td></tr>
+<tr><td>Resize Pane<span class="detail">Arguments: <code>direction, amount?</code>. Moves the split boundary in <code>direction</code> by <code>amount</code> percent (default 5).</span></td><td><code>pane.resize</code></td><td class="keys"></td></tr>
+<tr><td>Send Key to Terminal<span class="detail">Arguments: <code>—</code>. Bound to a key, sends that key to the terminal program instead of performing a Fugue shortcut. Settings lists it as “Send Key to Server”.</span></td><td><code>client.key.forward</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="keys">Keys</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Enter Mode<span class="detail">Arguments: <code>name, once?</code>. Activates a <a href="key-modes.html">key mode</a> declared in the configuration file. With <code>once = true</code> the mode ends after one binding runs.</span></td><td><code>client.mode.enter</code></td><td class="keys"></td></tr>
+<tr><td>Exit Mode<span class="detail">Arguments: <code>—</code>. Leaves the most recently entered mode.</span></td><td><code>client.mode.exit</code></td><td class="keys"></td></tr>
+<tr><td>Exit All Modes<span class="detail">Arguments: <code>—</code>. Leaves every active mode.</span></td><td><code>client.mode.exit_all</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="find">Find</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Find…</td><td><code>client.find.open</code></td><td class="keys"><kbd>⌘F</kbd></td></tr>
+<tr><td>Find Next</td><td><code>client.find.next</code></td><td class="keys"><kbd>⌘G</kbd></td></tr>
+<tr><td>Find Previous</td><td><code>client.find.previous</code></td><td class="keys"><kbd>⇧⌘G</kbd></td></tr>
+</tbody>
+</table></div>
+<h2 id="view">View</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Increase Font Size</td><td><code>client.font.increase</code></td><td class="keys"><kbd>⌘+</kbd> <kbd>⌘=</kbd> <kbd>⇧⌘+</kbd></td></tr>
+<tr><td>Decrease Font Size</td><td><code>client.font.decrease</code></td><td class="keys"><kbd>⌘-</kbd></td></tr>
+<tr><td>Reset Font Size</td><td><code>client.font.reset</code></td><td class="keys"><kbd>⌘0</kbd></td></tr>
+<tr><td>Toggle Sidebar</td><td><code>client.sidebar.toggle</code></td><td class="keys"><kbd>⌘/</kbd></td></tr>
+<tr><td>Toggle Activity</td><td><code>client.sidebar.activity.toggle</code></td><td class="keys"><kbd>⌘.</kbd></td></tr>
+<tr><td>Show Activity by Session</td><td><code>client.sidebar.activity.by_session</code></td><td class="keys"></td></tr>
+<tr><td>Show Activity by Priority</td><td><code>client.sidebar.activity.by_priority</code></td><td class="keys"></td></tr>
+<tr><td>Focus Tab Filter</td><td><code>client.sidebar.filter.focus</code></td><td class="keys"></td></tr>
+<tr><td>Toggle Tab Style</td><td><code>client.tab_style.toggle</code></td><td class="keys"><kbd>⇧⌘S</kbd></td></tr>
+<tr><td>Change Theme…</td><td><code>client.theme.change</code></td><td class="keys"></td></tr>
+<tr><td>Copy Config File Path</td><td><code>client.config.copy_path</code></td><td class="keys"></td></tr>
+<tr><td>Reload Config</td><td><code>client.config.reload</code></td><td class="keys"></td></tr>
+<tr><td>Switch Appearance Mode<span class="detail">Arguments: <code>mode</code>. <code>light</code> or <code>dark</code>.</span></td><td><code>client.appearance.switch_mode</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="binding-only">Actions for key bindings</h2>
+<p>Fugue has these actions for <code>fugue.bind</code>, <code>fugue.client.queue</code> and <code>fugue do</code> without listing them in menus, the command palette or Settings.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>Send Key<span class="detail">Arguments: <code>key</code>, such as <code>ctrl+u</code>, <code>alt+b</code>, <code>shift+tab</code> or <code>f5</code>. Sends one key to the focused terminal through its key encoder, as if it had been pressed there.</span></td><td><code>pane.send_key</code></td><td class="keys"><kbd>⌘⌫</kbd> <kbd>⌘←</kbd> <kbd>⌘→</kbd> <kbd>⌥←</kbd> <kbd>⌥→</kbd></td></tr>
+<tr><td>Scroll Page Up</td><td><code>client.scroll.page_up</code></td><td class="keys"></td></tr>
+<tr><td>Scroll Page Down</td><td><code>client.scroll.page_down</code></td><td class="keys"></td></tr>
+<tr><td>Close Other Tabs</td><td><code>client.tab.close_others</code></td><td class="keys"></td></tr>
+<tr><td>Close Other Panes<span class="detail">Keeps only the focused pane in the tab.</span></td><td><code>pane.close_others</code></td><td class="keys"></td></tr>
+<tr><td>New Floating Pane</td><td><code>pane.new_floating</code></td><td class="keys"></td></tr>
+<tr><td>Rename Pane<span class="detail">The name replaces the pane’s title in its header. Leave it empty to show the title again.</span></td><td><code>pane.rename</code></td><td class="keys"></td></tr>
+<tr><td>Copy from Pane</td><td><code>pane.copy</code></td><td class="keys"></td></tr>
+<tr><td>Paste into Pane</td><td><code>pane.paste</code></td><td class="keys"></td></tr>
+<tr><td>Select All in Pane<span class="detail">Includes the scrollback.</span></td><td><code>pane.select_all</code></td><td class="keys"></td></tr>
+<tr><td>Move Pane to New Tab</td><td><code>pane.move_to_new_tab</code></td><td class="keys"></td></tr>
+<tr><td>Move Pane to Tab…</td><td><code>pane.move_to_tab</code></td><td class="keys"></td></tr>
+<tr><td>Go to Anything…<span class="detail">Opens the session switcher.</span></td><td><code>pane.go_to</code></td><td class="keys"></td></tr>
+<tr><td>Go to Session<span class="detail">Opens the session switcher.</span></td><td><code>session.select</code></td><td class="keys"></td></tr>
+<tr><td>View Activity…<span class="detail">Shows Activity.</span></td><td><code>pane.view_activity</code></td><td class="keys"></td></tr>
+</tbody>
+</table></div>
+<h2 id="other">Other Menu Actions</h2>
+<p>These come from the menu bar (standard macOS items and View › Customize View choices). Settings › Shortcuts does not list them, but they have names, so <code>fugue.bind</code>, <code>fugue.unbind</code> and <code>fugue do</code> accept them.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Name</th><th>Default shortcut</th></tr></thead>
+<tbody>
+<tr><td>About Fugue</td><td><code>fugue.aboutFugue</code></td><td class="keys"></td></tr>
+<tr><td>Hide Fugue</td><td><code>fugue.hide</code></td><td class="keys"><kbd>⌘H</kbd></td></tr>
+<tr><td>Hide Others</td><td><code>fugue.hideOtherApplications</code></td><td class="keys"><kbd>⌥⌘H</kbd></td></tr>
+<tr><td>Show All</td><td><code>fugue.unhideAllApplications</code></td><td class="keys"></td></tr>
+<tr><td>Quit Fugue</td><td><code>fugue.terminate</code></td><td class="keys"><kbd>⌘Q</kbd></td></tr>
+<tr><td>Open Folder…</td><td><code>fugue.openFolder</code></td><td class="keys"></td></tr>
+<tr><td>Undo</td><td><code>fugue.undo</code></td><td class="keys"><kbd>⌘Z</kbd></td></tr>
+<tr><td>Redo</td><td><code>fugue.redo</code></td><td class="keys"><kbd>⇧⌘Z</kbd></td></tr>
+<tr><td>Cut</td><td><code>fugue.cut</code></td><td class="keys"><kbd>⌘X</kbd></td></tr>
+<tr><td>Copy</td><td><code>fugue.copy</code></td><td class="keys"><kbd>⌘C</kbd></td></tr>
+<tr><td>Paste</td><td><code>fugue.paste</code></td><td class="keys"><kbd>⌘V</kbd></td></tr>
+<tr><td>Delete</td><td><code>fugue.delete</code></td><td class="keys"></td></tr>
+<tr><td>Select All</td><td><code>fugue.selectAll</code></td><td class="keys"><kbd>⌘A</kbd></td></tr>
+<tr><td>Color Scheme: Auto</td><td><code>fugue.chooseColorScheme.auto</code></td><td class="keys"></td></tr>
+<tr><td>Color Scheme: Light</td><td><code>fugue.chooseColorScheme.light</code></td><td class="keys"></td></tr>
+<tr><td>Color Scheme: Dark</td><td><code>fugue.chooseColorScheme.dark</code></td><td class="keys"></td></tr>
+<tr><td>Tab Style: Above</td><td><code>fugue.chooseTabStyle.above</code></td><td class="keys"></td></tr>
+<tr><td>Tab Style: Left Side</td><td><code>fugue.chooseTabStyle.left</code></td><td class="keys"></td></tr>
+<tr><td>Tab Style: Right Side</td><td><code>fugue.chooseTabStyle.right</code></td><td class="keys"></td></tr>
+<tr><td>Pane Style: Comfortable</td><td><code>fugue.choosePaneStyle.comfortable</code></td><td class="keys"></td></tr>
+<tr><td>Pane Style: Compact</td><td><code>fugue.choosePaneStyle.compact</code></td><td class="keys"></td></tr>
+<tr><td>Interface Style: Classic</td><td><code>fugue.chooseInterfaceStyle.classic</code></td><td class="keys"></td></tr>
+<tr><td>Interface Style: Glass</td><td><code>fugue.chooseInterfaceStyle.glass</code></td><td class="keys"></td></tr>
+<tr><td>Tint with theme</td><td><code>fugue.toggleTintWithTheme</code></td><td class="keys"></td></tr>
+<tr><td>Tab Bar Button: Activity</td><td><code>fugue.toggleTabButton.activity</code></td><td class="keys"></td></tr>
+<tr><td>Tab Bar Button: Command Palette</td><td><code>fugue.toggleTabButton.commandPalette</code></td><td class="keys"></td></tr>
+<tr><td>Tab Bar Button: New Tab</td><td><code>fugue.toggleTabButton.newTab</code></td><td class="keys"></td></tr>
+<tr><td>Show Pane Headers</td><td><code>fugue.toggleShowPaneHeaders</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Split Right</td><td><code>fugue.togglePaneButton.splitRight</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Split Down</td><td><code>fugue.togglePaneButton.splitDown</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Float Pane</td><td><code>fugue.togglePaneButton.floatPane</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Zoom Pane</td><td><code>fugue.togglePaneButton.zoomPane</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Minimize Floating Window</td><td><code>fugue.togglePaneButton.minimizeFloating</code></td><td class="keys"></td></tr>
+<tr><td>Pane Header Button: Close Pane</td><td><code>fugue.togglePaneButton.closePane</code></td><td class="keys"></td></tr>
+<tr><td>Import Theme File…</td><td><code>client.theme.import</code></td><td class="keys"></td></tr>
+<tr><td>Scroll Terminal to Top</td><td><code>fugue.scrollTop</code></td><td class="keys"></td></tr>
+<tr><td>Scroll Terminal to Bottom</td><td><code>fugue.scrollBottom</code></td><td class="keys"></td></tr>
+<tr><td>Minimize</td><td><code>fugue.performMiniaturize</code></td><td class="keys"><kbd>⌘M</kbd></td></tr>
+<tr><td>Zoom</td><td><code>fugue.performZoom</code></td><td class="keys"></td></tr>
+<tr><td>Bring All to Front</td><td><code>fugue.arrangeInFront</code></td><td class="keys"></td></tr>
+<tr><td>Fugue Help</td><td><code>client.help</code></td><td class="keys"><kbd>⌘?</kbd></td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="reference-cli.html"><small>Previous</small>CLI Commands</a>
+<a class="next" href="reference-settings.html"><small>Next</small>Settings</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

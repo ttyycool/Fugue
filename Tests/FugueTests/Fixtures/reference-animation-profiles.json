@@ -1,0 +1,177 @@
+{
+  "format": "fugue-reference-animation-profiles-v1",
+  "application": "reference application",
+  "build": "1696",
+  "binarySHA256": "285cab395f77ae2330f9fcd708a273b671faa5641522a41878966589054164fa",
+  "evidence": {
+    "enumRawValues": {
+      "0": "snappy",
+      "1": "natural",
+      "2": "off"
+    },
+    "enumStringFunction": "0x1005d0fa8",
+    "workspaceSelector": "0x1005d0de0",
+    "splitViewSelector": "0x1005d0e74",
+    "naturalLayoutInitializer": "0x10026e060",
+    "naturalChromeInitializer": "0x1005d0f08",
+    "snappyInitializer": "0x1005d0ff4",
+    "physicalInitializer": "0x101202e78",
+    "physicalInitializerMeaning": "Stores sqrt(stiffness/mass) and damping/(2*mass), and computes settling duration with epsilon",
+    "splitViewTypeDescriptor": "0x1014c179c (WindowSplitView)"
+  },
+  "profiles": {
+    "naturalLayout": {
+      "mass": 1.0,
+      "stiffness": 340.0,
+      "damping": 28.95,
+      "dampingRatio": 0.785017094231262,
+      "epsilon": 0.001,
+      "analyticSamples": [
+        {
+          "time": 0,
+          "progress": 0.0
+        },
+        {
+          "time": 0.05,
+          "progress": 0.2598348490548126
+        },
+        {
+          "time": 0.1,
+          "progress": 0.6312297794236832
+        },
+        {
+          "time": 0.15,
+          "progress": 0.8731623116693441
+        },
+        {
+          "time": 0.2,
+          "progress": 0.9832275805041146
+        },
+        {
+          "time": 0.25,
+          "progress": 1.0161415999140475
+        },
+        {
+          "time": 0.3,
+          "progress": 1.0171146778304587
+        },
+        {
+          "time": 0.4,
+          "progress": 1.0042723443319765
+        },
+        {
+          "time": 0.5,
+          "progress": 0.9998885503072323
+        },
+        {
+          "time": 0.7,
+          "progress": 0.9999557328370375
+        }
+      ]
+    },
+    "naturalChrome": {
+      "mass": 1.0,
+      "stiffness": 340.0,
+      "damping": 31.346451154795815,
+      "dampingRatio": 0.85,
+      "epsilon": 0.001,
+      "analyticSamples": [
+        {
+          "time": 0,
+          "progress": 0.0
+        },
+        {
+          "time": 0.05,
+          "progress": 0.252068055938904
+        },
+        {
+          "time": 0.1,
+          "progress": 0.6044002650835305
+        },
+        {
+          "time": 0.15,
+          "progress": 0.8364430426928244
+        },
+        {
+          "time": 0.2,
+          "progress": 0.9503968763889484
+        },
+        {
+          "time": 0.25,
+          "progress": 0.9940475186370697
+        },
+        {
+          "time": 0.3,
+          "progress": 1.005538758669123
+        },
+        {
+          "time": 0.4,
+          "progress": 1.0034622312897865
+        },
+        {
+          "time": 0.5,
+          "progress": 1.0005739378017109
+        },
+        {
+          "time": 0.7,
+          "progress": 0.9999713616362988
+        }
+      ]
+    },
+    "snappy": {
+      "mass": 1.0,
+      "stiffness": 800.0,
+      "damping": 56.568542494923804,
+      "dampingRatio": 1.0,
+      "epsilon": 0.001,
+      "analyticSamples": [
+        {
+          "time": 0,
+          "progress": 0.0
+        },
+        {
+          "time": 0.05,
+          "progress": 0.41306428248906213
+        },
+        {
+          "time": 0.1,
+          "progress": 0.7737179566338329
+        },
+        {
+          "time": 0.15,
+          "progress": 0.9246653708787939
+        },
+        {
+          "time": 0.2,
+          "progress": 0.9767443510632017
+        },
+        {
+          "time": 0.25,
+          "progress": 0.9931450346428512
+        },
+        {
+          "time": 0.3,
+          "progress": 0.9980414289076128
+        },
+        {
+          "time": 0.4,
+          "progress": 0.9998497177469617
+        },
+        {
+          "time": 0.5,
+          "progress": 0.9999890771575871
+        },
+        {
+          "time": 0.7,
+          "progress": 0.9999999475856512
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Static parameters and analytic zero-velocity step responses; not native frame timing or pixel evidence.",
+    "Natural layout/chrome names identify selector consumers, not recovered Swift source names.",
+    "The reference app uses its own spring solver. SwiftUI interpolation and interruption/compositor behavior require separate native comparison.",
+    "Active-border presentation and lifecycle fade/scale remain separate visual acceptance items."
+  ]
+}

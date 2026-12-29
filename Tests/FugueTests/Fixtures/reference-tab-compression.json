@@ -1,0 +1,467 @@
+{
+  "format": "fugue-reference-tab-compression-v1",
+  "application": "reference application",
+  "build": "1696",
+  "sources": [
+    ".cache/reference-motion-DC6C558D-2549-460A-821D-6AF5CBC7173D/report.json",
+    ".cache/reference-motion-FC85110A-3C06-4A1C-BCEA-A2673163A3A3/report.json"
+  ],
+  "units": "points",
+  "maximumWidth": 242,
+  "minimumWidth": 66,
+  "overlap": 1,
+  "documentInset": 3,
+  "viewportEvidence": "Visible first-row origin and trailing inset from compressed-fit and selected-last native frames; viewport includes 3-point document padding at each edge. Workspace title widths differ between the two owned sessions.",
+  "cases": [
+    {
+      "name": "0-count-1-comfortable",
+      "density": "comfortable",
+      "count": 1,
+      "viewportWidth": 950,
+      "width": 242,
+      "stride": 0
+    },
+    {
+      "name": "0-count-1-compact",
+      "density": "compact",
+      "count": 1,
+      "viewportWidth": 968,
+      "width": 242,
+      "stride": 0
+    },
+    {
+      "name": "0-count-2-comfortable",
+      "density": "comfortable",
+      "count": 2,
+      "viewportWidth": 950,
+      "width": 242,
+      "stride": 241
+    },
+    {
+      "name": "0-count-2-compact",
+      "density": "compact",
+      "count": 2,
+      "viewportWidth": 968,
+      "width": 242,
+      "stride": 241
+    },
+    {
+      "name": "0-count-3-comfortable",
+      "density": "comfortable",
+      "count": 3,
+      "viewportWidth": 950,
+      "width": 242,
+      "stride": 241
+    },
+    {
+      "name": "0-count-3-compact",
+      "density": "compact",
+      "count": 3,
+      "viewportWidth": 968,
+      "width": 242,
+      "stride": 241
+    },
+    {
+      "name": "0-count-4-comfortable",
+      "density": "comfortable",
+      "count": 4,
+      "viewportWidth": 950,
+      "width": 236.75,
+      "stride": 235.75
+    },
+    {
+      "name": "0-count-4-compact",
+      "density": "compact",
+      "count": 4,
+      "viewportWidth": 968,
+      "width": 241.25,
+      "stride": 240.25
+    },
+    {
+      "name": "0-count-5-comfortable",
+      "density": "comfortable",
+      "count": 5,
+      "viewportWidth": 950,
+      "width": 189.6,
+      "stride": 188.60000000000002
+    },
+    {
+      "name": "0-count-5-compact",
+      "density": "compact",
+      "count": 5,
+      "viewportWidth": 968,
+      "width": 193.2,
+      "stride": 192.2
+    },
+    {
+      "name": "0-count-6-comfortable",
+      "density": "comfortable",
+      "count": 6,
+      "viewportWidth": 950,
+      "width": 158.16666666666666,
+      "stride": 157.16666666666663
+    },
+    {
+      "name": "0-count-6-compact",
+      "density": "compact",
+      "count": 6,
+      "viewportWidth": 968,
+      "width": 161.16666666666666,
+      "stride": 160.16666666666663
+    },
+    {
+      "name": "0-count-7-comfortable",
+      "density": "comfortable",
+      "count": 7,
+      "viewportWidth": 950,
+      "width": 135.71428571428572,
+      "stride": 134.71428571428572
+    },
+    {
+      "name": "0-count-7-compact",
+      "density": "compact",
+      "count": 7,
+      "viewportWidth": 968,
+      "width": 138.28571428571428,
+      "stride": 137.28571428571428
+    },
+    {
+      "name": "0-count-8-comfortable",
+      "density": "comfortable",
+      "count": 8,
+      "viewportWidth": 950,
+      "width": 118.875,
+      "stride": 117.875
+    },
+    {
+      "name": "0-count-8-compact",
+      "density": "compact",
+      "count": 8,
+      "viewportWidth": 968,
+      "width": 121.125,
+      "stride": 120.125
+    },
+    {
+      "name": "0-count-10-comfortable",
+      "density": "comfortable",
+      "count": 10,
+      "viewportWidth": 950,
+      "width": 95.3,
+      "stride": 94.30000000000001
+    },
+    {
+      "name": "0-count-10-compact",
+      "density": "compact",
+      "count": 10,
+      "viewportWidth": 968,
+      "width": 97.1,
+      "stride": 96.10000000000002
+    },
+    {
+      "name": "0-count-12-comfortable",
+      "density": "comfortable",
+      "count": 12,
+      "viewportWidth": 950,
+      "width": 79.58333333333331,
+      "stride": 78.58333333333331
+    },
+    {
+      "name": "0-count-12-compact",
+      "density": "compact",
+      "count": 12,
+      "viewportWidth": 968,
+      "width": 81.08333333333331,
+      "stride": 80.08333333333331
+    },
+    {
+      "name": "0-count-14-comfortable",
+      "density": "comfortable",
+      "count": 14,
+      "viewportWidth": 950,
+      "width": 68.35714285714286,
+      "stride": 67.35714285714289
+    },
+    {
+      "name": "0-count-14-compact",
+      "density": "compact",
+      "count": 14,
+      "viewportWidth": 968,
+      "width": 69.64285714285714,
+      "stride": 68.64285714285711
+    },
+    {
+      "name": "0-count-20-comfortable",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 950,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-count-20-compact",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 968,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-760-count-20-comfortable",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 430,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-760-count-20-compact",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 448,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1000-count-20-comfortable",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 670,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1000-count-20-compact",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 688,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1280-count-20-comfortable",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 950,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1280-count-20-compact",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 968,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1600-count-20-comfortable",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1270,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1600-count-20-compact",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1288,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-760-count-10-comfortable",
+      "density": "comfortable",
+      "count": 10,
+      "viewportWidth": 430,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-760-count-10-compact",
+      "density": "compact",
+      "count": 10,
+      "viewportWidth": 448,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "0-width-1000-count-10-comfortable",
+      "density": "comfortable",
+      "count": 10,
+      "viewportWidth": 670,
+      "width": 67.30000000000001,
+      "stride": 66.30000000000001
+    },
+    {
+      "name": "0-width-1000-count-10-compact",
+      "density": "compact",
+      "count": 10,
+      "viewportWidth": 688,
+      "width": 69.1,
+      "stride": 68.10000000000002
+    },
+    {
+      "name": "0-width-1280-count-10-comfortable",
+      "density": "comfortable",
+      "count": 10,
+      "viewportWidth": 950,
+      "width": 95.3,
+      "stride": 94.30000000000001
+    },
+    {
+      "name": "0-width-1280-count-10-compact",
+      "density": "compact",
+      "count": 10,
+      "viewportWidth": 968,
+      "width": 97.1,
+      "stride": 96.10000000000002
+    },
+    {
+      "name": "0-width-1600-count-10-comfortable",
+      "density": "comfortable",
+      "count": 10,
+      "viewportWidth": 1270,
+      "width": 127.3,
+      "stride": 126.30000000000001
+    },
+    {
+      "name": "0-width-1600-count-10-compact",
+      "density": "compact",
+      "count": 10,
+      "viewportWidth": 1288,
+      "width": 129.1,
+      "stride": 128.10000000000002
+    },
+    {
+      "name": "1-Comfortable-first-1280",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 961,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-boundary-1625.000",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1306,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-boundary-1626.000",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1307,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-boundary-1627.000",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1308,
+      "width": 66.05000000000001,
+      "stride": 65.05000000000001
+    },
+    {
+      "name": "1-Comfortable-last-1280",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 961,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-last-shrink-1000",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 681,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-last-grow-1600",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1281,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Comfortable-first-return-1600",
+      "density": "comfortable",
+      "count": 20,
+      "viewportWidth": 1281,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-first-1280",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 979,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-boundary-1607.000",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1306,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-boundary-1608.000",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1307,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-boundary-1609.000",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1308,
+      "width": 66.05000000000001,
+      "stride": 65.05000000000001
+    },
+    {
+      "name": "1-Compact-last-1280",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 979,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-last-shrink-1000",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 699,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-last-grow-1600",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1299,
+      "width": 66,
+      "stride": 65
+    },
+    {
+      "name": "1-Compact-first-return-1600",
+      "density": "compact",
+      "count": 20,
+      "viewportWidth": 1299,
+      "width": 66,
+      "stride": 65
+    }
+  ],
+  "edgeFadeWidth": 20,
+  "edgeFadeEvidence": "Trailing repeated sleep-tile pixels in the count-20 Comfortable capture fade across approximately the final 20 points; the full native compositing curve is not established."
+}

@@ -1,0 +1,43 @@
+{
+  "format": "fugue-shortcuts-v1",
+  "overrides": [
+    {
+      "action": "newTab",
+      "sequence": [
+        {
+          "key": "k",
+          "code": 40,
+          "modifiers": 1
+        }
+      ],
+      "alternates": [
+        [
+          {
+            "key": "y",
+            "code": 16,
+            "modifiers": 1
+          }
+        ]
+      ]
+    },
+    {
+      "action": "zoomPane",
+      "sequence": [
+        {
+          "key": "b",
+          "code": 11,
+          "modifiers": 2
+        },
+        {
+          "key": "z",
+          "code": 6,
+          "modifiers": 0
+        }
+      ]
+    },
+    {
+      "action": "activity",
+      "sequence": []
+    }
+  ]
+}

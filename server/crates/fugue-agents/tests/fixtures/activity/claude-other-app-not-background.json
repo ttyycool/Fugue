@@ -1,0 +1,9 @@
+{
+  "about": "Another program's working record is not the agent's background work.",
+  "seeded_from": "background-badge-cases.json (another program's working record)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}, "a9": {"state": "working", "app": "codex", "title": "build"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background": null}}
+  ]
+}

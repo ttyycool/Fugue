@@ -1,0 +1,14 @@
+● Bash(git push origin demo)
+
+  Would you like to run the following command?
+
+  Permission rule: git push needs approval
+
+  $ git push origin demo
+
+❯ 1. Yes, just this once
+  2. Yes, and don't ask again for this command in this session
+  3. Yes, switch this session to auto mode
+  4. No, and tell TRAE CLI what to do differently
+
+  enter confirm  |  esc cancel

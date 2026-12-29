@@ -1,0 +1,11 @@
+  │  Do you trust the contents of this directory?  │
+  │                                                │
+  │    /private/tmp                                │
+  │                                                │
+  │                                                │
+  │  ▶ [a] Trust this workspace                    │
+  │    [q] Quit                                    │
+  │                                                │
+  │  Use arrow keys to navigate                    │
+  │                                                │
+  ╰────────────────────────────────────────────────╯

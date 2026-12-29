@@ -1,0 +1,271 @@
+{
+ "about": "/clear (or /resume of another session) moves Claude Code to another log: the new session's list starts empty with a new history; a subagent's TodoWrite (isSidechain) is not the conversation's list. The list's rev keeps counting per block.",
+ "seeded_from": "Claude Code 2.1.340 record shapes; the session key is the log path the server's tail follows (~/.claude/sessions/<pid>.json).",
+ "agent": "claude",
+ "steps": [
+  {
+   "t": 0,
+   "session": "log-a",
+   "records": [
+    {
+     "parentUuid": "p-a1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_01",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_01",
+        "name": "TodoWrite",
+        "input": {
+         "todos": [
+          {
+           "content": "Read the config parser",
+           "status": "in_progress",
+           "activeForm": "Reading the config parser"
+          },
+          {
+           "content": "Add the retry option",
+           "status": "pending",
+           "activeForm": "Adding the retry option"
+          },
+          {
+           "content": "Run the parser tests",
+           "status": "pending",
+           "activeForm": "Running the parser tests"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "a1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.total": 3
+   }
+  },
+  {
+   "t": 100,
+   "records": [
+    {
+     "parentUuid": "p-s1",
+     "isSidechain": true,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_s1",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_s1",
+        "name": "TodoWrite",
+        "input": {
+         "todos": [
+          {
+           "content": "Subagent step",
+           "status": "in_progress",
+           "activeForm": "Doing a subagent step"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "s1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.total": 3,
+    "changed": false
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "parentUuid": "p-a2",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_02",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_02",
+        "name": "TodoWrite",
+        "input": {
+         "todos": [
+          {
+           "content": "Read the config parser",
+           "status": "completed",
+           "activeForm": "Reading the config parser"
+          },
+          {
+           "content": "Add the retry option",
+           "status": "in_progress",
+           "activeForm": "Adding the retry option"
+          },
+          {
+           "content": "Run the parser tests",
+           "status": "pending",
+           "activeForm": "Running the parser tests"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "a2",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "history.len": 2
+   }
+  },
+  {
+   "t": 2000,
+   "session": "log-b",
+   "records": [
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/clear</command-name>"
+     },
+     "uuid": "u1",
+     "timestamp": "2026-12-09T02:59:59.000Z"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "start over on the docs"
+     },
+     "uuid": "u2",
+     "timestamp": "2026-12-09T02:59:59.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos": null,
+    "history.len": 0,
+    "todos_changed": true,
+    "prev.todos.done": 1
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "parentUuid": "p-b1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_b1",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_b1",
+        "name": "TodoWrite",
+        "input": {
+         "todos": [
+          {
+           "content": "Outline the docs",
+           "status": "in_progress",
+           "activeForm": "Outlining the docs"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "b1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.total": 1,
+    "todos.rev": 3,
+    "history.len": 0
+   }
+  }
+ ]
+}

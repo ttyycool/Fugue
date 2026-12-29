@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue interface appearance v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "style",
+    "tintWithTheme",
+    "paneGlass"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-interface-appearance-v1"
+    },
+    "style": {
+      "enum": [
+        "classic",
+        "glass"
+      ]
+    },
+    "tintWithTheme": {
+      "type": "boolean"
+    },
+    "paneGlass": {
+      "type": "boolean",
+      "description": "Retained while Classic is selected; used only in Glass mode."
+    }
+  }
+}

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lua API · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html" aria-current="page">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Lua API</h1>
+<p class="lead">Every function Fugue provides to Lua. Fugue runs Lua 5.1.5 in two places: the <a href="configuration-file.html">configuration file</a>, inside the app, and <a href="lua-scripts.html">scripts</a> run with <code>fugue do</code>, in the <code>fugue</code> process. Both environments expose the <code>fugue</code> table.</p>
+<p>Both have the standard libraries. In both, <code>io.popen</code> and <code>os.execute</code> raise an error and C modules can’t be loaded. The configuration file also blocks <code>os.exit</code>, <code>debug.sethook</code> and <code>package.loadlib</code>, and limits each load and call to about 5 million instructions and 32 MiB.</p>
+
+<h2 id="where">Where Each Function Works</h2>
+<p>The configuration file runs once when it loads (<em>at load</em>); the functions it registers run <em>later</em>, when a key is pressed or an action runs. A script runs its top level once (<em>at load</em>); its handlers and timers run <em>later</em>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Function</th><th>Config, at load</th><th>Config, later</th><th>Script, at load</th><th>Script, later</th></tr></thead>
+<tbody>
+<tr><td><code>fugue.bind</code>, <code>fugue.unbind</code></td><td>Yes</td><td>Functions only</td><td>No effect</td><td>No effect</td></tr>
+<tr><td><code>fugue.mode</code>, <code>fugue.bindings</code>, <code>fugue.modes</code></td><td>Yes</td><td>Error</td><td>No effect</td><td>Error</td></tr>
+<tr><td><code>fugue.action</code></td><td>Yes</td><td>Error</td><td>Yes</td><td>Error</td></tr>
+<tr><td><code>fugue.on</code></td><td>Warning</td><td>Error</td><td>Yes</td><td>Error</td></tr>
+<tr><td><code>fugue.call</code>, <code>fugue.session.*</code>, <code>fugue.block.call</code></td><td>Fails</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.invoke</code></td><td>Warning</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.client.queue</code></td><td>Error</td><td>Actions only</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.exec</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.exec.start</code></td><td>Fails</td><td>Fails</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.layout.*</code>, <code>fugue.json.*</code>, <code>fugue.log</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.sleep</code>, <code>fugue.wait</code>, <code>fugue.stop</code></td><td>Missing</td><td>Missing</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.after</code>, <code>fugue.every</code></td><td>Missing</td><td>Missing</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>fugue.args</code>, <code>fugue.session_id</code>, <code>fugue.block_id</code></td><td>Missing</td><td>Missing</td><td>Yes</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Functions only</strong>: later calls can add or remove bindings to Lua functions, but not to named actions.</li>
+<li><strong>No effect</strong>: the call is accepted and does nothing; a script’s bindings never reach a keymap.</li>
+<li><strong>Error</strong> raises a Lua error. <strong>Warning</strong> records a configuration message and returns <code>nil</code>.</li>
+<li><strong>Fails</strong> returns <code>nil</code> and an error message. In bound functions and actions, session calls default to the <code>ctx.session_id</code> and <code>ctx.block_id</code> they were called with, and <code>fugue.exec</code> waits for the command (Fugue blocks while it runs, so give long commands a <code>timeout</code>). <code>fugue.exec.start</code> streams output only in scripts.</li>
+<li><strong>Missing</strong> means the name is <code>nil</code>, so a file shared between both should check for it first.</li>
+</ul>
+<p>A call made at load with bad arguments doesn’t raise: Fugue skips it and records a diagnostic, so the rest of the file still loads.</p>
+
+<h2 id="bindings">Key Bindings</h2>
+
+<h3 id="bind"><code>fugue.bind(key, action[, args])</code></h3>
+<p>Binds <code>key</code> to the action named <code>action</code>, called with the <code>args</code> table. <code>key</code> may include a mode prefix (<code>"resize/left"</code>) and a sequence (<code>"ctrl+b>c"</code>). <code>args</code> must be a table that can be encoded as JSON. See <a href="keyboard-shortcuts.html">Keyboard Shortcuts</a>.</p>
+<pre><code>fugue.bind("cmd+d", "pane.split", { direction = "right" })</code></pre>
+
+<h3 id="bind-fn"><code>fugue.bind(key, fn)</code></h3>
+<p>Binds <code>key</code> to a Lua function, called as <code>fn(ctx, ev)</code>. It handles the key when it returns <code>true</code>; otherwise the key goes to the terminal. Function bindings can’t have a mode prefix. See <a href="reference-events.html#key-values">Events</a> for <code>ctx</code> and <code>ev</code>.</p>
+
+<h3 id="unbind"><code>fugue.unbind(key[, action])</code></h3>
+<p>Removes the bindings of <code>key</code> made earlier in the file, and Fugue’s default for <code>key</code>. With <code>action</code> (a name or a function), it removes only bindings to that action. For a key in a mode with no <code>action</code>, it also blocks the key while the mode is active. Returns how many file bindings it removed.</p>
+
+<h3 id="unbind-entry"><code>fugue.unbind(binding)</code></h3>
+<p>Removes exactly one binding, given an entry returned by <code>fugue.bindings</code>. Returns 1, or 0 if it was already gone.</p>
+
+<h3 id="unbind-mode"><code>fugue.unbind{ mode = name }</code></h3>
+<p>Removes a mode, its declaration and every binding in it. Returns the number of bindings removed.</p>
+
+<h3 id="mode"><code>fugue.mode(name[, options])</code></h3>
+<p>Declares a key mode. <code>options.exclusive = true</code> makes keys the mode doesn’t bind do nothing while it is active. Names use <code>a-z</code>, <code>0-9</code>, <code>_</code> and <code>-</code>; <code>root</code> is reserved. See <a href="key-modes.html">Key Modes</a>.</p>
+
+<h3 id="bindings-fn"><code>fugue.bindings([filter])</code></h3>
+<p>Returns an array of the bindings made so far in the file, not including Fugue’s defaults. <code>filter</code> may have <code>key</code>, <code>mode</code> and <code>action</code>. Each entry has <code>key</code>, <code>mode</code>, <code>action</code> or <code>fn</code>, <code>args</code> and <code>source</code>.</p>
+
+<h3 id="modes"><code>fugue.modes()</code></h3>
+<p>Returns an array of every declared mode, sorted by name. Each entry has <code>name</code>, <code>exclusive</code> and <code>source</code>. A mode used in a binding counts as declared.</p>
+
+<h2 id="actions">Actions</h2>
+
+<h3 id="action"><code>fugue.action{ name, title, run, … }</code></h3>
+<p>Defines a custom action. The fields are <code>name</code>, <code>title</code>, <code>run</code>, <code>description</code>, <code>category</code>, <code>keywords</code>, <code>args</code> and <code>repeats</code>. <code>run(ctx, args)</code> is called when the action runs. See <a href="custom-actions.html">Custom Actions</a>. In a script, an action can be run only with <code>fugue.invoke</code>.</p>
+<pre><code>fugue.action{ name = "hello", title = "Hello", run = function(ctx, args) return "hi" end }</code></pre>
+
+<h3 id="invoke"><code>fugue.invoke(name[, args])</code></h3>
+<p>Runs an action and returns its result, or <code>nil</code> and an error message. Calls can nest up to 16 deep. In the configuration file, only that file’s own actions can be invoked. In a script, an action the script defines runs in the script; any other name is run by the app, so a script can invoke built-in actions and your configuration’s custom actions. A built-in action returns <code>true</code>.</p>
+
+<h3 id="queue"><code>fugue.client.queue(name[, args])</code></h3>
+<p>Asks the app to perform an action, such as <code>pane.zoom</code>. In a configuration action, queued actions run in order after <code>run</code> returns, and are discarded if it fails. In a script, each one is performed at once, and a failure raises an error.</p>
+<pre><code>fugue.client.queue("pane.split", { direction = "down" })</code></pre>
+
+<h2 id="calling">Calling Fugue</h2>
+<p>These work in scripts. Every call returns a result table, or <code>nil</code> and an error message; a failure never raises. Error messages start with a code such as <code>not_found</code>, <code>bad_request</code>, <code>conflict</code> or <code>method_not_found</code>. IDs are full <code>session:</code>, <code>window:</code>, <code>block:</code> and <code>layer:</code> UUIDs.</p>
+
+<h3 id="session"><code>fugue.session.&lt;method&gt;(args)</code></h3>
+<p>Calls a session method. <code>session_id</code> is filled in when it is left out: the event’s workspace in a handler, otherwise the script’s. Other IDs are not. <code>fugue api describe session.METHOD</code> lists each method’s arguments.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>view</code></td><td>The workspace’s <code>windows</code> (tabs, each with <code>layout</code> and <code>layers</code>), <code>blocks</code>, <code>active_window_id</code>, <code>label</code> and <code>revision</code>.</td></tr>
+<tr><td><code>list_blocks</code></td><td>Every pane, with <code>placement</code> (<code>tiled</code> or <code>floating</code>), <code>label</code>, <code>title</code> and <code>cwd</code>.</td></tr>
+<tr><td><code>describe_block</code></td><td>A pane’s placement and the methods it offers.</td></tr>
+<tr><td><code>new_window</code></td><td>Opens a tab from <code>layout</code>, with optional <code>window_label</code> and <code>focus</code> (default true). Returns <code>window_id</code> and <code>block_ids</code>.</td></tr>
+<tr><td><code>new_split</code></td><td>Creates <code>layout</code> beside <code>anchor_id</code> (default: the focused pane), with <code>direction</code> (<code>horizontal</code> or <code>vertical</code>), <code>side</code> (<code>before</code> or <code>after</code>), <code>ratio</code> (the before part’s share) and <code>focus</code> (default false). Returns <code>anchor_block_id</code> and <code>block_ids</code>.</td></tr>
+<tr><td><code>new_layer</code></td><td>Creates <code>layout</code> in a new floating pane in <code>window_id</code> or the selected tab. <code>bounds</code> is ignored. Returns <code>layer_id</code> and <code>block_ids</code>.</td></tr>
+<tr><td><code>close_window</code>, <code>close_layer</code></td><td>Closes a tab or a floating layer and every pane in it.</td></tr>
+<tr><td><code>move_block</code></td><td>Moves <code>block_id</code> into a new split beside <code>anchor_block_id</code>, with <code>direction</code>, <code>side</code> and <code>ratio</code>. Both must be in the same Fugue window.</td></tr>
+<tr><td><code>swap_blocks</code></td><td>Exchanges <code>block_id</code> and <code>other_block_id</code>.</td></tr>
+<tr><td><code>float_block</code></td><td>Moves a tiled pane into a new floating layer.</td></tr>
+<tr><td><code>zoom_block</code></td><td>Sets (<code>zoom = true/false</code>) or toggles whether a pane fills its tab.</td></tr>
+<tr><td><code>resize_pane</code></td><td>Sets the split between <code>before_block_id</code> and <code>after_block_id</code> in <code>direction</code> to <code>ratio</code>. Fugue also accepts <code>block_id</code>, a <code>left</code>/<code>right</code>/<code>up</code>/<code>down</code> <code>direction</code> and an <code>amount</code> in percent.</td></tr>
+<tr><td><code>move_window</code></td><td>Moves a tab before <code>before_window_id</code>, to one-based <code>index</code>, or last.</td></tr>
+<tr><td><code>focus_block</code>, <code>focus_window</code></td><td>Focuses a pane or selects a tab, without bringing Fugue to the front.</td></tr>
+<tr><td><code>focus_direction</code></td><td>Focuses the nearest pane <code>left</code>, <code>right</code>, <code>up</code> or <code>down</code>.</td></tr>
+<tr><td><code>focus_next_pane</code>, <code>focus_previous_pane</code></td><td>Focuses the next or previous pane in the tab; <code>wrap = true</code> continues from the other end.</td></tr>
+<tr><td><code>focus_next_window</code>, <code>focus_previous_window</code></td><td>Selects the next or previous tab; <code>wrap = true</code> continues from the other end.</td></tr>
+<tr><td><code>set_label</code>, <code>set_window_label</code>, <code>set_block_label</code></td><td>Renames the workspace, a tab or a pane. An empty label restores the default.</td></tr>
+<tr><td><code>move</code></td><td>Moves the workspace before <code>before_session_id</code>, to <code>index</code>, or last.</td></tr>
+<tr><td><code>destroy</code></td><td>Closes the workspace named by <code>session_id</code>.</td></tr>
+<tr><td><code>help</code></td><td>Describes every method.</td></tr>
+</tbody>
+</table></div>
+<p>Unsupported session methods, such as <code>list_clients</code>, <code>new_block</code>, <code>detach_block</code>, <code>raise_layer</code>, <code>lower_layer</code>, <code>resize_layer</code>, <code>attach</code> and <code>detach</code>, return <code>nil</code> and a <code>method_not_found</code> error.</p>
+
+<h3 id="call"><code>fugue.call(method[, args])</code></h3>
+<p>Calls any method by its full name: the <code>session.*</code> methods above, <code>session.list</code>, <code>block.method</code>, <code>block.close</code>, <code>server.config_reload</code>, <code>client.keymap</code>, <code>help.all</code> and the terminal methods below. <code>fugue api list</code> prints them.</p>
+<pre><code>local result, err = fugue.call("session.list")</code></pre>
+
+<h3 id="block-call"><code>fugue.block.call(creator, method[, args])</code></h3>
+<p>Calls a method on a pane. <code>creator</code> is <code>com.superlogical.terminal</code> (or <code>terminal</code>). <code>block_id</code> is filled in from the current pane when it is left out.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>format</code></td><td>The screen and scrollback as <code>text</code>; <code>trim = true</code> removes trailing blank lines. Fugue has no HTML or VT format.</td></tr>
+<tr><td><code>process</code></td><td>The child’s <code>pid</code>, <code>exit_code</code> and <code>foreground</code> (<code>name</code>, <code>cwd</code>).</td></tr>
+<tr><td><code>pwd</code></td><td>The working directory as a <code>pwd</code> URL and a <code>path</code>.</td></tr>
+<tr><td><code>title</code></td><td>The pane’s <code>title</code> and <code>label</code>.</td></tr>
+<tr><td><code>size</code></td><td><code>columns</code>, <code>rows</code>, <code>cell_width</code>, <code>cell_height</code>, <code>width</code> and <code>height</code>.</td></tr>
+<tr><td><code>write</code></td><td>Writes <code>data</code> as if it were typed.</td></tr>
+<tr><td><code>reset</code></td><td>Resets the terminal.</td></tr>
+<tr><td><code>resize</code></td><td>Always fails: a pane’s size follows its window.</td></tr>
+<tr><td><code>program_status</code></td><td>The status <code>records</code> programs have reported, by ID.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="layout"><code>fugue.layout</code></h3>
+<p>Builds the <code>layout</code> table taken by <code>new_window</code>, <code>new_split</code> and <code>new_layer</code>. These only build tables, so they work in the configuration file too.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Function</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>fugue.layout.block{ flavor, options, label }</code></td><td>One pane. <code>flavor</code> defaults to <code>com.superlogical.terminal.shell</code>, the only flavor.</td></tr>
+<tr><td><code>fugue.layout.horizontal(ratio, a, b)</code></td><td><code>a</code> left of <code>b</code>. <code>ratio</code> is <code>a</code>’s share, between 0 and 1.</td></tr>
+<tr><td><code>fugue.layout.vertical(ratio, a, b)</code></td><td><code>a</code> above <code>b</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Options: <code>command</code> (the program and its arguments, started directly), <code>cwd</code> (an absolute directory), <code>initial_input</code> (text typed into the terminal) and <code>exit = { on_completion = true }</code> to close the pane when its program exits. Without <code>command</code>, the configured shell starts. A command runs directly without a shell.</p>
+
+<h2 id="events">Events</h2>
+<p>See <a href="lua-events.html">Lua Events</a>. These work in scripts only.</p>
+<h3 id="on"><code>fugue.on(event, fn)</code></h3>
+<p>Calls <code>fn(ctx, ev)</code> each time <code>event</code> happens. <code>ctx</code> has <code>session_id</code>, and <code>block_id</code> for a terminal event. The <a href="reference-events.html">events reference</a> lists the names.</p>
+<h3 id="wait"><code>fugue.wait(event[, filter][, timeout])</code></h3>
+<p>Blocks until <code>event</code> happens and returns <code>ev</code> and <code>ctx</code>, or <code>nil</code> and <code>"timeout"</code>. <code>filter</code> is a table of fields the event must match, or a function called as <code>filter(ev, ctx)</code>.</p>
+<h3 id="sleep"><code>fugue.sleep(seconds)</code></h3>
+<p>Blocks for a number of seconds, which may be fractional.</p>
+<h3 id="stop"><code>fugue.stop([code])</code></h3>
+<p>Ends the script at once, even inside <code>pcall</code>. <code>fugue do</code> exits with <code>code</code>, or 0.</p>
+
+<h2 id="processes">Commands</h2>
+<h3 id="exec"><code>fugue.exec(argv[, opts])</code></h3>
+<p>Runs a command, waits for it and returns a result table, or <code>nil</code> and an error message when it couldn’t run at all. <code>argv</code> is the program and its arguments; no shell reads it. A program without a slash is looked up in the command’s <code>PATH</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>cwd</code></td><td>The working directory. Defaults to the directory <code>fugue do</code> was run in.</td></tr>
+<tr><td><code>env</code></td><td>Variables to set. <code>false</code> removes one.</td></tr>
+<tr><td><code>clear_env</code></td><td><code>true</code> starts from an empty environment; <code>env</code> still applies.</td></tr>
+<tr><td><code>stdin</code></td><td>A string written to standard input. Otherwise it reads from <code>/dev/null</code>.</td></tr>
+<tr><td><code>timeout</code></td><td>Seconds until <code>SIGTERM</code>, then <code>SIGKILL</code> two seconds later.</td></tr>
+<tr><td><code>stdout</code>, <code>stderr</code></td><td><code>false</code> discards the stream. Both are captured by default.</td></tr>
+</tbody>
+</table></div>
+<p>The result has <code>code</code> (or <code>-1</code> if a signal ended it), <code>signal</code> (such as <code>"SIGTERM"</code>), <code>stdout</code>, <code>stderr</code>, <code>timed_out</code> and <code>ok</code> (<code>code</code> is 0 and it didn’t time out). An unknown option is ignored with a warning.</p>
+<h3 id="exec-start"><code>fugue.exec.start(argv[, opts])</code></h3>
+<p>Starts a command and returns a handle. It also takes <code>stdin = true</code> to keep standard input open, functions as <code>stdout</code> and <code>stderr</code> to receive output as it arrives, and <code>detach = true</code> to let it outlive the handler, timer or top level that started it.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>h:wait([seconds])</code></td><td>Waits for the exit and returns the same result as <code>fugue.exec</code>, or <code>nil</code> and <code>"timeout"</code>.</td></tr>
+<tr><td><code>h:write(data)</code></td><td>Writes to standard input. Returns <code>true</code>, or <code>nil</code> and a message.</td></tr>
+<tr><td><code>h:close_stdin()</code></td><td>Closes standard input.</td></tr>
+<tr><td><code>h:kill([signal])</code></td><td>Sends a signal by name (<code>"SIGINT"</code> or <code>"INT"</code>) or number, <code>SIGTERM</code> by default.</td></tr>
+<tr><td><code>h:running()</code></td><td>Whether the command is still running.</td></tr>
+<tr><td><code>h.pid</code></td><td>The process ID.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="timers">Timers</h2>
+<h3 id="after"><code>fugue.after(seconds, fn)</code></h3>
+<p>Calls <code>fn(ctx)</code> once after <code>seconds</code> (zero or more) and returns a timer. <code>ctx.origin</code> is <code>"timer"</code>, and API calls default to the script’s workspace and pane.</p>
+<h3 id="every"><code>fugue.every(seconds, fn)</code></h3>
+<p>Calls <code>fn(ctx)</code> every <code>seconds</code> (more than zero) until cancelled. Missed ticks are dropped. A timer has <code>t:cancel()</code> and <code>t:active()</code>. An error in <code>fn</code> is printed and the timer keeps running. A script can have at most 1,024 timers; one more stops it with status 1.</p>
+
+<h2 id="other">Other Functions</h2>
+<h3 id="json-encode"><code>fugue.json.encode(value[, opts])</code></h3>
+<p>Returns <code>value</code> as JSON, or <code>nil</code> and an error message for a cycle, a function, a key that isn’t a string or number, or a non-finite number. <code>opts.indent = true</code> indents by two spaces. Keys are sorted. A table whose keys are 1 to n becomes an array; any other table, including an empty one, becomes an object.</p>
+<h3 id="json-decode"><code>fugue.json.decode(text)</code></h3>
+<p>Turns JSON into a Lua value, or returns <code>nil</code> and an error message. <code>null</code> becomes <code>nil</code>, and a <code>null</code> in an array is dropped.</p>
+<h3 id="log"><code>fugue.log([level,] message)</code></h3>
+<p><code>level</code> is <code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. In a script the message goes to standard error, prefixed with any level other than <code>info</code>. In the configuration file, a message logged while loading appears with the configuration messages in Settings › Shortcuts.</p>
+
+<h2 id="script-values">Script Values</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Value</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>fugue.args</code></td><td>The script’s arguments. Empty when none were passed.</td></tr>
+<tr><td><code>fugue.session_id</code></td><td>The workspace the script runs against, as <code>session:UUID</code>, or <code>nil</code>.</td></tr>
+<tr><td><code>fugue.block_id</code></td><td>The pane the script runs against, as <code>block:UUID</code>, or <code>nil</code>.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="missing">Not in Fugue</h2>
+<ul>
+<li>Hosts and other servers: <code>fugue.host</code>, <code>fugue.servers</code>, <code>fugue.server</code>. In a script, <code>fugue.host</code> has no effect.</li>
+<li>Timers, <code>fugue.on</code> handlers and <code>fugue.exec.start</code> in the configuration file.</li>
+<li>The session methods listed under <a href="#session"><code>fugue.session</code></a> as having no local equivalent.</li>
+</ul>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="reference-settings.html"><small>Previous</small>Settings</a>
+<a class="next" href="reference-events.html"><small>Next</small>Events</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

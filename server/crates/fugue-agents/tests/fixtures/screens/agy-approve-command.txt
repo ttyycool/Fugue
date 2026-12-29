@@ -1,0 +1,9 @@
+● Bash(make deploy)
+
+  Requesting permission for: make deploy
+  Do you want to proceed?
+> 1. Yes
+  2. Yes, and always allow in this conversation for commands that start with 'make deploy'
+  3. No
+
+  ↑/↓ Navigate · tab Amend

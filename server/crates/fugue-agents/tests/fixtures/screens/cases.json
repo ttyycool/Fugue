@@ -1,0 +1,637 @@
+{
+ "about": "Screens captured from the agents (or put together from their strings) in the Swift tests named by `source`. `fired` is the exact list of detectors that find something; `facts` and `cursor` are checked field by field.",
+ "cases": [
+  {
+   "file": "trae-trust.txt",
+   "agent": "traex",
+   "source": "DeckAgentInterstitialTests.traeTrust (TRAE CLI 0.219 capture)",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   }
+  },
+  {
+   "file": "claude-trust.txt",
+   "agent": "claude",
+   "source": "DeckAgentInterstitialTests.claudeTrust (Claude Code 2.1.337 capture)",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   }
+  },
+  {
+   "file": "codex-trust.txt",
+   "agent": "codex",
+   "source": "DeckAgentInterstitialTests.codexTrust (Codex 0.174 strings)",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   }
+  },
+  {
+   "file": "codex-update.txt",
+   "agent": "codex",
+   "source": "DeckAgentInterstitialTests.codexUpdate",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "update_available"
+   }
+  },
+  {
+   "file": "codex-hooks.txt",
+   "agent": "traex",
+   "source": "DeckAgentInterstitialTests.codexHooks",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "hooks_review"
+   }
+  },
+  {
+   "file": "agy-trust.txt",
+   "agent": "agy",
+   "source": "DeckAgentInterstitialTests.agyTrust",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   }
+  },
+  {
+   "file": "cursor-trust-deck.txt",
+   "agent": "cursor",
+   "source": "DeckAgentInterstitialTests.cursorTrust",
+   "fired": [
+    "cursor",
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   },
+   "cursor": {
+    "state": "blocked",
+    "kind": "permission",
+    "message": "Trust workspace"
+   }
+  },
+  {
+   "file": "trae-idle.txt",
+   "agent": "traex",
+   "source": "DeckAgentInterstitialTests.traeIdle (capture)",
+   "fired": []
+  },
+  {
+   "file": "trae-quoted-trust.txt",
+   "agent": "traex",
+   "source": "DeckAgentInterstitialTests.testAConversationOrAReadyAgentIsNotAnInterstitial (quoted)",
+   "fired": []
+  },
+  {
+   "file": "trae-trust-in-scrollback.txt",
+   "agent": "traex",
+   "source": "DeckAgentInterstitialTests.testAConversationOrAReadyAgentIsNotAnInterstitial (old)",
+   "fired": []
+  },
+  {
+   "file": "claude-launch-trust.txt",
+   "agent": "claude",
+   "source": "DeckLaunchTrustPromptTests.testTheTrustDialogIsNotReadAsAConversation",
+   "fired": [
+    "interstitial"
+   ],
+   "facts": {
+    "interstitial": "folder_trust"
+   }
+  },
+  {
+   "file": "claude-session-paused.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.sessionPaused (Claude Code 2.1.339, user screenshot 2026-12-08)",
+   "fired": [
+    "session_dialog",
+    "api_retry"
+   ],
+   "facts": {
+    "session_dialog": "session_paused",
+    "session_dialog_heading": "Session paused",
+    "api_retry": {
+     "seconds": 0,
+     "attempt": 0
+    }
+   }
+  },
+  {
+   "file": "claude-usage-limit.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.usageLimit",
+   "fired": [
+    "session_dialog"
+   ],
+   "facts": {
+    "session_dialog": "choice",
+    "session_dialog_heading": "You've hit your Fable limit · resets 4am (Asia/Singapore)"
+   }
+  },
+  {
+   "file": "claude-model-switch.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.modelSwitch",
+   "fired": [
+    "session_dialog"
+   ],
+   "facts": {
+    "session_dialog": "choice",
+    "session_dialog_heading": "Opus 5.5 is not available right now"
+   }
+  },
+  {
+   "file": "claude-question-single.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.testAskUserQuestionsPickerIsLeftToItsOwnCard (single)",
+   "fired": []
+  },
+  {
+   "file": "claude-api-retry.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.testReadsClaudesRetryLine",
+   "fired": [
+    "api_retry"
+   ],
+   "facts": {
+    "api_retry": {
+     "seconds": 12,
+     "attempt": 0
+    }
+   }
+  },
+  {
+   "file": "claude-api-retry-older.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.testReadsClaudesRetryLine (older)",
+   "fired": [
+    "api_retry"
+   ],
+   "facts": {
+    "api_retry": {
+     "seconds": 5,
+     "attempt": 2
+    }
+   }
+  },
+  {
+   "file": "claude-question-picker.txt",
+   "agent": "claude",
+   "source": "DeckClaudeQuestionTests.pickerScreen (Claude Code 2.1.337)",
+   "fired": []
+  },
+  {
+   "file": "claude-permission-dialog.txt",
+   "agent": "claude",
+   "source": "DeckPermissionModeTests.claudePermissionDialog",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Bash command\nWrite deck-probe to probe.txt\necho deck-probe > probe.txt\nDo you want to proceed?"
+   }
+  },
+  {
+   "file": "claude-permission-dialog-bare.txt",
+   "agent": "claude",
+   "source": "DeckClaudeSessionDialogTests.testThePermissionDialogKeepsItsOwnCard (bare)",
+   "fired": [
+    "approval"
+   ]
+  },
+  {
+   "file": "claude-waiting-for-agents.txt",
+   "agent": "claude",
+   "source": "DeckBackgroundWorkTests.waitingScreen",
+   "fired": [
+    "waiting_for_agents"
+   ],
+   "facts": {
+    "waiting_for_background_agents": 2
+   }
+  },
+  {
+   "file": "agy-tool-permission.txt",
+   "agent": "agy",
+   "source": "DeckAgentInterstitialTests.agyPermission",
+   "fired": [
+    "session_dialog"
+   ],
+   "facts": {
+    "session_dialog": "choice",
+    "session_dialog_heading": "tool:manage_task"
+   }
+  },
+  {
+   "file": "agy-prompt-error.txt",
+   "agent": "agy",
+   "source": "DeckToolDetailsTests.agyScreen",
+   "fired": [
+    "agy_prompt_error"
+   ],
+   "facts": {
+    "agy_prompt_error": "failed to construct executor: unknown model key MODEL_X: model not found\nError ID: b7487846-2329"
+   }
+  },
+  {
+   "file": "agy-prompt-error-input-box.txt",
+   "agent": "agy",
+   "source": "DeckToolDetailsTests.testAnErrorPrintedUnderAPromptIsFound (withInputBox)",
+   "fired": [
+    "agy_prompt_error"
+   ],
+   "facts": {
+    "agy_prompt_error": "failed to construct executor: unknown model key MODEL_X: model not found\nError ID: b7487846-2329"
+   }
+  },
+  {
+   "file": "agy-moved-on.txt",
+   "agent": "agy",
+   "source": "DeckToolDetailsTests.testAnOldErrorOrAWarningMidTurnIsNotTakenForTheAnswer (movedOn)",
+   "fired": []
+  },
+  {
+   "file": "agy-mid-turn-warning.txt",
+   "agent": "agy",
+   "source": "DeckToolDetailsTests.testAnOldErrorOrAWarningMidTurnIsNotTakenForTheAnswer (midTurn)",
+   "fired": []
+  },
+  {
+   "file": "cursor-fresh-idle.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.freshIdle",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-live-working.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.liveWorking",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-working-multiline-draft.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.workingWithMultilineDraft",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-narrow-working.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.narrowWorking",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-summarizing.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.summarizing",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-submitting-first-turn.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.submittingFirstTurn",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-idle-mentioning-markers.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.idleMentioningWorkingMarkers",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-idle-with-draft.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.idleWithDraft",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-blocked-approval.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.blockedApproval",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "blocked",
+    "kind": "permission",
+    "message": "$ rm -rf /tmp/demo"
+   }
+  },
+  {
+   "file": "cursor-blocked-question.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.blockedQuestion",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "blocked",
+    "kind": "question"
+   }
+  },
+  {
+   "file": "cursor-blocked-plan.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.blockedPlan",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "blocked",
+    "kind": "permission",
+    "message": "Approve plan"
+   }
+  },
+  {
+   "file": "cursor-blocked-trust.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.blockedTrust",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "blocked",
+    "kind": "permission",
+    "message": "Trust workspace"
+   }
+  },
+  {
+   "file": "cursor-idle-after-trust.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.idleAfterTrust",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-cancelled-idle.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.cancelledIdle",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": true
+   }
+  },
+  {
+   "file": "cursor-resume-loading.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.testResumeLoadingSpinnerIsNotATurn (loading, live 2026.12.04)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-resume-loaded.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.testResumeLoadingSpinnerIsNotATurn (loaded, live 2026.12.04)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-running-followups.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.running (follow-ups box, draft)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-feishu-idle.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.idle (Feishu segmenter capture)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-fresh-git-repo.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.freshGitRepo",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-fresh-persistent-allowlist.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.freshPersistentAllowlist",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-post-trust-fresh.txt",
+   "agent": "cursor",
+   "source": "CursorAgentTests.postTrustFresh",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "cursor-server-working-20261204.txt",
+   "agent": "cursor",
+   "source": "ServerHostedPaneTests.cursorWorkingScreen (live 2026.12.04, 141 cols)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "working"
+   }
+  },
+  {
+   "file": "cursor-server-idle-20261204.txt",
+   "agent": "cursor",
+   "source": "ServerHostedPaneTests.cursorIdleScreen (live 2026.12.04, 141 cols)",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "idle",
+    "cancelled": false
+   }
+  },
+  {
+   "file": "trae-model-picker.txt",
+   "agent": "traex",
+   "source": "made up, laid out as TRAE CLI 0.226 /model: a list the user opened asks nothing",
+   "fired": []
+  },
+  {
+   "file": "codex-model-picker.txt",
+   "agent": "codex",
+   "source": "made up, laid out as Codex /model",
+   "fired": []
+  },
+  {
+   "file": "codex-approve-command.txt",
+   "agent": "codex",
+   "source": "made up, laid out as Codex 0.180",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Would you like to run the following command?\nReason: Do you want to allow network access to download the packages?\n$ make fetch \\\n    --jobs 4 \\\n    --mirror https://mirror.example.com"
+   }
+  },
+  {
+   "file": "codex-approve-edits.txt",
+   "agent": "codex",
+   "source": "made up, laid out as Codex 0.180",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Would you like to make the following edits?\nReason: the file is outside the workspace"
+   }
+  },
+  {
+   "file": "codex-approve-network.txt",
+   "agent": "codex",
+   "source": "made up, laid out as Codex 0.180",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Do you want to approve network access to \"api.example.com\"?\nReason: the command reaches a host that is not on the list"
+   }
+  },
+  {
+   "file": "trae-approve-command.txt",
+   "agent": "traex",
+   "source": "made up, from TRAE CLI 0.226 strings",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Would you like to run the following command?\nPermission rule: git push needs approval\n$ git push origin demo"
+   }
+  },
+  {
+   "file": "claude-edit-narrow.txt",
+   "agent": "claude",
+   "source": "made up, laid out as Claude Code 2.1 in a narrow pane",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Edit file\nsrc/settings.rs\n7      name: String,\n8 -    size: u8,\n8 +    size: u16,\n9  }\nDo you want to make this edit to settings.rs?"
+   }
+  },
+  {
+   "file": "agy-approve-command.txt",
+   "agent": "agy",
+   "source": "made up, from agy strings",
+   "fired": [
+    "approval"
+   ],
+   "facts": {
+    "approval_prompt": "Requesting permission for: make deploy\nDo you want to proceed?"
+   }
+  },
+  {
+   "file": "cursor-run-command.txt",
+   "agent": "cursor",
+   "source": "made up, laid out as cursor-agent 2026.12.15",
+   "fired": [
+    "cursor"
+   ],
+   "cursor": {
+    "state": "blocked",
+    "kind": "permission",
+    "message": "$  git push origin demo in ~/work/demo\nNot in allowlist: git push\nRun this command?"
+   }
+  }
+ ]
+}

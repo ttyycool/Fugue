@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>CLI Commands · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html" aria-current="page">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>CLI Commands</h1>
+<p class="lead">Every command of the <code>fugue</code> tool. For how targets, sockets and output work, read <a href="cli.html">The CLI</a> first.</p>
+
+<h2 id="global">Options for Every Command</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>--socket PATH</code></td><td>Control socket to use: an absolute path or <code>unix:///absolute/path</code>. Defaults to <code>$FUGUE_SOCKET</code>, then the only running Fugue.</td></tr>
+<tr><td><code>--state-dir DIR</code></td><td>Talk to the Fugue started with this state directory (its socket is <code>DIR/control.sock</code>). Also read from <code>$FUGUE_STATE_DIR</code>.</td></tr>
+<tr><td><code>-s, --session ID</code></td><td>Target a session (<code>session:UUID</code>).</td></tr>
+<tr><td><code>-w, --window ID</code></td><td>Target a tab (<code>window:UUID</code>).</td></tr>
+<tr><td><code>-b, --block ID</code></td><td>Target a terminal (<code>block:UUID</code>). Defaults to <code>$FUGUE_PANE</code> inside Fugue.</td></tr>
+<tr><td><code>--json</code></td><td>Print the full JSON reply.</td></tr>
+<tr><td><code>--help</code></td><td>Print the command summary.</td></tr>
+</tbody>
+</table></div>
+<p>An option that doesn’t apply to a command is an error. The other options are listed with the commands that use them.</p>
+
+<h2 id="common">Common Commands</h2>
+
+<h3 id="new"><code>fugue new [-- COMMAND...]</code></h3>
+<p>Opens a new tab with one terminal, running your configured shell or <code>COMMAND</code>. It replies with the new <code>block_id</code>, <code>window_id</code> and <code>session_id</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>-c, --cwd PATH</code></td><td>Absolute path of an existing directory to start in. Defaults to the target terminal’s directory.</td></tr>
+<tr><td><code>--label LABEL</code></td><td>Name for the tab: at most 128 characters, no control characters.</td></tr>
+<tr><td><code>--focus[=true|false]</code>, <code>--no-focus</code></td><td>Whether the new tab is selected. Defaults to true.</td></tr>
+</tbody>
+</table></div>
+<pre><code>fugue new -s session:FULL-UUID -c /absolute/project --label shell</code></pre>
+
+<h3 id="run"><code>fugue run [options] -- COMMAND...</code></h3>
+<p>The same as <code>new</code>, but a command is required. The arguments are passed as is, with no shell.</p>
+<pre><code>fugue run -- /usr/bin/make check
+fugue run -- /bin/sh -c 'npm test 2>&amp;1 | tee test.log'</code></pre>
+
+<h3 id="ls"><code>fugue ls</code></h3>
+<p>Lists live sessions, each with its tabs and terminals. In JSON, each session has <code>session_id</code>, <code>label</code>, <code>active_window_id</code> and <code>windows</code>. Each window has <code>window_id</code>, <code>label</code>, <code>focused_block_id</code>, <code>zoomed_block_id</code>, <code>layout</code> (the split tree), <code>floating</code> and <code>blocks</code>. Each block has <code>block_id</code>, <code>title</code>, <code>cwd</code>, <code>starting</code> and <code>exited</code>. <code>-s</code>, <code>-w</code> and <code>-b</code> narrow the list. <code>list</code> is an alias.</p>
+
+<h3 id="split"><code>fugue split [DIRECTION] [-- COMMAND...]</code></h3>
+<p>Splits the target terminal and starts a new one in <code>DIRECTION</code>: <code>left</code>, <code>right</code>, <code>up</code> or <code>down</code>. Defaults to <code>right</code>. Fails if the pane is too small to split.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>--split DIRECTION</code></td><td>Another way to give the direction.</td></tr>
+<tr><td><code>--ratio 1..99</code></td><td>The new terminal’s share of the space, in percent; Fugue keeps it between 15 and 85. Without it, the split is even and the tab is rebalanced if Autobalance splits is on.</td></tr>
+<tr><td><code>-c, --cwd PATH</code></td><td>Directory to start in.</td></tr>
+<tr><td><code>--focus[=true|false]</code>, <code>--no-focus</code></td><td>Whether the new terminal takes focus. Defaults to true.</td></tr>
+</tbody>
+</table></div>
+<pre><code>fugue split right -b block:FULL-UUID --ratio 40 -- /usr/bin/tail -f /path/to/log</code></pre>
+
+<h3 id="do"><code>fugue do (ACTION | SCRIPT | -e CODE | -) [KEY=VALUE...]</code></h3>
+<p>Runs an action, or a <a href="lua-scripts.html">Lua script</a>. The first argument is a script when it ends in <code>.lua</code> or contains a slash; <code>-</code> reads the script from standard input and <code>-e</code> gives it on the command line. Anything else is an action name.</p>
+<p>Actions: runs a built-in action or a <a href="custom-actions.html">custom action</a>. Arguments are <code>KEY=VALUE</code> pairs or a JSON object, and both can be combined. In pairs, <code>true</code>, <code>false</code>, <code>null</code>, numbers and values starting with <code>{</code>, <code>[</code> or <code>"</code> are decoded as JSON; anything else is a string. It replies with <code>action</code>, <code>origin</code> (<code>builtin</code> or <code>lua</code>), <code>handled</code> and <code>result</code> (a custom action’s return value).</p>
+<p>Built-in actions run against the frontmost window, as if chosen from the menu. Custom actions receive the target terminal as <code>ctx.block_id</code>. Accepted names are listed by <code>fugue actions</code> and in the <a href="reference-actions.html">Actions reference</a>; <code>client.mode.enter</code>, <code>client.mode.exit</code> and <code>client.mode.exit_all</code> are accepted too.</p>
+<pre><code>fugue do pane.balance
+fugue do pane.split direction=down
+fugue do client.config.reload
+fugue do deploy --args '{"env": "staging", "dry_run": true}'</code></pre>
+<p>Scripts: the script runs in the <code>fugue</code> process and reads its arguments from <code>fugue.args</code>. In pairs, <code>n=2</code> is a number, <code>on=true</code> a boolean and anything else a string; use <code>--args</code> for anything else. The return value prints as JSON. An error prints <code>Error: …</code> and exits with status 1; <code>fugue.stop(CODE)</code> exits with <code>CODE</code>. A script with <code>fugue.on</code> handlers or timers keeps running until it stops, its workspace closes, <code>--for</code> runs out, Fugue quits or you press <kbd>Ctrl</kbd>+<kbd>C</kbd> (status 130).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>--args JSON</code></td><td>Arguments as a JSON object, <code>@FILE</code> to read one, or <code>-</code> for standard input. Works for actions too.</td></tr>
+<tr><td><code>-e, --eval CODE</code></td><td>Run <code>CODE</code> as a script.</td></tr>
+<tr><td><code>-s, --session ID</code>, <code>-b, --block ID</code></td><td>The workspace and pane the script runs against (<code>fugue.session_id</code>, <code>fugue.block_id</code>). Inside Fugue they default to the calling terminal.</td></tr>
+<tr><td><code>--all</code></td><td>Hear events from every workspace, and server events.</td></tr>
+<tr><td><code>--for DURATION</code></td><td>Stop listening after <code>DURATION</code>, such as <code>90s</code>, <code>10m</code> or <code>1h30m</code>.</td></tr>
+<tr><td><code>--fail-fast</code></td><td>Exit with status 1 at the first handler or timer that fails.</td></tr>
+<tr><td><code>--json</code></td><td>Indent the printed result.</td></tr>
+</tbody>
+</table></div>
+<pre><code>fugue do ./layout.lua branch=main
+fugue do - &lt; script.lua
+fugue do -e 'return fugue.call("session.list")' --json
+fugue do watch.lua --all --for 10m</code></pre>
+
+<h3 id="send"><code>fugue send [TEXT]</code></h3>
+<p>Sends <code>TEXT</code> to the target terminal using paste semantics (wrapping in bracketed paste when DEC mode 2004 is enabled and replacing unsafe control bytes, returning immediately), up to 32 KiB. Quote text that contains spaces. Without <code>TEXT</code>, it reads standard input, as in <code>printf 'y\n' | fugue send</code>. Fails if the terminal’s program has exited.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody><tr><td><code>--enter</code></td><td>Send Return as a separate key press after the text.</td></tr></tbody>
+</table></div>
+
+<h3 id="send-key"><code>fugue send-key KEY...</code></h3>
+<p>Sends keys in order, each encoded for the program’s current keyboard modes. <code>KEY</code> is one of <code>enter</code> (or <code>return</code>), <code>tab</code>, <code>escape</code> (or <code>esc</code>), <code>backspace</code>, <code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>, <code>home</code>, <code>end</code>, <code>page-up</code>, <code>page-down</code>, or any key in <a href="keyboard-shortcuts.html">key binding syntax</a>, such as <code>ctrl+c</code>, <code>shift+left</code> or <code>alt+b</code>. Use <code>send</code> when exact text matters.</p>
+<pre><code>fugue send-key ctrl+c
+fugue send 'make test' &amp;&amp; fugue send-key enter</code></pre>
+
+<h3 id="capture"><code>fugue capture</code></h3>
+<p>Prints the target terminal’s text, including scrollback. If it is longer than 1 MiB, only the newest 1 MiB is returned and the JSON reply has <code>"truncated": true</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody><tr><td><code>--trim</code></td><td>Remove blank lines at the end. Indentation is kept.</td></tr></tbody>
+</table></div>
+
+<h3 id="kill"><code>fugue kill [SESSION...]</code></h3>
+<p>With no arguments, closes the target terminal and ends its program, the same as <code>fugue block close</code>. With session IDs, closes those workspaces and every terminal in them, the same as <code>fugue session kill</code>.</p>
+
+<h2 id="layout">Layout</h2>
+
+<h3 id="focus"><code>fugue focus [TARGET]</code></h3>
+<p>Selects and focuses a terminal, and brings Fugue to the front. <code>TARGET</code> can be a <code>block:</code> ID, a <code>window:</code> ID, or a tab number (<code>1</code> to <code>999</code>, or <code>-1</code> for the last tab) in the target session. Without <code>TARGET</code>, it focuses the target terminal. Use it only when someone should see the terminal; other commands don’t need focus.</p>
+
+<h3 id="zoom"><code>fugue zoom [--on|--off]</code></h3>
+<p>Zooms the target terminal to fill its tab, or restores it. Without an option, it toggles. The reply has <code>zoomed</code>.</p>
+
+<h3 id="move"><code>fugue move [SOURCE] DIRECTION TARGET</code></h3>
+<p>Moves terminal <code>SOURCE</code> beside terminal <code>TARGET</code>, on its <code>left</code>, <code>right</code>, <code>up</code> (or <code>above</code>) or <code>down</code> (or <code>below</code>) side. Both must be in the same Fugue window. Inside Fugue, <code>SOURCE</code> defaults to the calling terminal.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>--ratio 1..99</code></td><td>The moved terminal’s share of the new split. Defaults to 50.</td></tr>
+<tr><td><code>--focus[=true|false]</code>, <code>--no-focus</code></td><td>Whether the moved terminal takes focus. Defaults to true.</td></tr>
+</tbody>
+</table></div>
+<pre><code>fugue move block:SOURCE-UUID right block:TARGET-UUID --ratio 50</code></pre>
+
+<h3 id="swap"><code>fugue swap BLOCK_A BLOCK_B</code></h3>
+<p>Swaps two terminals’ places. Both must belong to the same workspace window.</p>
+
+<h3 id="resize"><code>fugue resize [BLOCK] DIRECTION [AMOUNT]</code></h3>
+<p>Moves the target terminal’s split divider in <code>DIRECTION</code> by <code>AMOUNT</code> percent (default 5). Fails if there is no divider on that side.</p>
+<pre><code>fugue resize right 10
+fugue resize block:FULL-UUID left</code></pre>
+
+<h2 id="resources">Resources</h2>
+
+<h3 id="session-ls"><code>fugue session ls</code></h3>
+<p>The same as <code>fugue ls</code>.</p>
+
+<h3 id="session-inspect"><code>fugue session inspect ID</code></h3>
+<p>Shows one session with its tabs and terminals, in the same form as <code>ls</code>.</p>
+
+<h3 id="session-rename"><code>fugue session rename [ID] LABEL</code></h3>
+<p>Renames a session. Terminals, output and layout don’t change. An empty label restores the default name. Labels are trimmed, at most 128 characters, with no control characters. Without <code>ID</code>, the session of the target terminal is renamed. Put <code>--</code> before a label that starts with a dash.</p>
+<pre><code>fugue session rename session:FULL-UUID 'fix-login-redirect'
+fugue session rename session:FULL-UUID -- '--leading-dash'</code></pre>
+
+<h3 id="session-move"><code>fugue session move [ID] (--before S | --after S | --index N)</code></h3>
+<p>Moves a workspace in the session order, the order <code>ls</code> and the sidebar use. Exactly one option is required; <code>--index</code> counts from one and an index past the end moves it last. Without <code>ID</code>, the calling terminal’s workspace moves.</p>
+
+<h3 id="session-kill"><code>fugue session kill ID...</code></h3>
+<p>Closes workspaces and every terminal in them.</p>
+
+<h3 id="window-ls"><code>fugue window ls</code></h3>
+<p>Lists tabs, each with its <code>layout</code> and <code>blocks</code>. <code>-s</code> limits the list to one session.</p>
+
+<h3 id="window-new"><code>fugue window new [LABEL] [-- COMMAND...]</code></h3>
+<p>Opens a tab, optionally named and running <code>COMMAND</code>. Takes the same options as <code>new</code>.</p>
+<pre><code>fugue window new 'checks' -s session:FULL-UUID -c /absolute/project -- /usr/bin/make check</code></pre>
+
+<h3 id="window-rename"><code>fugue window rename [ID] LABEL</code></h3>
+<p>Renames a tab. An empty label restores the automatic title. Without <code>ID</code>, the tab of the target terminal is renamed.</p>
+
+<h3 id="window-close"><code>fugue window close [ID]</code></h3>
+<p>Closes a tab and every terminal in it.</p>
+
+<h3 id="window-inspect"><code>fugue window inspect [ID]</code></h3>
+<p>Shows one tab as JSON: its <code>layout</code> and <code>layers</code>, <code>focused_block_id</code>, <code>zoomed_block_id</code> and <code>blocks</code>. Without <code>ID</code>, the tab holding the calling terminal, or the selected tab of the session.</p>
+
+<h3 id="window-focus"><code>fugue window focus [ID|next|prev]</code></h3>
+<p>Selects a tab without bringing Fugue to the front. <code>next</code> and <code>prev</code> move through the tab order and stop at the ends unless <code>--wrap</code> is given.</p>
+
+<h3 id="window-move"><code>fugue window move [ID] (--before W | --after W | --index N)</code></h3>
+<p>Moves a tab in its session’s tab order. Exactly one option is required. Without <code>ID</code>, the tab holding the calling terminal moves.</p>
+
+<h3 id="block-ls"><code>fugue block ls</code></h3>
+<p>Lists terminals.</p>
+
+<h3 id="block-inspect"><code>fugue block inspect [ID]</code></h3>
+<p>Shows one terminal: <code>block_id</code>, <code>window_id</code>, <code>session_id</code>, <code>title</code>, <code>cwd</code>, <code>starting</code>, <code>exited</code> (exit status or <code>null</code>), <code>screen</code> (<code>primary</code> or <code>alternate</code>), <code>mouse_tracking</code>, <code>focused</code>, <code>zoomed</code> and <code>floating</code>.</p>
+
+<h3 id="block-close"><code>fugue block close [ID]</code></h3>
+<p>Closes a terminal. <code>block kill</code> is an alias.</p>
+
+<h3 id="block-focus"><code>fugue block focus [ID]</code></h3>
+<p>Focuses a terminal and selects its tab, without bringing Fugue to the front. Use <code>fugue focus</code> to reveal it.</p>
+
+<h3 id="block-rename"><code>fugue block rename [ID] LABEL</code></h3>
+<p>Labels a terminal. Its pane header shows the label instead of the title. An empty label restores the title.</p>
+
+<h3 id="block-call"><code>fugue block call METHOD [ARGS]</code></h3>
+<p>Calls a terminal method: <code>format</code>, <code>process</code>, <code>pwd</code>, <code>title</code>, <code>size</code>, <code>write</code>, <code>reset</code> or <code>program_status</code> (see <a href="reference-lua.html#block-call">the Lua API</a>). <code>ARGS</code> is a JSON object, <code>@FILE</code> or <code>-</code>. Output to a terminal is indented; redirected output is one line.</p>
+<pre><code>fugue block call process
+fugue block call -b block:FULL-UUID write '{"data":"ls\n"}'</code></pre>
+
+<h3 id="block-types"><code>fugue block types</code></h3>
+<p>Lists block types. Fugue has one: <code>com.superlogical.terminal</code>, with the flavor <code>com.superlogical.terminal.shell</code>.</p>
+
+<h3 id="block-aliases"><code>fugue block send|send-key|capture|zoom|move|swap</code></h3>
+<p>The same as the top-level <a href="#send"><code>send</code></a>, <a href="#send-key"><code>send-key</code></a>, <a href="#capture"><code>capture</code></a>, <a href="#zoom"><code>zoom</code></a> (which also takes the pane as an argument), <a href="#move"><code>move</code></a> and <a href="#swap"><code>swap</code></a>. For block output, use <code>fugue events</code> or <code>fugue capture</code>.</p>
+
+<h2 id="automation">Automation</h2>
+
+<h3 id="actions"><code>fugue actions</code></h3>
+<p>Lists the actions <code>fugue do</code> accepts. Each entry has <code>name</code>, <code>origin</code> (<code>builtin</code> or <code>lua</code>), <code>title</code>, <code>category</code>, <code>shortcut</code>, <code>has_schema</code> (the action takes arguments) and, for custom actions, <code>description</code>.</p>
+
+<h3 id="events"><code>fugue events [-s SESSION | --all] [--json]</code></h3>
+<p>Prints events as they happen until interrupted or Fugue quits. Without options it prints server events: workspaces created and closed and <code>keymap_changed</code>. <code>-s</code> follows one workspace, including terminal events; <code>--all</code> prints everything. By default each line is a time, the event type, a short ID and details. With <code>--json</code>, each line is the event’s JSON, flushed at once for pipelines. See <a href="reference-events.html#cli">Events on the CLI</a>.</p>
+<pre><code>fugue events -s session:FULL-UUID
+fugue events --all --json | jq -c 'select(.type == "session_created")'</code></pre>
+
+<h3 id="wait"><code>fugue wait TARGET [--for DURATION] [--json]</code></h3>
+<p>Waits for a terminal’s program to exit and exits with its status (modulo 256). It doesn’t wait for the pane to close, and a program that has already exited returns at once. If the pane closes first, it exits with 1. A <code>window:</code> or <code>session:</code> target waits until that tab or workspace closes and exits with 0. <code>TARGET</code> is a full ID, an ID suffix of at least four characters, or a tab or workspace label; with <code>-s</code>, a tab number. A target that matches nothing or several things exits with 3. <code>--for</code> gives up after <code>DURATION</code> with status 1. <code>--json</code> prints the payload that ended the wait.</p>
+<pre><code>block=$(fugue split --json -- /usr/bin/make test | jq -r .block_id)
+fugue wait "$block" &amp;&amp; echo passed
+fugue wait --for 10m "$block" || echo "failed or timed out"</code></pre>
+
+<h3 id="api"><code>fugue api call METHOD [ARGS]</code>, <code>api list</code>, <code>api describe METHOD</code></h3>
+<p><code>api call</code> calls a method of the local control API and prints its result: indented on a terminal, one line when redirected. <code>ARGS</code> is a JSON object, <code>@FILE</code> or <code>-</code>; <code>-s</code> adds <code>session_id</code>. <code>api list</code> lists the methods (<code>-q</code> for names only, <code>--json</code> for the full description), and <code>api describe</code> shows one method’s arguments. These are the methods behind <a href="reference-lua.html#calling"><code>fugue.session</code> and <code>fugue.call</code></a>.</p>
+<pre><code>fugue api call session.view | jq '.windows | length'
+fugue api describe session.new_split</code></pre>
+
+<h3 id="whoami"><code>fugue whoami</code></h3>
+<p>Shows the target terminal’s IDs, <code>title</code>, <code>cwd</code> and state, and the app’s <code>app_pid</code>. Inside Fugue this is the calling terminal, so it tells a script where it is running now.</p>
+
+<h3 id="version"><code>fugue version</code></h3>
+<p>Prints the version and build. If a Fugue is running, the reply comes from that app and includes its <code>app_pid</code>. Otherwise the CLI reports its own version. <code>fugue --version</code> and <code>fugue -V</code> do the same.</p>
+
+<h2 id="config">Configuration</h2>
+
+<h3 id="config-check"><code>fugue config check [PATH] [--json]</code></h3>
+<p>Loads a configuration file in the <code>fugue</code> process and reports where it is, whether it exists, how many keys it binds and unbinds, how many modes and actions it declares, and every diagnostic. Without <code>PATH</code>, it checks your <code>init.lua</code>. It needs no running app. The exit status is 1 when any diagnostic is an error.</p>
+
+<h3 id="config-reload"><code>fugue config reload [--json]</code></h3>
+<p>Makes the running app read <code>init.lua</code> again and prints its diagnostics. A load that fails keeps the previous configuration. The exit status is 1 when the load failed or any diagnostic is an error.</p>
+
+<h3 id="keymap"><code>fugue keymap [--json]</code></h3>
+<p>Shows what each key does in the running app: every binding with its action and title, from Fugue’s defaults, your configuration file and shortcuts recorded in Settings, then the configuration’s diagnostics. Bindings inside key modes aren’t listed.</p>
+
+<h2 id="agents">Agents</h2>
+
+<h3 id="skill-setup"><code>fugue skill setup [options]</code></h3>
+<p>Installs or updates the Fugue skill and session hooks for coding agents. Options: <code>--agent AGENT</code> (repeatable: <code>claude</code>, <code>codex</code>, <code>traex</code>, <code>agy</code>, <code>cursor</code>), <code>--project</code>, <code>--dry-run</code>, <code>--force</code>, <code>--session-naming[=true|false]</code>, <code>--json</code>. See <a href="agents.html">Agents</a>.</p>
+
+<h3 id="skill-status"><code>fugue skill status [--project] [--json]</code></h3>
+<p>Reports what is installed for each agent, without changing anything.</p>
+
+<h3 id="skill-remove"><code>fugue skill remove [--project] [--agent AGENT] [--dry-run] [--json]</code></h3>
+<p>Removes Fugue’s skill and hook entries and leaves other settings in place.</p>
+
+<h3 id="skill-show"><code>fugue skill show [--session-naming[=true|false]]</code></h3>
+<p>Prints the agent guide for this version. It doesn’t need a running app.</p>
+
+<h2 id="app">The App Executable</h2>
+<p>A few options belong to the Fugue executable itself, <code>Fugue.app/Contents/MacOS/Fugue</code>, not to <code>fugue</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>--check-config PATH</code></td><td>Load a configuration file, print its declarations and diagnostics as JSON, and exit: 0 if it is valid, 1 if not. No window opens. See <a href="configuration-file.html#validation">Validation</a>.</td></tr>
+<tr><td><code>--state-dir DIR</code></td><td>Run with separate state in <code>DIR</code>: its own preferences, its own configuration file at <code>DIR/config/fugue/init.lua</code>, and its control socket at <code>DIR/control.sock</code>. Also read from <code>$FUGUE_STATE_DIR</code>.</td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="program-status-protocol.html"><small>Previous</small>Program Status Protocol</a>
+<a class="next" href="reference-actions.html"><small>Next</small>Actions</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

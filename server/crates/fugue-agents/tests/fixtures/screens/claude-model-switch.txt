@@ -1,0 +1,7 @@
+────────────────────────────────────────────────────────────────────────────────
+ Opus 5.5 is not available right now
+
+ Switch to Opus 5 for the rest of this session?
+
+   1. Yes, switch to Opus 5
+ ❯ 2. No, keep waiting

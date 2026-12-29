@@ -1,0 +1,11 @@
+{
+  "about": "Claude Code's native build runs as its version number: the record's app names the agent.",
+  "seeded_from": "dual_track is_claude_block, ProgramIcon programName",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "2.1.339", "title": "MR review", "group": 7}},
+    {"expect": {"agent": null}},
+    {"t": 10, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"agent": "claude", "phase": "working"}}
+  ]
+}

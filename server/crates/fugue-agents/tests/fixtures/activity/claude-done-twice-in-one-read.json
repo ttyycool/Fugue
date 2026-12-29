@@ -1,0 +1,13 @@
+{
+  "about": "Working and done arrive in one read (the working report is never seen): the newer done is a new turn and unseen again.",
+  "seeded_from": "server tests/seen_state.rs (the next reply is unseen again)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "turn": 1, "unread": true}},
+    {"t": 500, "seen": true},
+    {"expect": {"unread": false}},
+    {"t": 3000, "records": {"": {"state": "done", "app": "claude-code", "since": 3000}}},
+    {"expect": {"phase": "done", "turn": 2, "unread": true, "since": 3000}}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fugue.local/schemas/pane-behavior.schema.json",
+  "title": "Fugue Pane Behavior Preferences",
+  "description": "Persisted preferences for split pane focus, active pane edge highlight, and pane behavior.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "focusFollowsMouse",
+    "highlightActivePane",
+    "highlightColor",
+    "customHighlightHex",
+    "highlightOpacity",
+    "highlightAnimation"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-pane-behavior-v1"
+    },
+    "focusFollowsMouse": {
+      "type": "boolean"
+    },
+    "highlightActivePane": {
+      "type": "boolean"
+    },
+    "highlightColor": {
+      "type": "string",
+      "enum": ["accent", "cursor", "foreground", "custom"]
+    },
+    "customHighlightHex": {
+      "type": "string",
+      "pattern": "^#[0-9A-F]{6}$"
+    },
+    "highlightOpacity": {
+      "type": "number",
+      "minimum": 0.15,
+      "maximum": 1.0
+    },
+    "highlightAnimation": {
+      "type": "string",
+      "enum": ["fade", "move", "off"]
+    }
+  }
+}

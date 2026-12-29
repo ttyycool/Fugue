@@ -1,0 +1,12 @@
+  C-OK
+  → Add a follow-up
+  Press Ctrl+C again to exit
+  To resume this session: agent --resume=47919ce0-c42d-4b01-9e1e-9bc7002f36f4
+󰀵 …/scratchpad/cs-scratch2  ✔ cursor-agent --yolo --resume 47919ce0-c42d-4b01-9e1e-9bc7002f36f4
+  Cursor Agent
+  v2026.12.04-3564be9
+  Tip: Use /debug to instrument and debug complex problems.
+  ⠀⠞ Loading conversation
+  → Plan, search, build anything
+  Auto Balance · MAX                                                                                                         Run Everything
+  /private/tmp/cs-scratch2

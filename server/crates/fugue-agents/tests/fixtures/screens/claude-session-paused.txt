@@ -1,0 +1,15 @@
+⏺ Now rename and close. Rename sends the real tab id.
+
+✻ Waiting for API response · will retry in 0s · check your network
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Session paused
+
+  Opus 5.5's safeguards flagged this session. You may be seeing this for the first time: Opus 5.5 is more capable and has stronger
+  safeguards as a result. We're improving these safeguards to reduce the amount of incorrectly flagged messages. Edit and retry, or
+  continue with Opus 5. Send feedback with /feedback or learn more: https://support.claude.com/en/articles/8106465
+
+  Details: `[frontier_llm]`
+
+  ❯ 1. Switch to Opus 5
+    2. Edit prompt and retry with Opus 5.5

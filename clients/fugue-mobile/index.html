@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#101216" />
+<title>Fugue Mobile</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+
+    /* Merino Dark — aligned with macOS & Windows Fugue */
+    --bg: #101216;
+    --surface: #161920;
+    --surface-raised: #1D212B;
+    --surface-pill: rgba(255, 255, 255, 0.065);
+    --surface-pill-active: rgba(255, 255, 255, 0.12);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --fg: #E9ECF2;
+    --fg-secondary: #98A1B3;
+    --fg-tertiary: #687182;
+    --accent: #3B82F6;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --accent-on: #FFFFFF;
+    --green: #34C759;
+    --amber: #FF9F0A;
+    --red: #FF5F57;
+    --term-bg: #0D0F13;
+    --term-fg: #E5E9F0;
+    --code-bg: rgba(255, 255, 255, 0.08);
+    --backdrop: rgba(0, 0, 0, 0.56);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+
+    --term-font-size: 13px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html[data-theme="light"] {
+    /* Lavender Postcard — aligned with macOS & Windows Fugue */
+    --bg: #F7F4FB;
+    --surface: #FFFFFF;
+    --surface-raised: #FFFFFF;
+    --surface-pill: rgba(63, 55, 77, 0.06);
+    --surface-pill-active: rgba(124, 92, 191, 0.14);
+    --border: rgba(63, 55, 77, 0.10);
+    --border-strong: rgba(63, 55, 77, 0.18);
+    --fg: #2B2438;
+    --fg-secondary: #6C627D;
+    --fg-tertiary: #968DA6;
+    --accent: #7C5CBF;
+    --accent-soft: rgba(124, 92, 191, 0.14);
+    --accent-on: #FFFFFF;
+    --green: #24A148;
+    --amber: #D97706;
+    --red: #E5484D;
+    --term-bg: #FCFBFD;
+    --term-fg: #2B2438;
+    --code-bg: rgba(63, 55, 77, 0.08);
+    --backdrop: rgba(29, 24, 41, 0.34);
+    --shadow-lg: 0 20px 50px rgba(43, 36, 56, 0.18);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* Desktop preview stage wraps the app in a clean iPhone-like frame; real phones use edge-to-edge 100dvh */
+  .stage {
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+
+  body.desktop-frame .stage {
+    background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.10), transparent 60%), var(--bg);
+    padding: 18px 16px;
+    gap: 12px;
+  }
+
+  .preview-toolbar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg-secondary);
+  }
+  body.desktop-frame .preview-toolbar {
+    display: flex;
+  }
+  @media (min-width: 720px) {
+    body:not(.desktop-frame) .preview-toolbar {
+      display: flex;
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+  }
+  .preview-toolbar button {
+    border: none;
+    background: var(--surface-pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .preview-toolbar button.active {
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+
+  .app-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  body.desktop-frame .app-shell {
+    width: 393px;
+    height: min(852px, calc(100dvh - 76px));
+    border-radius: 40px;
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* 1. Top Navigation Bar */
+  .topbar {
+    flex-shrink: 0;
+    padding: calc(var(--safe-top) + 10px) 12px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .session-pill {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-pill);
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease;
+  }
+  .session-pill:active { background: var(--surface-pill-active); }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--green);
+    box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.16);
+  }
+  .status-dot.connecting { background: var(--amber); box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.18); }
+  .status-dot.offline { background: var(--fg-tertiary); box-shadow: none; }
+  .status-dot.demo { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .session-pill-text {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .session-pill-title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+  }
+  .session-pill-sub {
+    font-size: 11px;
+    color: var(--fg-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chevron {
+    font-size: 11px;
+    color: var(--fg-tertiary);
+    flex-shrink: 0;
+  }
+
+  .mode-switch {
+    display: flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--surface-pill);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--fg-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .mode-btn.active {
+    background: var(--surface-raised);
+    color: var(--fg);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-pill);
+    color: var(--fg-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 16px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .icon-btn:active { background: var(--surface-pill-active); color: var(--fg); }
+
+  /* 2. Tab Strip */
+  .tabbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabbar::-webkit-scrollbar { display: none; }
+
+  .tab-chip {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--surface-pill);
+    color: var(--fg-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    max-width: 170px;
+  }
+  .tab-chip span.tab-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-chip.active {
+    background: var(--accent-soft);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: var(--fg);
+  }
+  html[data-theme="light"] .tab-chip.active {
+    border-color: rgba(124, 92, 191, 0.38);
+  }
+  .tab-chip .tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .tab-add {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+    color: var(--fg-secondary);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tab-add:active { background: var(--surface-pill); color: var(--fg); }
+
+  /* 3. Main Viewport (Terminal + Reader) */
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--term-bg);
+  }
+
+  .terminal-scroll {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: auto;
+    padding: 12px 12px 24px;
+    font-family: var(--font-mono);
+    font-size: var(--term-font-size);
+    line-height: 1.48;
+    color: var(--term-fg);
+    -webkit-overflow-scrolling: touch;
+  }
+  .terminal-content {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+  }
+  .terminal-content.nowrap {
+    white-space: pre;
+    word-break: normal;
+  }
+  .term-cursor {
+    display: inline-block;
+    width: 0.56em;
+    height: 1.15em;
+    vertical-align: -0.18em;
+    background: var(--accent);
+    opacity: 0.85;
+    animation: blink 1.15s steps(1) infinite;
+    border-radius: 1px;
+  }
+  @keyframes blink {
+    0%, 55% { opacity: 0.85; }
+    56%, 100% { opacity: 0.15; }
+  }
+
+  /* Reader / Agent Digest View */
+  .reader-scroll {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    padding: 14px 14px 28px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .reader-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg-secondary);
+  }
+  .reader-banner strong { color: var(--fg); font-weight: 600; }
+
+  .msg-card {
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .msg-card.user {
+    background: var(--accent-soft);
+    border-color: rgba(59, 130, 246, 0.28);
+  }
+  html[data-theme="light"] .msg-card.user {
+    border-color: rgba(124, 92, 191, 0.30);
+  }
+  .msg-role {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--fg-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .msg-body {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--fg);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-body code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--code-bg);
+  }
+
+  .tool-group {
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .tool-group summary {
+    list-style: none;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: var(--fg-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tool-group summary::-webkit-details-marker { display: none; }
+  .tool-list {
+    border-top: 1px solid var(--border);
+    padding: 8px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--fg-secondary);
+  }
+  .tool-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .tool-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .jump-bottom-btn {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-raised);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    z-index: 5;
+  }
+  .jump-bottom-btn.visible { display: inline-flex; }
+
+  /* 4. Bottom Input Dock (Thumb Zone) */
+  .dock {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding-bottom: calc(var(--safe-bottom) + 8px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .approval-bar {
+    display: none;
+    padding: 8px 12px 4px;
+    gap: 8px;
+    align-items: center;
+    background: rgba(255, 159, 10, 0.08);
+    border-bottom: 1px solid rgba(255, 159, 10, 0.22);
+  }
+  .approval-bar.visible { display: flex; }
+  .approval-label {
+    flex: 1;
+    font-size: 12px;
+    color: var(--amber);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .approval-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .approval-btn.primary { background: var(--green); color: #0B150E; }
+  .approval-btn.secondary { background: var(--surface-pill); color: var(--fg); }
+
+  .quick-keys {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .quick-keys::-webkit-scrollbar { display: none; }
+
+  .qk {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-pill);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qk:active { background: var(--accent); color: var(--accent-on); border-color: var(--accent); }
+  .qk.danger { color: var(--red); }
+  .qk.toggle-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 2px 12px 2px;
+  }
+
+  .composer-box {
+    flex: 1;
+    min-height: 40px;
+    max-height: 112px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    transition: border-color 0.15s ease;
+  }
+  .composer-box:focus-within { border-color: var(--accent); }
+
+  .composer-input {
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.4;
+    max-height: 92px;
+    padding: 0;
+  }
+  .composer-input::placeholder { color: var(--fg-tertiary); }
+
+  .send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-on);
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  .send-btn:active { transform: scale(0.95); }
+
+  /* 5. Bottom Sheets */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--backdrop);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .sheet-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet {
+    width: 100%;
+    max-height: 82%;
+    background: var(--surface-raised);
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    border-top: 1px solid var(--border-strong);
+    padding: 8px 16px calc(var(--safe-bottom) + 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transform: translateY(24px);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    overflow: hidden;
+  }
+  .sheet-backdrop.open .sheet { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--border-strong);
+    margin: 2px auto 4px;
+    flex-shrink: 0;
+  }
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .sheet-body {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+
+  .host-group {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .host-header {
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-pill);
+  }
+  .host-name {
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .host-badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .host-addr {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--fg-secondary);
+  }
+
+  .sess-row {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--fg);
+    padding: 11px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font: inherit;
+  }
+  .sess-row:last-child { border-bottom: none; }
+  .sess-row.active { background: var(--accent-soft); }
+  .sess-row-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--surface-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--fg-secondary);
+    flex-shrink: 0;
+  }
+  .sess-row.active .sess-row-icon { background: var(--accent); color: var(--accent-on); }
+  .sess-row-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sess-row-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sess-row-sub {
+    font-size: 11.5px;
+    color: var(--fg-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sess-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--surface-pill);
+    color: var(--fg-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sheet-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-on);
+  }
+  .btn.danger { color: var(--red); }
+
+  /* Form controls inside Sheets */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg-secondary);
+    display: flex;
+    justify-content: space-between;
+  }
+  .field input {
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--fg);
+    padding: 0 12px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    gap: 10px;
+  }
+  .setting-row-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .setting-row-label span:first-child { font-size: 13.5px; font-weight: 500; }
+  .setting-row-label span:last-child { font-size: 11.5px; color: var(--fg-secondary); }
+
+  .seg-inline {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--surface-pill);
+    padding: 3px;
+    border-radius: 9px;
+  }
+  .seg-inline button {
+    border: none;
+    background: transparent;
+    color: var(--fg-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .seg-inline button.active {
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+
+  .snippet-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .snippet-btn {
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .snippet-btn code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--accent);
+  }
+  .snippet-btn span {
+    font-size: 11px;
+    color: var(--fg-secondary);
+  }
+
+  .toast {
+    position: absolute;
+    top: calc(var(--safe-top) + 60px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: var(--surface-raised);
+    border: 1px solid var(--border-strong);
+    color: var(--fg);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 50;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .error-banner {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(255, 95, 87, 0.14);
+    border: 1px solid rgba(255, 95, 87, 0.35);
+    color: var(--red);
+    font-size: 12px;
+    display: none;
+  }
+  .error-banner.visible { display: block; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- Shown only on desktop browsers so you can preview iPhone proportions or full screen -->
+  <div class="preview-toolbar">
+    <span>Fugue Mobile 原型预览</span>
+    <button id="btn-frame-phone" class="active">手机视口 (393×852)</button>
+    <button id="btn-frame-full">铺满窗口</button>
+    <button id="btn-preview-theme">切换浅色/深色</button>
+  </div>
+
+  <div class="app-shell" id="app-shell">
+    <!-- 1. Top Compact Bar -->
+    <header class="topbar">
+      <button class="session-pill" id="btn-open-sessions" aria-label="切换主机与会话">
+        <span class="status-dot demo" id="conn-dot"></span>
+        <span class="session-pill-text">
+          <span class="session-pill-title" id="top-session-name">devbox-agy</span>
+          <span class="session-pill-sub" id="top-host-sub">演示模式 · 192.0.2.22:17777</span>
+        </span>
+        <span class="chevron">▾</span>
+      </button>
+
+      <div class="mode-switch" role="tablist" aria-label="视图模式">
+        <button class="mode-btn active" id="mode-terminal" role="tab">终端</button>
+        <button class="mode-btn" id="mode-reader" role="tab">精读</button>
+      </div>
+
+      <button class="icon-btn" id="btn-open-settings" aria-label="设置与更多">⋯</button>
+    </header>
+
+    <!-- 2. Horizontal Tab Strip -->
+    <nav class="tabbar" id="tabbar" aria-label="标签页"></nav>
+
+    <!-- 3. Main Viewport -->
+    <main class="viewport" id="viewport">
+      <div class="terminal-scroll" id="terminal-scroll">
+        <pre class="terminal-content" id="terminal-content"></pre>
+      </div>
+
+      <div class="reader-scroll hidden" id="reader-scroll"></div>
+
+      <button class="jump-bottom-btn" id="btn-jump-bottom">↓ 回到底部</button>
+    </main>
+
+    <!-- 4. Bottom Input Dock -->
+    <footer class="dock">
+      <!-- Auto-appears when Agent/TUI asks for confirmation -->
+      <div class="approval-bar" id="approval-bar">
+        <span class="approval-label" id="approval-label">检测到等待确认</span>
+        <button class="approval-btn primary" id="btn-approve-enter">✓ 确认 (Enter)</button>
+        <button class="approval-btn secondary" id="btn-approve-esc">取消</button>
+      </div>
+
+      <!-- Quick Keys Row -->
+      <div class="quick-keys" id="quick-keys">
+        <button class="qk" data-seq="\x1b">Esc</button>
+        <button class="qk" data-seq="\t">Tab</button>
+        <button class="qk danger" data-seq="\x03">Ctrl+C</button>
+        <button class="qk" data-seq="\x04">Ctrl+D</button>
+        <button class="qk" data-seq="\x1b[A">↑</button>
+        <button class="qk" data-seq="\x1b[B">↓</button>
+        <button class="qk" data-seq="\x1b[D">←</button>
+        <button class="qk" data-seq="\x1b[C">→</button>
+        <button class="qk" data-seq="\r">Enter</button>
+        <button class="qk" id="btn-raw-mode" title="开启后输入字符实时直通终端，适合 vim / TUI 菜单">直通: 关</button>
+      </div>
+
+      <!-- Prompt / Command Composer -->
+      <div class="composer-row">
+        <button class="icon-btn" id="btn-open-snippets" aria-label="常用指令" style="height:40px;width:40px;border-radius:12px;">⌘</button>
+        <div class="composer-box">
+          <textarea
+            class="composer-input"
+            id="composer-input"
+            rows="1"
+            placeholder="输入命令或发给 Agent 的消息…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          ></textarea>
+        </div>
+        <button class="send-btn" id="btn-send" aria-label="发送">↑</button>
+      </div>
+    </footer>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Sheet A: Hosts & Sessions Drawer -->
+    <div class="sheet-backdrop" id="sheet-sessions">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title">主机与会话</span>
+          <button class="icon-btn" data-close-sheet style="width:28px;height:28px;font-size:14px;">×</button>
+        </div>
+        <div class="sheet-body" id="sessions-list"></div>
+        <div class="sheet-actions">
+          <button class="btn" id="btn-new-session">+ 新建会话</button>
+          <button class="btn primary" id="btn-open-add-server">+ 连接服务器</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet B: Connect / Add Real Fugue Server -->
+    <div class="sheet-backdrop" id="sheet-add-server">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title">连接 Fugue Server</span>
+          <button class="icon-btn" data-close-sheet style="width:28px;height:28px;font-size:14px;">×</button>
+        </div>
+        <div class="sheet-body">
+          <div style="font-size:12.5px;color:var(--fg-secondary);line-height:1.5;">
+            支持直接粘贴桌面端配对链接（如 <code>http://ip:17777/mobile?token=...</code>），会自动拆分地址和 Token 并通过 WebSocket 实时接管终端。
+          </div>
+          <div class="field">
+            <label><span>服务器地址</span><span id="parsed-kind-badge" style="color:var(--accent);">HTTP / WS</span></label>
+            <input id="input-server-url" type="url" placeholder="http://192.0.2.22:17777" />
+          </div>
+          <div class="field">
+            <label><span>访问令牌（Token）</span><span style="color:var(--fg-tertiary);">可留空</span></label>
+            <input id="input-server-token" type="text" placeholder="自动从链接提取或手动粘贴" />
+          </div>
+          <div class="field">
+            <label><span>显示名称（可选）</span></label>
+            <input id="input-server-name" type="text" placeholder="例如：Devbox Linux" />
+          </div>
+          <div class="error-banner" id="connect-error"></div>
+        </div>
+        <div class="sheet-actions">
+          <button class="btn" id="btn-back-demo">返回演示模式</button>
+          <button class="btn primary" id="btn-do-connect">连接并接管</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet C: Snippets & Quick Actions -->
+    <div class="sheet-backdrop" id="sheet-snippets">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title">快捷指令</span>
+          <button class="icon-btn" data-close-sheet style="width:28px;height:28px;font-size:14px;">×</button>
+        </div>
+        <div class="sheet-body">
+          <div class="snippet-grid">
+            <button class="snippet-btn" data-cmd="git status&#10;"><code>git status</code><span>查看仓库改动</span></button>
+            <button class="snippet-btn" data-cmd="ls -la&#10;"><code>ls -la</code><span>列出当前目录</span></button>
+            <button class="snippet-btn" data-cmd="agy&#10;"><code>agy</code><span>启动 Antigravity</span></button>
+            <button class="snippet-btn" data-cmd="claude&#10;"><code>claude</code><span>启动 Claude Code</span></button>
+            <button class="snippet-btn" data-cmd="clear&#10;"><code>clear</code><span>清屏</span></button>
+            <button class="snippet-btn" data-cmd="uname -a && uptime&#10;"><code>uname -a</code><span>查看机器信息</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet D: Settings & Display -->
+    <div class="sheet-backdrop" id="sheet-settings">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title">显示与操作</span>
+          <button class="icon-btn" data-close-sheet style="width:28px;height:28px;font-size:14px;">×</button>
+        </div>
+        <div class="sheet-body">
+          <div class="setting-row">
+            <div class="setting-row-label">
+              <span>外观主题</span>
+              <span>与桌面端 Merino Dark / Lavender Postcard 同步</span>
+            </div>
+            <div class="seg-inline">
+              <button id="set-theme-dark" class="active">深色</button>
+              <button id="set-theme-light">浅色</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-label">
+              <span>终端字号</span>
+              <span id="font-size-label">13 px</span>
+            </div>
+            <div class="seg-inline">
+              <button id="set-font-minus">A-</button>
+              <button id="set-font-reset">默认</button>
+              <button id="set-font-plus">A+</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-label">
+              <span>自动换行</span>
+              <span>关闭后可左右滑动看宽表格</span>
+            </div>
+            <div class="seg-inline">
+              <button id="set-wrap-on" class="active">开启</button>
+              <button id="set-wrap-off">关闭</button>
+            </div>
+          </div>
+
+          <div class="sheet-actions" style="margin-top:4px;">
+            <button class="btn" id="btn-copy-screen">复制当前屏幕</button>
+            <button class="btn" id="btn-refresh-server">刷新会话</button>
+          </div>
+          <div class="sheet-actions">
+            <button class="btn danger" id="btn-close-tab">关闭当前标签页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Fugue 12-Byte Little-Endian Binary Frame Codec (exact server parity)
+  // =========================================================================
+  const FRAME_HEADER_LEN = 12;
+  const PROTO_VER = 1;
+  const KIND = {
+    RPC_REQUEST: 0x01,
+    PTY_INPUT: 0x02,
+    PTY_RESIZE: 0x03,
+    SUBSCRIBE_BLOCK: 0x04,
+    UNSUBSCRIBE_BLOCK: 0x05,
+    PING: 0x06,
+    RPC_RESPONSE: 0x81,
+    EVENT: 0x82,
+    PTY_OUTPUT: 0x86,
+  };
+  const te = new TextEncoder();
+  const td = new TextDecoder("utf-8", { fatal: false });
+
+  function encodeFrame(kind, streamId, payloadBytes) {
+    const payload = payloadBytes instanceof Uint8Array ? payloadBytes : new Uint8Array(payloadBytes || 0);
+    const buf = new ArrayBuffer(FRAME_HEADER_LEN + payload.length);
+    const dv = new DataView(buf);
+    dv.setUint8(0, PROTO_VER);
+    dv.setUint8(1, kind);
+    dv.setUint16(2, 0, true);
+    dv.setUint32(4, streamId >>> 0, true);
+    dv.setUint32(8, payload.length >>> 0, true);
+    new Uint8Array(buf, FRAME_HEADER_LEN).set(payload);
+    return buf;
+  }
+
+  function decodeFrame(arrayBuf) {
+    if (arrayBuf.byteLength < FRAME_HEADER_LEN) return null;
+    const dv = new DataView(arrayBuf);
+    const ver = dv.getUint8(0);
+    const kind = dv.getUint8(1);
+    const streamId = dv.getUint32(4, true);
+    const len = dv.getUint32(8, true);
+    if (ver !== PROTO_VER || arrayBuf.byteLength < FRAME_HEADER_LEN + len) return null;
+    return { kind, streamId, payload: new Uint8Array(arrayBuf, FRAME_HEADER_LEN, len) };
+  }
+
+  // =========================================================================
+  // 2. Live WebSocket Client speaking Fugue Server Protocol (/v1/ws)
+  // =========================================================================
+  class FugueWsClient {
+    constructor(httpUrl, token, label) {
+      this.httpUrl = httpUrl.replace(/\/+$/, "");
+      this.token = (token || "").trim();
+      this.label = label || this.httpUrl.replace(/^https?:\/\//, "");
+      this.ws = null;
+      this.connected = false;
+      this.nextRpcId = 1;
+      this.nextStreamId = 1;
+      this.pending = new Map();
+      this.ptyHandlers = new Map();
+      this.onEvent = null;
+      this.onDisconnect = null;
+    }
+
+    buildWsUrl() {
+      let wsBase = this.httpUrl.replace(/^http:\/\//i, "ws://").replace(/^https:\/\//i, "wss://");
+      if (!wsBase.endsWith("/v1/ws")) wsBase += "/v1/ws";
+      if (this.token) {
+        wsBase += (wsBase.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(this.token);
+      }
+      return wsBase;
+    }
+
+    connect(timeoutMs = 7000) {
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(this.buildWsUrl());
+        ws.binaryType = "arraybuffer";
+        const timer = setTimeout(() => {
+          try { ws.close(); } catch {}
+          reject(new Error("连接超时，请确认手机与服务器在同一网络且端口可达"));
+        }, timeoutMs);
+
+        ws.onopen = async () => {
+          this.ws = ws;
+          this.connected = true;
+          try {
+            const info = await this.rpc("server.info", {});
+            clearTimeout(timer);
+            resolve(info);
+          } catch (err) {
+            clearTimeout(timer);
+            try { ws.close(); } catch {}
+            reject(err);
+          }
+        };
+
+        ws.onerror = () => {
+          clearTimeout(timer);
+          if (!this.connected) reject(new Error("WebSocket 连接失败，请检查地址、端口或 Token"));
+        };
+
+        ws.onclose = () => {
+          const was = this.connected;
+          this.connected = false;
+          for (const [, p] of this.pending) p.reject(new Error("连接已断开"));
+          this.pending.clear();
+          if (was && this.onDisconnect) this.onDisconnect();
+        };
+
+        ws.onmessage = (ev) => {
+          if (!(ev.data instanceof ArrayBuffer)) return;
+          const frame = decodeFrame(ev.data);
+          if (!frame) return;
+          if (frame.kind === KIND.RPC_RESPONSE) {
+            try {
+              const resp = JSON.parse(td.decode(frame.payload));
+              const waiter = this.pending.get(resp.id);
+              if (waiter) {
+                this.pending.delete(resp.id);
+                if (resp.ok) waiter.resolve(resp.result);
+                else waiter.reject(new Error(resp.error || "RPC 失败"));
+              }
+            } catch {}
+          } else if (frame.kind === KIND.PTY_OUTPUT) {
+            const cb = this.ptyHandlers.get(frame.streamId);
+            if (cb) cb(td.decode(frame.payload));
+          } else if (frame.kind === KIND.EVENT) {
+            try {
+              const e = JSON.parse(td.decode(frame.payload));
+              if (this.onEvent) this.onEvent(e);
+            } catch {}
+          }
+        };
+      });
+    }
+
+    rpc(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        if (!this.ws || !this.connected) return reject(new Error("未连接到服务器"));
+        const id = String(this.nextRpcId++);
+        const body = te.encode(JSON.stringify({ id, method, params }));
+        const timer = setTimeout(() => {
+          this.pending.delete(id);
+          reject(new Error(`RPC ${method} 超时`));
+        }, 8000);
+        this.pending.set(id, {
+          resolve: (v) => { clearTimeout(timer); resolve(v); },
+          reject: (e) => { clearTimeout(timer); reject(e); },
+        });
+        this.ws.send(encodeFrame(KIND.RPC_REQUEST, 0, body));
+      });
+    }
+
+    subscribeBlock(blockId, cb) {
+      const sid = this.nextStreamId++;
+      this.ptyHandlers.set(sid, cb);
+      const body = te.encode(JSON.stringify({ block_id: blockId }));
+      if (this.ws && this.connected) {
+        this.ws.send(encodeFrame(KIND.SUBSCRIBE_BLOCK, sid, body));
+      }
+      return sid;
+    }
+
+    unsubscribeBlock(sid) {
+      if (!sid) return;
+      this.ptyHandlers.delete(sid);
+      if (this.ws && this.connected) {
+        this.ws.send(encodeFrame(KIND.UNSUBSCRIBE_BLOCK, sid, new Uint8Array(0)));
+      }
+    }
+
+    sendPtyInput(sid, str) {
+      if (!this.ws || !this.connected || !sid) return;
+      this.ws.send(encodeFrame(KIND.PTY_INPUT, sid, te.encode(str)));
+    }
+
+    sendPtyResize(sid, cols, rows) {
+      if (!this.ws || !this.connected || !sid) return;
+      const buf = new ArrayBuffer(12);
+      const dv = new DataView(buf);
+      dv.setUint16(0, cols, true);
+      dv.setUint16(2, rows, true);
+      dv.setUint32(4, 9, true);
+      dv.setUint32(8, 20, true);
+      this.ws.send(encodeFrame(KIND.PTY_RESIZE, sid, new Uint8Array(buf)));
+    }
+
+    close() {
+      this.connected = false;
+      this.ptyHandlers.clear();
+      try { if (this.ws) this.ws.close(); } catch {}
+      this.ws = null;
+    }
+  }
+
+  // =========================================================================
+  // 3. ANSI SGR -> Crisp HTML Renderer (Supports 16/256/TrueColor + Bold/Dim)
+  // =========================================================================
+  const ANSI_16_DARK = [
+    "#1C1F26","#FF5F57","#34C759","#FEBC2E","#58A6FF","#C084FC","#38BDF8","#D8DEE9",
+    "#636C7E","#FF7B72","#56D364","#E3B341","#79C0FF","#D2A8FF","#56D4DD","#F8FAFC"
+  ];
+  const ANSI_16_LIGHT = [
+    "#2B2438","#D9383A","#1D8A43","#B45309","#2563EB","#7C3AED","#0E7490","#524863",
+    "#7E7490","#EF4444","#16A34A","#D97706","#3B82F6","#8B5CF6","#06B6D4","#1F1A2B"
+  ];
+
+  function xterm256(n, dark) {
+    if (n < 16) return (dark ? ANSI_16_DARK : ANSI_16_LIGHT)[n];
+    if (n < 232) {
+      const v = n - 16;
+      const r = Math.floor(v / 36), g = Math.floor((v % 36) / 6), b = v % 6;
+      const c = (x) => (x === 0 ? 0 : 55 + x * 40);
+      return `rgb(${c(r)},${c(g)},${c(b)})`;
+    }
+    const gr = 8 + (n - 232) * 10;
+    return `rgb(${gr},${gr},${gr})`;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function stripNonSgrEscapes(raw) {
+    return raw
+      .replace(/\r\n/g, "\n")
+      .replace(/\x1b[P^_X][\s\S]*?(?:\x1b\\|\x07)/g, "") // DCS / APC / PM / SOS
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")  // OSC
+      .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, (seq) => (/^\x1b\[[0-9;]*m$/.test(seq) ? seq : "")) // keep only pure SGR 'm'
+      .replace(/\x1b[()#%+\-./*][0-9A-Za-z]/g, "")        // 3-byte charset ESC
+      .replace(/\x1b[@-Z\\\-_78=>]/g, "")                 // 2-byte ESC (e.g. \x1bH HTS, \x1b7/\x1b8)
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f]/g, "")
+      .replace(/\r/g, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/(?:[ \t]*\n)+$/, "");
+  }
+
+  function xterm256Bg(n, dark) {
+    if (!dark && ((n >= 232 && n <= 243) || n === 0 || n === 8)) {
+      return "rgba(124, 92, 191, 0.13)";
+    }
+    return xterm256(n, dark);
+  }
+
+  function ansiToHtml(raw, dark) {
+    const clean = stripNonSgrEscapes(raw);
+    const re = /\x1b\[([0-9;]*)m/g;
+    let out = "";
+    let lastIdx = 0;
+    let fg = null, bg = null, bold = false, dim = false, italic = false, underline = false;
+
+    const emit = (text) => {
+      if (!text) return;
+      const styles = [];
+      if (fg) styles.push(`color:${fg}`);
+      if (bg) styles.push(`background:${bg};border-radius:4px;padding:0 3px`);
+      if (bold) styles.push("font-weight:700");
+      if (dim) styles.push("opacity:0.65");
+      if (italic) styles.push("font-style:italic");
+      if (underline) styles.push("text-decoration:underline");
+      if (styles.length) out += `<span style="${styles.join(";")}">${escHtml(text)}</span>`;
+      else out += escHtml(text);
+    };
+
+    let m;
+    while ((m = re.exec(clean)) !== null) {
+      emit(clean.slice(lastIdx, m.index));
+      lastIdx = re.lastIndex;
+      const codes = (m[1] || "0").split(";").map((x) => parseInt(x || "0", 10));
+      for (let i = 0; i < codes.length; i++) {
+        const c = codes[i];
+        if (c === 0) { fg = bg = null; bold = dim = italic = underline = false; }
+        else if (c === 1) bold = true;
+        else if (c === 2) dim = true;
+        else if (c === 3) italic = true;
+        else if (c === 4) underline = true;
+        else if (c === 22) { bold = false; dim = false; }
+        else if (c === 23) italic = false;
+        else if (c === 24) underline = false;
+        else if (c >= 30 && c <= 37) fg = (dark ? ANSI_16_DARK : ANSI_16_LIGHT)[c - 30];
+        else if (c === 39) fg = null;
+        else if (c >= 90 && c <= 97) fg = (dark ? ANSI_16_DARK : ANSI_16_LIGHT)[c - 90 + 8];
+        else if (c >= 40 && c <= 47) bg = !dark && c === 40 ? "rgba(124, 92, 191, 0.13)" : (dark ? ANSI_16_DARK : ANSI_16_LIGHT)[c - 40];
+        else if (c === 49) bg = null;
+        else if (c >= 100 && c <= 107) bg = (dark ? ANSI_16_DARK : ANSI_16_LIGHT)[c - 100 + 8];
+        else if (c === 38 && codes[i + 1] === 5 && codes[i + 2] !== undefined) {
+          fg = xterm256(codes[i + 2], dark); i += 2;
+        } else if (c === 48 && codes[i + 1] === 5 && codes[i + 2] !== undefined) {
+          bg = xterm256Bg(codes[i + 2], dark); i += 2;
+        } else if (c === 38 && codes[i + 1] === 2 && codes[i + 4] !== undefined) {
+          fg = `rgb(${codes[i + 2]},${codes[i + 3]},${codes[i + 4]})`; i += 4;
+        } else if (c === 48 && codes[i + 1] === 2 && codes[i + 4] !== undefined) {
+          const r = codes[i + 2], g = codes[i + 3], b = codes[i + 4];
+          bg = !dark && r < 80 && g < 80 && b < 80 ? "rgba(124, 92, 191, 0.13)" : `rgb(${r},${g},${b})`;
+          i += 4;
+        }
+      }
+    }
+    emit(clean.slice(lastIdx));
+    return out;
+  }
+
+  function stripAllAnsi(raw) {
+    return stripNonSgrEscapes(raw).replace(/\x1b\[[0-9;]*m/g, "");
+  }
+
+  // =========================================================================
+  // 4. Smart Mobile Agent Reader Parser (Turns raw CLI output into clean cards)
+  // =========================================================================
+  function parseReaderBlocks(rawText) {
+    const plain = stripAllAnsi(rawText);
+    const lines = plain.split("\n");
+    const blocks = [];
+    let toolBuf = [];
+    let textBuf = [];
+
+    const flushTools = () => {
+      if (toolBuf.length) {
+        blocks.push({ type: "tools", items: toolBuf.slice() });
+        toolBuf = [];
+      }
+    };
+    const flushText = () => {
+      const joined = textBuf.join("\n").trim();
+      if (joined) blocks.push({ type: "assistant", text: joined });
+      textBuf = [];
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trimEnd();
+      const trimmed = line.trim();
+      if (!trimmed) {
+        if (textBuf.length) textBuf.push("");
+        continue;
+      }
+      if (/^[─━═]{8,}$/.test(trimmed)) continue;
+      if (trimmed.startsWith("? for shortcuts") || /^auto\s*·\s*/i.test(trimmed)) continue;
+      if (/^>\s+Auto mode:/i.test(trimmed)) continue;
+
+      if (trimmed.startsWith("> ") && trimmed.length > 3) {
+        flushTools();
+        flushText();
+        blocks.push({ type: "user", text: trimmed.slice(2).trim() });
+      } else if (/^[●○▸•]\s*(Ran|Explored|Thought|Read|Edited|Created|Searched)/i.test(trimmed)) {
+        flushText();
+        toolBuf.push(trimmed.replace(/^[●○▸•]\s*/, ""));
+      } else if (/^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:.*[$#]\s*/.test(trimmed)) {
+        flushTools();
+        flushText();
+        blocks.push({ type: "cmd", text: trimmed });
+      } else {
+        flushTools();
+        textBuf.push(trimmed);
+      }
+    }
+    flushTools();
+    flushText();
+    return blocks;
+  }
+
+  function detectApprovalPrompt(rawText) {
+    const tail = stripAllAnsi(rawText).slice(-500);
+    if (/Do you trust|Allow once|Approve\?|\[y\/N\]|\[Y\/n\]|Press Enter to confirm|enter Confirm/i.test(tail)) {
+      return "终端正在等待你的确认";
+    }
+    return null;
+  }
+
+  // =========================================================================
+  // 5. Interactive Demo Fixtures (when opened directly via file://)
+  // =========================================================================
+  function createDemoData() {
+    return {
+      hostName: "Devbox · 192.0.2.22",
+      hostAddr: "http://192.0.2.22:17777",
+      sessions: [
+        {
+          session_id: "demo-agy",
+          label: "devbox-agy",
+          cwd: "/data00/home/devbox.qa",
+          windows: [
+            {
+              window_id: "win-agy-1",
+              label: "agy · Gemini 4 Neon",
+              blocks: [{
+                block_id: "blk-agy-1",
+                program_name: "agy",
+                title: "agy · Gemini 4 Neon",
+                cwd: "/data00/home/devbox.qa",
+                buffer:
+                  "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m/data00/home/devbox.qa\x1b[0m$ agy -i \"你好！介绍一下这台机器\"\n\n" +
+                  "\x1b[1;34m      Antigravity CLI 1.5.20\x1b[0m\n" +
+                  "\x1b[2m      Gemini 4 Neon (High) · /data00/home/devbox.qa\x1b[0m\n" +
+                  "────────────────────────────────────────\n" +
+                  "\x1b[1;94m> 你好！请用一句简短的中文回复我，并告诉我你当前运行在哪台机器的什么操作系统和目录上。\x1b[0m\n\n" +
+                  "\x1b[32m●\x1b[0m Ran (hostname && pwd && uname -srm && cat /etc/os-release)\n" +
+                  "\x1b[33m●\x1b[0m Explored 2 files (hostname, os-release)\n" +
+                  "\x1b[2m▸ Thought for 12s, 1.7k tokens\x1b[0m\n\n" +
+                  "  你好，我当前运行在机器 \x1b[48;5;238m sample-host \x1b[0m 的 \x1b[48;5;238m Debian GNU/Linux 10 (buster) \x1b[0m 系统上，默认项目目录为 \x1b[48;5;238m /home/devbox.qa/.gemini/antigravity-cli/scratch \x1b[0m。\n\n" +
+                  "────────────────────────────────────────\n" +
+                  "> Auto mode: edits & safe commands auto-approved\n"
+              }],
+            },
+            {
+              window_id: "win-agy-2",
+              label: "devbox-shell",
+              blocks: [{
+                block_id: "blk-agy-2",
+                program_name: "bash",
+                title: "devbox-shell",
+                cwd: "/data00/home/devbox.qa",
+                buffer:
+                  "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~/fugue-server\x1b[0m$ ps aux | grep fugue-server\n" +
+                  "devbox.+ 4162489  0.4  0.0 4480944  9772 ?  Sl  09:48  0:52 ~/.local/bin/fugue-server --http-bind 0.0.0.0:17777\n" +
+                  "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~/fugue-server\x1b[0m$ "
+              }],
+            }
+          ]
+        },
+        {
+          session_id: "demo-win",
+          label: "devbox.qa",
+          cwd: "/data00/home/devbox.qa",
+          windows: [
+            {
+              window_id: "win-sh-1",
+              label: "git-build",
+              blocks: [{
+                block_id: "blk-sh-1",
+                program_name: "bash",
+                title: "git-build",
+                cwd: "/data00/home/devbox.qa/repos/Fugue",
+                buffer:
+                  "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~/repos/Fugue\x1b[0m$ cargo test --workspace\n" +
+                  "\x1b[32mtest result: ok. 17 passed; 0 failed; 0 ignored; finished in 0.41s\x1b[0m\n" +
+                  "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~/repos/Fugue\x1b[0m$ "
+              }],
+            }
+          ]
+        }
+      ]
+    };
+  }
+
+  // =========================================================================
+  // 6. Application State & UI Controller
+  // =========================================================================
+  const state = {
+    mode: "demo", // "demo" | "live" | "connecting" | "offline"
+    viewMode: "terminal", // "terminal" | "reader"
+    theme: localStorage.getItem("fugue.mobile.theme") || "dark",
+    fontSize: Number(localStorage.getItem("fugue.mobile.fontSize") || 13),
+    wrap: localStorage.getItem("fugue.mobile.wrap") !== "false",
+    rawMode: false,
+    client: null,
+    serverName: "Devbox · 192.0.2.22",
+    serverUrl: "",
+    serverToken: "",
+    sessions: [],
+    activeSessionId: null,
+    activeWindowId: null,
+    activeBlockId: null,
+    activeStreamId: null,
+    buffers: new Map(), // blockId -> raw ANSI string
+    unreadTabs: new Set(),
+    pinnedBottom: true,
+    composing: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    connDot: $("conn-dot"),
+    topSessionName: $("top-session-name"),
+    topHostSub: $("top-host-sub"),
+    modeTerminal: $("mode-terminal"),
+    modeReader: $("mode-reader"),
+    tabbar: $("tabbar"),
+    terminalScroll: $("terminal-scroll"),
+    terminalContent: $("terminal-content"),
+    readerScroll: $("reader-scroll"),
+    btnJumpBottom: $("btn-jump-bottom"),
+    approvalBar: $("approval-bar"),
+    approvalLabel: $("approval-label"),
+    composerInput: $("composer-input"),
+    btnRawMode: $("btn-raw-mode"),
+    sessionsList: $("sessions-list"),
+    toast: $("toast"),
+    connectError: $("connect-error"),
+  };
+
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2000);
+  }
+
+  function applyTheme(t) {
+    state.theme = t === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.querySelector('meta[name="theme-color"]').setAttribute(
+      "content",
+      state.theme === "light" ? "#F7F4FB" : "#101216"
+    );
+    $("set-theme-dark").classList.toggle("active", state.theme === "dark");
+    $("set-theme-light").classList.toggle("active", state.theme === "light");
+    localStorage.setItem("fugue.mobile.theme", state.theme);
+    renderViewport();
+  }
+
+  function applyFontSize(sz) {
+    state.fontSize = Math.max(10, Math.min(20, sz));
+    document.documentElement.style.setProperty("--term-font-size", `${state.fontSize}px`);
+    $("font-size-label").textContent = `${state.fontSize} px`;
+    localStorage.setItem("fugue.mobile.fontSize", String(state.fontSize));
+  }
+
+  function applyWrap(w) {
+    state.wrap = !!w;
+    el.terminalContent.classList.toggle("nowrap", !state.wrap);
+    $("set-wrap-on").classList.toggle("active", state.wrap);
+    $("set-wrap-off").classList.toggle("active", !state.wrap);
+    localStorage.setItem("fugue.mobile.wrap", String(state.wrap));
+  }
+
+  function openSheet(id) {
+    document.querySelectorAll(".sheet-backdrop").forEach((s) => s.classList.remove("open"));
+    const target = $(id);
+    if (target) target.classList.add("open");
+    if (id === "sheet-sessions") renderSessionsSheet();
+  }
+  function closeAllSheets() {
+    document.querySelectorAll(".sheet-backdrop").forEach((s) => s.classList.remove("open"));
+  }
+
+  function currentSession() {
+    return state.sessions.find((s) => s.session_id === state.activeSessionId) || state.sessions[0] || null;
+  }
+  function currentWindow() {
+    const s = currentSession();
+    if (!s) return null;
+    return s.windows.find((w) => w.window_id === state.activeWindowId) || s.windows[0] || null;
+  }
+  function currentBlock() {
+    const w = currentWindow();
+    if (!w || !w.blocks || !w.blocks.length) return null;
+    return w.blocks.find((b) => b.block_id === state.activeBlockId) || w.blocks[0];
+  }
+
+  function tabDisplayTitle(win) {
+    if (win.label && win.label.trim()) return win.label.trim();
+    const b = win.blocks && win.blocks[0];
+    if (!b) return "Terminal";
+    const t = (b.title || "").trim();
+    if (t && t.length <= 22) return t;
+    return b.program_name || t || "Terminal";
+  }
+
+  function renderHeader() {
+    const s = currentSession();
+    el.topSessionName.textContent = s ? (s.label || "Session") : "未连接";
+    el.connDot.className = "status-dot " + (
+      state.mode === "live" ? "" :
+      state.mode === "connecting" ? "connecting" :
+      state.mode === "demo" ? "demo" : "offline"
+    );
+    const prefix = state.mode === "live" ? "已连接" :
+                   state.mode === "connecting" ? "连接中…" :
+                   state.mode === "demo" ? "演示模式" : "已断开";
+    el.topHostSub.textContent = `${prefix} · ${state.serverName}`;
+  }
+
+  function renderTabbar() {
+    const s = currentSession();
+    el.tabbar.innerHTML = "";
+    if (!s) return;
+    for (const win of s.windows) {
+      const btn = document.createElement("button");
+      const active = win.window_id === state.activeWindowId;
+      btn.className = "tab-chip" + (active ? " active" : "");
+      const hasUnread = state.unreadTabs.has(win.window_id);
+      btn.innerHTML = `<span class="tab-label">${escHtml(tabDisplayTitle(win))}</span>` +
+        (hasUnread && !active ? `<span class="tab-dot"></span>` : "");
+      btn.onclick = () => selectWindow(s.session_id, win.window_id);
+      el.tabbar.appendChild(btn);
+    }
+    const add = document.createElement("button");
+    add.className = "tab-add";
+    add.textContent = "+";
+    add.title = "新建标签页";
+    add.onclick = () => createNewTab();
+    el.tabbar.appendChild(add);
+  }
+
+  function renderViewport() {
+    const blk = currentBlock();
+    const raw = blk ? (state.buffers.get(blk.block_id) || "") : "";
+    const isDark = state.theme === "dark";
+
+    // Detect approval prompt
+    const promptMsg = detectApprovalPrompt(raw);
+    el.approvalBar.classList.toggle("visible", !!promptMsg);
+    if (promptMsg) el.approvalLabel.textContent = promptMsg;
+
+    if (state.viewMode === "terminal") {
+      el.terminalScroll.classList.remove("hidden");
+      el.readerScroll.classList.add("hidden");
+      el.terminalContent.innerHTML = ansiToHtml(raw, isDark) + `<span class="term-cursor"></span>`;
+      if (state.pinnedBottom) {
+        el.terminalScroll.scrollTop = el.terminalScroll.scrollHeight;
+      }
+    } else {
+      el.terminalScroll.classList.add("hidden");
+      el.readerScroll.classList.remove("hidden");
+      const blocks = parseReaderBlocks(raw);
+      let html = `
+        <div class="reader-banner">
+          <span><strong>${escHtml(blk ? (blk.program_name || "Terminal") : "")}</strong> · ${escHtml(blk ? (blk.cwd || "~") : "")}</span>
+          <span>实时同步中</span>
+        </div>`;
+      if (!blocks.length) {
+        html += `<div class="msg-card"><div class="msg-body" style="color:var(--fg-secondary)">当前终端暂无文本输出，切回「终端」查看或直接下方发送命令。</div></div>`;
+      } else {
+        for (const item of blocks) {
+          if (item.type === "user") {
+            html += `<div class="msg-card user"><div class="msg-role"><span>你发送的 Prompt</span></div><div class="msg-body">${escHtml(item.text)}</div></div>`;
+          } else if (item.type === "cmd") {
+            html += `<div class="msg-card"><div class="msg-role"><span>终端命令</span></div><div class="msg-body"><code>${escHtml(item.text)}</code></div></div>`;
+          } else if (item.type === "tools") {
+            html += `<details class="tool-group"><summary><span>执行了 ${item.items.length} 步工具 / 思考</span><span>展开 ▾</span></summary><div class="tool-list">` +
+              item.items.map((t) => `<div class="tool-item"><span class="tool-dot"></span><span>${escHtml(t)}</span></div>`).join("") +
+              `</div></details>`;
+          } else {
+            html += `<div class="msg-card"><div class="msg-role"><span>输出 / 回复</span></div><div class="msg-body">${escHtml(item.text)}</div></div>`;
+          }
+        }
+      }
+      el.readerScroll.innerHTML = html;
+      if (state.pinnedBottom) {
+        el.readerScroll.scrollTop = el.readerScroll.scrollHeight;
+      }
+    }
+  }
+
+  function renderSessionsSheet() {
+    const modeLabel = state.mode === "live" ? "WebSocket 实时" : "离线演示";
+    let html = `
+      <div class="host-group">
+        <div class="host-header">
+          <span class="status-dot ${state.mode === "live" ? "" : state.mode === "demo" ? "demo" : "offline"}"></span>
+          <span class="host-name">${escHtml(state.serverName)}</span>
+          <span class="host-badge">${modeLabel}</span>
+        </div>`;
+    for (const sess of state.sessions) {
+      const active = sess.session_id === state.activeSessionId;
+      const tabNames = sess.windows.map(tabDisplayTitle).join(" · ");
+      html += `
+        <button class="sess-row ${active ? "active" : ""}" data-sess-id="${escHtml(sess.session_id)}">
+          <span class="sess-row-icon">&gt;_</span>
+          <span class="sess-row-meta">
+            <span class="sess-row-name">${escHtml(sess.label || "Session")}</span>
+            <span class="sess-row-sub">${escHtml(tabNames || sess.cwd || "~")}</span>
+          </span>
+          <span class="sess-tag">${sess.windows.length} 标签</span>
+        </button>`;
+    }
+    html += `</div>`;
+    el.sessionsList.innerHTML = html;
+    el.sessionsList.querySelectorAll(".sess-row").forEach((btn) => {
+      btn.onclick = () => {
+        const sid = btn.getAttribute("data-sess-id");
+        const s = state.sessions.find((x) => x.session_id === sid);
+        if (s && s.windows.length) {
+          selectWindow(s.session_id, s.windows[0].window_id);
+        }
+        closeAllSheets();
+      };
+    });
+  }
+
+  async function selectWindow(sessionId, windowId) {
+    state.activeSessionId = sessionId;
+    state.activeWindowId = windowId;
+    state.unreadTabs.delete(windowId);
+    const blk = currentBlock();
+    state.activeBlockId = blk ? blk.block_id : null;
+    state.pinnedBottom = true;
+    el.btnJumpBottom.classList.remove("visible");
+
+    if (state.mode === "live" && state.client && blk) {
+      if (state.activeStreamId) {
+        state.client.unsubscribeBlock(state.activeStreamId);
+        state.activeStreamId = null;
+      }
+      try {
+        const cap = await state.client.rpc("block.capture", { block_id: blk.block_id, format: "vt" });
+        state.buffers.set(blk.block_id, (cap && cap.output) || "");
+      } catch {}
+      const bid = blk.block_id;
+      state.activeStreamId = state.client.subscribeBlock(bid, (chunk) => {
+        const prev = state.buffers.get(bid) || "";
+        const next = (prev + chunk).slice(-80000);
+        state.buffers.set(bid, next);
+        if (state.activeBlockId === bid) renderViewport();
+      });
+    }
+
+    renderHeader();
+    renderTabbar();
+    renderViewport();
+  }
+
+  function sendToActivePty(text) {
+    const blk = currentBlock();
+    if (!blk) return;
+    if (state.mode === "live" && state.client && state.activeStreamId) {
+      state.client.sendPtyInput(state.activeStreamId, text);
+      return;
+    }
+    // Interactive demo mode simulation!
+    const bid = blk.block_id;
+    let buf = state.buffers.get(bid) || "";
+    if (text === "\x03") {
+      buf += "^C\n\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~\x1b[0m$ ";
+    } else if (text === "\r") {
+      buf += "\n";
+    } else {
+      const cleanCmd = text.replace(/\r/g, "").trim();
+      if (blk.program_name === "agy" && cleanCmd) {
+        buf += `\n\x1b[1;94m> ${cleanCmd}\x1b[0m\n\x1b[32m●\x1b[0m Ran (mobile demo echo)\n  收到你的消息「${cleanCmd}」！（当前为演示模式，点击顶部会话栏 →「连接服务器」即可实时控制真实 Devbox 上的 agy 与终端。）\n`;
+      } else {
+        buf += `${cleanCmd}\n`;
+        if (cleanCmd === "clear") buf = "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~\x1b[0m$ ";
+        else if (cleanCmd) {
+          buf += `[demo] executed: ${cleanCmd}\n\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~\x1b[0m$ `;
+        }
+      }
+    }
+    state.buffers.set(bid, buf);
+    state.pinnedBottom = true;
+    renderViewport();
+  }
+
+  async function createNewTab() {
+    const s = currentSession();
+    if (!s) return;
+    if (state.mode === "live" && state.client) {
+      try {
+        const b = await state.client.rpc("window.new", { session_id: s.session_id, cols: 80, rows: 28, focus: true });
+        await refreshLiveState(s.session_id, b.window_id);
+        showToast("已新建远端标签页");
+      } catch (e) {
+        showToast("新建失败: " + e.message);
+      }
+      return;
+    }
+    const id = "demo-win-" + Date.now();
+    const bid = "demo-blk-" + Date.now();
+    const win = {
+      window_id: id,
+      label: "shell-" + (s.windows.length + 1),
+      blocks: [{ block_id: bid, program_name: "bash", title: "bash", cwd: s.cwd }],
+    };
+    s.windows.push(win);
+    state.buffers.set(bid, `\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m${s.cwd}\x1b[0m$ `);
+    selectWindow(s.session_id, id);
+    showToast("已新建标签页");
+  }
+
+  async function createNewSession() {
+    if (state.mode === "live" && state.client) {
+      try {
+        const snap = await state.client.rpc("session.create", { label: "mobile-" + (state.sessions.length + 1), cols: 80, rows: 28 });
+        await refreshLiveState(snap.session_id, snap.windows[0] && snap.windows[0].window_id);
+        closeAllSheets();
+        showToast("已在远端新建会话");
+      } catch (e) {
+        showToast("新建会话失败: " + e.message);
+      }
+      return;
+    }
+    const sid = "demo-sess-" + Date.now();
+    const wid = "demo-win-" + Date.now();
+    const bid = "demo-blk-" + Date.now();
+    state.sessions.push({
+      session_id: sid,
+      label: "mobile-" + (state.sessions.length + 1),
+      cwd: "/data00/home/devbox.qa",
+      windows: [{ window_id: wid, label: "bash", blocks: [{ block_id: bid, program_name: "bash", title: "bash", cwd: "/data00/home/devbox.qa" }] }],
+    });
+    state.buffers.set(bid, "\x1b[1;32mdevbox.qa@sample-host\x1b[0m:\x1b[1;34m~\x1b[0m$ ");
+    selectWindow(sid, wid);
+    closeAllSheets();
+    showToast("已新建会话");
+  }
+
+  async function refreshLiveState(preferSessionId, preferWindowId) {
+    if (!state.client || !state.client.connected) return;
+    const snap = await state.client.rpc("server.state", {});
+    state.sessions = (snap && snap.sessions) || [];
+    if (!state.sessions.length) {
+      const created = await state.client.rpc("session.create", { label: "mobile", cols: 80, rows: 28 });
+      state.sessions = [created];
+    }
+    const s = state.sessions.find((x) => x.session_id === (preferSessionId || state.activeSessionId)) || state.sessions[0];
+    const w = s.windows.find((x) => x.window_id === (preferWindowId || state.activeWindowId)) || s.windows[0];
+    if (s && w) await selectWindow(s.session_id, w.window_id);
+  }
+
+  function loadDemoMode() {
+    if (state.client) { state.client.close(); state.client = null; }
+    const demo = createDemoData();
+    state.mode = "demo";
+    state.serverName = demo.hostName;
+    state.sessions = demo.sessions;
+    state.buffers.clear();
+    for (const s of demo.sessions) {
+      for (const w of s.windows) {
+        for (const b of w.blocks) {
+          state.buffers.set(b.block_id, b.buffer || "");
+        }
+      }
+    }
+    selectWindow(demo.sessions[0].session_id, demo.sessions[0].windows[0].window_id);
+  }
+
+  function normalizeServerInput(rawUrl, rawToken) {
+    let urlStr = (rawUrl || "").trim();
+    let token = (rawToken || "").trim();
+    if (!urlStr) throw new Error("请输入服务器地址，例如 http://192.0.2.22:17777");
+    if (!/^https?:\/\/|^wss?:\/\//i.test(urlStr)) urlStr = "http://" + urlStr;
+    const u = new URL(urlStr);
+    const qTok = u.searchParams.get("token");
+    if (!token && qTok) token = qTok;
+    const proto = (u.protocol === "https:" || u.protocol === "wss:") ? "https:" : "http:";
+    const base = `${proto}//${u.host}`;
+    return { base, token, host: u.host };
+  }
+
+  async function connectRealServer(rawUrl, rawToken, customName) {
+    el.connectError.classList.remove("visible");
+    let norm;
+    try {
+      norm = normalizeServerInput(rawUrl, rawToken);
+    } catch (e) {
+      el.connectError.textContent = e.message;
+      el.connectError.classList.add("visible");
+      return;
+    }
+
+    $("btn-do-connect").textContent = "连接中…";
+    state.mode = "connecting";
+    renderHeader();
+
+    if (state.client) { state.client.close(); state.client = null; }
+    const client = new FugueWsClient(norm.base, norm.token, customName || norm.host);
+    client.onDisconnect = () => {
+      state.mode = "offline";
+      renderHeader();
+      showToast("与远端服务器断开连接");
+    };
+    client.onEvent = (ev) => {
+      if (["session.created", "session.closed", "window.created", "window.closed"].includes(ev.event)) {
+        refreshLiveState().catch(() => {});
+      }
+    };
+
+    try {
+      await client.connect();
+      state.client = client;
+      state.mode = "live";
+      state.serverUrl = norm.base;
+      state.serverToken = norm.token;
+      state.serverName = (customName || "").trim() || norm.host;
+      localStorage.setItem("fugue.mobile.lastServer", JSON.stringify({
+        url: norm.base, token: norm.token, name: state.serverName
+      }));
+      await refreshLiveState();
+      closeAllSheets();
+      showToast(`已连上 ${state.serverName}`);
+    } catch (err) {
+      state.mode = "demo";
+      renderHeader();
+      el.connectError.textContent = err.message;
+      el.connectError.classList.add("visible");
+    } finally {
+      $("btn-do-connect").textContent = "连接并接管";
+    }
+  }
+
+  // =========================================================================
+  // 7. Wire Events & Gestures
+  // =========================================================================
+  // Desktop phone-frame preview toggle (auto-enables on wide desktop screens unless user chose full)
+  let userChoseFull = false;
+  const syncDesktopFrame = () => {
+    const wide = window.innerWidth >= 720;
+    const enableFrame = wide && !userChoseFull;
+    document.body.classList.toggle("desktop-frame", enableFrame);
+    $("btn-frame-phone").classList.toggle("active", enableFrame);
+    $("btn-frame-full").classList.toggle("active", !enableFrame);
+  };
+  syncDesktopFrame();
+  window.addEventListener("resize", syncDesktopFrame);
+  $("btn-frame-phone").onclick = () => {
+    userChoseFull = false;
+    syncDesktopFrame();
+  };
+  $("btn-frame-full").onclick = () => {
+    userChoseFull = true;
+    syncDesktopFrame();
+  };
+  $("btn-preview-theme").onclick = () => applyTheme(state.theme === "dark" ? "light" : "dark");
+
+  // Top bar & view mode
+  $("btn-open-sessions").onclick = () => openSheet("sheet-sessions");
+  $("btn-open-settings").onclick = () => openSheet("sheet-settings");
+  $("btn-open-snippets").onclick = () => openSheet("sheet-snippets");
+  $("btn-open-add-server").onclick = () => {
+    const saved = JSON.parse(localStorage.getItem("fugue.mobile.lastServer") || "null");
+    if (saved && !$("input-server-url").value) {
+      $("input-server-url").value = saved.url || "";
+      $("input-server-token").value = saved.token || "";
+      $("input-server-name").value = saved.name || "";
+    }
+    openSheet("sheet-add-server");
+  };
+
+  el.modeTerminal.onclick = () => {
+    state.viewMode = "terminal";
+    el.modeTerminal.classList.add("active");
+    el.modeReader.classList.remove("active");
+    renderViewport();
+  };
+  el.modeReader.onclick = () => {
+    state.viewMode = "reader";
+    el.modeReader.classList.add("active");
+    el.modeTerminal.classList.remove("active");
+    renderViewport();
+  };
+
+  // Close sheets on backdrop click or × button
+  document.querySelectorAll(".sheet-backdrop").forEach((bd) => {
+    bd.addEventListener("click", (e) => { if (e.target === bd) closeAllSheets(); });
+  });
+  document.querySelectorAll("[data-close-sheet]").forEach((b) => {
+    b.onclick = closeAllSheets;
+  });
+
+  // Scroll pin-to-bottom tracking
+  const checkScroll = (box) => {
+    const dist = box.scrollHeight - box.scrollTop - box.clientHeight;
+    state.pinnedBottom = dist < 36;
+    el.btnJumpBottom.classList.toggle("visible", !state.pinnedBottom);
+  };
+  el.terminalScroll.addEventListener("scroll", () => checkScroll(el.terminalScroll), { passive: true });
+  el.readerScroll.addEventListener("scroll", () => checkScroll(el.readerScroll), { passive: true });
+  el.btnJumpBottom.onclick = () => {
+    state.pinnedBottom = true;
+    el.btnJumpBottom.classList.remove("visible");
+    const box = state.viewMode === "terminal" ? el.terminalScroll : el.readerScroll;
+    box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+  };
+
+  // Swipe left/right on viewport to switch tabs cleanly
+  let touchStartX = 0, touchStartY = 0;
+  $("viewport").addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  $("viewport").addEventListener("touchend", (e) => {
+    if (!e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+      const s = currentSession();
+      if (!s || s.windows.length < 2) return;
+      const idx = s.windows.findIndex((w) => w.window_id === state.activeWindowId);
+      const next = dx < 0 ? (idx + 1) % s.windows.length : (idx - 1 + s.windows.length) % s.windows.length;
+      selectWindow(s.session_id, s.windows[next].window_id);
+    }
+  }, { passive: true });
+
+  // Quick keys
+  document.querySelectorAll(".qk[data-seq]").forEach((btn) => {
+    btn.onclick = () => {
+      const raw = btn.getAttribute("data-seq")
+        .replace(/\\x1b/g, "\x1b")
+        .replace(/\\x03/g, "\x03")
+        .replace(/\\x04/g, "\x04")
+        .replace(/\\t/g, "\t")
+        .replace(/\\r/g, "\r");
+      sendToActivePty(raw);
+    };
+  });
+
+  $("btn-approve-enter").onclick = () => sendToActivePty("\r");
+  $("btn-approve-esc").onclick = () => sendToActivePty("\x1b");
+
+  el.btnRawMode.onclick = () => {
+    state.rawMode = !state.rawMode;
+    el.btnRawMode.classList.toggle("toggle-on", state.rawMode);
+    el.btnRawMode.textContent = state.rawMode ? "直通: 开" : "直通: 关";
+    showToast(state.rawMode ? "已开启键盘直通（字符实时发往终端）" : "已切回消息缓冲模式（适合中文输入）");
+  };
+
+  // Composer auto-resize & IME-safe submit
+  const submitComposer = () => {
+    const val = el.composerInput.value;
+    if (!val) {
+      sendToActivePty("\r");
+      return;
+    }
+    sendToActivePty(val + "\r");
+    el.composerInput.value = "";
+    el.composerInput.style.height = "auto";
+  };
+  $("btn-send").onclick = submitComposer;
+  el.composerInput.addEventListener("compositionstart", () => { state.composing = true; });
+  el.composerInput.addEventListener("compositionend", () => { state.composing = false; });
+  el.composerInput.addEventListener("input", () => {
+    el.composerInput.style.height = "auto";
+    el.composerInput.style.height = Math.min(92, el.composerInput.scrollHeight) + "px";
+    if (state.rawMode && !state.composing && el.composerInput.value) {
+      sendToActivePty(el.composerInput.value);
+      el.composerInput.value = "";
+      el.composerInput.style.height = "auto";
+    }
+  });
+  el.composerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !state.composing) {
+      e.preventDefault();
+      submitComposer();
+    }
+  });
+
+  // Snippets
+  document.querySelectorAll(".snippet-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const cmd = btn.getAttribute("data-cmd").replace(/\n/g, "\r");
+      closeAllSheets();
+      sendToActivePty(cmd);
+    };
+  });
+
+  // Add Server Sheet
+  $("input-server-url").addEventListener("input", () => {
+    const v = $("input-server-url").value.trim();
+    if (v.includes("token=")) {
+      try {
+        const norm = normalizeServerInput(v, "");
+        if (norm.token) {
+          $("input-server-url").value = norm.base;
+          $("input-server-token").value = norm.token;
+          showToast("已自动提取访问令牌");
+        }
+      } catch {}
+    }
+    $("parsed-kind-badge").textContent = /^https|^wss/i.test(v) ? "HTTPS / WSS" : "HTTP / WS";
+  });
+  $("btn-do-connect").onclick = () => connectRealServer(
+    $("input-server-url").value,
+    $("input-server-token").value,
+    $("input-server-name").value
+  );
+  $("btn-back-demo").onclick = () => {
+    loadDemoMode();
+    closeAllSheets();
+    showToast("已切换到离线演示模式");
+  };
+
+  // Sessions & Settings actions
+  $("btn-new-session").onclick = createNewSession;
+  $("set-theme-dark").onclick = () => applyTheme("dark");
+  $("set-theme-light").onclick = () => applyTheme("light");
+  $("set-font-minus").onclick = () => applyFontSize(state.fontSize - 1);
+  $("set-font-reset").onclick = () => applyFontSize(13);
+  $("set-font-plus").onclick = () => applyFontSize(state.fontSize + 1);
+  $("set-wrap-on").onclick = () => applyWrap(true);
+  $("set-wrap-off").onclick = () => applyWrap(false);
+
+  $("btn-copy-screen").onclick = async () => {
+    const blk = currentBlock();
+    const text = stripAllAnsi((blk && state.buffers.get(blk.block_id)) || "");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("已复制当前终端屏幕内容");
+    } catch {
+      showToast("浏览器限制了剪贴板权限");
+    }
+    closeAllSheets();
+  };
+  $("btn-refresh-server").onclick = async () => {
+    if (state.mode === "live") {
+      await refreshLiveState();
+      showToast("已刷新远端会话");
+    } else {
+      showToast("当前为演示模式");
+    }
+    closeAllSheets();
+  };
+  $("btn-close-tab").onclick = async () => {
+    const s = currentSession(), w = currentWindow();
+    if (!s || !w) return;
+    if (s.windows.length <= 1) {
+      showToast("这是该会话最后一个标签页");
+      return;
+    }
+    if (state.mode === "live" && state.client) {
+      try {
+        await state.client.rpc("window.close", { window_id: w.window_id });
+        await refreshLiveState(s.session_id, null);
+      } catch (e) { showToast("关闭失败: " + e.message); }
+    } else {
+      s.windows = s.windows.filter((x) => x.window_id !== w.window_id);
+      selectWindow(s.session_id, s.windows[0].window_id);
+    }
+    closeAllSheets();
+    showToast("已关闭标签页");
+  };
+
+  // =========================================================================
+  // 8. Boot: Auto-connect if served from fugue-server or ?server=...&token=...
+  // =========================================================================
+  applyTheme(state.theme);
+  applyFontSize(state.fontSize);
+  applyWrap(state.wrap);
+
+  const qp = new URLSearchParams(window.location.search);
+  const queryServer = qp.get("server");
+  const queryToken = qp.get("token");
+
+  if (queryServer) {
+    loadDemoMode();
+    connectRealServer(queryServer, queryToken || "", "");
+  } else if (window.location.protocol.startsWith("http") && window.location.pathname.includes("/mobile")) {
+    loadDemoMode();
+    connectRealServer(window.location.origin, queryToken || "", window.location.host);
+  } else {
+    loadDemoMode();
+  }
+})();
+</script>
+</body>
+</html>

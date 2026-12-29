@@ -1,0 +1,10 @@
+{
+  "about": "An agent with no native report asks '[y/n]': blocked, approval, with the asking line.",
+  "seeded_from": "DeckTranscriptFallback.detectApproval (generic triggers)",
+  "agent": "grok",
+  "steps": [
+    {"t": 0, "process": {"program": "grok", "title": "Grok Build", "group": 100}},
+    {"t": 100, "screen_text": "Run `rm -rf build`?\nApprove? [y/n]"},
+    {"expect": {"phase": "blocked", "blocked.kind": "approval", "blocked.message": "Run `rm -rf build`?\nApprove? [y/n]"}}
+  ]
+}

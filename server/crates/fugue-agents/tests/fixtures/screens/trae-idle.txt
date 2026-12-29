@@ -1,0 +1,11 @@
+  ▄▄▄▄▄▄▄
+  █ ◆ ◆ █  TRAE CLI (v0.219.0)
+   ▀▀▀▀▀▀
+  /private/tmp
+  permissions: YOLO mode
+
+────────────────────────────────────────────────────────────────────────────────
+❯ Find and fix a bug in @filename
+────────────────────────────────────────────────────────────────────────────────
+  GPT-6.1-Sol high · /private/tmp · Context 100% left
+  ☢ Full Access (shift+tab to cycle) · ? for shortcuts · ← for agents

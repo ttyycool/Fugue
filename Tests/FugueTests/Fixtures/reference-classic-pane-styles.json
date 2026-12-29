@@ -1,0 +1,98 @@
+{
+  "format": "fugue-reference-pane-styles-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "units": "points relative to native window top-left",
+  "window": {
+    "width": 1280,
+    "height": 800
+  },
+  "source": ".cache/reference-motion-4F26F963-7568-482E-AB1A-27AE0B2D89B1/report.json",
+  "splitCorroboration": ".cache/reference-motion-EC171E25-7EB9-4F17-AAD9-B9E208DE5BAB/report.json",
+  "styles": {
+    "comfortable": {
+      "toolbarHeight": 46,
+      "tabHeight": 32,
+      "headerControlCenterY": 64,
+      "terminal": {
+        "x": 8,
+        "y": 82,
+        "width": 1264,
+        "height": 710
+      },
+      "terminalCell": {
+        "x": 10,
+        "y": 2,
+        "width": 7,
+        "height": 14
+      },
+      "gutter": 8
+    },
+    "compact": {
+      "toolbarHeight": 40,
+      "tabHeight": 30,
+      "headerControlCenterY": 56,
+      "terminal": {
+        "x": -1,
+        "y": 75,
+        "width": 1282,
+        "height": 726
+      },
+      "terminalCell": {
+        "x": 10,
+        "y": 2,
+        "width": 7,
+        "height": 14
+      },
+      "gutter": 0,
+      "lightInactiveSurface": "#f3f0f7"
+    }
+  },
+  "limits": "Earlier split-count-only samples may contain an intermediate width and are not settled references. The later mixed-grid observation is accepted; header hiding, Glass and wider floating/history parity are separate gates.",
+  "mixedLayout": {
+    "source": ".cache/reference-motion-FD124D62-872A-4570-A7C6-D78BA225FDEB/report.json",
+    "restoredOriginalStyle": true,
+    "originalWindowsAndSessionsPreserved": true,
+    "comfortable": [
+      {
+        "height": 710,
+        "width": 628,
+        "x": 8,
+        "y": 82
+      },
+      {
+        "height": 333,
+        "width": 628,
+        "x": 644,
+        "y": 82
+      },
+      {
+        "height": 333,
+        "width": 628,
+        "x": 644,
+        "y": 459
+      }
+    ],
+    "compact": [
+      {
+        "height": 726,
+        "width": 641,
+        "x": -1,
+        "y": 75
+      },
+      {
+        "height": 345,
+        "width": 641,
+        "x": 640,
+        "y": 75
+      },
+      {
+        "height": 345,
+        "width": 641,
+        "x": 640,
+        "y": 456
+      }
+    ]
+  }
+}

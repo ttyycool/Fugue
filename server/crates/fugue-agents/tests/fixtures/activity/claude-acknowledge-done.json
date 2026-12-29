@@ -1,0 +1,21 @@
+{
+  "about": "Typing or clicking in the terminal acknowledges a done: idle and seen, gone from Activity; the next blocked report comes back; an error is acknowledged too.",
+  "seeded_from": "ActivityTests.testLiveListTracksProtocolReportsClearAndPaneRemoval, decision D1",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"activity-test": {"state": "done", "app": "test", "msg": "Local task"}}},
+    {"expect": {"phase": "done", "group": "done", "unread": true}},
+    {"t": 100, "seen": true},
+    {"expect": {"phase": "done", "unread": false, "group": "done"}},
+    {"t": 200, "acknowledge": true},
+    {"expect": {"phase": "idle", "group": null, "seen": true, "since": 200}},
+    {"t": 300, "records": {"activity-test": {"state": "done", "app": "test", "msg": "Local task"}}},
+    {"expect": {"phase": "idle", "changed": false}},
+    {"t": 400, "records": {"activity-test": {"state": "blocked", "app": "test"}}},
+    {"expect": {"phase": "blocked", "group": "blocked", "unread": true}},
+    {"t": 500, "records": {"activity-test": {"state": "error", "app": "test"}}},
+    {"expect": {"phase": "error", "group": "failed", "unread": true}},
+    {"t": 600, "acknowledge": true},
+    {"expect": {"phase": "idle", "group": null}}
+  ]
+}

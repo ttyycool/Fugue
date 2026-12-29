@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Privacy · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html" aria-current="page">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Privacy</h1>
+<p class="lead"><strong>Fugue doesn’t collect telemetry, and the app makes no network connections of its own.</strong> It has no analytics, no crash reporting, no update checks, no accounts and no network listener. Everything it stores stays on your Mac.</p>
+
+<h2 id="outbound">Outbound Connections</h2>
+<p>Fugue itself opens none. Its source contains no networking code: no HTTP client, no sockets other than the local Unix socket described below, and no updater. Programs you run in a terminal, such as <code>ssh</code>, <code>git</code> or a coding agent, make their own connections, as they would in any terminal.</p>
+<p>Some things you start yourself can reach the network:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>When</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Building Fugue</td><td>The first <code>sh scripts/build.sh</code>, or after the pinned versions change</td><td>Downloads Zig from ziglang.org and the pinned Ghostty source. The JSON Schema library builds from vendored sources. Nothing is downloaded at run time.</td></tr>
+<tr><td>Opening a link</td><td>When you click a link in a terminal</td><td>macOS opens it in the app registered for it. Links that launch other apps, such as <code>ssh://</code>, ask first by default.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="local-control">The Local Control Socket</h2>
+<p>To serve the <code>fugue</code> command, each running Fugue listens on a Unix domain socket, <code>/tmp/fugue-UID/PID.sock</code>, next to a small <code>PID.json</code> file with its process ID. The directory is private to your account, the socket is mode 0600, and Fugue rejects connections from other users. It is not reachable over the network, and it is removed when Fugue quits. See <a href="cli.html#connecting">How the CLI Reaches Fugue</a>.</p>
+
+<h2 id="stored">What Fugue Stores</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Data</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Settings, recorded shortcuts, custom themes, pinned palette commands, window and sidebar sizes, and up to 20 recently inserted paths</td><td>macOS user defaults for <code>local.fugue.terminal</code> (<code>~/Library/Preferences/local.fugue.terminal.plist</code>). With <code>--state-dir</code>, a separate defaults domain is used for that state directory.</td></tr>
+<tr><td>Your configuration</td><td><code>~/.config/fugue/init.lua</code> (see <a href="configuration-file.html#location">File Location</a>). Fugue reads it and never writes it.</td></tr>
+<tr><td>Agent skill and hooks</td><td>Only when you turn on agent integration or run <code>fugue skill setup</code>: files under <code>~/.claude</code>, <code>~/.agents</code>, <code>~/.codex</code> and <code>~/.trae</code> (see <a href="agents.html#supported">Supported Agents</a>). <code>fugue skill remove</code> deletes them.</td></tr>
+<tr><td>Terminal contents</td><td>Only in memory. Scrollback, sessions, tabs and layouts aren’t saved, and they are gone when their window or the app closes.</td></tr>
+</tbody>
+</table></div>
+<p>Your shell keeps its own history files as usual. Fugue doesn’t read them or change where they go.</p>
+
+<h2 id="reads">What Fugue Reads</h2>
+<ul>
+<li>The configuration file and anything it <code>require</code>s.</li>
+<li>Theme files you choose to import.</li>
+<li>For the onboarding session only: whether configuration files from Ghostty, iTerm2, kitty, Alacritty, WezTerm, tmux and Zellij exist. If you start the migration, the coding agent you choose reads them, in a terminal you can watch.</li>
+<li>The working directory and name of the process running in each terminal, for titles, icons and new-tab directories.</li>
+</ul>
+
+<h2 id="permissions">System Permissions</h2>
+<p>Fugue asks macOS for notification permission only when you turn on a notification setting or click <strong>Allow Notifications…</strong>. <strong>Grant System Permissions…</strong> in the command palette lists Full Disk Access, Screen &amp; System Audio Recording and Automation. Programs in terminals often need these, and each one opens the matching pane of System Settings. Fugue never grants anything on its own.</p>
+
+<h2 id="clipboard">Clipboard</h2>
+<p>Fugue writes to the clipboard only when you copy, or select text with <strong>Copy on selection</strong> on. It also writes when you use a Copy command such as Copy Pane ID, Copy Version Info, Copy Debug Info or Copy Config File Path. Copy Debug Info and Fugue Diagnostics stay on your Mac unless you paste them somewhere.</p>
+<p>Programs in a terminal can set the clipboard with OSC 52 (and OSC 1337 / OSC 5522 copy). Requests to read the clipboard are not answered, so a program can’t read what you copied.</p>
+<h2 id="images">Images in Terminals</h2>
+<p>Programs can show images with the Kitty graphics protocol or iTerm2’s image sequence. A program can send the image itself, or ask Fugue to read it from a file, a temporary file or shared memory. Fugue reads only regular files. It deletes a temporary file after reading it, and only accepts one in <code>/tmp</code> or your temporary folder whose name contains <code>tty-graphics-protocol</code>. Images stay in memory with the terminal, and Fugue doesn’t save them. A terminal you share with Web Shell sends its output to the web page as it is, including image data a program prints.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="reference-events.html"><small>Previous</small>Events</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

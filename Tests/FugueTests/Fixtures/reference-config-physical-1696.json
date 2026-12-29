@@ -1,0 +1,30 @@
+{
+  "path": "/Users/developer/repos/Fugue/.cache/reference-keymap-config-source-physical.lua",
+  "exists": true,
+  "bindings": 99,
+  "removals": 0,
+  "modes": 0,
+  "actions": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-physical.lua:11",
+      "message": "unknown physical key \"[IntlBackslash]\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-physical.lua:57",
+      "message": "unknown physical key \"[NumLock]\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-physical.lua:72",
+      "message": "unknown physical key \"[IntlYen]\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-physical.lua:73",
+      "message": "unknown physical key \"[IntlRo]\""
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "appearance",
+    "colors",
+    "ansi",
+    "paletteGenerate",
+    "paletteHarmonious",
+    "nativeRolesMeasured",
+    "cursorText",
+    "paletteOverrides"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^custom-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "appearance": {
+      "enum": [
+        "light",
+        "dark"
+      ]
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accent_on_solid",
+        "accent_solid",
+        "background",
+        "border",
+        "chrome",
+        "compact_inactive_header_surface",
+        "compact_inactive_surface",
+        "cursor",
+        "floating_inactive_surface",
+        "foreground",
+        "horizontal_tab_divider",
+        "horizontal_tab_stroke_inner",
+        "horizontal_tab_stroke_outer",
+        "horizontal_tab_track",
+        "inactive_surface",
+        "raised_surface",
+        "secondary",
+        "selected_tab_surface",
+        "selection",
+        "selection_foreground",
+        "surface",
+        "tertiary",
+        "window_surface"
+      ],
+      "properties": {
+        "accent_on_solid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "accent_solid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "background": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "border": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "chrome": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "compact_inactive_header_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "compact_inactive_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "floating_inactive_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "foreground": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "horizontal_tab_divider": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "horizontal_tab_stroke_inner": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "horizontal_tab_stroke_outer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "horizontal_tab_track": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "inactive_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "raised_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "secondary": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "selected_tab_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "selection": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "selection_foreground": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "tertiary": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "window_surface": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        }
+      }
+    },
+    "ansi": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 16777215
+      }
+    },
+    "paletteGenerate": {
+      "type": "boolean"
+    },
+    "paletteHarmonious": {
+      "type": "boolean"
+    },
+    "nativeRolesMeasured": {
+      "const": false
+    },
+    "cursorText": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16777215
+    },
+    "sourceFileName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Base filename only; no source directory is persisted."
+    },
+    "paletteOverrides": {
+      "type": "object",
+      "maxProperties": 240,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(1[6-9]|[2-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        }
+      }
+    },
+    "paletteBase": {
+      "type": "object",
+      "minProperties": 240,
+      "maxProperties": 240,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(1[6-9]|[2-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        }
+      }
+    },
+    "paletteEnabled": {
+      "type": "boolean",
+      "description": "Editor extended-palette enablement. Omission retains legacy file-import behavior."
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue normalized sRGB custom theme v1"
+}

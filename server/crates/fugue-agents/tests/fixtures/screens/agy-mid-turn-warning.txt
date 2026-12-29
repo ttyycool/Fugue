@@ -1,0 +1,6 @@
+────────────
+> build it
+
+● Running npm run build
+
+⚠ slow network

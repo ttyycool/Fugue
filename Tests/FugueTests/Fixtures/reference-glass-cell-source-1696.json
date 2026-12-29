@@ -1,0 +1,47 @@
+{
+  "format": "fugue-reference-glass-cell-source-1696-v1",
+  "referenceBuild": 1696,
+  "theme": "lavender-postcard",
+  "interfaceMode": "modern",
+  "paneGlass": false,
+  "themeBackground": 16250107,
+  "sampledDefaultMaterialRGB": 16513787,
+  "observedNativeSample": "resetOSC",
+  "cases": [
+    {
+      "id": "default",
+      "sequence": " ",
+      "opaque": false
+    },
+    {
+      "id": "rgb-same",
+      "sequence": "\u001b[48;2;247;244;251m ",
+      "opaque": true,
+      "rgb": 16250107
+    },
+    {
+      "id": "palette-same",
+      "sequence": "\u001b]4;42;#f7f4fb\u0007\u001b[48;5;42m ",
+      "opaque": true,
+      "rgb": 16250107
+    },
+    {
+      "id": "inverse-default",
+      "sequence": "\u001b[7m ",
+      "opaque": true,
+      "rgb": 4208463
+    },
+    {
+      "id": "rgb-other",
+      "sequence": "\u001b[48;2;80;20;120m ",
+      "opaque": true,
+      "rgb": 5248120
+    },
+    {
+      "id": "osc-same-default",
+      "sequence": "\u001b]11;#f7f4fb\u0007 ",
+      "opaque": false
+    }
+  ],
+  "scope": "Observed active Glass untinted default and matching-OSC/reset scenes. Explicit RGB/palette preserve raw backgrounds. Native material RGB is a sampled backdrop, not a universal constant."
+}

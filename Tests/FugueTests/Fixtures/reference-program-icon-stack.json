@@ -1,0 +1,665 @@
+{
+  "format": "fugue-reference-program-icon-stack-v1",
+  "application": "reference application",
+  "build": "1696",
+  "sources": [
+    ".cache/reference-motion-83D88427-8685-4099-9EAE-2144D08749FA/report.json",
+    ".cache/reference-motion-7E113469-DC16-4C24-86CB-2821B5E3B909/report.json"
+  ],
+  "maximumVisible": 3,
+  "comfortableSlots": [
+    24,
+    28,
+    35
+  ],
+  "compactSlots": [
+    20,
+    24,
+    29
+  ],
+  "frontGroupedRotationEstimate": -5,
+  "paintCalibration": "Back layers are upright. Scale/offset estimates and existing procedural tile surfaces still require pixel calibration; slot widths follow observed caption starts.",
+  "orderingEvidence": "Visible colors/marks in settled captures follow current focus then previous focus history, capped at three. Newly added unfocused blocks follow existing history.",
+  "cases": [
+    {
+      "name": "0-count-1-focus-python3",
+      "programs": [
+        "python3"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3"
+      ]
+    },
+    {
+      "name": "0-count-2-focus-python3",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "node"
+      ]
+    },
+    {
+      "name": "0-count-2-focus-node",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-count-3-focus-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "node",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-count-3-focus-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-count-3-focus-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude"
+      ],
+      "focused": "claude",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-count-4-focus-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-count-4-focus-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-count-4-focus-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex"
+      ],
+      "focused": "claude",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-count-4-focus-codex",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex"
+      ],
+      "focused": "codex",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "codex",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-count-5-focus-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "codex",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-count-5-focus-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "codex"
+      ]
+    },
+    {
+      "name": "0-count-5-focus-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "claude",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-count-5-focus-codex",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "codex",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "codex",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-count-5-focus-zsh",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "zsh",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "zsh",
+        "codex",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-five-compact-light-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "python3",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "zsh",
+        "codex"
+      ]
+    },
+    {
+      "name": "0-five-compact-light-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "node",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "zsh"
+      ]
+    },
+    {
+      "name": "0-five-compact-light-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "claude",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-five-compact-light-codex",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "codex",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "codex",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-five-compact-light-zsh",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "zsh",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "zsh",
+        "codex",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-five-compact-dark-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "python3",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "python3",
+        "zsh",
+        "codex"
+      ]
+    },
+    {
+      "name": "0-five-compact-dark-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "node",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "zsh"
+      ]
+    },
+    {
+      "name": "0-five-compact-dark-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "claude",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-five-compact-dark-codex",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "codex",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "codex",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-five-compact-dark-zsh",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "zsh",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "zsh",
+        "codex",
+        "claude"
+      ]
+    },
+    {
+      "name": "0-five-comfortable-dark-python3",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "python3",
+        "zsh",
+        "codex"
+      ]
+    },
+    {
+      "name": "0-five-comfortable-dark-node",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "node",
+        "python3",
+        "zsh"
+      ]
+    },
+    {
+      "name": "0-five-comfortable-dark-claude",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "claude",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "claude",
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "0-five-comfortable-dark-codex",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "codex",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "codex",
+        "claude",
+        "node"
+      ]
+    },
+    {
+      "name": "0-five-comfortable-dark-zsh",
+      "programs": [
+        "python3",
+        "node",
+        "claude",
+        "codex",
+        "zsh"
+      ],
+      "focused": "zsh",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "zsh",
+        "codex",
+        "claude"
+      ]
+    },
+    {
+      "name": "1-count-1-focus-python3",
+      "programs": [
+        "python3"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3"
+      ]
+    },
+    {
+      "name": "1-count-2-focus-python3",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "node"
+      ]
+    },
+    {
+      "name": "1-count-2-focus-node",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "1-two-compact-light-python3",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "python3",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "python3",
+        "node"
+      ]
+    },
+    {
+      "name": "1-two-compact-light-node",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "node",
+      "density": "compact",
+      "scheme": "light",
+      "visibleFrontToBack": [
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "1-two-compact-dark-python3",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "python3",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "python3",
+        "node"
+      ]
+    },
+    {
+      "name": "1-two-compact-dark-node",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "node",
+      "density": "compact",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "node",
+        "python3"
+      ]
+    },
+    {
+      "name": "1-two-comfortable-dark-python3",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "python3",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "python3",
+        "node"
+      ]
+    },
+    {
+      "name": "1-two-comfortable-dark-node",
+      "programs": [
+        "python3",
+        "node"
+      ],
+      "focused": "node",
+      "density": "comfortable",
+      "scheme": "dark",
+      "visibleFrontToBack": [
+        "node",
+        "python3"
+      ]
+    }
+  ]
+}

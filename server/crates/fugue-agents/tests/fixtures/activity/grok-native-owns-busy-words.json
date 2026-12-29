@@ -1,0 +1,10 @@
+{
+  "about": "grok reports natively: once it has, busy words on its screen do not make it working.",
+  "seeded_from": "design 1.3 rule 4f (only without native ownership)",
+  "agent": "grok",
+  "steps": [
+    {"t": 0, "process": {"program": "grok", "title": "Grok Build", "group": 100}, "records": {"": {"state": "idle", "app": "grok"}}},
+    {"t": 100, "screen_text": "> plan\n\nThinking about it… (esc to interrupt)\n"},
+    {"expect": {"phase": "idle"}}
+  ]
+}

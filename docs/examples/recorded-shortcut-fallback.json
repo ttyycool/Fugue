@@ -1,0 +1,25 @@
+{
+  "format": "fugue-shortcuts-v1",
+  "overrides": [
+    {
+      "action": "newTab",
+      "sequence": [
+        {
+          "key": "k",
+          "code": 40,
+          "modifiers": 1
+        }
+      ]
+    },
+    {
+      "action": "closePane",
+      "sequence": [
+        {
+          "key": "k",
+          "code": 40,
+          "modifiers": 1
+        }
+      ]
+    }
+  ]
+}

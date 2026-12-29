@@ -1,0 +1,5 @@
+ Trust this folder?
+ Do you trust the contents of this project?
+
+ ❯ Yes, I trust this folder
+   No, exit

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fugue 帮助 · Windows</title>
+<link rel="stylesheet" href="macos/style.css">
+<style>:root { --sans: "Segoe UI", "Microsoft YaHei UI", sans-serif; --mono: Consolas, monospace }</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="zh-Hans.html">Fugue 帮助<small>Windows</small></a>
+<nav aria-label="Fugue 帮助"><div class="nav-group">
+<ul>
+<li><a href="#start">开始使用</a></li>
+<li><a href="#window">窗口与标签页</a></li>
+<li><a href="#keys">键盘快捷键</a></li>
+<li><a href="#server">服务端与会话</a></li>
+<li><a href="#reference">参考资料</a></li>
+</ul></div>
+<div class="nav-group"><a href="index.html" lang="en">English</a></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Fugue 帮助</h1>
+<p class="lead">用会话管理一组相关终端。每个标签页都可以拆分为多个窗格。</p>
+<h2 id="start">开始使用</h2>
+<p>请保留解压后的目录结构。双击 <code>Fugue.exe</code> 启动桌面客户端。命令行客户端位于 <code>server/fugue.exe</code>。</p>
+<h2 id="window">窗口与标签页</h2>
+<p>拖动标题栏空白区域可移动窗口。左上角的按钮从左到右依次为关闭窗口、最小化和进入全屏。按住 <kbd>Alt</kbd> 点击绿色按钮可最大化或还原窗口。全屏时将鼠标移到屏幕顶边即可显示按钮。</p>
+<p>按 <kbd>F10</kbd>，在“视图 › 自定义视图 › 标签页样式”中选择顶部或侧栏。拖动标签页可调整顺序。侧栏正在筛选时，请先清空筛选条件。</p>
+<h2 id="keys">键盘快捷键</h2>
+<p>下表列出默认快捷键。可在“设置 › 快捷键”中查看当前绑定。Lua 配置文件的默认位置为 <code>~/.config/fugue/init.lua</code>。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>按键</th><th>操作</th></tr></thead>
+<tbody>
+<tr><td class="keys"><kbd>F10</kbd></td><td>打开应用菜单</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+/</kbd></td><td>打开本指南</td></tr>
+<tr><td class="keys"><kbd>Ctrl+,</kbd></td><td>打开设置</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+P</kbd></td><td>打开命令面板</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+N</kbd></td><td>新建会话</td></tr>
+<tr><td class="keys"><kbd>Ctrl+T</kbd></td><td>新建标签页</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Tab</kbd></td><td>下一个标签页</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+Tab</kbd></td><td>上一个标签页</td></tr>
+<tr><td class="keys"><kbd>Ctrl+D</kbd></td><td>向右拆分</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+D</kbd></td><td>向下拆分</td></tr>
+<tr><td class="keys"><kbd>Ctrl+F</kbd></td><td>在终端中查找</td></tr>
+</tbody></table></div>
+<h2 id="server">服务端与会话</h2>
+<p>按 F10，选择“窗口 › Fugue Server 设置”。也可以从服务端托盘图标打开同一设置。连接中断后，保留标签页等待重连。如果原来的终端已经结束，“恢复会话”会按保存的布局启动新的 Shell。</p>
+<div class="warn"><p>停止服务端会结束其终端。请先在运行中的程序里保存工作。</p></div>
+<h2 id="reference">参考资料</h2>
+<p>随附的 macOS 英文手册介绍了共用的配置格式和操作。手册中的安装路径、按键习惯和进程生命周期适用于 macOS。</p>
+<ul>
+<li><a href="macos/keyboard-shortcuts.html">快捷键与 Lua 绑定</a></li>
+<li><a href="macos/reference-actions.html">操作名称</a></li>
+<li><a href="macos/index.html">完整 macOS 手册</a></li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

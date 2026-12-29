@@ -1,0 +1,4 @@
+  Suggested Plan
+  Ready to build?
+  ❯ 1. Yes, build locally (b)
+    2. No, propose changes (p or Esc)

@@ -1,0 +1,451 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue live local control response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "protocol"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "protocol": {
+      "const": 1
+    },
+    "error": {
+      "type": "string"
+    },
+    "app_pid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "string"
+    },
+    "build": {
+      "type": "string"
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/session"
+      }
+    },
+    "windows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/window"
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actionSummary"
+      }
+    },
+    "action": {
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "builtin",
+        "lua"
+      ]
+    },
+    "handled": {
+      "type": "boolean"
+    },
+    "result": {
+      "description": "do: the action's result. call: the method's result, shaped as fugue api describe reports."
+    },
+    "text": {
+      "type": "string"
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "block_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "target_block_id": {
+      "type": "string",
+      "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "window_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^window:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^session:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "cwd": {
+      "type": "string"
+    },
+    "starting": {
+      "type": "boolean"
+    },
+    "exited": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "screen": {
+      "enum": [
+        "primary",
+        "alternate"
+      ]
+    },
+    "mouse_tracking": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "focused": {
+      "type": "boolean"
+    },
+    "zoomed": {
+      "type": "boolean"
+    },
+    "floating": {
+      "type": "boolean"
+    },
+    "label": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "server",
+        "session",
+        "all"
+      ],
+      "description": "The acknowledgement that starts an events stream"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "actionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "origin",
+        "title",
+        "category",
+        "shortcut",
+        "has_schema"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "builtin",
+            "lua"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "shortcut": {
+          "type": "string"
+        },
+        "has_schema": {
+          "type": "boolean"
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "label",
+        "active_window_id",
+        "windows"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "pattern": "^session:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "active_window_id": {
+          "type": "string",
+          "pattern": "^window:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/window"
+          }
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_id",
+        "session_id",
+        "label",
+        "focused_block_id",
+        "zoomed_block_id",
+        "layout",
+        "floating",
+        "blocks"
+      ],
+      "properties": {
+        "window_id": {
+          "type": "string",
+          "pattern": "^window:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^session:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "focused_block_id": {
+          "type": "string",
+          "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "zoomed_block_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "$ref": "#/$defs/layout"
+        },
+        "floating": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layout"
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "window_id",
+        "session_id",
+        "title",
+        "cwd",
+        "starting",
+        "exited"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "window_id": {
+          "type": "string",
+          "pattern": "^window:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^session:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "starting": {
+          "type": "boolean"
+        },
+        "exited": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "layout": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "block_id"
+          ],
+          "properties": {
+            "type": {
+              "const": "terminal"
+            },
+            "block_id": {
+              "type": "string",
+              "pattern": "^block:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "split_id",
+            "axis",
+            "ratio",
+            "first",
+            "second"
+          ],
+          "properties": {
+            "type": {
+              "const": "split"
+            },
+            "split_id": {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+            },
+            "axis": {
+              "enum": [
+                "columns",
+                "rows"
+              ]
+            },
+            "ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "first": {
+              "$ref": "#/$defs/layout"
+            },
+            "second": {
+              "$ref": "#/$defs/layout"
+            }
+          }
+        }
+      ]
+    },
+    "event": {
+      "description": "One line of an events stream, as fugue events --json prints it. Server events carry their own fields in payload; session events are wrapped in session_event; terminal events are wrapped again in block_event.",
+      "type": "object",
+      "required": [
+        "type",
+        "payload"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string"
+            },
+            "event": {
+              "type": "object",
+              "required": [
+                "type",
+                "payload"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "payload": {
+                  "type": "object",
+                  "properties": {
+                    "block_id": {
+                      "type": "string"
+                    },
+                    "creator_name": {
+                      "const": "com.superlogical.terminal"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

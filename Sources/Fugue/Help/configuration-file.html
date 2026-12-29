@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Configuration File · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html" aria-current="page">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Configuration File</h1>
+<p class="lead">Fugue’s configuration is a Lua file, <code>init.lua</code>. It binds and removes keys, declares key modes and defines custom actions. It can load other Lua files with <code>require</code>, so you can split it up however you like.</p>
+
+<p>Fugue works without a configuration file. Settings › Shortcuts can record shortcuts without one, so you only need the file for things Settings can’t do: key sequences, key modes, custom actions and bindings that take arguments.</p>
+
+<h2 id="location">File Location</h2>
+<p>Fugue looks for the file in this order:</p>
+<ol>
+<li><code>$FUGUE_CONFIG</code>, if set. A leading <code>~</code> is expanded.</li>
+<li><code>$XDG_CONFIG_HOME/fugue/init.lua</code>, if <code>XDG_CONFIG_HOME</code> is set.</li>
+<li><code>~/.config/fugue/init.lua</code> otherwise.</li>
+</ol>
+<p>Fugue reads these variables from its own launch environment. Variables you export in a shell profile don’t reach an app opened from the Finder or the Dock. When Fugue is started with <code>--state-dir DIR</code> (or <code>FUGUE_STATE_DIR</code>), it uses <code>DIR/config/fugue/init.lua</code> instead.</p>
+<p>To find the path Fugue is using, run <strong>Copy Config File Path</strong> from the command palette (<kbd>⇧⌘P</kbd>), or choose <strong>Copy Configuration File Path</strong> from the <strong>…</strong> menu in Settings › Shortcuts.</p>
+
+<h2 id="example">Quick Example</h2>
+<p>A configuration with one binding:</p>
+<pre><code>fugue.bind("cmd+e", "pane.zoom")</code></pre>
+<p>Fugue reads the file when it starts. After you edit it, reload it with any of these:</p>
+<ul>
+<li><strong>Reload Config</strong> in the command palette.</li>
+<li><code>fugue do client.config.reload</code> from a shell.</li>
+<li>A key you bind to <code>client.config.reload</code>.</li>
+</ul>
+<p>Fugue doesn’t watch the file for changes. Once the configuration has reloaded, <kbd>⌘E</kbd> zooms the focused pane.</p>
+<p>The <a href="reference-lua.html">Lua API reference</a> lists every function, and the <a href="reference-actions.html">Actions reference</a> lists the names you can bind.</p>
+
+<h2 id="validation">Validation</h2>
+<p>To check a file without loading it into the running app, run the Fugue executable with <code>--check-config</code>:</p>
+<pre><code>/Applications/Fugue.app/Contents/MacOS/Fugue --check-config ~/.config/fugue/init.lua</code></pre>
+<p>This never opens a window or starts a shell. It prints what the file declares as JSON: <code>bindings</code>, <code>removals</code>, <code>modes</code>, <code>actions</code> and <code>diagnostics</code>. It exits with status 1 if any diagnostic is an error or the file can’t be loaded. It takes any path, so you can check a draft before you replace your real file.</p>
+<p>Inside the app, Settings › Shortcuts shows the result of the last load: a load error in red, and an expandable “<em>n</em> configuration messages” list with each message’s file and line.</p>
+
+<h3 id="errors">Errors</h3>
+<p>Fugue handles two kinds of mistakes differently.</p>
+<ul>
+<li><strong>A bad call to a <code>fugue</code> function</strong> is skipped and reported, and the rest of the file still loads. Calls with the wrong kind of value, unknown keys or invalid mode names are all skipped this way.</li>
+<li><strong>A Lua error</strong> fails the whole load: a syntax error, a call to <code>error()</code>, a missing <code>require</code>, or a runtime error. Fugue then keeps the configuration it had before and shows the error.</li>
+</ul>
+<pre><code>fugue.bind("cmd+d", "pane.split", { direction = "right" })
+fugue.bind({ "cmd+k" }, "pane.zoom")       <span class="c">-- skipped: fugue.bind: expected a string, got table</span>
+fugue.bind("ctrl+b>c", "client.tab.new")</code></pre>
+<p>Here lines 1 and 3 still work. A binding to a name Fugue doesn’t know, or with arguments that action doesn’t accept, loads with a warning: “Unknown action or unsupported arguments”.</p>
+<p>If the file doesn’t exist, Fugue runs with its defaults and reports no error.</p>
+
+<h2 id="splitting">Splitting Configuration</h2>
+<p>The directory that holds <code>init.lua</code> is on Lua’s module path, as both <code>?.lua</code> and <code>?/init.lua</code>. A file beside <code>init.lua</code> can be loaded by name:</p>
+<pre><code><span class="c">-- ~/.config/fugue/init.lua</span>
+require("keys")          <span class="c">-- loads ~/.config/fugue/keys.lua</span>
+require("modes.resize")  <span class="c">-- loads ~/.config/fugue/modes/resize.lua</span></code></pre>
+<p>Each reload starts a new Lua state, so modules are loaded fresh every time.</p>
+
+<h2 id="execution">Execution Model</h2>
+<ul>
+<li>Fugue embeds Lua 5.1.5 and runs the file inside the app, in a new Lua state for every load. The new state replaces the old one only if the load succeeds.</li>
+<li>The file runs once, top to bottom. While it runs, <code>fugue.bind</code>, <code>fugue.unbind</code>, <code>fugue.mode</code> and <code>fugue.action</code> collect declarations. Fugue applies them all when the file finishes.</li>
+<li>Functions you pass to <code>fugue.bind</code> and to <code>fugue.action</code> stay in that Lua state. Fugue calls them later, when a key is pressed or an action runs, until the next reload.</li>
+<li>The standard Lua libraries are available, except that <code>io.popen</code>, <code>os.execute</code>, <code>os.exit</code>, <code>debug.sethook</code> and <code>package.loadlib</code> raise an error, and C modules can’t be loaded. Fugue has no Lua function for running commands.</li>
+<li>Limits: about 5 million Lua instructions per load or per call, 32 MiB of Lua memory, and at most 4096 bindings, 4096 removals, 128 modes and 1024 actions.</li>
+</ul>
+
+<h2 id="settings">The File and Settings</h2>
+<p>A shortcut recorded in Settings › Shortcuts takes priority over the file, and the file takes priority over Fugue’s defaults. Settings › Shortcuts shows where each shortcut comes from: Default, Configuration file, or Recorded here.</p>
+<p>To move recorded shortcuts into the file, choose <strong>Copy Shortcuts as Lua</strong> from the <strong>…</strong> menu in Settings › Shortcuts, paste the result into <code>init.lua</code>, reload, then choose <strong>Reset All…</strong>.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="index.html"><small>Previous</small>Installation</a>
+<a class="next" href="keyboard-shortcuts.html"><small>Next</small>Keyboard Shortcuts</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "format": "fugue-reference-terminal-input-v1",
+  "referenceBuild": "1696",
+  "sourceReport": ".cache/reference-terminal-options-480608EB-F607-4A7B-BA50-3DE031758E6A/report.json",
+  "sourceReportSHA256": "f9f577c9467aa6740c2515ba356ef32dc4d0ef8d09ad2189caaa1effc0cbf4c0",
+  "sourcePages": ".cache/reference-theme-ref-elfiwzeg/settings-pages.json",
+  "sourcePagesSHA256": "fcad87507e800a30ff2a0d71458385173f398c9f50311f80e3082e31a4e7723f",
+  "optionLabels": [
+    "Automatic (by keyboard layout)",
+    "Composes characters",
+    "Sends Alt",
+    "Left sends Alt",
+    "Right sends Alt"
+  ],
+  "smoothScrollingDefault": false,
+  "smoothScrollingDescription": "Move through terminal history smoothly with a trackpad or Magic Mouse. Programs that handle scrolling themselves, and scrolling while Find is open, still move by whole lines.",
+  "limits": [
+    "Menu and footer observations do not establish all hardware/layout routing or exact scroll easing/pixels"
+  ]
+}

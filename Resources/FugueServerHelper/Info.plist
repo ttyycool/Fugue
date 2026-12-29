@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>Fugue Server</string>
+	<key>CFBundleExecutable</key>
+	<string>FugueServerHelper</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.fugue.terminal.server-helper</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Fugue Server</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>LSUIElement</key>
+	<true/>
+	<!-- fugue-server runs from this bundle and is the responsible process of every program in its terminals: macOS shows these strings when one of them asks. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to control other apps with AppleScript. Fugue Server does not send these commands itself.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to record your system's audio. Fugue Server does not record audio itself.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use Bluetooth. Fugue Server does not use Bluetooth itself.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to read your calendars. Fugue Server does not read them itself.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use your camera. Fugue Server does not use the camera itself.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to read your contacts. Fugue Server does not read them itself.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Programs you run in Fugue terminals use this to find and connect to devices on your local network.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to know your location. Fugue Server does not track location itself.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use your microphone. Fugue Server does not record audio itself.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to access your photo library. Fugue Server does not read your photos itself.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>

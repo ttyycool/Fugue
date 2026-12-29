@@ -1,0 +1,12 @@
+{
+  "about": "The screen says Claude is compacting while its record says working: sub compacting. Back to turn when the line goes.",
+  "seeded_from": "DeckLocalTrackAReader.terminalShowsCompaction",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"t": 100, "screen_text": "⏺ Long session.\n\n✻ Compacting conversation… (esc to interrupt)\n\n────\n❯ \n────"},
+    {"expect": {"phase": "working", "working.sub": "compacting", "since": 0}},
+    {"t": 900, "screen_text": "⏺ Long session.\n\n✻ Thinking… (esc to interrupt)\n\n────\n❯ \n────"},
+    {"expect": {"phase": "working", "working.sub": "turn", "since": 0}}
+  ]
+}

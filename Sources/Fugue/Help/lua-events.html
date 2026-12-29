@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lua Events · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html" aria-current="page">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Lua Events</h1>
+<p class="lead">A <a href="lua-scripts.html">Lua script</a> can keep running and react to what happens in Fugue: a terminal changes directory, a program exits, a tab closes, a workspace is created. A script asks for an event with <code>fugue.on</code>.</p>
+<pre><code><span class="c">-- label.lua: label each terminal with the directory it is in</span>
+fugue.on("terminal.pwd_changed", function(ctx, ev)
+  local dir = ev.pwd:match("([^/]+)/?$")
+  fugue.session.set_block_label{
+    block_id = ctx.block_id,
+    label    = dir,
+  }
+end)</code></pre>
+<pre><code>$ fugue do label.lua
+listening: 1 handler, session work; Ctrl-C to stop</code></pre>
+<p>Change directory in any terminal of the workspace and its pane label follows.</p>
+
+<h2 id="handlers">Handlers</h2>
+<p><code>fugue.on</code> takes the name of an event and a function to call each time it happens:</p>
+<pre><code>fugue.on(event, function(ctx, ev)
+  <span class="c">-- ...</span>
+end)</code></pre>
+<p>A script that calls <code>fugue.on</code> doesn’t exit when it reaches its last line. <code>fugue do</code> keeps it running and calls its handlers as events arrive, one at a time. Handlers are registered while the script first runs; calling <code>fugue.on</code> later, from a handler or timer, is an error.</p>
+<p><code>ev</code> holds the event’s fields, and <code>ctx</code> says where it happened:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>ctx.session_id</code></td><td>The workspace the event happened in, as <code>session:UUID</code>.</td></tr>
+<tr><td><code>ctx.block_id</code></td><td>The pane the event came from, for a terminal event, as <code>block:UUID</code>.</td></tr>
+<tr><td><code>ctx.origin</code></td><td><code>"event"</code>.</td></tr>
+</tbody>
+</table></div>
+<p>API calls in a handler default to the event’s workspace rather than the one the script started in, so one handler works across every workspace it hears.</p>
+
+<h2 id="names">Event Names</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Name</th><th>Matches</th></tr></thead>
+<tbody>
+<tr><td><code>block_closed</code>, <code>window_created</code>, …</td><td>A workspace or server event, by its type.</td></tr>
+<tr><td><code>terminal.pwd_changed</code>, <code>terminal.bell</code>, …</td><td>One kind of terminal event. <code>terminal.bell</code> is short for <code>com.superlogical.terminal.bell</code>; either spelling works.</td></tr>
+<tr><td><code>block_event</code></td><td>Every terminal event.</td></tr>
+</tbody>
+</table></div>
+<p>Fugue doesn’t check an event name against a list, so a misspelled name is not an error; the handler is never called. The <a href="reference-events.html">events reference</a> lists every event and its fields.</p>
+
+<h2 id="scope">Event Scope</h2>
+<p>A script hears the workspace it runs in, or the one named with <code>-s</code> or <code>-b</code>. Outside Fugue with neither, it hears every workspace. Pass <code>--all</code> to hear every workspace and the server events too, such as <code>session_created</code>:</p>
+<pre><code>fugue do label.lua                        <span class="c"># this workspace</span>
+fugue do -s session:FULL-UUID label.lua   <span class="c"># another one</span>
+fugue do label.lua --all                  <span class="c"># everything</span></code></pre>
+<p><code>fugue.wait</code> isn’t limited by scope: it can wait for any event.</p>
+
+<h2 id="stopping">Stopping</h2>
+<p>A script with handlers runs until one of these happens:</p>
+<ul>
+<li>A handler calls <code>fugue.stop(code)</code>. <code>fugue do</code> exits with that status, or 0.</li>
+<li>The time given with <code>--for</code> runs out, such as <code>--for 10m</code>.</li>
+<li>The workspace it hears is closed. A script run with <code>--all</code> never stops this way.</li>
+<li>Fugue quits, or you press <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+</ul>
+<pre><code><span class="c">-- Exit with the status of the first program to fail</span>
+fugue.on("terminal.child_exited", function(ctx, ev)
+  if ev.exit_code ~= 0 then fugue.stop(ev.exit_code) end
+end)</code></pre>
+
+<h2 id="failures">Handler Failures</h2>
+<p>An error in a handler or a timer is printed and the script keeps running:</p>
+<pre><code>Error: watch.lua:7: attempt to index a nil value</code></pre>
+<p>Pass <code>--fail-fast</code> to exit with status 1 at the first failure instead. A failed API call returns <code>nil</code> and a message rather than raising, so check the second value where it matters.</p>
+
+<h2 id="wait-or-on">Handlers or <code>fugue.wait</code></h2>
+<ul>
+<li>Use <a href="lua-scripts.html#waiting"><code>fugue.wait</code></a> when the script does one thing after another: start a command, wait for it to exit, act on the result.</li>
+<li>Use <code>fugue.on</code> when the script should respond every time something happens.</li>
+</ul>
+<p><code>fugue.wait</code> and <code>fugue.sleep</code> also work inside a handler. No other event is handled until they return; events that arrive meanwhile are kept and handled afterwards.</p>
+
+<h2 id="timers">Timers in Handlers</h2>
+<p>A handler that needs to do something later can start a <a href="lua-scripts.html#timers">timer</a> and return. This calls <code>export</code> once, half a second after the last layout change in a burst:</p>
+<pre><code>local pending
+fugue.on("session_view_changed", function(ctx, ev)
+  if pending then pending:cancel() end
+  pending = fugue.after(0.5, function() export(ctx.session_id) end)
+end)</code></pre>
+<p>A timer’s API calls default to the workspace the script started in, not the event’s, so pass <code>ctx.session_id</code> along as above.</p>
+
+<h2 id="config">In the Configuration File</h2>
+<p>The <a href="configuration-file.html">configuration file</a> is never sent events. <code>fugue.on</code> there is reported as a warning while the file loads and the handler is never called; calling it later raises an error. To keep a handler running, start a script from a terminal you keep open for it.</p>
+
+<h2 id="cli">Watching From the CLI</h2>
+<p><code>fugue events</code> prints events as they happen, and <code>fugue wait</code> waits for one pane, tab or workspace. See <a href="shell-scripting.html#events">Shell Scripting</a>.</p>
+
+<h2 id="example">Example: Notify on Bell</h2>
+<p>Many programs ring the bell when they finish or need attention. This script turns a bell in any workspace into a macOS notification:</p>
+<pre><code><span class="c">-- notify.lua</span>
+fugue.on("terminal.bell", function(ctx, ev)
+  local view = fugue.session.view{}
+  fugue.exec{ "osascript", "-e",
+    string.format("display notification %q with title %q", "Bell in " .. view.label, "Fugue") }
+end)</code></pre>
+<pre><code>fugue do notify.lua --all</code></pre>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="lua-scripts.html"><small>Previous</small>Lua Scripts</a>
+<a class="next" href="shell-scripting.html"><small>Next</small>Shell Scripting</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

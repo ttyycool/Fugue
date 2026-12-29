@@ -1,0 +1,10 @@
+{
+  "about": "Exit after the turn finished: done stays (the server keeps done and error records on exit).",
+  "seeded_from": "server check_child_exit (retains 2 and 4)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"t": 500, "exit": 1, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "since": 0, "error": null}}
+  ]
+}

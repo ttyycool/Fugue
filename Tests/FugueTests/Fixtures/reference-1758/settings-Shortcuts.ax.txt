@@ -1,0 +1,116 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Shortcuts | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | Value=Selected | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @869,362 448x16
+          AXTextArea | Description=Filter Shortcuts | PlaceholderValue=Filter Shortcuts… | @869,362 448x16
+        AXScrollArea | @817,396 525x468
+          AXOpaqueProviderGroup | Subrole=AXOpaqueProviderList | @837,400 468x953
+            AXStaticText | Value=A shortcut recorded here takes priority over file-based configuration. Search for a key, such as cmd+k, to see everything bound to it. The first result is the o | @847,400 445x26
+            AXHeading | Description=Global | @847,456 41x16
+            AXStaticText | Value=Toggle Visibility | @847,493 95x16
+            AXButton | Description=Record a shortcut for Toggle Visibility | Help=Click to record a shortcut. | @1135,489 160x24
+            AXStaticText | Value=Works from any app: shows Fugue, or hides it when it's in front. | @847,528 294x13
+            AXHeading | Description=Window | @847,571 52x16
+            AXStaticText | Value=New Window | @847,608 79x16
+            AXButton | Description=Change the shortcut for New Window | Value=Command N | Help=Click to record a different shortcut. | @1135,604 160x24
+            AXStaticText | Value=Close Window | @847,647 86x16
+            AXButton | Description=Change the shortcut for Close Window | Value=Shift Command W | Help=Click to record a different shortcut. | @1135,643 160x24
+            AXStaticText | Value=Toggle Full Screen | @847,686 112x16
+            AXButton | Description=Change the shortcut for Toggle Full Screen | Value=Control Command F | Help=Click to record a different shortcut. | @1135,682 160x24
+            AXStaticText | Value=Close | @847,725 34x16
+            AXButton | Description=Change the shortcut for Close | Value=Command W | Help=Click to record a different shortcut. | @1135,721 160x24
+            AXHeading | Description=App | @847,782 26x16
+            AXStaticText | Value=Command Palette… | @847,819 118x16
+            AXButton | Description=Change the shortcut for Command Palette… | Value=Shift Command P | Help=Click to record a different shortcut. | @1135,815 160x24
+            AXStaticText | Value=Settings… | @847,858 60x16
+            AXButton | Description=Change the shortcut for Settings… | Value=Command , | Help=Click to record a different shortcut. | @1135,854 160x24
+            AXStaticText | Value=Fugue Diagnostics | @847,897 97x16
+            AXButton | Description=Change the shortcut for Fugue Diagnostics | Value=Shift Command , | Help=Click to record a different shortcut. | @1135,893 160x24
+            AXStaticText | Value=Open Onboarding Session… | @847,936 169x16
+            AXButton | Description=Record a shortcut for Open Onboarding Session… | Help=Click to record a shortcut. | @1135,932 160x24
+            AXStaticText | Value=Grant System Permissions… | @847,975 169x16
+            AXButton | Description=Record a shortcut for Grant System Permissions… | Help=Click to record a shortcut. | @1135,971 160x24
+            AXStaticText | Value=Copy Version Info | @847,1014 107x16
+            AXButton | Description=Record a shortcut for Copy Version Info | Help=Click to record a shortcut. | @1135,1010 160x24
+            AXStaticText | Value=Copy Debug Info | @847,1053 101x16
+            AXButton | Description=Record a shortcut for Copy Debug Info | Help=Click to record a shortcut. | @1135,1049 160x24
+            AXStaticText | Value=Pair Device with QR Code… | @847,1092 165x16
+            AXButton | Description=Record a shortcut for Pair Device with QR Code… | Help=Click to record a shortcut. | @1135,1088 160x24
+            AXStaticText | Value=Install Update | @847,1131 84x16
+            AXButton | Description=Change the shortcut for Install Update | Value=Shift Command U | Help=Click to record a different shortcut. | @1135,1127 160x24
+            AXStaticText | Value=Relaunch when Idle | @847,1170 117x16
+            AXButton | Description=Change the shortcut for Relaunch when Idle | Value=Option Shift Command U | Help=Click to record a different shortcut. | @1135,1166 160x24
+            AXStaticText | Value=Dismiss Notice | @847,1209 90x16
+            AXButton | Description=Change the shortcut for Dismiss Notice | Value=Shift Command . | Help=Click to record a different shortcut. | @1135,1205 160x24
+            AXStaticText | Value=Change Shortcut… | @847,1248 113x16
+            AXButton | Description=Record a shortcut for Change Shortcut… | Help=Click to record a shortcut. | @1135,1244 160x24
+            AXStaticText | Value=Install Fugue for Agents | @847,1287 128x16
+            AXButton | Description=Record a shortcut for Install Fugue for Agents | Help=Click to record a shortcut. | @1135,1283 160x24
+            AXStaticText | Value=Restart Server… | @847,1326 96x16
+            AXButton | Description=Record a shortcut for Restart Server… | Help=Click to record a shortcut. | @1135,1322 160x24
+          AXScrollBar | Value=0 | @1324,395 19x452
+            AXValueIndicator | Value=0 | @1328,399 11x52
+            AXButton | Subrole=AXIncrementArrow | @1325,396 0x0
+            AXButton | Subrole=AXDecrementArrow | @1325,396 0x0
+            AXButton | Subrole=AXIncrementPage | @1328,451 11x392
+            AXButton | Subrole=AXDecrementPage | @1328,399 11x0
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 87x52
+      AXStaticText | Description=Settings page | Value=Shortcuts | @906,307 81x21
+    AXMenuButton | Description=Configuration | Help=Copy the configuration file’s path, copy the shortcuts recorded here as Lua, or reset them all. | @1294,292 44x52
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

@@ -1,0 +1,12 @@
+.build/
+.cache/
+dist/
+server/target/
+clients/fugue-gpui/target/
+node_modules/
+.DS_Store
+*.log
+reports/full-regression/
+__pycache__/
+*.pyc
+reports/web-parity/

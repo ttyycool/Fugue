@@ -1,0 +1,13 @@
+  Writing deck-probe to probe.txt
+  ⎿  $ echo deck-probe > probe.txt
+────────────────────────────────────────────────────────────
+ Bash command
+ Write deck-probe to probe.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo deck-probe > probe.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to /tmp/cwd from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No

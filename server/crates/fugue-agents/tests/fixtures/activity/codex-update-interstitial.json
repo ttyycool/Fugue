@@ -1,0 +1,16 @@
+{
+  "about": "Codex shows its update screen before taking prompts: blocked, interstitial update_available. Answered, it goes after the settle.",
+  "seeded_from": "DeckAgentInterstitialTests.codexUpdate / codexTrust",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 100}},
+    {"t": 100, "screen_file": "codex-update.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "interstitial", "blocked.detail": "update_available"}},
+    {"t": 300, "screen_file": "codex-trust.txt"},
+    {"expect": {"phase": "blocked", "blocked.detail": "folder_trust", "since": 300}},
+    {"t": 500, "screen_file": "trae-idle.txt"},
+    {"expect": {"phase": "blocked"}},
+    {"t": 1100},
+    {"expect": {"phase": "idle"}}
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Typed native Display P3 theme catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "colorSpace",
+    "sourceSHA256",
+    "themes"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-display-p3-theme-catalog-v1"
+    },
+    "colorSpace": {
+      "const": "display-p3"
+    },
+    "sourceSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "themes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "roles",
+          "palette"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "roles": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "foreground",
+              "background",
+              "cursor",
+              "cursorText",
+              "selection",
+              "selectionForeground"
+            ],
+            "properties": {
+              "foreground": {
+                "$ref": "#/$defs/rgba"
+              },
+              "background": {
+                "$ref": "#/$defs/rgba"
+              },
+              "cursor": {
+                "$ref": "#/$defs/rgba"
+              },
+              "cursorText": {
+                "$ref": "#/$defs/rgba"
+              },
+              "selection": {
+                "$ref": "#/$defs/rgba"
+              },
+              "selectionForeground": {
+                "$ref": "#/$defs/rgba"
+              }
+            }
+          },
+          "palette": {
+            "type": "array",
+            "minItems": 256,
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/rgba"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rgba": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "const": 1
+        }
+      ]
+    }
+  }
+}

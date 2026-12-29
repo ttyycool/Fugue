@@ -1,0 +1,7 @@
+  Cursor Agent
+  v2026.11.22-e9042b2
+
+  → Plan, search, build anything
+
+  Gemini 4 Neon 1M Extra High                                       Run Everything
+  ~/repos/Fugue · fix/session-restore-last-window

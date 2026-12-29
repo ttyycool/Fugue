@@ -1,0 +1,15 @@
+{
+  "about": "The first prompt of a new conversation, with only an idle record: working at once and through readings until the agent reports.",
+  "seeded_from": "DeckSentPromptActivityTests.testWorkingStaysOnForTheFirstPromptOfANewConversation",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "idle", "app": "claude-code"}}},
+    {"expect": {"phase": "idle", "source": "native"}},
+    {"t": 100, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt", "since": 100}},
+    {"t": 5000, "records": {"": {"state": "idle", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt"}},
+    {"t": 5100, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "since": 100, "turn": 1}}
+  ]
+}

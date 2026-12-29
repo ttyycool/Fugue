@@ -1,0 +1,50 @@
+[package]
+name = "fugue-server"
+default-run = "fugue-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "fugue-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "fugue-host"
+path = "src/host_main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+form_urlencoded = "1.2"
+fugue-agents = { path = "../fugue-agents" }
+fugue-cli = { path = "../fugue-cli" }
+fugue-feishu = { path = "../fugue-feishu" }
+fugue-protocol = { path = "../fugue-protocol" }
+fugue-pty = { path = "../fugue-pty" }
+fugue-vt = { path = "../fugue-vt" }
+futures-util.workspace = true
+parking_lot.workspace = true
+portable-pty.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Threading"] }
+qrcode = { version = "0.14", default-features = false }
+
+[dev-dependencies]
+reqwest.workspace = true
+tokio-tungstenite.workspace = true

@@ -1,0 +1,1125 @@
+{
+  "format": "fugue-reference-selection-colors-v1",
+  "referenceBuild": "1696",
+  "sourceReport": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/native-selection-colors-source-report.json",
+  "sourceReportSHA256": "d156fca1d0df22100a1ac3bbbcf34606231439d5856c7d0be3210db68f087bd1",
+  "sourceMenuReport": "/Users/developer/repos/Fugue/.cache/reference-selection-options-11937D1E-96B4-4658-8874-F01F411A4170/report.json",
+  "sourceMenuReportSHA256": "16f5b4030ef8825277fb3d2a79148418af02f498b2159c7d7cd8a5b102df642e",
+  "sourceWrapper": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/report.json",
+  "pixelReport": ".cache/reference-selection-colors-source-pixels.json",
+  "pixelReportSHA256": "1e7a25d78702797d95b378e699d664f3791e8b33c87c482ef1adf5f958c8e669",
+  "labels": [
+    "Theme",
+    "Cell Foreground",
+    "Cell Background"
+  ],
+  "baseColors": {
+    "green": {
+      "foreground": [
+        0,
+        102,
+        34
+      ],
+      "background": [
+        255,
+        238,
+        221
+      ]
+    },
+    "gold": {
+      "foreground": [
+        255,
+        214,
+        74
+      ],
+      "background": [
+        23,
+        56,
+        93
+      ]
+    }
+  },
+  "theme": {
+    "foreground": [
+      64,
+      55,
+      79
+    ],
+    "background": [
+      226,
+      214,
+      245
+    ]
+  },
+  "tolerance8Bit": 3,
+  "sampling": "Background is the most frequent RGB in eight Menlo M cells. Foreground is the farthest RGB from it among colors appearing at least four times.",
+  "samples": [
+    {
+      "name": "unselected",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            0,
+            102,
+            34
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            255,
+            214,
+            74
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            255,
+            238,
+            221
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            23,
+            56,
+            93
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            88,
+            117,
+            88
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            164,
+            161,
+            120
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Theme__Theme",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            100,
+            93,
+            112
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            100,
+            93,
+            112
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Theme__Cell-Foreground",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            206,
+            204,
+            210
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            162,
+            157,
+            169
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            195,
+            208,
+            202
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            111,
+            93,
+            53
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Theme__Cell-Background",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            162,
+            157,
+            169
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            206,
+            204,
+            210
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            64,
+            55,
+            79
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            117,
+            107,
+            110
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            153,
+            159,
+            174
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Foreground__Theme",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            0,
+            102,
+            34
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            113,
+            95,
+            33
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            102,
+            95,
+            89
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            23,
+            56,
+            93
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            73,
+            102,
+            91
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            107,
+            95,
+            71
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Foreground__Cell-Foreground",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            183,
+            212,
+            192
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            113,
+            94,
+            33
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            116,
+            108,
+            101
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            145,
+            161,
+            178
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            183,
+            212,
+            192
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            113,
+            94,
+            33
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Foreground__Cell-Background",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            0,
+            102,
+            34
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            255,
+            214,
+            74
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            255,
+            238,
+            221
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            23,
+            56,
+            93
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            88,
+            117,
+            88
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            164,
+            161,
+            120
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Background__Theme",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            102,
+            95,
+            89
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            23,
+            56,
+            93
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            0,
+            102,
+            34
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            113,
+            95,
+            33
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            101,
+            95,
+            98
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            226,
+            214,
+            245
+          ],
+          "foreground": [
+            89,
+            96,
+            120
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Background__Cell-Foreground",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            255,
+            238,
+            221
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            23,
+            56,
+            93
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            0,
+            102,
+            34
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            255,
+            214,
+            74
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            189,
+            211,
+            189
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            100,
+            97,
+            61
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    },
+    {
+      "name": "Cell-Background__Cell-Background",
+      "styles": [
+        {
+          "style": "normal",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            116,
+            108,
+            101
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "normal",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            145,
+            161,
+            178
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "green",
+          "background": [
+            0,
+            102,
+            34
+          ],
+          "foreground": [
+            183,
+            212,
+            192
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "inverse",
+          "group": "gold",
+          "background": [
+            255,
+            214,
+            74
+          ],
+          "foreground": [
+            113,
+            94,
+            33
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "green",
+          "background": [
+            255,
+            238,
+            221
+          ],
+          "foreground": [
+            116,
+            108,
+            101
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        },
+        {
+          "style": "faint",
+          "group": "gold",
+          "background": [
+            23,
+            56,
+            93
+          ],
+          "foreground": [
+            145,
+            161,
+            178
+          ],
+          "foregroundCount": 344,
+          "backgroundCount": 1848
+        }
+      ]
+    }
+  ],
+  "sourceImages": [
+    {
+      "name": "unselected",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/unselected.png",
+      "sha256": "ddf81ad630b683afe78fc28c2dfd14f89e53b99284ec25e3565743d3a9c9a35d"
+    },
+    {
+      "name": "Theme__Theme",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Theme__Theme.png",
+      "sha256": "2fa4f355421816a98bf6cdc7ca8e56f956ec4690ca3368283469d12ce5a57ef3"
+    },
+    {
+      "name": "Theme__Cell-Foreground",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Theme__Cell-Foreground.png",
+      "sha256": "c1945ea488ef0f82e3d86a23ecfe17e79fd14070e8fd2b1a6b7984f1f0c4470f"
+    },
+    {
+      "name": "Theme__Cell-Background",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Theme__Cell-Background.png",
+      "sha256": "7f1462a9f944b19a4b7d04cf7eeccd139b6056a37a242e42b195c4ae6d68fbd8"
+    },
+    {
+      "name": "Cell-Foreground__Theme",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Foreground__Theme.png",
+      "sha256": "c1d43977cfe77b46e26b91a5f3d6a45d545927dbc79d7b74c551cc896eb588de"
+    },
+    {
+      "name": "Cell-Foreground__Cell-Foreground",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Foreground__Cell-Foreground.png",
+      "sha256": "3caa6e0719270e18525657b6cbc6825f1334150acbca9d54ed31059f5889157a"
+    },
+    {
+      "name": "Cell-Foreground__Cell-Background",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Foreground__Cell-Background.png",
+      "sha256": "db350158df0505f416cb8b317025cda5ce70ae636fac4a815f0a18c01b97cee9"
+    },
+    {
+      "name": "Cell-Background__Theme",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Background__Theme.png",
+      "sha256": "fa0e632aa8747ac6b0983052f85c814660dda554cb67e7cdcd523f2e2ccc5df6"
+    },
+    {
+      "name": "Cell-Background__Cell-Foreground",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Background__Cell-Foreground.png",
+      "sha256": "5ff7779e25e87113a9224ae5b20ea1d39a03295a4cafd23623445f418984d36e"
+    },
+    {
+      "name": "Cell-Background__Cell-Background",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-denthmj2/Cell-Background__Cell-Background.png",
+      "sha256": "33fc474f5777f66ef7c6e3a7f36b0c04867adb1c2596fba7c549b413fd5583b2"
+    }
+  ],
+  "limits": [
+    "Active Classic light source only; wider themes, Glass/inactive/provider histories remain open",
+    "The source captures cover three styles, two explicit color pairs and all nine foreground/background combinations",
+    "Opaque cell-source backgrounds are measured here; default material semantics need wider Glass evidence"
+  ]
+}

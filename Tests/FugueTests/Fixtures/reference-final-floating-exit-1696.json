@@ -1,0 +1,32 @@
+{
+  "format": "fugue-reference-final-floating-exit-v1",
+  "referenceBuild": "1696",
+  "scope": "Active tinted Glass, default floating geometry; Light Comfortable pane-glass/Compact plain and Dark Compact plain",
+  "limit": "Stripe color/extent phenotype; capture delay and exact removal latency not certified",
+  "roi": [
+    640,
+    185,
+    638,
+    470
+  ],
+  "colorTolerance": 8,
+  "extentTolerancePixels": 2,
+  "expected": "stable-until-removal",
+  "samples": {
+    "comfortableGlass": {
+      "stableUntilRemoval": true,
+      "intermediateFrames": 0,
+      "videoSHA256": "edca300bcb73ea7848209edf0cb2123c5824afa3e07d379f86c9dec9318422fd"
+    },
+    "compactPlain": {
+      "stableUntilRemoval": true,
+      "intermediateFrames": 0,
+      "videoSHA256": "819da46b8ba28bee84b45f236d987ad71dc5e9393b2eff6eb827872016f068b8"
+    },
+    "darkCompactPlain": {
+      "stableUntilRemoval": true,
+      "intermediateFrames": 0,
+      "videoSHA256": "7d8b2120e01b5f25dfa56ef682808de75c81477097643edaaba658251c9c05a7"
+    }
+  }
+}

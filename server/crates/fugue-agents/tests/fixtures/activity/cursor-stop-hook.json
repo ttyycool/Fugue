@@ -1,0 +1,14 @@
+{
+  "about": "Cursor's Stop hook (block.agent_hook, event stop) ends a working turn at once: done without waiting for the idle settle.",
+  "seeded_from": "CursorAgentTests (noteStopHook); TerminalPane.receiveAgentHook",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-summarizing.txt"},
+    {"expect": {"phase": "working"}},
+    {"t": 300, "agent_hook": "stop"},
+    {"expect": {"phase": "done", "since": 300, "unread": true}},
+    {"t": 400, "agent_hook": "Stop"},
+    {"expect": {"phase": "done", "changed": false}}
+  ]
+}

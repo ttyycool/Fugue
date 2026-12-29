@@ -1,0 +1,12 @@
+{
+  "about": "A prompt held for an app-server thread ends when the thread reports its turn started.",
+  "seeded_from": "DeckStore optimistic writes on send, server-state design 1.4 (a)",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}},
+    {"t": 100, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt", "turn": 0}},
+    {"t": 300, "app_server": {"provider": "codex", "thread_id": "th1", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "working.sub": "turn", "prompt_pending": null, "source": "app_server", "since": 100, "turn": 1}}
+  ]
+}

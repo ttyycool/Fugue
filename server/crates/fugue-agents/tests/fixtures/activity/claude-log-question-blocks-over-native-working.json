@@ -1,0 +1,16 @@
+{
+  "about": "Claude Code reports working while AskUserQuestion waits in the terminal: the log's pending question makes the block blocked (question), unread, until a result for it arrives; then native working again, same turn, its time from the working record.",
+  "seeded_from": "DeckLocalTrackAReader (pending question -> waiting_for_user), dual_track claude_pending_question",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}, "claude_log": {"attach": []}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "pick a colour"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_q", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_q1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which colour should the button be?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "blocked", "blocked.kind": "question", "blocked.detail": "ask_user_question", "blocked.message": "Which colour should the button be?", "source": "log", "confidence": "derived", "unread": true, "turn": 1}},
+    {"t": 200, "seen": true},
+    {"expect": {"phase": "blocked", "unread": false}},
+    {"t": 300, "claude_log": {"append": [{"type": "user", "isSidechain": false, "toolUseResult": {}, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_q1", "content": "ok"}]}}]}},
+    {"expect": {"phase": "working", "working.sub": "turn", "source": "native", "turn": 1, "since": 0}},
+    {"t": 400, "claude_log": {"append": [{"type": "assistant", "isSidechain": false, "message": {"id": "msg_q2", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_q2", "name": "AskUserQuestion", "input": {"questions": [{"question": "And the border?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "blocked", "blocked.message": "And the border?", "unread": true}}
+  ]
+}

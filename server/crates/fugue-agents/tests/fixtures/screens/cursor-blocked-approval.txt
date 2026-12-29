@@ -1,0 +1,5 @@
+ ⠘⠆ Running  86 tokens
+  $ rm -rf /tmp/demo
+  ❯ Run (once) (y)
+    Skip & tell the agent what to do instead (esc or n)
+  Gemini 4 Argon High · 1.9%                                        Auto-review

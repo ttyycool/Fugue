@@ -1,0 +1,87 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Pane Behavior | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | Value=Selected | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXGroup | @837,354 486x80
+            AXStaticText | Value=Padding | @847,369 49x16
+            AXScrollArea | @1183,369 40x16
+              AXTextArea | Description=Horizontal padding in points | Value=10 | PlaceholderValue=10 | @1183,369 40x16
+            AXScrollArea | @1262,369 45x16
+              AXTextArea | Description=Vertical padding in points | Value=0 | PlaceholderValue=0 | @1262,369 45x16
+            AXStaticText | Value=Color | @847,408 33x16
+            AXPopUpButton | Value=Extend | @1221,403 91x26
+          AXStaticText | Value=Y also sets the space above the text when pane headers are hidden. Background uses the pane background. Extend carries edge-cell backgrounds into the padding wh | @847,445 462x39
+          AXHeading | Description=Active Pane | @847,514 74x16
+          AXGroup | @837,540 485x155
+            AXStaticText | Value=Highlight active pane edges | @847,551 169x16
+            AXCheckBox | Subrole=AXToggle | Description=Highlight active pane edges | Value=0 | Help=Highlights the edges of the focused pane. The highlight follows focus between panes. | @1276,551 36x16
+          AXGroup | @837,588 485x77
+            AXStaticText | Value=Fade inactive panes | @847,599 120x16
+            AXPopUpButton | Value=Surface & Content | @1151,594 161x26
+            AXStaticText | Value=Fade panes for inactive windows | @847,638 196x16
+            AXCheckBox | Subrole=AXToggle | Description=Fade panes for inactive windows | Value=1 | Help=Uses inactive-window styles while respecting the Fade inactive panes choice. When off, panes look the same whether or not their window is active. | @1276,638 36x16
+          AXHeading | Description=Splits & Focus | @847,695 90x16
+          AXGroup | @837,721 485x77
+            AXStaticText | Value=Autobalance splits | @847,732 111x16
+            AXCheckBox | Subrole=AXToggle | Description=Autobalance splits | Value=1 | Help=Evenly resizes a tab's panes whenever a pane is created or closed. | @1276,732 36x16
+            AXStaticText | Value=Focus follows mouse | @847,771 126x16
+            AXCheckBox | Subrole=AXToggle | Description=Focus follows mouse | Value=0 | Help=Focuses a pane when you move the pointer over it, without clicking. | @1276,771 36x16
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 118x52
+      AXStaticText | Description=Settings page | Value=Pane Behavior | @906,307 112x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

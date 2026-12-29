@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html" aria-current="page">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Fugue Help</h1>
+<p class="lead">Fugue is a native macOS terminal. Each window holds sessions, each session holds tabs, and each tab holds one or more panes running local shells. Everything lives inside the running app: there is no server, no daemon and no remote access, and closing Fugue ends its shells.</p>
+
+<p>This guide covers terminal settings, keyboard shortcuts and automation. Use the <code>fugue</code> Lua table to bind actions such as <code>pane.split</code>.</p>
+
+<h2 id="installation">Installation</h2>
+<p>Fugue has no installer or download. You build it from its source checkout.</p>
+
+<h3>Requirements</h3>
+<ul>
+<li>A Mac with Apple silicon, running macOS 14 or later.</li>
+<li>Xcode with Swift 6, and Go 1.23 or later (Go is needed only to build the bundled JSON Schema library; Fugue doesn’t use it at run time).</li>
+<li>Network access the first time you build. The build script downloads Zig 0.17.0 and the pinned Ghostty source, then builds <code>libghostty-vt</code> into the checkout’s <code>.cache</code> directory.</li>
+</ul>
+
+<h3>Build and run</h3>
+<p>From the checkout:</p>
+<pre><code>sh scripts/build.sh     <span class="c"># builds dist/Fugue.app</span>
+sh scripts/run.sh       <span class="c"># opens it (building first if needed)</span></code></pre>
+<p>The app is written to <code>dist/Fugue.app</code>. Its libraries are linked statically, so the bundle doesn’t need the checkout to run, and you can copy it to <code>/Applications</code>.</p>
+<p>To update Fugue, pull the new source and run <code>sh scripts/build.sh</code> again. Fugue never checks for updates on its own. A rebuilt app doesn’t replace one that is already running, so quit and reopen Fugue to use it.</p>
+
+<h3>The <code>fugue</code> command</h3>
+<p>The app bundle includes a command-line tool at <code>Fugue.app/Contents/Resources/bin/fugue</code>. Inside a Fugue terminal it is already on your <code>PATH</code>, and <code>$FUGUE_CLI</code> holds its absolute path. To use it from other terminals, add its directory to your <code>PATH</code>:</p>
+<pre><code>export PATH="/Applications/Fugue.app/Contents/Resources/bin:$PATH"</code></pre>
+<p>A symbolic link to <code>fugue</code> won’t work, because the tool finds the app relative to its own location. See <a href="cli.html">The CLI</a>.</p>
+
+<h2 id="overview">What’s in This Help</h2>
+
+<h3>Customize</h3>
+<div class="cards">
+<a class="card" href="configuration-file.html"><strong>Configuration File</strong><span>Where <code>init.lua</code> lives, and how it is checked and reloaded.</span></a>
+<a class="card" href="keyboard-shortcuts.html"><strong>Keyboard Shortcuts</strong><span>Bind, remove and record shortcuts.</span></a>
+<a class="card" href="key-sequences.html"><strong>Key Sequences</strong><span>Shortcuts made of several key presses, tmux style.</span></a>
+<a class="card" href="key-modes.html"><strong>Key Modes</strong><span>Groups of bindings that are active only inside a mode.</span></a>
+<a class="card" href="custom-actions.html"><strong>Custom Actions</strong><span>Define actions in Lua and run them from keys, the palette or the CLI.</span></a>
+</div>
+
+<h3>Automate</h3>
+<div class="cards">
+<a class="card" href="cli.html"><strong>The CLI</strong><span>Control a running Fugue from a shell with <code>fugue</code>.</span></a>
+<a class="card" href="agents.html"><strong>Agents</strong><span>Give coding agents a Fugue skill and session hooks.</span></a>
+<a class="card" href="lua-scripts.html"><strong>Lua Scripts</strong><span>Automate Fugue with <code>fugue do</code> and the <code>fugue</code> API.</span></a>
+<a class="card" href="lua-events.html"><strong>Lua Events</strong><span>React to terminals, tabs and workspaces from a script.</span></a>
+<a class="card" href="shell-scripting.html"><strong>Shell Scripting</strong><span>Build layouts, type into panes and read output from scripts.</span></a>
+</div>
+
+<h3>Build for Fugue</h3>
+<div class="cards">
+<a class="card" href="program-status-protocol.html"><strong>Program Status Protocol</strong><span>Report working, blocked, done or error from your program with OSC 7501.</span></a>
+</div>
+
+<h3>References</h3>
+<div class="cards">
+<a class="card" href="reference-cli.html"><strong>CLI Commands</strong><span>Every <code>fugue</code> command and option.</span></a>
+<a class="card" href="reference-actions.html"><strong>Actions</strong><span>Every built-in action, its name and default shortcut.</span></a>
+<a class="card" href="reference-settings.html"><strong>Settings</strong><span>Every control in the Settings window.</span></a>
+<a class="card" href="reference-lua.html"><strong>Lua API</strong><span>Every <code>fugue.*</code> function in the configuration file.</span></a>
+<a class="card" href="reference-events.html"><strong>Events</strong><span>Every event, its fields, and the event stream on the CLI.</span></a>
+<a class="card" href="privacy.html"><strong>Privacy</strong><span>No telemetry and no network service. What Fugue stores locally.</span></a>
+</div>
+
+<h2 id="not-included">Not Included</h2>
+<p>These pages cover the desktop app and its local commands.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="next" href="configuration-file.html"><small>Next</small>Configuration File</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

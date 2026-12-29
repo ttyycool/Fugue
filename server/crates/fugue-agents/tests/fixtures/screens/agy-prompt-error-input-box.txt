@@ -1,0 +1,16 @@
+  Pipeline finished, all nodes green.
+
+────────────────────────────────────────────────────────────
+> asdasd
+
+⚠ failed to construct executor: unknown model key MODEL_X: model not found
+Error ID: b7487846-2329
+
+ How's the CLI experience so far? Help us improve:
+ [1] Good  [2] Fine  [3] Bad  [0] Skip
+
+🤖 Orchestrator | 📁 repo | 🌿 develop ● | ⚡️ 90.8% · 464.7k tokens
+────────────
+> half typed
+────────────
+🤖 status

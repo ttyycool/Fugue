@@ -1,0 +1,17 @@
+{
+  "about": "A Claude Code that does not report (old version): a turn the log saw open is working, one it saw end is done (unread), acknowledged it is idle. Confidence derived, source log.",
+  "seeded_from": "server-state design 1.3 rule 5 (a turn closed in L for an agent with no native reporting)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "yesterday"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_1", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}]}},
+    {"expect": {"phase": "idle", "unread": false}},
+    {"t": 1000, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "today"}}]}},
+    {"expect": {"phase": "working", "source": "log", "confidence": "derived", "turn": 1, "since": 1000}},
+    {"t": 5000, "claude_log": {"append": [{"type": "assistant", "isSidechain": false, "message": {"id": "m2", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {}}]}}, {"type": "user", "isSidechain": false, "toolUseResult": {}, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": "ok"}]}}]}},
+    {"expect": {"phase": "working", "changed": false}},
+    {"t": 9000, "claude_log": {"append": [{"type": "assistant", "isSidechain": false, "message": {"id": "m3", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}, {"type": "system", "subtype": "turn_duration", "isSidechain": false, "durationMs": 1200}]}},
+    {"expect": {"phase": "done", "source": "log", "unread": true, "turn": 1, "since": 9000}},
+    {"t": 9500, "acknowledge": true},
+    {"expect": {"phase": "idle"}}
+  ]
+}

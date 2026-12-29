@@ -1,0 +1,12 @@
+{
+  "about": "Cursor exits mid-turn (code 0): its synthesised state goes with it; the shell is idle.",
+  "seeded_from": "ServerHostedPaneTests.testCursorStatusOnAServerHostedPaneYieldsToNativeReportsAndExit (exited: 0)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-server-working-20261204.txt"},
+    {"expect": {"phase": "working"}},
+    {"t": 200, "exit": 0},
+    {"expect": {"phase": "idle", "cursor_record": null}}
+  ]
+}

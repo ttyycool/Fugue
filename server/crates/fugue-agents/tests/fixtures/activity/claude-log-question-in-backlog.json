@@ -1,0 +1,11 @@
+{
+  "about": "A question already waiting when the server starts reading the log (backlog) is current: blocked. Typing an answer as a prompt ends it.",
+  "seeded_from": "dual_track claude_pending_question (answered, cancelled or moved past)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "help"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_q", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_b1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which file?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "blocked", "blocked.kind": "question", "source": "log"}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "the second one"}}]}},
+    {"expect": {"phase": "working", "source": "log", "working.sub": "turn"}}
+  ]
+}

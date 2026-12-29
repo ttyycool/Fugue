@@ -1,0 +1,11 @@
+{
+  "about": "Marking a working block seen does nothing: the done that follows is unseen.",
+  "seeded_from": "ServerSeenStateTests (working reports carry no dot)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 10, "seen": true},
+    {"t": 20, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true}}
+  ]
+}

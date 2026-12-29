@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lua Scripts · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html" aria-current="page">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Lua Scripts</h1>
+<p class="lead"><code>fugue do</code> runs a Lua script against the running Fugue. A script can inspect workspaces, open tabs and splits, start terminals, read a terminal’s screen, run commands and react to events.</p>
+
+<p>This script opens a tab running <code>htop</code>:</p>
+<pre><code><span class="c">-- htop.lua</span>
+fugue.session.new_window{
+  layout = fugue.layout.block{
+    flavor  = "com.superlogical.terminal.shell",
+    options = { command = { "htop" } },
+  },
+}</code></pre>
+<pre><code>fugue do htop.lua</code></pre>
+<p>A script uses the same <code>fugue</code> API as the <a href="configuration-file.html">configuration file</a>, plus functions that only make sense in a script. Unlike the configuration file, a script runs once from top to bottom and exits, unless it has event handlers or timers.</p>
+
+<h2 id="running">Running a Script</h2>
+<p><code>fugue do</code> takes a script in three ways:</p>
+<pre><code>fugue do ./layout.lua                            <span class="c"># a file</span>
+fugue do -e 'return fugue.call("session.list")'    <span class="c"># inline with -e</span>
+fugue do - &lt; layout.lua                          <span class="c"># standard input</span></code></pre>
+<p>The argument is a script when it ends in <code>.lua</code> or contains a slash. Anything else is the name of an <a href="reference-actions.html">action</a>, as before.</p>
+<p>A script run in a Fugue terminal acts on that terminal’s workspace and pane, which Fugue looks up live from <code>$FUGUE_PANE</code>. Use <code>-s</code> and <code>-b</code> to target another one:</p>
+<pre><code>fugue do -s session:FULL-UUID ./layout.lua</code></pre>
+<p>Scripts run in the <code>fugue</code> process, not in the app, with Lua 5.1.5’s full standard library, including <code>io</code> and <code>os</code>. <code>require</code> loads other Lua files, looking next to the script first. <code>io.popen</code> and <code>os.execute</code> raise an error; use <a href="#running-commands"><code>fugue.exec</code></a> instead. C modules can’t be loaded. A script has no instruction limit and may use up to 1 GiB of Lua memory.</p>
+
+<h2 id="arguments">Arguments</h2>
+<p>Arguments are <code>key=value</code> pairs after the script, read from <code>fugue.args</code>:</p>
+<pre><code><span class="c">-- greet.lua</span>
+return "hello " .. (fugue.args.name or "world")</code></pre>
+<pre><code>$ fugue do greet.lua name=fugue
+"hello fugue"</code></pre>
+<p>A value’s type comes from how it is written: <code>n=2</code> is a number, <code>on=true</code> a boolean and <code>name=x</code> a string. To pass a string that looks like something else, or a nested value, pass a JSON object with <code>--args</code>, from the command line, a file or standard input:</p>
+<pre><code>fugue do greet.lua --args '{"name": "true"}'
+fugue do greet.lua --args @args.json</code></pre>
+
+<h2 id="results">Results and Errors</h2>
+<p>The value a script returns is printed as JSON. Tables become objects or arrays. Add <code>--json</code> for indented output. A script that returns nothing prints nothing.</p>
+<pre><code>$ fugue do -e 'return { name = "fugue", tabs = { 1, 2 } }'
+{"name":"fugue","tabs":[1,2]}</code></pre>
+<p>A script that raises an error prints the message and exits with status 1:</p>
+<pre><code>$ fugue do -e 'error("no tests found", 0)'
+Error: no tests found</code></pre>
+<p>To exit with a status of your choosing, call <code>fugue.stop</code>. The script ends at once, even inside <code>pcall</code>:</p>
+<pre><code>fugue.stop(3)</code></pre>
+<p><code>print</code> writes to standard output as usual, and <code>fugue.log</code> writes a line to standard error.</p>
+
+<h2 id="calling">Calling Fugue</h2>
+<p>A script starts with a few values describing where it was run:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Value</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>fugue.session_id</code></td><td>The workspace the script runs against, as <code>session:UUID</code>, or <code>nil</code> outside Fugue without <code>-s</code>.</td></tr>
+<tr><td><code>fugue.block_id</code></td><td>The pane the script runs against, as <code>block:UUID</code>, when there is one.</td></tr>
+<tr><td><code>fugue.args</code></td><td>The script’s arguments.</td></tr>
+</tbody>
+</table></div>
+<p>Fugue’s API is grouped under <code>fugue.session</code>. Each call takes one table of arguments and returns one table:</p>
+<pre><code>fugue.session.set_block_label{
+  block_id = fugue.block_id,
+  label    = "tests",
+}</code></pre>
+<p>Calls fill in the script’s workspace, so most calls don’t need a <code>session_id</code>. A call that acts on one pane still needs its <code>block_id</code>. A failed call doesn’t stop the script. It returns <code>nil</code> and an error message, so check the second value when the result matters:</p>
+<pre><code>local w, err = fugue.session.new_window{ layout = layout }
+if err ~= nil then error(err, 0) end</code></pre>
+<p>Three more ways to call Fugue:</p>
+<ul>
+<li><code>fugue.call(method, args)</code> calls any method by its full name, such as <code>fugue.call("session.list")</code>. <code>fugue api list</code> prints them all.</li>
+<li><code>fugue.block.call(creator, method, args)</code> calls a method on a pane, such as reading its screen. The creator is <code>com.superlogical.terminal</code>, or <code>terminal</code> for short.</li>
+<li><code>fugue.invoke(name, args)</code> runs an action the script defines with <code>fugue.action</code>, or else asks the app to run it, including custom actions from your configuration file. <code>fugue.client.queue(name, args)</code> asks the app to perform one of its own actions at once.</li>
+</ul>
+<p>The <a href="reference-lua.html">Lua API reference</a> lists every method.</p>
+
+<h3 id="layouts">Layouts</h3>
+<p>Calls that create panes take a <code>layout</code>. Build one with <code>fugue.layout</code>:</p>
+<pre><code>local shell = "com.superlogical.terminal.shell"
+
+fugue.session.new_window{
+  layout = fugue.layout.horizontal(0.5,
+    fugue.layout.block{ flavor = shell },
+    fugue.layout.block{
+      flavor  = shell,
+      options = { command = { "htop" } },
+    }),
+}</code></pre>
+<p><code>fugue.layout.block</code> is one pane. <code>fugue.layout.horizontal</code> puts two layouts side by side and <code>fugue.layout.vertical</code> one above the other; the first argument is the first layout’s share. They can be nested. A pane’s options are <code>command</code> (the program and its arguments, run directly with no shell), <code>cwd</code>, <code>initial_input</code> (text typed once it starts) and <code>exit = { on_completion = true }</code>, which closes the pane when its program exits. By default a Fugue pane stays open after its program exits.</p>
+
+<h2 id="waiting">Sleeping and Waiting</h2>
+<p><code>fugue.sleep(seconds)</code> pauses the script:</p>
+<pre><code>fugue.sleep(0.5)</code></pre>
+<p><code>fugue.wait(event, filter, timeout)</code> pauses until an event arrives:</p>
+<pre><code>local ev = fugue.wait("terminal.child_exited", { block_id = id }, 600)</code></pre>
+<ul>
+<li><code>event</code> is the name of the event to wait for.</li>
+<li><code>filter</code> is optional. A table matches an event whose fields equal the table’s. A function is called with the event and matches when it returns <code>true</code>.</li>
+<li><code>timeout</code> is optional, in seconds. Without it, <code>fugue.wait</code> waits forever.</li>
+</ul>
+<p><code>fugue.wait</code> returns the event and its <code>ctx</code>. If the timeout passes first, it returns <code>nil</code> and <code>"timeout"</code>. The script starts listening when it starts, so an event that happens between creating a pane and calling <code>fugue.wait</code> isn’t missed. The <a href="reference-events.html">events reference</a> lists the events.</p>
+
+<h2 id="timers">Timers</h2>
+<p><code>fugue.every</code> calls a function at a fixed interval, and <code>fugue.after</code> calls one once after a delay:</p>
+<pre><code>fugue.every(5, function(ctx)
+  <span class="c">-- every five seconds</span>
+end)
+
+fugue.after(0.5, function(ctx)
+  <span class="c">-- once, half a second from now</span>
+end)</code></pre>
+<p>A timer doesn’t pause the script. Both functions return a timer; <code>t:cancel()</code> stops it and <code>t:active()</code> says whether it will still run. A timer keeps running even if the script drops it. Timers never run at the same time as other Lua in the script. If the script is still busy when a tick of <code>fugue.every</code> comes, the function runs once when it is free, and missed ticks are dropped. An error in a timer is printed and the timer keeps running.</p>
+<p>A script can have at most 1,024 timers at once. A cancelled timer, or an <code>fugue.after</code> timer that has run, doesn’t count. Going past the limit stops the script with status 1, even inside <code>pcall</code>.</p>
+<p>While a script has handlers or timers, <code>fugue do</code> keeps running and says so on standard error, such as <code>running: 1 timer; Ctrl-C to stop</code>.</p>
+
+<h2 id="running-commands">Running Commands</h2>
+<p><code>fugue.exec</code> runs a command and returns what it printed and how it exited:</p>
+<pre><code>local r, err = fugue.exec{ "git", "rev-parse", "--abbrev-ref", "HEAD" }
+if r == nil then error(err, 0) end
+
+if r.ok then
+  fugue.session.set_block_label{
+    block_id = fugue.block_id,
+    label    = r.stdout:gsub("\n$", ""),
+  }
+end</code></pre>
+<p>The command is a list: the program, then each argument. No shell reads it, so a path with spaces needs no quoting. To use a shell, ask for one: <code>{ "sh", "-c", line }</code>. A program without a slash is looked up in the command’s <code>PATH</code>.</p>
+<p>A command that exits with a non-zero status still returns a result. Check <code>r.ok</code>, or <code>r.code</code> for the status, and <code>r.stderr</code>. <code>fugue.exec</code> returns <code>nil</code> and an error message only when the command couldn’t run at all. Options go in a second table:</p>
+<pre><code>local r = fugue.exec({ "make", "test" }, {
+  cwd     = "/src/app",
+  env     = { CI = "1" },
+  timeout = 300,
+})</code></pre>
+
+<h3 id="streaming">Streaming Output</h3>
+<p><code>fugue.exec.start</code> starts a command without waiting and returns a handle. Pass a function as <code>stdout</code> or <code>stderr</code> to receive output as it arrives, and <code>stdin = true</code> to write to it:</p>
+<pre><code>local h = assert(fugue.exec.start({ "make", "build" }, {
+  stdout = function(data) io.write(data) end,
+}))
+
+local r = h:wait()</code></pre>
+<p>Output functions are called while the script waits: in <code>h:wait</code>, <code>fugue.sleep</code>, <code>fugue.wait</code>, or between handlers and timers. A command lasts as long as the part of the script that started it. When the top level finishes, or a handler or timer returns, Fugue stops the commands it started. Pass <code>detach = true</code> for one that should keep running.</p>
+<p>To watch a command run, start it in a pane instead, as in the example below.</p>
+
+<h2 id="example-tests">Example: Run Tests in a Split</h2>
+<p>This script runs a command in a new split below the current terminal. If the command fails, it zooms the split.</p>
+<pre><code><span class="c">-- tests.lua</span>
+local cmd = fugue.args.cmd or "make test"
+
+local split, err = fugue.session.new_split{
+  anchor_id = fugue.block_id,
+  direction = "vertical",
+  side      = "after",
+  layout    = fugue.layout.block{
+    options = { command = { "sh", "-c", cmd } },
+  },
+}
+if err ~= nil then error(err, 0) end
+local block_id = split.block_ids[1]
+
+local ev = fugue.wait("terminal.child_exited", { block_id = block_id }, 600)
+if ev == nil then error("timed out waiting for: " .. cmd, 0) end
+
+if ev.exit_code ~= 0 then
+  fugue.session.zoom_block{ block_id = block_id, zoom = true }
+end
+
+return { block_id = block_id, exit_code = ev.exit_code }</code></pre>
+<pre><code>$ fugue do tests.lua cmd="swift test"
+{"block_id":"block:…","exit_code":1}</code></pre>
+
+<h2 id="example-export">Example: Export the Workspace</h2>
+<p>This script writes the workspace’s layout to a JSON file every five seconds:</p>
+<pre><code><span class="c">-- export.lua</span>
+local path = fugue.args.path or "session.json"
+
+local function export()
+  local view, err = fugue.session.view{}
+  if err ~= nil then error(err, 0) end
+  local f = assert(io.open(path, "w"))
+  f:write(fugue.json.encode(view, { indent = true }))
+  f:close()
+end
+
+export()
+fugue.every(5, export)</code></pre>
+<pre><code>$ fugue do export.lua path=/tmp/work.json
+running: 1 timer; Ctrl-C to stop</code></pre>
+
+<h2 id="differences">Script limitations</h2>
+<ul>
+<li>Scripts talk to the one local app. <code>fugue.servers</code>, <code>fugue.server</code> and <code>fugue.host</code> don’t exist, and <code>--action</code> isn’t supported.</li>
+<li>Only the methods Fugue can perform locally exist. Others, such as <code>session.detach_block</code> or <code>session.raise_layer</code>, return <code>nil</code> and a <code>method_not_found</code> error. See the <a href="reference-lua.html#session">Lua API reference</a>.</li>
+<li>IDs are full UUIDs; Fugue doesn’t resolve labels or short IDs in API calls.</li>
+</ul>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="agents.html"><small>Previous</small>Agents</a>
+<a class="next" href="lua-events.html"><small>Next</small>Lua Events</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

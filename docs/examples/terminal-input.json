@@ -1,0 +1,6 @@
+{
+  "format": "fugue-terminal-input-v1",
+  "optionKey": "automatic",
+  "smoothScrolling": false,
+  "showKeySequenceHints": true
+}

@@ -1,0 +1,10 @@
+{
+  "op": "split",
+  "block": "block:11111111-1111-1111-1111-111111111111",
+  "direction": "right",
+  "command": [
+    "/usr/bin/printf",
+    "literal %s\\n",
+    "hello $HOME; $(unchanged)"
+  ]
+}

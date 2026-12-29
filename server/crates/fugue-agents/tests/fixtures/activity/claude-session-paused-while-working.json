@@ -1,0 +1,17 @@
+{
+  "about": "Claude keeps reporting working while 'Session paused' is up: the dialog wins (blocked, session_dialog). A frame without it does not end the wait; once it has been gone 0.6 s the native working shows again.",
+  "seeded_from": "DeckClaudeSessionDialogTests.testTheDialogIsNotReadAsTheConversationAndItWaitsForTheUser; DeckAgentInterstitial.applied (session dialogs win over working)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "turn": 1}},
+    {"t": 1000, "screen_file": "claude-session-paused.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "session_dialog", "blocked.detail": "session_paused", "blocked.message": "Session paused", "source": "screen", "since": 1000, "unread": true, "turn": 1}},
+    {"t": 1100, "screen_text": "⏺ Retrying.\n\n✻ Thinking… (esc to interrupt)\n\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts"},
+    {"expect": {"phase": "blocked", "blocked.detail": "session_paused", "changed": false}},
+    {"t": 1600},
+    {"expect": {"phase": "blocked"}},
+    {"t": 1750},
+    {"expect": {"phase": "working", "working.sub": "turn", "source": "native", "turn": 1}}
+  ]
+}

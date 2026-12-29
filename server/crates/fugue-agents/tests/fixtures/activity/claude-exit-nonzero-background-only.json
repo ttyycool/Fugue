@@ -1,0 +1,10 @@
+{
+  "about": "A non-zero exit while only background work ran is not an error of the agent's turn.",
+  "seeded_from": "design 1.3 rule 1 (only while the agent's own turn was working)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "1 shell still running"}}},
+    {"t": 500, "exit": 130, "records": {}},
+    {"expect": {"phase": "idle", "error": null}}
+  ]
+}

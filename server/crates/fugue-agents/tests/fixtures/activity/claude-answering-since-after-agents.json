@@ -1,0 +1,12 @@
+{
+  "about": "Waiting for subagents is not answering: back at work with their results, the agent starts a new clock though its record kept its time.",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}, "a1": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"expect": {"working.sub": "turn", "answering_since": 0}},
+    {"t": 60000, "records": {"": {"state": "working", "app": "claude-code"}, "a1": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"expect": {"working.sub": "background_only", "since": 0, "answering_since": null}},
+    {"t": 90000, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"working.sub": "turn", "since": 0, "answering_since": 90000}}
+  ]
+}

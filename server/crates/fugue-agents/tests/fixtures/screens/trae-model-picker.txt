@@ -1,0 +1,13 @@
+● Done. The tests pass.
+
+  Select Model
+
+  Session  Review  Plan
+
+  Type to search models
+
+❯ Atlas-2-large (current)   Available for reasoning and image input   10% model load
+  Atlas-2-mini              Fast and light                            35% model load
+  Borealis-1                Long context                              Queueing
+
+  enter confirm  |  esc go back

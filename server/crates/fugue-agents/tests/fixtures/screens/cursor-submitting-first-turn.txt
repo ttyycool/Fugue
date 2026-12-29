@@ -1,0 +1,8 @@
+  Run shell command: sleep 3 && echo LIVE_OK, then reply DONE
+
+ ⠘⠣ Working
+
+  → Plan, search, build anything
+
+  Gemini 4 Neon 1M Extra High · MAX                                 Run Everything
+  /private/tmp/work

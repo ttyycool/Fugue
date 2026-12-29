@@ -1,0 +1,12 @@
+  I'll push the branch now.
+
+────────────────────────────────────────────────────────────────────────
+ $  git push origin demo in ~/work/demo
+
+ Run this command?
+ Not in allowlist: git push
+  ❯ Run (once) (y)
+    Add Shell(git push) to allowlist? (tab)
+    Run Everything (shift+tab)
+    Skip & tell the agent what to do instead (esc or n)
+

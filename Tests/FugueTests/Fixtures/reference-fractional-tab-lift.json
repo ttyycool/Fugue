@@ -1,0 +1,914 @@
+{
+  "format": "fugue-reference-fractional-lift-v1",
+  "application": "reference application",
+  "build": "1696",
+  "reference": ".cache/reference-motion-C087B801-5A0E-448F-B65F-999E9CFA5EF2/report.json",
+  "compactVisualReference": ".cache/reference-motion-E801C40C-759E-4DD8-8D92-ECDE89AACA51/report.json",
+  "runtimeRestoreReference": ".cache/reference-motion-587BFE3A-C663-4CA4-AA8F-FF171C20A44F/report.json",
+  "resolutionPoints": 0.125,
+  "compactCardHeaderHeight": 22,
+  "comfortableCardHeaderHeight": 30,
+  "samples": [
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38,
+      "card": false,
+      "requested": {
+        "x": 415,
+        "y": -837
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -837
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.125,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -836.875
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -836.875
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.25,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -836.75
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -836.75
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.375,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -836.625
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -836.625
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.5,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -836.5
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -836.5
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38,
+      "card": false,
+      "requested": {
+        "x": 415,
+        "y": -913
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -913
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.125,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -913.125
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -913.125
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.25,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -913.25
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -913.25
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.375,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -913.375
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -913.375
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.5,
+      "card": true,
+      "requested": {
+        "x": 415,
+        "y": -913.5
+      },
+      "actualCursor": {
+        "x": 415,
+        "y": -913.5
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 251,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 251,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 251.125,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 251.125,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 251.25,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 251.25,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 251.375,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 251.375,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 251.5,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 251.5,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 119,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 119,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 118.875,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 118.875,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 118.75,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 118.75,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 118.625,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 118.625,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 118.5,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 118.5,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 1159,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1159,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 1158.875,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1158.875,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 1158.75,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1158.75,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 1158.625,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1158.625,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 1158.5,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1158.5,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 1291,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1291,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 1291.125,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1291.125,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 1291.25,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1291.25,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 1291.375,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1291.375,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 1291.5,
+        "y": -615
+      },
+      "actualCursor": {
+        "x": 1291.5,
+        "y": -615
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38,
+      "card": false,
+      "requested": {
+        "x": 407,
+        "y": -840
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -840
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.125,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -839.875
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -839.875
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.25,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -839.75
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -839.75
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.375,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -839.625
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -839.625
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "inward",
+      "distance": 38.5,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -839.5
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -839.5
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38,
+      "card": false,
+      "requested": {
+        "x": 407,
+        "y": -916
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -916
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.125,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -916.125
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -916.125
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.25,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -916.25
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -916.25
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.375,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -916.375
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -916.375
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "above",
+      "direction": "outward",
+      "distance": 38.5,
+      "card": true,
+      "requested": {
+        "x": 407,
+        "y": -916.5
+      },
+      "actualCursor": {
+        "x": 407,
+        "y": -916.5
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 251,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 251,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 251.125,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 251.125,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 251.25,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 251.25,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 251.375,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 251.375,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "inward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 251.5,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 251.5,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 119,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 119,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 118.875,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 118.875,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 118.75,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 118.75,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 118.625,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 118.625,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "direction": "outward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 118.5,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 118.5,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 1159,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1159,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 1158.875,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1158.875,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 1158.75,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1158.75,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 1158.625,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1158.625,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "inward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 1158.5,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1158.5,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66,
+      "card": false,
+      "requested": {
+        "x": 1291,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1291,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.125,
+      "card": true,
+      "requested": {
+        "x": 1291.125,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1291.125,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.25,
+      "card": true,
+      "requested": {
+        "x": 1291.25,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1291.25,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.375,
+      "card": true,
+      "requested": {
+        "x": 1291.375,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1291.375,
+        "y": -626
+      }
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "direction": "outward",
+      "distance": 66.5,
+      "card": true,
+      "requested": {
+        "x": 1291.5,
+        "y": -626
+      },
+      "actualCursor": {
+        "x": 1291.5,
+        "y": -626
+      }
+    }
+  ],
+  "exactSubEighthPointCurveAccepted": false
+}

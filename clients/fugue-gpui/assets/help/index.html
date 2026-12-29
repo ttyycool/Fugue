@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fugue Help · Windows</title>
+<link rel="stylesheet" href="macos/style.css">
+<style>:root { --sans: "Segoe UI", "Microsoft YaHei UI", sans-serif; --mono: Consolas, monospace }</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Windows</small></a>
+<nav aria-label="Fugue Help"><div class="nav-group">
+<ul>
+<li><a href="#start">Getting started</a></li>
+<li><a href="#window">Windows and tabs</a></li>
+<li><a href="#keys">Keyboard shortcuts</a></li>
+<li><a href="#server">Server and sessions</a></li>
+<li><a href="#reference">Reference</a></li>
+</ul></div>
+<div class="nav-group"><a href="zh-Hans.html" lang="zh-Hans">简体中文</a></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Fugue Help</h1>
+<p class="lead">Use sessions to group related terminals. Each tab can hold several panes.</p>
+<h2 id="start">Getting started</h2>
+<p>Keep the extracted folder together. Open <code>Fugue.exe</code> to start the desktop. The command-line client is <code>server/fugue.exe</code>.</p>
+<h2 id="window">Windows and tabs</h2>
+<p>Drag empty space in the title bar to move a window. The top-left buttons close the window, minimize it and enter full screen. Hold <kbd>Alt</kbd> and click green to maximize or restore. In full screen, move to the top edge to reveal the controls.</p>
+<p>Press <kbd>F10</kbd> and choose View › Customize View › Tab Style to put tabs above the terminal or in a sidebar. Drag a tab to reorder it. Clear the sidebar filter before reordering.</p>
+<h2 id="keys">Keyboard shortcuts</h2>
+<p>These are the defaults. To review active bindings, open Settings › Shortcuts. The default Lua configuration file is <code>~/.config/fugue/init.lua</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Keys</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td class="keys"><kbd>F10</kbd></td><td>Open the application menu</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+/</kbd></td><td>Open this guide</td></tr>
+<tr><td class="keys"><kbd>Ctrl+,</kbd></td><td>Open Settings</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+P</kbd></td><td>Open the command palette</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+N</kbd></td><td>New session</td></tr>
+<tr><td class="keys"><kbd>Ctrl+T</kbd></td><td>New tab</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Tab</kbd></td><td>Next tab</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+Tab</kbd></td><td>Previous tab</td></tr>
+<tr><td class="keys"><kbd>Ctrl+D</kbd></td><td>Split right</td></tr>
+<tr><td class="keys"><kbd>Ctrl+Shift+D</kbd></td><td>Split down</td></tr>
+<tr><td class="keys"><kbd>Ctrl+F</kbd></td><td>Find in terminal</td></tr>
+</tbody></table></div>
+<h2 id="server">Server and sessions</h2>
+<p>Choose Window › Fugue Server Settings from the F10 menu. The server tray opens the same settings. If the connection drops, keep the tab open while Fugue reconnects. When the original terminal no longer exists, Restore Session opens fresh shells in the saved layout.</p>
+<div class="warn"><p>Stop Server ends its terminals. Save work in running programs before stopping the server.</p></div>
+<h2 id="reference">Reference</h2>
+<p>The bundled macOS manual describes the shared configuration format and actions. Its installation paths, keyboard conventions and process lifecycle apply to macOS.</p>
+<ul>
+<li><a href="macos/keyboard-shortcuts.html">Keyboard shortcuts and Lua bindings</a></li>
+<li><a href="macos/reference-actions.html">Action names</a></li>
+<li><a href="macos/index.html">Full macOS manual</a></li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue bundled sRGB theme catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "colorSpace",
+    "sourceSHA256",
+    "nativeReferenceSHA256",
+    "unmeasuredPolicy",
+    "themes"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-theme-catalog-v1"
+    },
+    "colorSpace": {
+      "const": "srgb"
+    },
+    "sourceSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nativeReferenceSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "unmeasuredPolicy": {
+      "type": "string"
+    },
+    "themes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "appearance",
+          "colors",
+          "ansi",
+          "paletteGenerate",
+          "paletteHarmonious",
+          "nativeRolesMeasured",
+          "cursorText"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "appearance": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accent_on_solid",
+              "accent_solid",
+              "background",
+              "border",
+              "chrome",
+              "compact_inactive_header_surface",
+              "compact_inactive_surface",
+              "cursor",
+              "floating_inactive_surface",
+              "foreground",
+              "horizontal_tab_divider",
+              "horizontal_tab_stroke_inner",
+              "horizontal_tab_stroke_outer",
+              "horizontal_tab_track",
+              "inactive_surface",
+              "raised_surface",
+              "secondary",
+              "selected_tab_surface",
+              "selection",
+              "selection_foreground",
+              "surface",
+              "tertiary",
+              "window_surface"
+            ],
+            "properties": {
+              "accent_on_solid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "accent_solid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "background": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "border": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "chrome": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "compact_inactive_header_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "compact_inactive_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "cursor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "floating_inactive_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "foreground": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "horizontal_tab_divider": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "horizontal_tab_stroke_inner": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "horizontal_tab_stroke_outer": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "horizontal_tab_track": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "inactive_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "raised_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "secondary": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "selected_tab_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "selection": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "selection_foreground": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "tertiary": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              },
+              "window_surface": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              }
+            }
+          },
+          "ansi": {
+            "type": "array",
+            "minItems": 16,
+            "maxItems": 16,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16777215
+            }
+          },
+          "paletteGenerate": {
+            "type": "boolean"
+          },
+          "paletteHarmonious": {
+            "type": "boolean"
+          },
+          "nativeRolesMeasured": {
+            "type": "boolean"
+          },
+          "cursorText": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16777215
+          }
+        }
+      }
+    }
+  }
+}

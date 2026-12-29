@@ -1,0 +1,11 @@
+{
+  "about": "Claude log facts are read only for a Claude Code block: another agent's block ignores them.",
+  "seeded_from": "server-state design 1.2 (L only for Claude agent blocks)",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "help"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_q", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_c", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "idle", "agent": "codex"}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "go"}}]}},
+    {"expect": {"phase": "idle"}}
+  ]
+}

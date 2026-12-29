@@ -1,0 +1,14 @@
+{
+  "about": "grok reports nothing: busy words make it working (heuristic); when they go it settles to idle after 0.6 s, never done.",
+  "seeded_from": "design 1.3 rule 4f; DeckTranscriptFallback.inferActivity",
+  "agent": "grok",
+  "steps": [
+    {"t": 0, "process": {"program": "grok", "title": "grok", "group": 100}},
+    {"t": 100, "screen_text": "> fix it\n\n⠋ Thinking… (esc to interrupt)\n"},
+    {"expect": {"phase": "working", "confidence": "heuristic", "source": "screen", "turn": 1}},
+    {"t": 200, "screen_text": "> fix it\n\nDone, the tests pass.\n> "},
+    {"expect": {"phase": "working"}},
+    {"t": 800},
+    {"expect": {"phase": "idle", "unread": false}}
+  ]
+}

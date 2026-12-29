@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Settings · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html" aria-current="page">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Settings</h1>
+<p class="lead">Every control in Fugue’s Settings window (<kbd>⌘,</kbd>), page by page. Defaults are given in parentheses. Use the search field at the top of the Settings sidebar (<kbd>⌘F</kbd>) to jump to a control.</p>
+<p>Settings apply to the whole app and are saved as you change them. To open Settings at a specific page from a shell, use a URL such as <code>open fugue://settings/terminal</code>; the page names are <code>interface</code>, <code>themes</code>, <code>terminal</code>, <code>shortcuts</code>, <code>integrations</code>, <code>notifications</code> and <code>developer</code>.</p>
+
+<h2 id="interface">Interface</h2>
+
+<h3 id="appearance">Appearance</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Color scheme</td><td>Auto, Light or Dark (Auto). Auto follows the macOS appearance.</td></tr>
+<tr><td>Interface style</td><td>Classic or Glass (Classic). Glass uses a translucent material for the window chrome.</td></tr>
+<tr><td>Tint with theme</td><td>(On) Colors window surfaces, tabs and chrome text from the theme. When off, they use neutral grays.</td></tr>
+<tr><td>Use glass for panes</td><td>(Off) Shown with the Glass style. Panes use glass too, and their background colors ignore the theme.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="tabs">Tabs</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Tab style</td><td>Above, Left Side or Right Side (Above). Horizontal tabs, or a vertical sidebar of sessions and tabs.</td></tr>
+<tr><td>Fill available space</td><td>(Off) Shown with Above. Tabs stretch to fill the tab bar.</td></tr>
+<tr><td>Show tab icons</td><td>How many pane icons each tab shows: 0–5 with Above, 0–3 in a sidebar (3).</td></tr>
+<tr><td>Use color for tab icons</td><td>Always, For active panes, For active tabs or Never (Always).</td></tr>
+<tr><td>Shell icon theme</td><td>Default, Use theme or Use theme accent (Default). The colors of the shell icon.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="window">Window</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Preserve width when resizing sidebar</td><td>(On) The window keeps its width when the sidebar is shown or hidden. Full-screen and maximized windows always do.</td></tr>
+<tr><td>Use a gesture to toggle the sidebar</td><td>Swipe, Option-swipe or Off (Swipe). Disabled while trackpad gestures are off.</td></tr>
+</tbody>
+</table></div>
+<p>Hold <kbd>⌥</kbd> while scrolling to scroll content sideways, such as long lines in a terminal.</p>
+
+<h3 id="panes">Panes</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Pane style</td><td>Comfortable or Compact (Comfortable). Pane spacing and layout.</td></tr>
+<tr><td>Show pane headers</td><td>(On) Headers are always shown when the vertical sidebar is hidden or on the right.</td></tr>
+<tr><td>Match program backgrounds</td><td>(On) A pane and its header take the background color that a full-screen program paints. Works only when padding Color is Extend or Extend Always.</td></tr>
+<tr><td>Customize pane behavior</td><td>Opens the <a href="#pane-behavior">Pane Behavior</a> page.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="gestures">Gestures</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Use trackpad gestures</td><td>(On) Pinch to zoom panes, and swipe to toggle the sidebar.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="animation">Animation</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Animation style</td><td>Snappy, Natural or Off (Natural). Snappy settles quickly, Natural springs with a slight overshoot, and Off moves panes and the sidebar at once. When Reduce Motion is on in System Settings, animations are off.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="app-icon">App Icon and Launch</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>App icon</td><td>Dynamic (default), Bright or Twilight. Dynamic shows Bright in light mode and Twilight in dark mode.</td></tr>
+<tr><td>Show app icon</td><td>Dock and menu bar, Dock only, or Menu bar only (Dock and menu bar). The menu-bar item has Settings… and Quit Fugue. With Menu bar only, the Dock icon is hidden only while no Fugue window is open.</td></tr>
+<tr><td>Show window on launch</td><td>(On) Opens a window when Fugue starts.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="pane-behavior">Pane Behavior</h3>
+<p>In Settings › Interface › Customize pane behavior.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Padding</td><td>Horizontal and vertical space around the terminal text, 0–40 points (10 horizontal, 0 vertical). A vertical 0 keeps a 2-point inset. The vertical value also sets the space above the text when pane headers are hidden.</td></tr>
+<tr><td>Color</td><td>Background, Extend or Extend Always (Extend). What fills the padding: the pane background; the colors of the edge cells, when appropriate; or the edge cells’ colors without those checks.</td></tr>
+<tr><td>Highlight active pane edges</td><td>(Off) Draws a highlight around the focused pane.</td></tr>
+<tr><td>Color</td><td>Accent, Cursor, Foreground or Custom (Accent). Shown with the highlight. Accent is the macOS accent color; Cursor and Foreground come from the theme.</td></tr>
+<tr><td>Custom color</td><td>A color well, shown when Color is Custom.</td></tr>
+<tr><td>Transition</td><td>Fade, Move or Off (Fade). How the highlight follows focus.</td></tr>
+<tr><td>Fade inactive panes</td><td>Off, Surface, Content, or Surface &amp; Content (Surface &amp; Content). Dims panes that don’t have focus.</td></tr>
+<tr><td>Fade panes for inactive windows</td><td>(On) Panes in a window that isn’t active use the faded look too.</td></tr>
+<tr><td>Autobalance splits</td><td>(On) Evens out a tab’s panes when one is created or closed.</td></tr>
+<tr><td>Focus follows mouse</td><td>(Off) Focuses the pane under the pointer without a click.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="themes">Themes</h2>
+
+<h3 id="light-dark">Light Mode and Dark Mode</h3>
+<p>Each section shows theme cards in groups: Default, Built-in (41 themes in total across the two modes) and Custom. Click a card to use it for that appearance. The section for the appearance in use says “Active”.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>New</td><td>Creates a custom theme from Merino Light or Merino Dark and opens the theme editor.</td></tr>
+<tr><td>Customize… / Edit…</td><td>On a card’s context menu. Customize copies a built-in theme; Edit opens a custom one.</td></tr>
+<tr><td>Use extended theme palette</td><td>(On, set separately for light and dark) Uses the theme’s generated or customized 256-color palette. When off, a standard set of extended colors is used.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="import-theme">Import Theme</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Import</td><td>Imports a Ghostty or iTerm2 theme file (under 1 MiB). The theme goes to Light or Dark depending on its background. Up to 256 custom themes.</td></tr>
+<tr><td>Custom themes</td><td>Each imported or created theme has Edit… and a remove button. Removing takes effect immediately.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="theme-editor">Theme Editor</h3>
+<p>The editor has the theme name and a live Preview toggle. It edits the terminal colors (Background, Text, Cursor, Cursor Text, Selection, Selected Text) and the 16 ANSI colors; you can drag one swatch onto another to swap them. With Extended Palette on, it also generates the 256-color palette, which you can reverse, regenerate or override color by color. <strong>Save &amp; Apply</strong> saves the theme, <strong>Cancel</strong> discards changes, and <strong>Revert…</strong> restores the saved version.</p>
+
+<h2 id="terminal">Terminal</h2>
+
+<h3 id="typography">Typography</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Terminal font</td><td>Any installed font family (Menlo). <strong>Choose…</strong> opens a searchable list.</td></tr>
+<tr><td>Font size</td><td>10–28 points (12). <kbd>⌘+</kbd>, <kbd>⌘-</kbd> and <kbd>⌘0</kbd> change it from the keyboard.</td></tr>
+<tr><td>Style</td><td>A face of the chosen family (Regular).</td></tr>
+<tr><td>Advanced</td><td>Opens <a href="#advanced-font">Advanced Font Settings</a>.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="advanced-font">Advanced Font Settings</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Character spacing</td><td>Extra space between characters, in px (−5 to 20) or % (−50 to 200) (0 px).</td></tr>
+<tr><td>Line height</td><td>Line height adjustment, −50 to 200% (0).</td></tr>
+<tr><td>Ligatures</td><td>(On) Uses the font’s ligatures.</td></tr>
+<tr><td>Bold and italic</td><td>Always, If the font has them, Bold only, Italic only or Neither (Always). Always draws bold and slanted text even when the font has no such faces.</td></tr>
+<tr><td>Font smoothing</td><td>(Off) macOS font smoothing for terminal text.</td></tr>
+<tr><td>Fallback fonts</td><td>Up to 16 fonts, used in order for characters the terminal font doesn’t have.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="colors">Colors</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Improve text contrast</td><td>(Off) Adjusts text that would be unreadable against its background. Always on while the next setting is on.</td></tr>
+<tr><td>Force theme palette for text</td><td>(Off) Maps text colors to the nearest of the theme’s 16 colors.</td></tr>
+<tr><td>Use Display P3 color space</td><td>(Off) Reads theme and program colors as wide-gamut Display P3.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="cursor">Cursor</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Cursor style</td><td>Block, Bar or Underline (Block).</td></tr>
+<tr><td>Blink speed</td><td>Off, Slow (750 ms), Normal (500 ms), Fast (250 ms) or Custom (Normal).</td></tr>
+<tr><td>Blink interval</td><td>1–60000 ms (500). Enabled when Blink speed is Custom.</td></tr>
+<tr><td>Force style</td><td>(Off) Ignores programs’ requests to change the cursor shape.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="keyboard">Keyboard</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Show key sequence hints</td><td>(On) Shows the possible next keys while a <a href="key-sequences.html">key sequence</a> or <a href="key-modes.html">key mode</a> is in progress.</td></tr>
+<tr><td>Option key</td><td>Automatic, Composes characters, Sends Alt, Left sends Alt, or Right sends Alt (Automatic). Automatic sends Alt only with the U.S. and ABC keyboard layouts.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="scrolling">Scrolling and Resizing</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Smooth scrolling</td><td>(Off) Scrolls history smoothly with a trackpad or Magic Mouse. Programs that handle scrolling themselves, and scrolling while Find is open, still move by whole lines.</td></tr>
+<tr><td>Smooth terminal resizing</td><td>(On) Reflows text on the same frame a pane changes size.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="selection">Selection</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Copy on selection</td><td>(Off) Copies text to the clipboard as you select it.</td></tr>
+<tr><td>Play animation on copy</td><td>(On) Briefly animates copied text.</td></tr>
+<tr><td>Foreground</td><td>Theme, Cell Foreground or Cell Background (Theme). The color of selected text.</td></tr>
+<tr><td>Background</td><td>Theme, Cell Foreground or Cell Background (Theme). The color of the selection.</td></tr>
+<tr><td>Rounded corners</td><td>(On) Rounds the corners of the selection.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="links">Links</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Links that open apps</td><td>Ask First, Always Open or Never Open (Ask First). Applies to links that launch another app, such as <code>ssh://</code>. Web, mail and file links always open directly.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="path-browser">Integrated Path Browser</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Show recently used paths</td><td>(On) Lists up to 20 recently used paths in Insert Path (<kbd>⌃⌘I</kbd>). The history is kept while the list is hidden, and all windows share it.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="titles">Titles</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Prefer generated titles</td><td>(On) Shows the running program and directory instead of titles set by shells. Titles programs set for themselves, and tab names you give, still show.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="shell">Shell</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Startup command</td><td>(Empty: your login shell) The executable and arguments for new terminals. Quotes group arguments. New tabs and splits start in the current terminal’s directory when Fugue knows it, otherwise in your home folder.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="shortcuts">Shortcuts</h2>
+<p>Lists every action by section (Global, Window, App, Session, Tab, Pane, Keys, Find, View). Then come the actions from your configuration file, then one section per key mode. See <a href="keyboard-shortcuts.html#recording">Recording in Settings</a>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Control</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Filter Shortcuts</td><td>Search by title, action name or key (<code>cmd+k</code>, <code>⌘K</code>). A key search lists the action the key performs first. Prefix a mode name and slash (<code>resize/</code>, or <code>root/</code> for no mode) to search one mode.</td></tr>
+<tr><td>Shortcut buttons</td><td>Click to record a new key. The context menu has Change Shortcut…, Add Shortcut… (up to 16) and Reset to Default.</td></tr>
+<tr><td>Copy Configuration File Path</td><td>In the toolbar’s … menu. Copies the path of <code>init.lua</code>.</td></tr>
+<tr><td>Copy Shortcuts as Lua</td><td>In the … menu. Copies your recorded shortcuts as <code>fugue.bind</code> / <code>fugue.unbind</code> lines.</td></tr>
+<tr><td>Reset All…</td><td>In the … menu. Removes every shortcut you recorded or removed in Settings. Configuration-file shortcuts are unaffected.</td></tr>
+</tbody>
+</table></div>
+<p>The page also shows configuration load errors, configuration messages, and the active key modes.</p>
+
+<h2 id="integrations">Integrations</h2>
+
+<h3 id="coding-agents">Coding Agents</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Integrate with available agents</td><td>(Off until installed) Installs or removes the Fugue skill and session hooks for detected agents: Claude Code, Codex, TRAE, Antigravity and Cursor. Each detected agent gets a status line, such as “Skill: Current, Hook: Missing”. See <a href="agents.html">Agents</a>.</td></tr>
+<tr><td>Let agents name tabs</td><td>(Off) Shown while integration is on. Agents name the current tab after their task without renaming the session. Applies to new agent sessions.</td></tr>
+<tr><td>Reset tab name on new session</td><td>(Off) Sets the tab label to “new · &lt;session&gt;” when a coding agent starts a new conversation with <code>/clear</code> or <code>/new</code>. Clears automatically when the agent renames the tab or emits a new dynamic title.</td></tr>
+<tr><td>Update Integrations</td><td>Shown when an installed item is missing or outdated.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="notifications">Notifications</h2>
+
+<h3 id="in-app">In-App Notifications</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Notification position</td><td>Top left, Top center, Top right, Bottom left, Bottom center or Bottom right (Bottom right). Where notifications appear in the window.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="program-activity">Program Activity</h3>
+<p>How Fugue handles status that programs report with the <a href="program-status-protocol.html">Program Status Protocol</a>. The first four switches apply to every state. Each one works together with the matching switch on the state’s own page, and both must be on.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Show activity in tabs</td><td>(On) Shows status on tabs.</td></tr>
+<tr><td>Show system notifications</td><td>(On) Posts macOS notifications. Turning it on asks macOS for permission.</td></tr>
+<tr><td>Badge Dock icon</td><td>(On) Counts records on the Dock icon.</td></tr>
+<tr><td>Play sounds</td><td>(On) Plays a sound when a state is reported.</td></tr>
+<tr><td>Working, Blocked, Error, Done</td><td>Each opens that state’s page; see below.</td></tr>
+<tr><td>Include idle processes in activity</td><td>(On) The Activity view also lists processes that report no status.</td></tr>
+<tr><td>Show each process in tabs</td><td>(On) The Activity view lists each process separately instead of grouping by tab.</td></tr>
+</tbody>
+</table></div>
+<p>Each state page has <strong>Enable status</strong> (On). When it is on, the page also has Show activity in tabs, Show system notifications, Badge Dock icon and Play sound, plus a Sound pop-up (Attention, Warning, Error, Success, Ready, Loading, Tap) with a preview button. The defaults:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>State</th><th>Tabs</th><th>Notifications</th><th>Dock badge</th><th>Sound</th></tr></thead>
+<tbody>
+<tr><td>Working</td><td>On</td><td>Off</td><td>Off</td><td>Off (Loading)</td></tr>
+<tr><td>Blocked</td><td>On</td><td>On</td><td>On</td><td>On (Attention)</td></tr>
+<tr><td>Error</td><td>On</td><td>On</td><td>On</td><td>On (Error)</td></tr>
+<tr><td>Done</td><td>On</td><td>On</td><td>On</td><td>On (Success)</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="system-notifications">System Notifications</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Terminal notifications</td><td>(On) Lets programs post notifications with OSC 9 or OSC 777. Muted panes are ignored. Below it, a line shows whether macOS allows notifications, with <strong>Allow Notifications…</strong> or <strong>Open Notifications Settings…</strong> when needed.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="developer">Developer</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Developer Mode</td><td>(Off) Shows the items below.</td></tr>
+<tr><td>Version</td><td>The app version and build.</td></tr>
+<tr><td>Fugue Installation</td><td>Whether the <code>fugue</code> command and PTY launcher included in the app are ready. <strong>Show Details</strong> lists their paths, and <strong>Copy Details</strong> copies them.</td></tr>
+<tr><td>Local API URL</td><td>The <code>unix://</code> address of this app’s control socket, with a copy button. See <a href="cli.html#connecting">How the CLI Reaches Fugue</a>.</td></tr>
+<tr><td>Cursor shaders</td><td>(Off) Experimental GPU cursor trail effects. Shader: Warp, Sweep, Comet, Blaze, Blaze Tapered, Blaze No Trail, Rainbow, Gradient or Frozen (Comet).</td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="reference-actions.html"><small>Previous</small>Actions</a>
+<a class="next" href="reference-lua.html"><small>Next</small>Lua API</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

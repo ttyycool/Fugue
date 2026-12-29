@@ -1,0 +1,11 @@
+{
+  "about": "An empty main message with a subagent reads as waiting for agents; a log whose turn is still going (a tool call) says it is not.",
+  "seeded_from": "DeckBackgroundWork.refined(ownTurnOver: false)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": ""}, "a1": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"expect": {"working.sub": "background_only", "background.phase": "waiting_for_agents"}},
+    {"t": 100, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "go"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "m1", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}]}},
+    {"expect": {"working.sub": "turn", "background.phase": "alongside", "background.own_turn_over": false}}
+  ]
+}

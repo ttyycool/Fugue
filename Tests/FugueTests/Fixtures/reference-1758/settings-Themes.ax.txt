@@ -1,0 +1,146 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Themes | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | Value=Selected | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXHeading | Description=Light Mode, — Active | @847,356 127x16
+          AXButton | Description=New Light Theme | @1267,356 44x16
+          AXGroup | @837,382 485x189
+            AXScrollArea | Description=Light theme | @837,388 485x140
+              AXGroup | @286,393 129x113
+                AXHeading | Description=Default | @373,393 42x15
+                AXButton | Description=Merino Light theme | Value=Not selected | Help=Merino Light | @286,418 112x88
+              AXGroup | @423,393 1552x113
+                AXHeading | Description=Built-in | @852,393 42x15
+                AXButton | Description=Alpine Milk theme | Value=Not selected | Help=Alpine Milk | @423,418 112x88
+                AXButton | Description=Buttercream Diner theme | Value=Not selected | Help=Buttercream Diner | @543,418 112x88
+                AXButton | Description=Coastal Linen theme | Value=Not selected | Help=Coastal Linen | @663,418 112x88
+                AXButton | Description=Glacier Mint theme | Value=Not selected | Help=Glacier Mint | @783,418 112x88
+                AXButton | Description=Ivory Gallery theme | Value=Not selected | Help=Ivory Gallery | @903,418 112x88
+                AXButton | Description=Lavender Postcard theme | Value=Selected | Help=Lavender Postcard | @1023,418 112x88
+                AXButton | Description=Newsprint Fog theme | Value=Not selected | Help=Newsprint Fog | @1143,418 112x88
+                AXButton | Description=Orchard Breeze theme | Value=Not selected | Help=Orchard Breeze | @1263,418 112x88
+                AXButton | Description=Peach Veranda theme | Value=Not selected | Help=Peach Veranda | @1383,418 112x88
+                AXButton | Description=Porcelain Morning theme | Value=Not selected | Help=Porcelain Morning | @1503,418 112x88
+                AXButton | Description=Silver Point Light theme | Value=Not selected | Help=Silver Point Light | @1623,418 112x88
+                AXButton | Description=Sunlit Parchment theme | Value=Not selected | Help=Sunlit Parchment | @1743,418 112x88
+                AXButton | Description=Terracotta Noon theme | Value=Not selected | Help=Terracotta Noon | @1863,418 112x88
+              AXScrollBar | Value=0.4582658022690438 | @836,510 487x19
+                AXValueIndicator | Value=0.4582658022690438 | @998,514 135x11
+                AXButton | Subrole=AXIncrementArrow | @837,511 0x0
+                AXButton | Subrole=AXDecrementArrow | @837,511 0x0
+                AXButton | Subrole=AXIncrementPage | @1133,514 186x11
+                AXButton | Subrole=AXDecrementPage | @840,514 157x11
+            AXStaticText | Value=Use extended theme palette | @847,544 171x16
+            AXCheckBox | Subrole=AXSwitch | Value=1 | Help=Disable this option to use a standard set of extended colors. | @1275,543 38x18
+          AXHeading | Description=Dark Mode | @847,601 68x16
+          AXButton | Description=New Dark Theme | @1267,601 44x16
+          AXGroup | @837,627 485x189
+            AXScrollArea | Description=Dark theme | @837,633 485x140
+              AXGroup | @852,638 125x113
+                AXHeading | Description=Default | @852,638 42x15
+                AXButton | Description=Merino Dark theme | Value=Selected | Help=Merino Dark | @852,663 112x88
+              AXGroup | @989,638 3112x113
+                AXHeading | Description=Built-in | @989,638 42x15
+                AXButton | Description=Abyssal Trench theme | Value=Not selected | Help=Abyssal Trench | @989,663 112x88
+                AXButton | Description=Basalt Shore theme | Value=Not selected | Help=Basalt Shore | @1109,663 112x88
+                AXButton | Description=Cathode Amber theme | Value=Not selected | Help=Cathode Amber | @1229,663 112x88
+                AXButton | Description=Charcoal Atelier theme | Value=Not selected | Help=Charcoal Atelier | @1349,663 112x88
+                AXButton | Description=Cinder Peak theme | Value=Not selected | Help=Cinder Peak | @1469,663 112x88
+                AXButton | Description=Cobalt Foundry theme | Value=Not selected | Help=Cobalt Foundry | @1589,663 112x88
+                AXButton | Description=Ember Hollow theme | Value=Not selected | Help=Ember Hollow | @1709,663 112x88
+                AXButton | Description=Heliotrope Haze theme | Value=Not selected | Help=Heliotrope Haze | @1829,663 112x88
+                AXButton | Description=Ink Meridian theme | Value=Not selected | Help=Ink Meridian | @1949,663 112x88
+                AXButton | Description=Juniper Smoke theme | Value=Not selected | Help=Juniper Smoke | @2069,663 112x88
+                AXButton | Description=Midnight Tundra theme | Value=Not selected | Help=Midnight Tundra | @2189,663 112x88
+                AXButton | Description=Misty Forest theme | Value=Not selected | Help=Misty Forest | @2309,663 112x88
+                AXButton | Description=Moss Cathedral theme | Value=Not selected | Help=Moss Cathedral | @2429,663 112x88
+                AXButton | Description=Neon Arcade theme | Value=Not selected | Help=Neon Arcade | @2549,663 112x88
+                AXButton | Description=Nocturne Rose theme | Value=Not selected | Help=Nocturne Rose | @2669,663 112x88
+                AXButton | Description=Oxblood Library theme | Value=Not selected | Help=Oxblood Library | @2789,663 112x88
+                AXButton | Description=Petrol Lagoon theme | Value=Not selected | Help=Petrol Lagoon | @2909,663 112x88
+                AXButton | Description=Phosphor Archive theme | Value=Not selected | Help=Phosphor Archive | @3029,663 112x88
+                AXButton | Description=Polar Aurora theme | Value=Not selected | Help=Polar Aurora | @3149,663 112x88
+                AXButton | Description=Roasted Umber theme | Value=Not selected | Help=Roasted Umber | @3269,663 112x88
+                AXButton | Description=Saffron Nightfall theme | Value=Not selected | Help=Saffron Nightfall | @3389,663 112x88
+                AXButton | Description=Silver Point Dark theme | Value=Not selected | Help=Silver Point Dark | @3509,663 112x88
+                AXButton | Description=Sonoran Dusk theme | Value=Not selected | Help=Sonoran Dusk | @3629,663 112x88
+                AXButton | Description=Static Noir theme | Value=Not selected | Help=Static Noir | @3749,663 112x88
+                AXButton | Description=Velvet Dusk theme | Value=Not selected | Help=Velvet Dusk | @3869,663 112x88
+                AXButton | Description=Whitby Bay theme | Value=Not selected | Help=Whitby Bay | @3989,663 112x88
+              AXScrollBar | Value=0 | @836,755 487x19
+                AXValueIndicator | Value=0 | @840,759 70x11
+                AXButton | Subrole=AXIncrementArrow | @837,756 0x0
+                AXButton | Subrole=AXDecrementArrow | @837,756 0x0
+                AXButton | Subrole=AXIncrementPage | @911,759 408x11
+                AXButton | Subrole=AXDecrementPage | @840,759 0x11
+            AXStaticText | Value=Use extended theme palette | @847,789 171x16
+            AXCheckBox | Subrole=AXSwitch | Value=1 | Help=Disable this option to use a standard set of extended colors. | @1275,788 38x18
+          AXHeading | Description=Import Theme | @847,846 89x16
+          AXGroup | @837,872 485x45
+            AXStaticText | Value=Import a Ghostty or iTerm theme file, Themes are matched to an appearance based on their background color. | @847,878 381x33
+            AXButton | Description=Import | @1252,882 60x24
+          AXScrollBar | Value=0 | @1324,343 19x504
+            AXValueIndicator | Value=0 | @1328,347 11x440
+            AXButton | Subrole=AXIncrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXDecrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXIncrementPage | @1328,787 11x56
+            AXButton | Subrole=AXDecrementPage | @1328,347 11x0
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 74x52
+      AXStaticText | Description=Settings page | Value=Themes | @906,307 68x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

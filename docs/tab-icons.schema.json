@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue tab icon preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "maximumIcons",
+    "colorMode"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-tab-icons-v1"
+    },
+    "maximumIcons": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5,
+      "default": 3
+    },
+    "colorMode": {
+      "enum": [
+        "always",
+        "activePanes",
+        "activeTabs",
+        "never"
+      ],
+      "default": "always"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "about": "A prompt Deck sent to Cursor is held as working until Cursor's screen says it took it; then the hold is released.",
+  "seeded_from": "design 1.4 (prompt_sent released when Cursor says working)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-fresh-idle.txt"},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt"}},
+    {"t": 1200, "screen_file": "cursor-submitting-first-turn.txt"},
+    {"expect": {"phase": "working", "working.sub": "turn", "prompt_pending": null, "source": "screen"}}
+  ]
+}

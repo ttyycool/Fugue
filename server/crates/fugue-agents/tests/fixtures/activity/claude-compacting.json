@@ -1,0 +1,11 @@
+{
+  "about": "A main record saying it compacts the conversation: working, sub compacting.",
+  "seeded_from": "design 1.3 rule 4a (record message containing 'compacting')",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Compacting conversation"}}},
+    {"expect": {"phase": "working", "working.sub": "compacting"}},
+    {"t": 10, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "since": 0, "turn": 1}}
+  ]
+}

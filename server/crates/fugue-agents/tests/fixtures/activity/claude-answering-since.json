@@ -1,0 +1,23 @@
+{
+  "about": "The clock of an answer starts at its prompt and runs until the whole answer is over: not again at the agent's output, an approval or a compaction, but at the next prompt.",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "idle", "app": "claude-code", "msg": ""}}},
+    {"expect": {"phase": "idle", "answering_since": null}},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "answering_since": 1000}},
+    {"t": 1200, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"t": 9000, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running make"}}},
+    {"expect": {"phase": "working", "answering_since": 1000}},
+    {"t": 20000, "records": {"": {"state": "blocked", "app": "claude-code", "msg": "Allow?", "kind": "permission"}}},
+    {"expect": {"phase": "blocked", "since": 20000, "answering_since": 1000}},
+    {"t": 30000, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running make"}}},
+    {"expect": {"phase": "working", "since": 30000, "answering_since": 1000}},
+    {"t": 40000, "records": {"": {"state": "working", "app": "claude-code", "msg": "Compacting conversation"}}},
+    {"expect": {"working.sub": "compacting", "answering_since": 1000}},
+    {"t": 50000, "records": {"": {"state": "done", "app": "claude-code", "msg": ""}}},
+    {"expect": {"phase": "done", "answering_since": null}},
+    {"t": 90000, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"phase": "working", "answering_since": 90000}}
+  ]
+}

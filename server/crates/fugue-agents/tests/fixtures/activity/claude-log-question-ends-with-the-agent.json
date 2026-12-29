@@ -1,0 +1,13 @@
+{
+  "about": "A pending question means nothing once Claude Code left the foreground (prompt start) or exited: the log is forgotten.",
+  "seeded_from": "dual_track (pending question only while the block is alive)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "help"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_q", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_e1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which file?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "blocked"}},
+    {"t": 100, "prompt_start": true},
+    {"expect": {"phase": "idle", "blocked": null}},
+    {"t": 200, "process": {"program": "zsh", "title": "zsh", "group": 300}, "claude_log": {"append": [{"type": "assistant", "isSidechain": false, "message": {"id": "msg_e2", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_e2", "name": "AskUserQuestion", "input": {"questions": [{"question": "Again?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}], "multiSelect": false}]}}]}}]}},
+    {"expect": {"phase": "idle", "agent": null}}
+  ]
+}

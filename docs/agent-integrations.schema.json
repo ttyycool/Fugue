@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue agent integration report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scope",
+    "harnesses",
+    "steps",
+    "dry_run"
+  ],
+  "properties": {
+    "scope": {
+      "enum": [
+        "user",
+        "project"
+      ]
+    },
+    "harnesses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "detected",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "claude",
+              "codex"
+            ]
+          },
+          "detected": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "state"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "skill",
+                    "hook"
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "current",
+                    "outdated",
+                    "missing",
+                    "foreign",
+                    "unreadable",
+                    "unsupported"
+                  ]
+                }
+              }
+            }
+          },
+          "session_naming": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "harnesses",
+          "kind",
+          "change"
+        ],
+        "properties": {
+          "harnesses": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "claude",
+                "codex"
+              ]
+            }
+          },
+          "kind": {
+            "enum": [
+              "skill",
+              "hook"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "removed",
+              "absent",
+              "foreign",
+              "unreadable",
+              "skipped"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "action": {
+      "enum": [
+        "install",
+        "remove"
+      ]
+    }
+  }
+}

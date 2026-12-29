@@ -1,0 +1,53 @@
+{
+  "format": "fugue-reference-terminal-behavior-v1",
+  "referenceBuild": "1696",
+  "sources": [
+    {
+      "path": ".cache/reference-terminal-options-82781484-A234-4988-BA49-61D64A2F8224/report.json",
+      "sha256": "baed2775bc67d439344c812cc14be38dd585f2af268668161eac2e8a1790a8c1",
+      "scope": "cursor shape menu only; later Normal capture failed"
+    },
+    {
+      "path": ".cache/reference-terminal-options-480608EB-F607-4A7B-BA50-3DE031758E6A/report.json",
+      "sha256": "f9f577c9467aa6740c2515ba356ef32dc4d0ef8d09ad2189caaa1effc0cbf4c0",
+      "scope": "blink, Option, padding and application-link menus"
+    },
+    {
+      "path": ".cache/reference-cursor-speed-3C0EE576-C611-4ECE-B492-7FCE6D002612/report.json",
+      "sha256": "60adbb40db0e7c94042e7478fcf12492329665d50030605d4c77ba1e55337fd6",
+      "scope": "Slow preference measurement only; later preset lookup failed"
+    },
+    {
+      "path": "/Users/developer/repos/Fugue/.cache/reference-cursor-speed-4BA0B35D-0F5D-4F34-9A46-7B640B660B07/report.json",
+      "sha256": "f7fe6de4cb07bfbe8897913ac93362b0d94f8528683b4c0eb313f29b1bb0588e",
+      "scope": "Normal/Fast/Custom preference measurements"
+    }
+  ],
+  "cursorStyles": [
+    "Block",
+    "Bar",
+    "Underline"
+  ],
+  "blinkSpeeds": [
+    "Off",
+    "Slow",
+    "Normal",
+    "Fast",
+    "Custom"
+  ],
+  "presetMilliseconds": {
+    "slow": 750,
+    "normal": 500,
+    "fast": 250
+  },
+  "customStartsWithPreviousInterval": true,
+  "applicationLinkPolicies": [
+    "Ask First",
+    "Always Open",
+    "Never Open"
+  ],
+  "limits": [
+    "Source custom-interval boundary behavior remains unmeasured",
+    "Force-style restoration and broader pixels are not established by menu inventories"
+  ]
+}

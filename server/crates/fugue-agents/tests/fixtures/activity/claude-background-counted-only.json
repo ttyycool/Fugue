@@ -1,0 +1,9 @@
+{
+  "about": "Only the main record's count is known ('1 background agent and 2 shells still running').",
+  "seeded_from": "background-badge-cases.json (turn over, shells/agents counted only)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "1 background agent and 2 shells still running"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "background.agents": 1, "background.shells": 2, "background.tasks.0.id": "", "background.tasks.0.kind": "agent"}}
+  ]
+}

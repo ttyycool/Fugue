@@ -1,0 +1,11 @@
+{
+  "about": "Claude's main record still has a message, so the records alone say it works beside its subagent; the screen's 'Waiting for 2 background agents' says its own turn is over: background only, waiting for agents.",
+  "seeded_from": "DeckBackgroundWorkTests.waitingScreen / testTheLogAndScreenRefineWhatTheStatusSays",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Working"}, "a1": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "background.own_turn_over": false}},
+    {"t": 400, "screen_file": "claude-waiting-for-agents.txt"},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "waiting_for_agents", "background.own_turn_over": true, "background.agents": 2, "since": 0}}
+  ]
+}

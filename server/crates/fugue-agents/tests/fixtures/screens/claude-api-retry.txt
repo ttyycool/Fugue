@@ -1,0 +1,8 @@
+⏺ Reading the file.
+
+✳ Waiting for API response · will retry in 12s · check your network
+
+────────────────────
+❯ 
+────────────────────
+  ? for shortcuts

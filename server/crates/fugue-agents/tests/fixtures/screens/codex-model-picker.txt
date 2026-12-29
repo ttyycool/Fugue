@@ -1,0 +1,9 @@
+• Done.
+
+  Select Model and Effort
+  Access legacy models by running codex -m <model_name> or in your config.toml
+
+› 1. atlas-2-codex (current)  Latest frontier agentic coding model.
+  2. atlas-2-mini             Smaller, faster and cheaper.
+
+  Press enter to confirm or esc to go back

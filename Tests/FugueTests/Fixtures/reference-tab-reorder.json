@@ -1,0 +1,129 @@
+{
+  "format": "fugue-reference-tab-reorder-v1",
+  "application": "reference application",
+  "build": "1696",
+  "source": ".cache/reference-motion-12C5C314-CE7F-4393-90C1-E9BEA129AC3B/report.json",
+  "cancellationSource": ".cache/reference-motion-5EDA3ACA-2066-47CE-8F6F-C640165BA233/report.json",
+  "selectOnPress": true,
+  "escapeRestoresOrder": true,
+  "escapePreservesPressedSelection": true,
+  "cases": [
+    {
+      "style": "above",
+      "length": 242,
+      "stride": 241,
+      "samples": [
+        {
+          "fraction": 0.05,
+          "order": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "fraction": 0.25,
+          "order": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "fraction": 0.3,
+          "order": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "fraction": 0.75,
+          "order": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "fraction": 0.8,
+          "order": [
+            1,
+            2,
+            0
+          ]
+        },
+        {
+          "fraction": 1,
+          "order": [
+            1,
+            2,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "style": "left",
+      "length": 32,
+      "stride": 32,
+      "samples": [
+        {
+          "fraction": 0.05,
+          "order": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "fraction": 0.25,
+          "order": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "fraction": 0.3,
+          "order": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "fraction": 0.75,
+          "order": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "fraction": 0.8,
+          "order": [
+            1,
+            2,
+            0
+          ]
+        },
+        {
+          "fraction": 1,
+          "order": [
+            1,
+            2,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Same owned-session tabs only. Cross-window/session transfer and tear-off remain unverified.",
+    "Neighbour spring/interruption and edge-scroll speeds are not coefficient measurements."
+  ],
+  "startThresholdSource": ".cache/reference-motion-57A6939B-7C20-496D-A865-CB0D28C1A015/report.json",
+  "lastInactiveIntegerDistance": 4,
+  "firstDraggingIntegerDistance": 5
+}

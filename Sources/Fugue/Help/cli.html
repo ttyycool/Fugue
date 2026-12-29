@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The CLI · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html" aria-current="page">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>The CLI</h1>
+<p class="lead"><code>fugue</code> inspects and controls a running Fugue from a shell. It can list workspaces, open tabs and splits, type into terminals, read their output, run actions and <a href="lua-scripts.html">Lua scripts</a>, and stream <a href="reference-events.html">events</a>. It never starts Fugue and never keeps anything running in the background on its own. When the app quits, its terminals and its control channel go with it.</p>
+
+<pre><code>fugue ls                                    <span class="c"># what is open</span>
+fugue split right -- /usr/bin/tail -f /var/log/system.log
+fugue send --enter 'make test'              <span class="c"># type into this terminal</span>
+fugue capture --trim                        <span class="c"># read it back</span>
+fugue do pane.balance                       <span class="c"># run any action</span>
+fugue do ./layout.lua                       <span class="c"># run a Lua script</span>
+fugue events -s "$FUGUE_SESSION"             <span class="c"># watch this workspace</span></code></pre>
+<p>The <a href="reference-cli.html">CLI Commands reference</a> lists every command and option. <code>fugue --help</code> prints a summary for the version you have.</p>
+
+<h2 id="taxonomy">Taxonomy</h2>
+<p>The CLI uses these names for parts of a window.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>CLI name</th><th>In Fugue</th><th>ID looks like</th></tr></thead>
+<tbody>
+<tr><td>session</td><td>A workspace: an entry in the session list, with its own tabs.</td><td><code>session:UUID</code></td></tr>
+<tr><td>window</td><td>A tab in a session.</td><td><code>window:UUID</code></td></tr>
+<tr><td>block</td><td>One terminal pane in a tab, split or floating.</td><td><code>block:UUID</code></td></tr>
+</tbody>
+</table></div>
+<p>IDs are always full UUIDs. You can give them with or without the prefix (<code>block:…</code>), but you can’t shorten them. IDs last only as long as the app is running.</p>
+
+<h2 id="finding">Finding the Command</h2>
+<p>The command lives inside the app bundle at <code>Fugue.app/Contents/Resources/bin/fugue</code>. In a Fugue terminal, that directory is on <code>PATH</code> and <code>$FUGUE_CLI</code> holds the full path. Scripts that may run elsewhere should prefer <code>"$FUGUE_CLI"</code>. To use <code>fugue</code> outside Fugue, add the directory to your <code>PATH</code>. A symbolic link won’t work, because the command finds the app relative to its own location.</p>
+
+<h2 id="connecting">How the CLI Reaches Fugue</h2>
+<p>Each running Fugue listens on a Unix domain socket, <code>/tmp/fugue-UID/PID.sock</code>. Only your user account can use it: the socket is mode 0600, the directory is private, and Fugue checks the peer’s user ID on every connection. There is no TCP listener. Each request is one line of JSON and gets one reply, except an <code>events</code> request, which keeps the connection open and receives one event per line until either side closes it (see <a href="reference-events.html#cli">Events on the CLI</a>).</p>
+<p>The CLI chooses a socket in this order:</p>
+<ol>
+<li><code>--socket PATH</code> (a path or a <code>unix:///absolute/path</code> URL).</li>
+<li><code>$FUGUE_SOCKET</code>, which Fugue sets in every terminal it starts.</li>
+<li><code>--state-dir DIR</code> or <code>$FUGUE_STATE_DIR</code>: the app started with that state directory, at <code>DIR/control.sock</code>.</li>
+<li>Otherwise, the one Fugue running for your account. If several are running, the CLI asks you to pass <code>--socket</code>.</li>
+</ol>
+<p>A socket inherited from an app that has since quit gives an error. The CLI never falls back to another instance. Settings › Developer shows the current address as <strong>Local API URL</strong> once Developer Mode is on.</p>
+
+<h2 id="targets">Command Targets</h2>
+<p>Commands that act on a terminal pick one like this:</p>
+<ul>
+<li>An explicit <code>-b/--block</code>, <code>-w/--window</code> or <code>-s/--session</code> wins. With a window, Fugue uses that tab’s focused terminal; with a session, the focused terminal of its selected tab.</li>
+<li>Inside a Fugue terminal, the default target is that terminal, from <code>$FUGUE_PANE</code>.</li>
+<li>Otherwise, Fugue uses the only terminal that matches. If several match, it uses the focused terminal of the frontmost window; if that doesn’t settle it, the command fails with “Several terminals match”.</li>
+</ul>
+<p>Fugue sets these variables in every terminal it starts:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Variable</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>FUGUE_CLI</code></td><td>Absolute path of the <code>fugue</code> command in this app.</td></tr>
+<tr><td><code>FUGUE_SOCKET</code></td><td>The control socket of the app that owns this terminal.</td></tr>
+<tr><td><code>FUGUE_PANE</code></td><td>This terminal’s block UUID.</td></tr>
+<tr><td><code>FUGUE_SESSION</code></td><td>The session the terminal was created in, as <code>session:UUID</code>. Panes can move later, so run <code>fugue whoami</code> for the current location.</td></tr>
+<tr><td><code>FUGUE_STATE_DIR</code></td><td>Set only when Fugue was started with a state directory.</td></tr>
+<tr><td><code>TERM_PROGRAM</code></td><td><code>Fugue</code>. Fugue also sets <code>TERM=xterm-256color</code> and <code>COLORTERM=truecolor</code>.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="output">Machine-Readable Output</h2>
+<p>Add <code>--json</code> to get the full reply. Every reply has <code>"ok": true</code> and <code>"protocol": 1</code>. Without <code>--json</code>:</p>
+<ul>
+<li><code>ls</code>, <code>window ls</code> and <code>block ls</code> print one line per item: IDs, label and title.</li>
+<li><code>capture</code> prints the terminal text.</li>
+<li><code>actions</code> prints one action per line: name, origin, title and shortcut.</li>
+<li><code>version</code> prints <code>Fugue VERSION (BUILD)</code>.</li>
+<li><code>api call</code> and <code>block call</code> print the method’s result, indented on a terminal and on one line when redirected.</li>
+<li><code>events</code> prints one line per event; <code>do</code> with a script prints the script’s return value.</li>
+<li>Other commands print the reply as compact JSON.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>Exit status</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>The command succeeded.</td></tr>
+<tr><td>1</td><td>It failed. The reason is printed to standard error as <code>fugue: …</code>, or <code>Error: …</code> for a script.</td></tr>
+<tr><td>3</td><td><code>fugue wait</code> found no target, or more than one.</td></tr>
+</tbody>
+</table></div>
+<p><code>fugue wait</code> exits with the status of the program it waited for, and a script exits with the status it passes to <code>fugue.stop</code>.</p>
+<p>Commands that change a workspace fail while that workspace shows a dialog, a sheet or Settings, with “Finish the current dialog before changing this workspace”. Read-only commands such as <code>ls</code> and <code>capture</code> still work.</p>
+
+<h2 id="safety">Commands and Arguments</h2>
+<p>Everything after <code>--</code> in <code>new</code>, <code>run</code>, <code>split</code> and <code>window new</code> is an executable and its exact arguments. No shell interprets it. Use <code>/bin/sh -c '…'</code> when you need pipes or variables. Terminals start in the background, so a new block may still be starting when the command returns; its <code>starting</code> and <code>exited</code> fields tell you where it is (see <a href="shell-scripting.html">Shell Scripting</a>).</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="custom-actions.html"><small>Previous</small>Custom Actions</a>
+<a class="next" href="agents.html"><small>Next</small>Agents</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

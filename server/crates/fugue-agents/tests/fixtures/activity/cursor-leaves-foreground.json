@@ -1,0 +1,14 @@
+{
+  "about": "Cursor leaves the foreground (the shell is back): its state and record go; a new Cursor in a new group starts over.",
+  "seeded_from": "ServerHostedPaneTests.testCursorStatusOnAServerHostedPaneFollowsItsScreen (meta zsh)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-server-working-20261204.txt"},
+    {"t": 200, "process": {"program": "zsh", "title": "zsh", "group": 5}, "prompt_start": true},
+    {"expect": {"phase": "idle", "agent": null, "cursor_record": null}},
+    {"t": 300, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 12}},
+    {"t": 400, "screen_file": "cursor-fresh-idle.txt"},
+    {"expect": {"phase": "idle", "agent": "cursor", "cursor_record.state": 0}}
+  ]
+}

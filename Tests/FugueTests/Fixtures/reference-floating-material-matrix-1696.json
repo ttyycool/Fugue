@@ -1,0 +1,1266 @@
+{
+  "format": "fugue-reference-floating-material-reference-v1",
+  "referenceBuild": "1696",
+  "scope": "One tiled pane plus a two-pane floating group, active tinted Glass, Comfortable/Compact and pane-glass on/off, Light/Dark",
+  "limit": "Recorded default placement and platform/backdrop; other palettes, inactive apps, more groups and full optical motion remain unproven",
+  "samples": {
+    "light": {
+      "comfortableGlass": {
+        "areas": [
+          {
+            "height": 710,
+            "width": 1264,
+            "x": 8,
+            "y": 82
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 231
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 455
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            48,
+            103
+          ],
+          "base-inverse": [
+            48,
+            131
+          ],
+          "base-paletteSame": [
+            48,
+            159
+          ],
+          "upper-surface": [
+            1115.0,
+            381.4
+          ],
+          "upper-rgbOther": [
+            684,
+            252
+          ],
+          "upper-inverse": [
+            684,
+            280
+          ],
+          "upper-paletteSame": [
+            684,
+            308
+          ],
+          "lower-surface": [
+            1115.0,
+            605.4
+          ],
+          "lower-rgbOther": [
+            684,
+            476
+          ],
+          "lower-inverse": [
+            684,
+            504
+          ],
+          "lower-paletteSame": [
+            684,
+            532
+          ],
+          "dividerTop": [
+            1115.0,
+            418.5
+          ],
+          "dividerBottom": [
+            1115.0,
+            419
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            237,
+            236,
+            239
+          ],
+          "base-rgbOther": [
+            127,
+            84,
+            156
+          ],
+          "base-inverse": [
+            116,
+            109,
+            127
+          ],
+          "base-paletteSame": [
+            244,
+            242,
+            248
+          ],
+          "upper-surface": [
+            233,
+            231,
+            237
+          ],
+          "upper-rgbOther": [
+            126,
+            83,
+            155
+          ],
+          "upper-inverse": [
+            114,
+            107,
+            126
+          ],
+          "upper-paletteSame": [
+            243,
+            240,
+            247
+          ],
+          "lower-surface": [
+            243,
+            242,
+            245
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            64,
+            55,
+            79
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            214,
+            211,
+            219
+          ],
+          "dividerBottom": [
+            224,
+            222,
+            228
+          ]
+        }
+      },
+      "comfortablePlain": {
+        "areas": [
+          {
+            "height": 710,
+            "width": 1264,
+            "x": 8,
+            "y": 82
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 231
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 455
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            48,
+            103
+          ],
+          "base-inverse": [
+            48,
+            131
+          ],
+          "base-paletteSame": [
+            48,
+            159
+          ],
+          "upper-surface": [
+            1115.0,
+            381.4
+          ],
+          "upper-rgbOther": [
+            684,
+            252
+          ],
+          "upper-inverse": [
+            684,
+            280
+          ],
+          "upper-paletteSame": [
+            684,
+            308
+          ],
+          "lower-surface": [
+            1115.0,
+            605.4
+          ],
+          "lower-rgbOther": [
+            684,
+            476
+          ],
+          "lower-inverse": [
+            684,
+            504
+          ],
+          "lower-paletteSame": [
+            684,
+            532
+          ],
+          "dividerTop": [
+            1115.0,
+            418.5
+          ],
+          "dividerBottom": [
+            1115.0,
+            419
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            241,
+            241,
+            243
+          ],
+          "base-rgbOther": [
+            128,
+            86,
+            157
+          ],
+          "base-inverse": [
+            117,
+            110,
+            128
+          ],
+          "base-paletteSame": [
+            245,
+            243,
+            249
+          ],
+          "upper-surface": [
+            237,
+            237,
+            240
+          ],
+          "upper-rgbOther": [
+            127,
+            85,
+            156
+          ],
+          "upper-inverse": [
+            116,
+            109,
+            127
+          ],
+          "upper-paletteSame": [
+            244,
+            242,
+            248
+          ],
+          "lower-surface": [
+            246,
+            246,
+            247
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            64,
+            55,
+            79
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            218,
+            217,
+            223
+          ],
+          "dividerBottom": [
+            227,
+            226,
+            230
+          ]
+        }
+      },
+      "compactGlass": {
+        "areas": [
+          {
+            "height": 726,
+            "width": 1282,
+            "x": -1,
+            "y": 75
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 230.5
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 456
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            39,
+            96
+          ],
+          "base-inverse": [
+            39,
+            124
+          ],
+          "base-paletteSame": [
+            39,
+            152
+          ],
+          "upper-surface": [
+            1118.0,
+            382.1
+          ],
+          "upper-rgbOther": [
+            684,
+            251.5
+          ],
+          "upper-inverse": [
+            684,
+            279.5
+          ],
+          "upper-paletteSame": [
+            684,
+            307.5
+          ],
+          "lower-surface": [
+            1118.0,
+            607.6
+          ],
+          "lower-rgbOther": [
+            684,
+            477
+          ],
+          "lower-inverse": [
+            684,
+            505
+          ],
+          "lower-paletteSame": [
+            684,
+            533
+          ],
+          "dividerTop": [
+            1118.0,
+            419.5
+          ],
+          "dividerBottom": [
+            1118.0,
+            420
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            237,
+            237,
+            240
+          ],
+          "base-rgbOther": [
+            127,
+            85,
+            156
+          ],
+          "base-inverse": [
+            116,
+            109,
+            127
+          ],
+          "base-paletteSame": [
+            244,
+            242,
+            248
+          ],
+          "upper-surface": [
+            233,
+            232,
+            236
+          ],
+          "upper-rgbOther": [
+            126,
+            83,
+            155
+          ],
+          "upper-inverse": [
+            114,
+            107,
+            126
+          ],
+          "upper-paletteSame": [
+            243,
+            240,
+            247
+          ],
+          "lower-surface": [
+            243,
+            243,
+            246
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            64,
+            55,
+            79
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            214,
+            212,
+            220
+          ],
+          "dividerBottom": [
+            224,
+            223,
+            229
+          ]
+        }
+      },
+      "compactPlain": {
+        "areas": [
+          {
+            "height": 726,
+            "width": 1282,
+            "x": -1,
+            "y": 75
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 230.5
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 456
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            39,
+            96
+          ],
+          "base-inverse": [
+            39,
+            124
+          ],
+          "base-paletteSame": [
+            39,
+            152
+          ],
+          "upper-surface": [
+            1118.0,
+            382.1
+          ],
+          "upper-rgbOther": [
+            684,
+            251.5
+          ],
+          "upper-inverse": [
+            684,
+            279.5
+          ],
+          "upper-paletteSame": [
+            684,
+            307.5
+          ],
+          "lower-surface": [
+            1118.0,
+            607.6
+          ],
+          "lower-rgbOther": [
+            684,
+            477
+          ],
+          "lower-inverse": [
+            684,
+            505
+          ],
+          "lower-paletteSame": [
+            684,
+            533
+          ],
+          "dividerTop": [
+            1118.0,
+            419.5
+          ],
+          "dividerBottom": [
+            1118.0,
+            420
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            237,
+            237,
+            240
+          ],
+          "base-rgbOther": [
+            127,
+            85,
+            156
+          ],
+          "base-inverse": [
+            116,
+            109,
+            127
+          ],
+          "base-paletteSame": [
+            244,
+            242,
+            248
+          ],
+          "upper-surface": [
+            237,
+            237,
+            240
+          ],
+          "upper-rgbOther": [
+            127,
+            85,
+            156
+          ],
+          "upper-inverse": [
+            116,
+            109,
+            127
+          ],
+          "upper-paletteSame": [
+            244,
+            242,
+            248
+          ],
+          "lower-surface": [
+            246,
+            246,
+            247
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            64,
+            55,
+            79
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            218,
+            217,
+            223
+          ],
+          "dividerBottom": [
+            227,
+            226,
+            230
+          ]
+        }
+      }
+    },
+    "dark": {
+      "comfortableGlass": {
+        "areas": [
+          {
+            "height": 710,
+            "width": 1264,
+            "x": 8,
+            "y": 82
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 231
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 455
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            48,
+            103
+          ],
+          "base-inverse": [
+            48,
+            131
+          ],
+          "base-paletteSame": [
+            48,
+            159
+          ],
+          "upper-surface": [
+            1115.0,
+            381.4
+          ],
+          "upper-rgbOther": [
+            684,
+            252
+          ],
+          "upper-inverse": [
+            684,
+            280
+          ],
+          "upper-paletteSame": [
+            684,
+            308
+          ],
+          "lower-surface": [
+            1115.0,
+            605.4
+          ],
+          "lower-rgbOther": [
+            684,
+            476
+          ],
+          "lower-inverse": [
+            684,
+            504
+          ],
+          "lower-paletteSame": [
+            684,
+            532
+          ],
+          "dividerTop": [
+            1115.0,
+            418.5
+          ],
+          "dividerBottom": [
+            1115.0,
+            419
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            18,
+            20,
+            22
+          ],
+          "base-rgbOther": [
+            68,
+            20,
+            101
+          ],
+          "base-inverse": [
+            188,
+            194,
+            199
+          ],
+          "base-paletteSame": [
+            201,
+            200,
+            206
+          ],
+          "upper-surface": [
+            16,
+            18,
+            20
+          ],
+          "upper-rgbOther": [
+            61,
+            19,
+            90
+          ],
+          "upper-inverse": [
+            166,
+            171,
+            176
+          ],
+          "upper-paletteSame": [
+            178,
+            176,
+            182
+          ],
+          "lower-surface": [
+            20,
+            22,
+            24
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            230,
+            237,
+            243
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            29,
+            33,
+            38
+          ],
+          "dividerBottom": [
+            36,
+            41,
+            46
+          ]
+        }
+      },
+      "comfortablePlain": {
+        "areas": [
+          {
+            "height": 710,
+            "width": 1264,
+            "x": 8,
+            "y": 82
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 231
+          },
+          {
+            "height": 188,
+            "width": 628,
+            "x": 644,
+            "y": 455
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            48,
+            103
+          ],
+          "base-inverse": [
+            48,
+            131
+          ],
+          "base-paletteSame": [
+            48,
+            159
+          ],
+          "upper-surface": [
+            1115.0,
+            381.4
+          ],
+          "upper-rgbOther": [
+            684,
+            252
+          ],
+          "upper-inverse": [
+            684,
+            280
+          ],
+          "upper-paletteSame": [
+            684,
+            308
+          ],
+          "lower-surface": [
+            1115.0,
+            605.4
+          ],
+          "lower-rgbOther": [
+            684,
+            476
+          ],
+          "lower-inverse": [
+            684,
+            504
+          ],
+          "lower-paletteSame": [
+            684,
+            532
+          ],
+          "dividerTop": [
+            1115.0,
+            418.5
+          ],
+          "dividerBottom": [
+            1115.0,
+            419
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            41,
+            43,
+            47
+          ],
+          "base-rgbOther": [
+            68,
+            27,
+            98
+          ],
+          "base-inverse": [
+            174,
+            179,
+            185
+          ],
+          "base-paletteSame": [
+            186,
+            184,
+            190
+          ],
+          "upper-surface": [
+            41,
+            43,
+            47
+          ],
+          "upper-rgbOther": [
+            68,
+            27,
+            98
+          ],
+          "upper-inverse": [
+            174,
+            179,
+            185
+          ],
+          "upper-paletteSame": [
+            186,
+            184,
+            190
+          ],
+          "lower-surface": [
+            51,
+            54,
+            59
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            230,
+            237,
+            243
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            74,
+            80,
+            90
+          ],
+          "dividerBottom": [
+            92,
+            100,
+            113
+          ]
+        }
+      },
+      "compactGlass": {
+        "areas": [
+          {
+            "height": 726,
+            "width": 1282,
+            "x": -1,
+            "y": 75
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 230.5
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 456
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            39,
+            96
+          ],
+          "base-inverse": [
+            39,
+            124
+          ],
+          "base-paletteSame": [
+            39,
+            152
+          ],
+          "upper-surface": [
+            1118.0,
+            382.1
+          ],
+          "upper-rgbOther": [
+            684,
+            251.5
+          ],
+          "upper-inverse": [
+            684,
+            279.5
+          ],
+          "upper-paletteSame": [
+            684,
+            307.5
+          ],
+          "lower-surface": [
+            1118.0,
+            607.6
+          ],
+          "lower-rgbOther": [
+            684,
+            477
+          ],
+          "lower-inverse": [
+            684,
+            505
+          ],
+          "lower-paletteSame": [
+            684,
+            533
+          ],
+          "dividerTop": [
+            1118.0,
+            419.5
+          ],
+          "dividerBottom": [
+            1118.0,
+            420
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            43,
+            45,
+            47
+          ],
+          "base-rgbOther": [
+            69,
+            27,
+            98
+          ],
+          "base-inverse": [
+            174,
+            180,
+            185
+          ],
+          "base-paletteSame": [
+            186,
+            185,
+            190
+          ],
+          "upper-surface": [
+            16,
+            18,
+            20
+          ],
+          "upper-rgbOther": [
+            61,
+            20,
+            90
+          ],
+          "upper-inverse": [
+            166,
+            172,
+            177
+          ],
+          "upper-paletteSame": [
+            178,
+            177,
+            182
+          ],
+          "lower-surface": [
+            20,
+            23,
+            24
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            230,
+            237,
+            243
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            29,
+            33,
+            38
+          ],
+          "dividerBottom": [
+            36,
+            41,
+            46
+          ]
+        }
+      },
+      "compactPlain": {
+        "areas": [
+          {
+            "height": 726,
+            "width": 1282,
+            "x": -1,
+            "y": 75
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 230.5
+          },
+          {
+            "height": 189.5,
+            "width": 632,
+            "x": 644,
+            "y": 456
+          }
+        ],
+        "points": {
+          "base-surface": [
+            320,
+            500
+          ],
+          "base-rgbOther": [
+            39,
+            96
+          ],
+          "base-inverse": [
+            39,
+            124
+          ],
+          "base-paletteSame": [
+            39,
+            152
+          ],
+          "upper-surface": [
+            1118.0,
+            382.1
+          ],
+          "upper-rgbOther": [
+            684,
+            251.5
+          ],
+          "upper-inverse": [
+            684,
+            279.5
+          ],
+          "upper-paletteSame": [
+            684,
+            307.5
+          ],
+          "lower-surface": [
+            1118.0,
+            607.6
+          ],
+          "lower-rgbOther": [
+            684,
+            477
+          ],
+          "lower-inverse": [
+            684,
+            505
+          ],
+          "lower-paletteSame": [
+            684,
+            533
+          ],
+          "dividerTop": [
+            1118.0,
+            419.5
+          ],
+          "dividerBottom": [
+            1118.0,
+            420
+          ]
+        },
+        "pixels": {
+          "base-surface": [
+            34,
+            38,
+            41
+          ],
+          "base-rgbOther": [
+            66,
+            25,
+            96
+          ],
+          "base-inverse": [
+            172,
+            178,
+            183
+          ],
+          "base-paletteSame": [
+            184,
+            183,
+            189
+          ],
+          "upper-surface": [
+            41,
+            43,
+            47
+          ],
+          "upper-rgbOther": [
+            68,
+            27,
+            98
+          ],
+          "upper-inverse": [
+            174,
+            179,
+            185
+          ],
+          "upper-paletteSame": [
+            186,
+            184,
+            190
+          ],
+          "lower-surface": [
+            51,
+            54,
+            59
+          ],
+          "lower-rgbOther": [
+            80,
+            20,
+            120
+          ],
+          "lower-inverse": [
+            230,
+            237,
+            243
+          ],
+          "lower-paletteSame": [
+            247,
+            244,
+            251
+          ],
+          "dividerTop": [
+            74,
+            80,
+            90
+          ],
+          "dividerBottom": [
+            92,
+            100,
+            113
+          ]
+        }
+      }
+    }
+  },
+  "sourceImages": {
+    "light": {
+      "comfortableGlass": {
+        "file": "comfortableGlass.png",
+        "sha256": "724ef461d3d0ca78515a639aba84f4461f590d9ab2a2ab8ea7eaec2155593f8c"
+      },
+      "comfortablePlain": {
+        "file": "comfortablePlain.png",
+        "sha256": "e550dcbdefcce0a238b0b27e406796c10951c7924ca382444fa3f447173f774c"
+      },
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "2ab656428dd431ec2695608ac4cdd041925714ad360b22347a53629f7200bd2d"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "44324ebaa9d816c6f8795f05427da788226b4e04f02d66a054c251d09cf6a3db"
+      }
+    },
+    "dark": {
+      "comfortableGlass": {
+        "file": "comfortableGlass.png",
+        "sha256": "518decc7e9f8ca96c3677d6152bd3b26a6d382a35cc396cf3fa3d50038349992"
+      },
+      "comfortablePlain": {
+        "file": "comfortablePlain.png",
+        "sha256": "1402cfa2321c171e5770a78c801c696fb5739014b564fb4b3a9ab6b43c72a395"
+      },
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "2bf07f68dac744e96b375ed3bae35ecf3806132dfb3cac7876086166a683393b"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "59d20caf27331efe624807192700a4d1877456009c7b536b4b813dbf57183ca9"
+      }
+    }
+  }
+}

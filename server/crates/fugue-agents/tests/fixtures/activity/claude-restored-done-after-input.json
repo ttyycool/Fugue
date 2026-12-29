@@ -1,0 +1,14 @@
+{
+  "about": "A restored pane the user typed in (acknowledge) is no longer a restore: its next done counts at once.",
+  "seeded_from": "TerminalPane.clearRestoredOnLaunch on genuine input",
+  "agent": "claude",
+  "restored": true,
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "idle"}},
+    {"t": 100, "acknowledge": true},
+    {"t": 200, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 300, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true}}
+  ]
+}

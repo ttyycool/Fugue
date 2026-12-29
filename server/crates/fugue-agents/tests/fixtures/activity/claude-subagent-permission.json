@@ -1,0 +1,16 @@
+{
+  "about": "A subagent asks for permission while the agent waits on another: blocked (permission) beats working; granting it goes back to working in the same turn; the next question is unseen again.",
+  "seeded_from": "background-badge-cases.json (waiting on a subagent while another asks for permission), ActivityTests (blocked re-adds)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}, "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"t": 300, "records": {"": {"state": "working", "app": "claude-code"}, "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Explore"}, "a2d0000000000000b": {"state": "blocked", "kind": "permission", "app": "claude-code", "title": "Edit files"}}},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "Edit files", "group": "blocked", "unread": true, "since": 300, "background.phase": "waiting_for_agents", "turn": 1}},
+    {"t": 400, "seen": true},
+    {"expect": {"unread": false}},
+    {"t": 1000, "records": {"": {"state": "working", "app": "claude-code"}, "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Explore"}, "a2d0000000000000b": {"state": "working", "app": "claude-code", "title": "Edit files"}}},
+    {"expect": {"phase": "working", "turn": 1, "since": 0, "blocked": null}},
+    {"t": 2000, "records": {"": {"state": "working", "app": "claude-code"}, "a1c264860f0c4b966": {"state": "working", "app": "claude-code", "title": "Explore"}, "a2d0000000000000b": {"state": "blocked", "kind": "permission", "app": "claude-code", "title": "Edit files"}}},
+    {"expect": {"phase": "blocked", "unread": true, "since": 2000, "turn": 1}}
+  ]
+}

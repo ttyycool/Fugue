@@ -1,0 +1,12 @@
+{
+  "about": "Claude quits while its session dialog is up: the shell's prompt start forgets what was read off Claude's screen.",
+  "seeded_from": "design 1.3 rule 1 (the agent left the foreground)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 100, "screen_file": "claude-session-paused.txt"},
+    {"expect": {"phase": "blocked"}},
+    {"t": 200, "process": {"program": "zsh", "title": "zsh", "group": 50}, "prompt_start": true, "records": {}},
+    {"expect": {"phase": "idle", "agent": null}}
+  ]
+}

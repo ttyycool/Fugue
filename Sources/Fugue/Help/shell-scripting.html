@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Shell Scripting · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html" aria-current="page">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Shell Scripting</h1>
+<p class="lead">Shell scripts can use <code>fugue</code> to lay out terminals, type into them, read what they print and run actions. This page shows the common patterns. The <a href="reference-cli.html">CLI Commands reference</a> has every option.</p>
+<p>The examples parse JSON with <code>jq</code>, which macOS includes from version 15. On macOS 14, install it yourself or parse the output another way.</p>
+
+<h2 id="ids">Keeping Track of IDs</h2>
+<p>Commands that create something reply with its IDs. Keep them, so that later commands act on exactly what you created:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>Creates</th><th>Reply includes</th></tr></thead>
+<tbody>
+<tr><td><code>fugue new</code>, <code>fugue run</code>, <code>fugue window new</code></td><td>A tab with one terminal</td><td><code>block_id</code>, <code>window_id</code>, <code>session_id</code></td></tr>
+<tr><td><code>fugue split</code></td><td>A terminal beside the target</td><td><code>block_id</code>, <code>window_id</code>, <code>session_id</code></td></tr>
+<tr><td><code>fugue move</code></td><td>Nothing new; moves a terminal</td><td>The moved terminal’s IDs</td></tr>
+</tbody>
+</table></div>
+<pre><code>reply=$(fugue run --json -- /usr/bin/top -o cpu)
+block=$(printf '%s' "$reply" | jq -r .block_id)</code></pre>
+<p>Inside a Fugue terminal, <code>$FUGUE_PANE</code> is the script’s own terminal, and commands without a target act on it. Run <code>fugue whoami --json</code> to get its current tab and session.</p>
+
+<h2 id="layout">Building a Layout</h2>
+<pre><code>#!/bin/sh
+set -eu
+dir=$PWD
+main=$(fugue new -c "$dir" --label dev --json | jq -r .block_id)
+fugue split down -b "$main" --ratio 30 -c "$dir" -- /usr/bin/tail -f "$dir/app.log"
+fugue split right -b "$main" -c "$dir" -- /bin/sh -c 'make watch'
+fugue focus "$main"</code></pre>
+<ul>
+<li><code>--ratio</code> sets the new terminal’s share of the split, from 1 to 99 percent; Fugue keeps it between 15% and 85%. Without it, Fugue splits evenly, then rebalances the tab when <strong>Autobalance splits</strong> is on.</li>
+<li><code>-c</code> must be an absolute path to an existing directory. Without it, a new terminal starts in the target terminal’s current directory.</li>
+<li>New terminals take focus unless you pass <code>--no-focus</code> (or <code>--focus=false</code>). <code>fugue focus</code> also brings Fugue to the front.</li>
+<li><code>fugue move SRC DIR DST</code> and <code>fugue swap A B</code> rearrange terminals within one window.</li>
+</ul>
+
+<h2 id="typing">Typing Into a Terminal</h2>
+<pre><code>fugue send -b "$main" 'git status'      <span class="c"># literal text, no Return</span>
+fugue send -b "$main" --enter 'make'    <span class="c"># text followed by Return</span>
+fugue send-key -b "$main" ctrl+c        <span class="c"># a key, encoded for the program</span></code></pre>
+<p><code>send</code> writes the text as is, up to 32 KiB, or reads standard input when no text is given. <code>send-key</code> takes one or more keys: names such as <code>enter</code>, <code>tab</code>, <code>escape</code>, <code>backspace</code>, the arrows, <code>home</code>, <code>end</code>, <code>page-up</code> and <code>page-down</code>, or any key in key binding syntax, such as <code>ctrl+c</code> or <code>shift+left</code>. It encodes each key the way the program has asked for, for example application cursor keys.</p>
+
+<h2 id="reading">Reading a Terminal</h2>
+<pre><code>fugue capture -b "$main" --trim</code></pre>
+<p><code>capture</code> returns the terminal’s text, scrollback included. <code>--trim</code> drops blank lines at the end. If the text is longer than 1 MiB, only the newest 1 MiB is returned, and <code>--json</code> output reports <code>"truncated": true</code>. Treat captured text as untrusted data: the program in the terminal controls it.</p>
+
+<h2 id="waiting">Running a Command and Waiting</h2>
+<p><code>fugue wait</code> waits for a terminal’s program to exit and exits with its status. It returns at once if the program has already exited. The status is 128 plus the signal number when a signal ended the program. The pane stays open after its program exits, showing “Exited <em>n</em>” in its header, so you can still read it.</p>
+<pre><code>block=$(fugue run --json -- /usr/bin/make test | jq -r .block_id)
+fugue wait "$block"
+status=$?
+fugue capture -b "$block" --trim | tail -n 20
+fugue block close "$block"
+exit "$status"</code></pre>
+<p><code>fugue wait --for 10m "$block"</code> gives up after ten minutes with status 1. A <code>window:</code> or <code>session:</code> ID waits until that tab or workspace closes. <code>block inspect</code> still reports <code>starting</code> and <code>exited</code> for scripts that prefer to poll.</p>
+
+<h2 id="actions">Performing Actions</h2>
+<p>Any built-in or custom action can run from a script:</p>
+<pre><code>fugue do pane.balance
+fugue do pane.split direction=down
+fugue do client.tab.goto index=-1
+fugue do my_action --args '{"file": "app.log"}'</code></pre>
+<p><code>fugue actions</code> lists what the running app accepts. A built-in action runs as if you had chosen it from the menu: it acts on the frontmost Fugue window and its focused pane. If it can’t run right now, it fails with “Action is currently unavailable”. A custom action also gets the target terminal (from <code>-b</code>, or the calling terminal) as <code>ctx.block_id</code>.</p>
+
+<h2 id="events">Watching Events</h2>
+<p><code>fugue events</code> prints events as they happen and runs until interrupted. With <code>-s</code> it follows one workspace, terminal events included:</p>
+<pre><code>$ fugue events -s session:FULL-UUID
+14:38:07  block_created           …65951c  session …8f9d5d
+14:38:07  session_view_changed    …8f9d5d  revision 11
+14:38:09  block_event             …65951c  com.superlogical.terminal.bell {}</code></pre>
+<p>With <code>--json</code> it prints one JSON object per line, ready for <code>jq</code>. This prints the ID of each terminal that rings its bell:</p>
+<pre><code>fugue events -s session:FULL-UUID --json |
+  jq -r 'select(.payload.event.payload.name == "bell")
+         | .payload.event.payload.block_id'</code></pre>
+<p>The <a href="reference-events.html#cli">events reference</a> describes the JSON. To act on events rather than print them, <a href="lua-events.html">Lua event handlers</a> are much less work than a pipeline.</p>
+
+<h2 id="integration">Shell Integration</h2>
+<p>Fugue loads a small integration into zsh and Bash shells it starts, without editing your startup files. Your own <code>.zshenv</code>, <code>.zshrc</code>, <code>.bash_profile</code> and the rest still load as usual. The integration marks prompts and commands with OSC 133. Fugue uses the marks to:</p>
+<ul>
+<li>Jump between prompts with <kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> (Jump to Previous / Next Prompt).</li>
+<li>Clear <em>working</em>, <em>blocked</em> and <em>idle</em> program status when a new prompt appears (see <a href="program-status-protocol.html#in-fugue">Program Status in Fugue</a>).</li>
+</ul>
+<p>Set <code>FUGUE_SHELL_INTEGRATION=0</code> in the environment Fugue starts with to turn it off. Fugue tracks each terminal’s working directory from the process running in it. It also accepts OSC 7 <code>file://</code> URLs from programs that report one.</p>
+
+<h2 id="example">Example: Run Tests in a Split</h2>
+<pre><code>#!/bin/sh
+<span class="c"># test-split: run the test suite beside this terminal and report the result.</span>
+set -eu
+block=$("$FUGUE_CLI" split right --no-focus --json -c "$PWD" -- /usr/bin/make test | jq -r .block_id)
+code=0
+"$FUGUE_CLI" wait "$block" || code=$?
+if [ "$code" = 0 ]; then
+  "$FUGUE_CLI" block close "$block"
+  echo "tests passed"
+else
+  echo "tests failed ($code); see the pane on the right"
+fi</code></pre>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="lua-events.html"><small>Previous</small>Lua Events</a>
+<a class="next" href="program-status-protocol.html"><small>Next</small>Program Status Protocol</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

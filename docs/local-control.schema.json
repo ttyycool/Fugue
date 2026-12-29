@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue live local control request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "op"
+  ],
+  "properties": {
+    "op": {
+      "enum": [
+        "list",
+        "whoami",
+        "version",
+        "inspect",
+        "block-inspect",
+        "capture",
+        "send",
+        "send-key",
+        "new",
+        "window-rename",
+        "window-close",
+        "split",
+        "move",
+        "swap",
+        "resize",
+        "focus",
+        "zoom",
+        "kill",
+        "rename",
+        "actions",
+        "do",
+        "call",
+        "events"
+      ],
+      "description": "call runs one API method (fugue api list). events keeps the connection open: one acknowledgement line, then one event per line (NDJSON) until either side closes it."
+    },
+    "block": {
+      "type": "string",
+      "description": "Full block:UUID or UUID",
+      "pattern": "^(block:)?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "target": {
+      "type": "string",
+      "description": "Destination or peer block:UUID or UUID for move/swap",
+      "pattern": "^(block:)?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "session": {
+      "type": "string",
+      "description": "Full session:UUID or UUID",
+      "pattern": "^(session:)?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "window": {
+      "type": "string",
+      "description": "Full window:UUID or UUID",
+      "pattern": "^(window:)?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+    },
+    "index": {
+      "type": "integer",
+      "description": "1-based tab index (1..999) or -1 for last tab in focus",
+      "anyOf": [
+        {
+          "const": -1
+        },
+        {
+          "minimum": 1,
+          "maximum": 999
+        }
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 32768,
+      "x-maxUtf8Bytes": 32768,
+      "description": "Rename trims whitespace, then allows at most 128 Unicode code points without control characters; empty restores the default label."
+    },
+    "label": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Optional custom tab label on new"
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "maxLength": 8192,
+        "x-maxUtf8Bytes": 8192,
+        "pattern": "^[^\\u0000]*$"
+      },
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192,
+          "x-maxUtf8Bytes": 8192,
+          "pattern": "^[^\\u0000]*$"
+        }
+      ]
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Existing absolute directory; new and split only"
+    },
+    "direction": {
+      "enum": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ]
+    },
+    "ratio": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99
+    },
+    "amount": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "focus": {
+      "type": "boolean"
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "args": {
+      "type": "object",
+      "description": "Action arguments for do; the method's arguments for call"
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "call: an API method such as session.view, session.new_split or com.superlogical.terminal.format"
+    },
+    "scope": {
+      "enum": [
+        "server",
+        "session",
+        "all"
+      ],
+      "description": "events: server events only (the default), every event in one session (session, or any session/window/block target), or all"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "enum": [
+              "send",
+              "send-key",
+              "rename",
+              "window-rename"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "const": "move"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "block",
+          "target",
+          "direction"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "const": "swap"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "block",
+          "target"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "const": "resize"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "direction"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "const": "do"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "op": {
+            "const": "call"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "method"
+        ]
+      }
+    }
+  ],
+  "dependentSchemas": {
+    "text": {
+      "properties": {
+        "op": {
+          "enum": [
+            "send",
+            "send-key",
+            "rename",
+            "window-rename"
+          ]
+        }
+      }
+    },
+    "label": {
+      "properties": {
+        "op": {
+          "enum": [
+            "new"
+          ]
+        }
+      }
+    },
+    "command": {
+      "properties": {
+        "op": {
+          "enum": [
+            "new",
+            "split"
+          ]
+        }
+      }
+    },
+    "cwd": {
+      "properties": {
+        "op": {
+          "enum": [
+            "new",
+            "split"
+          ]
+        }
+      }
+    },
+    "direction": {
+      "properties": {
+        "op": {
+          "enum": [
+            "split",
+            "move",
+            "resize"
+          ]
+        }
+      }
+    },
+    "target": {
+      "properties": {
+        "op": {
+          "enum": [
+            "move",
+            "swap"
+          ]
+        }
+      }
+    },
+    "ratio": {
+      "properties": {
+        "op": {
+          "enum": [
+            "split",
+            "move"
+          ]
+        }
+      }
+    },
+    "amount": {
+      "properties": {
+        "op": {
+          "enum": [
+            "resize"
+          ]
+        }
+      }
+    },
+    "enabled": {
+      "properties": {
+        "op": {
+          "enum": [
+            "zoom"
+          ]
+        }
+      }
+    },
+    "focus": {
+      "properties": {
+        "op": {
+          "enum": [
+            "new",
+            "split",
+            "move"
+          ]
+        }
+      }
+    },
+    "index": {
+      "properties": {
+        "op": {
+          "enum": [
+            "focus"
+          ]
+        }
+      }
+    },
+    "action": {
+      "properties": {
+        "op": {
+          "enum": [
+            "do"
+          ]
+        }
+      }
+    },
+    "args": {
+      "properties": {
+        "op": {
+          "enum": [
+            "do",
+            "call"
+          ]
+        }
+      }
+    },
+    "method": {
+      "properties": {
+        "op": {
+          "enum": [
+            "call"
+          ]
+        }
+      }
+    },
+    "scope": {
+      "properties": {
+        "op": {
+          "enum": [
+            "events"
+          ]
+        }
+      }
+    }
+  }
+}

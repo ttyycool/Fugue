@@ -1,0 +1,10 @@
+  Cursor Agent
+  v2026.11.22-e9042b2
+  Persistent session active
+  This chat keeps running if your terminal or SSH connection closes.
+  Detach: /detach · Reconnect: agent persist list
+
+  → Plan, search, build anything
+
+  Gemini 4 Argon High
+  ~/repos/Fugue · main

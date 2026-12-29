@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue terminal color preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "forceThemePalette",
+    "useDisplayP3"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-colors-v1"
+    },
+    "forceThemePalette": {
+      "type": "boolean",
+      "default": false
+    },
+    "useDisplayP3": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

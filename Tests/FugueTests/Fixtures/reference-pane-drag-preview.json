@@ -1,0 +1,15 @@
+{
+  "format": "fugue-reference-pane-drag-preview-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "units": "points",
+  "source": ".cache/reference-motion-34CB0571-3E21-40BA-B492-12341C55A77C",
+  "center": { "x": 648, "y": 50, "width": 620, "height": 738 },
+  "up": { "x": 12, "y": 50, "width": 620, "height": 369 },
+  "inset": 4,
+  "fillOpacity": 0.25,
+  "strokeWidth": 2,
+  "cornerRadius": 8,
+  "sourceContentUnchanged": true
+}

@@ -1,0 +1,22 @@
+{
+  "about": "agy's state stays working from one answer to the next while a scheduled command goes on: its transcript says when the current answer began.",
+  "agent": "agy",
+  "steps": [
+    {"t": 0, "process": {"program": "agy", "title": "agy", "group": 100}, "records": {"": {"state": "idle", "app": "antigravity", "msg": ""}}},
+    {"t": 1500, "records": {"": {"state": "working", "app": "antigravity", "msg": ""}}},
+    {"expect": {"phase": "working", "answering_since": 1500}},
+    {"t": 2000, "answer_since": 1000},
+    {"expect": {"answering_since": 1500}},
+    {"t": 60000, "answer_since": 58000},
+    {"expect": {"phase": "working", "since": 1500, "answering_since": 58000}},
+    {"t": 70000, "answer_since": null},
+    {"expect": {"answering_since": 58000}},
+    {"t": 80000, "answer_since": 79000},
+    {"expect": {"answering_since": 79000}},
+    {"t": 90000, "records": {"": {"state": "done", "app": "antigravity", "msg": ""}}},
+    {"expect": {"phase": "done", "answering_since": null}},
+    {"t": 95000, "answer_since": 88000},
+    {"t": 99000, "records": {"": {"state": "working", "app": "antigravity", "msg": ""}}},
+    {"expect": {"phase": "working", "answering_since": 99000}}
+  ]
+}

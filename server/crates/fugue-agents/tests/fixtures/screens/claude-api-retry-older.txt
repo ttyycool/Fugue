@@ -1,0 +1,5 @@
+⏺ Bash(swift build)
+  ⎿  API Error (Request timed out.) · Retrying in 5 seconds… (attempt 2/10)
+────────────────────
+❯ 
+────────────────────

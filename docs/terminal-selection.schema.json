@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue terminal selection preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "copyOnSelection",
+    "roundedCorners"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-selection-v1"
+    },
+    "copyOnSelection": {
+      "type": "boolean",
+      "default": false
+    },
+    "playAnimationOnCopy": {
+      "type": "boolean",
+      "default": true
+    },
+    "roundedCorners": {
+      "type": "boolean",
+      "default": true
+    },
+    "foreground": {
+      "enum": [
+        "theme",
+        "cellForeground",
+        "cellBackground"
+      ],
+      "default": "theme"
+    },
+    "background": {
+      "enum": [
+        "theme",
+        "cellForeground",
+        "cellBackground"
+      ],
+      "default": "theme"
+    }
+  },
+  "description": "Foreground, background, and playAnimationOnCopy are additive optional v1 fields. Older records retain their copy/corner flags and use defaults."
+}

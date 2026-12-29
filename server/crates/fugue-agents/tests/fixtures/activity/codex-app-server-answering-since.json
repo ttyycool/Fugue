@@ -1,0 +1,14 @@
+{
+  "about": "The next turn of an app-server thread starts the clock again though the tab never stopped working; an approval within a turn does not.",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}, "records": {"": {"state": "idle", "app": "codex"}}},
+    {"t": 100, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "a", "phase": "working", "lease_ms": 30000}},
+    {"t": 5000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "a", "phase": "blocked", "lease_ms": 30000}},
+    {"expect": {"phase": "blocked", "answering_since": 100}},
+    {"t": 8000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "a", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "since": 8000, "answering_since": 100}},
+    {"t": 9000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "b", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "since": 8000, "answering_since": 9000}}
+  ]
+}

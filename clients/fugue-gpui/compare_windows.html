@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fugue · Windows 与 macOS 对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0eef4;color:#302940;font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{max-width:1450px;margin:auto;padding:22px}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0 auto 0 0}p{color:#655d75}button,select{font:inherit;border:1px solid #d8d3e0;border-radius:9px;padding:6px 10px;color:inherit;background:#fff;cursor:pointer}
+button:hover,button:focus-visible{background:#ebe3ff}select{max-width:100%}nav{margin-bottom:16px}input{accent-color:#7456be;flex:1}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0;min-width:0}section:has(figure[hidden]){grid-template-columns:minmax(0,1fr);max-width:1080px;margin:auto}figcaption{margin-bottom:8px;font-weight:600}img{width:100%;display:block;border-radius:12px;box-shadow:0 5px 25px #2b16301c}
+#stack[data-diff=true]{isolation:isolate;filter:brightness(3)}
+#stack[data-diff=true] img{box-shadow:none}
+#stack[data-diff=true] img+img{mix-blend-mode:difference;opacity:1!important}
+#stack{display:grid;width:fit-content;max-width:100%;margin:auto}#stack img{grid-area:1/1;width:100%;max-height:73vh;object-fit:contain}footer{margin:0 auto 12px;max-width:650px}
+[hidden]{display:none!important}#status{padding:3px 10px;background:#e6dff5;border-radius:16px}small{display:block;margin-top:20px;color:#6c647d}
+@media(max-width:850px){section{grid-template-columns:1fr}}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+.tiles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
+@media(max-width:1350px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr));max-width:740px}}
+@media(max-width:540px){.tiles{grid-template-columns:repeat(auto-fit,minmax(142px,1fr))}}
+article{display:grid;grid-template-columns:1fr 1fr;text-align:center;background:#ffffffb8;border:1px solid #dcd7e5;border-radius:14px;padding:10px 6px;font-size:12px}
+article strong,article span{grid-column:span 2}article strong{font-size:14px}article span{color:#655d75;margin-top:5px}
+article img{box-shadow:none;width:60px;height:60px;border-radius:0;margin:9px auto 4px}
+.chrome-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr));gap:8px}
+.chrome-tiles article{grid-template-rows:auto 1fr auto;align-items:end;padding:9px 2px}
+.chrome-tiles img{max-width:100%;border-radius:0;box-shadow:none;display:block}
+.chrome-tiles img[width="78"]{width:78px;height:78px}
+.chrome-tiles strong{align-self:start}
+#chrome-icons p{margin:0 0 10px;font-size:13px}
+#switch-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px}
+#switch-states button{padding:6px 0 10px;border-radius:12px;background:#ffffffb8;color:inherit}
+#switch-states button:hover{background:#e6dff5}
+#switch-states button[aria-pressed=true]{outline:2px solid #795bbf;background:white}
+#switch-states img{display:block;margin:0 auto 4px;width:132px;height:69px;box-shadow:none;border-radius:8px}
+#segment-group section{max-width:1210px}
+#segment-group img{width:100%;height:auto;max-width:596px;margin:6px 0 10px;border-radius:8px;box-shadow:none}
+#segment-group nav{gap:6px;margin-bottom:8px}
+#segment-group button[aria-pressed=true]{background:#795bbf;border-color:#795bbf;color:white}
+</style>
+<main>
+<header><h1>Fugue · Windows 与 macOS 对照</h1><span id="counts"></span></header>
+<p>macOS 使用仓库中的回归基准图。Windows 使用独立开发环境的实机截图。差异像素占比按 sRGB 计算，统一尺寸后任一通道相差至少 25 即计入。终端内容、字体和动态状态都会影响数值。</p>
+<nav>
+<button id="prev" aria-label="上一项">←</button>
+<select id="choice" aria-label="场景"></select>
+<button id="next" aria-label="下一项">→</button>
+<span id="status"></span>
+<button id="mode">叠图对照</button>
+</nav>
+<section id="sides">
+<figure><figcaption>macOS</figcaption><a target="_blank"><img alt="macOS 基准图"></a></figure>
+<figure><figcaption>Windows</figcaption><a target="_blank"><img alt="Windows 实机图"></a></figure>
+</section>
+<div id="overlay" hidden>
+<footer>macOS<input id="opacity" aria-label="Windows 图层不透明度" type="range" min="0" max="100" value="50">Windows<label><input type="checkbox" id="diff">放大差异 ×3</label></footer>
+<div id="stack"><img alt="macOS 基准图"><img alt="Windows 实机图"></div>
+</div>
+<p id="note"></p>
+<details id="segment-group" open hidden>
+<summary>标签样式与图标数量</summary>
+<!--SEGMENT_PAIRS-->
+<nav id="segment-steps" aria-label="分段选择器与滑块状态">
+<button value="settings-interface">浅色对照</button>
+<button value="settings-interface-dark">深色对照</button>
+<button value="slider-minimum">最小值</button>
+<button value="slider-maximum">最大值</button>
+<button value="slider-segment-tip">悬停提示</button>
+<button value="slider-segment-held">按住</button>
+<button value="slider-segment-out">移出</button>
+<button value="slider-segment-cancel">取消</button>
+<button value="slider-segment-return">移回</button>
+<button value="slider-limited">左侧栏</button>
+<button value="slider-icons-tip">数量提示</button>
+<button value="slider-right">右侧栏</button>
+<button value="slider-above-again">回到顶部</button>
+<button value="slider-drag">拖动字号</button>
+<button value="slider-size">松开</button>
+<button value="slider-inactive">失焦</button>
+<button value="slider-restored">恢复</button>
+<button value="slider-dark">深色</button>
+<button value="slider-zh">中文</button>
+</nav>
+</details>
+<details id="switch-group" open hidden>
+<summary>Windows 设置开关 · 3 倍放大</summary>
+<div id="switch-states"><!--SWITCH_STATES--></div>
+</details>
+<details id="chrome-icons" open hidden>
+<summary>控件细节 · 3 倍放大</summary>
+<p>左图为 macOS，右图为 Windows。平均通道差按原图统一到逻辑尺寸后计算，取红、绿、蓝三个通道绝对差值的平均数，范围为 0 到 255。</p>
+<!--CHROME_ICONS-->
+</details>
+<details id="art-light" hidden open><!--LIGHT_ICONS--></details>
+<details id="art-dark" hidden open><!--DARK_ICONS--></details>
+<small>点击并排视图中的图片可查看原尺寸。截图可能含本机路径和用户名，请保留在本机。</small>
+</main>
+<script>
+const states=/*STATES*/[]
+const get=id=>document.getElementById(id)
+const choice=get("choice")
+const paired=states.filter(s=>s.mac&&s.win).length
+get("counts").textContent=paired+" 项可对照　"+states.filter(s=>!s.win).length+" 项缺 Windows 截图　"+states.filter(s=>!s.mac).length+" 项仅 Windows"
+for(const s of states) choice.add(new Option(s.name+(s.win?s.mac?" · "+s.difference+"%":" · 仅 Windows":" · 待补"),s.name))
+const switchTiles=get("switch-states").querySelectorAll?.("button") ?? []
+const segmentSteps=get("segment-steps").querySelectorAll?.("button") ?? []
+for(const button of segmentSteps) button.hidden=!states.some(s=>s.name===button.value)
+for(const button of [...switchTiles,...segmentSteps]) button.onclick=()=>{choice.value=button.value;show()}
+let stack=false
+function show(){
+ const s=states[choice.selectedIndex]
+ const both=s.win&&s.mac
+ get("segment-group").hidden=!(["settings-interface","settings-interface-dark"].includes(s.name)||s.name.startsWith("slider-"))
+ for(const page of ["settings-interface","settings-interface-dark"])get("controls-"+page).hidden=s.name!==page
+ for(const button of segmentSteps)button.setAttribute("aria-pressed",String(button.value===s.name))
+ get("switch-group").hidden=!switchTiles.length||!(s.name==="settings-interface"||s.name.startsWith("switch-"))
+ for(const button of switchTiles) button.setAttribute("aria-pressed",String(button.value===s.name))
+ const overlay=both&&stack
+ const groups=get("chrome-icons").querySelectorAll?.(".chrome-tiles") ?? []
+ get("chrome-icons").hidden=![...groups].some(group=>group.id==="chrome-"+s.name)
+ for(const group of groups) group.hidden=group.id!=="chrome-"+s.name
+ get("art-light").hidden=s.name!=="settings-interface"
+ get("art-dark").hidden=s.name!=="settings-interface-dark"
+ get("sides").hidden=!!overlay
+ get("overlay").hidden=!overlay
+ get("mode").hidden=!both
+ get("mode").textContent=overlay?"并排对照":"叠图对照"
+ get("status").textContent=both?"差异像素 "+s.difference+"%":s.mac?"待补 Windows":"仅 Windows"
+ const images=[s.mac,s.win]
+ document.querySelectorAll("figure").forEach((figure,i)=>{
+  figure.hidden=!images[i]
+  if(images[i]){
+   const link=figure.querySelector("a")
+   if(link.href?.startsWith("blob:")) URL.revokeObjectURL(link.href)
+   const src=images[i]
+   link.href=src.startsWith("data:image/png;base64,")
+    ?URL.createObjectURL(new Blob([Uint8Array.from(atob(src.split(",")[1]),c=>c.charCodeAt(0))],{type:"image/png"}))
+    :src
+   figure.querySelector("img").src=images[i]
+   get("stack").children[i].src=images[i]
+  }
+ })
+ get("stack").children[1].style.opacity=get("opacity").value/100
+ let note=""
+ if(!s.win) note="本轮没有覆盖这个 Windows 场景。"
+ else if(s.name==="about-refocused"||s.name==="permissions-refocused") note="按住红色按钮切换窗口，再切回来。鼠标没有移动，关闭符号仍可见，按下时的深红色已消失。松开鼠标不会关闭窗口。"
+ else if(s.name==="about-pressed") note="按住关于窗口左上角的关闭按钮，红色加深。最小化和缩放保持禁用。"
+ else if(s.name==="lights-held-leave") note="按住最小化按钮移出窗口，三个图标同时隐藏，按下颜色消失。移回原按钮松手后才最小化。"
+ else if(s.name.startsWith("about")) note="关于 Fugue 是固定为 300 × 282 的独立窗口。左上角只有关闭按钮可用。版本文字可拖选，复制按钮显示 1.5 秒反馈。"
+ else if(s.name.startsWith("update-")||s.name==="app-menu-update") note="当前 Windows 开发版尚未配置更新源。检查更新会在通知位置显示说明，6 秒后收起。可重试，或按 Ctrl+Shift+. 关闭。"
+ else if(s.name.startsWith("agents-install")) note="在命令面板选取“为智能体安装 Fugue”会打开集成设置，安装技能和会话钩子。这里用模拟安装结果检查开关、Codex 状态和标签命名选项，没有修改真实的 Agent 配置。"
+ else if(s.name.startsWith("web-cmd-")) note="Web Shell 关闭时，复制永久链接会打开集成设置。开启后增加当前标签页链接、浏览器和重置命令。独立服务端实际执行开关与重置，测试截获剪贴板和浏览器操作。列表更新后仍选中原命令。"
+ else if(s.name==="scheme-editor-alert") note="编辑主题名称时出现错误提示，输入法取消未提交的文字。按 Esc 后，草稿和原选区都保留。"
+ else if(s.name==="scheme-editor-picker") note="取色器打开时，十六进制输入框显示焦点环，插入点在第一个字符前。"
+ else if(s.name==="scheme-editor-picker-step") note="Shift+Tab 切到亮度滑杆，按上方向键提高 1%，颜色值和滑块同步更新。"
+ else if(s.name==="scheme-invalid-zh-held") note="按住“确定”时点击中键，按钮保持按下反馈，导入错误提示仍然打开。"
+ else if(s.name==="scheme-invalid-zh-out") note="按住左键移出“确定”，按钮恢复原色。系统取消这次按压后，松手不会关闭提示。"
+ else if(s.name.startsWith("scheme-")) note="外观跟随系统、深色和浅色三项中只有当前模式显示勾选。Ghostty 迁移优先读取命名主题，同名再次导入替换原项。失败时保留选中主题，弹窗关闭前阻止终端输入。"
+ else if(s.name.startsWith("permissions-")) note="命令面板和新手引导共用一个系统权限窗口。左上角只有关闭可用，Esc 或 Ctrl+W 也可关闭。每三秒读取本机服务端的报告，Windows 服务端返回无需授权。断开后显示离线状态。"
+ else if(s.name.startsWith("diagnostics-")) note="Ctrl+Shift+, 打开独立诊断窗口。停止、重启操作在隔离服务端验证。二进制页只导出经过筛选的诊断信息。GPU 页中 DWM 为 Windows 桌面窗口管理器，合计仅包括 Fugue 和 DWM。"
+ else if(s.name==="focus-find-first") note="Ctrl+1 切回第一个标签，查找框重新选中“界面”。立即输入 x 然后撤销，原文字与选区一起恢复。"
+ else if(s.name==="focus-find-last") note="Ctrl+9 切换到最后一个标签，其查找框选中 ABC。关闭命令面板或会话切换器后仍能直接替换查询。"
+ else if(s.name==="find-focus-left") note="Ctrl+Alt+左方向键切到左侧窗格，查找框选中 fugue42。右侧的查询和撤销记录保持不变。"
+ else if(s.name==="find-focus-right") note="Ctrl+] 切到下一个窗格，查找框选中 zzqx，左侧的匹配和滚动位置保留。"
+ else if(s.name==="find-focus-terminal") note="点击终端正文后，键盘输入交给终端。两个查找框都保留查询，不再显示选区。"
+ else if(s.name==="focus-interrupt-scroll") note="向上拖出终端时打开查找。历史滚动立即停止，原来选中的输出保留。"
+ else if(s.name.startsWith("focus-reflow-")) note="镜像窗口拖选时，源终端从 100 列缩到 30 列。相同的文字折成两行，复制后恢复原宽。进入备用屏幕时清除旧选区。"
+ else if(s.name==="focus-interrupt-find") note="按住鼠标拖动时打开查找。终端先收到原位置的松键，再收到失焦通知。退出查找后可以直接输入。"
+ else if(s.name==="focus-interrupt-selection") note="选中 Agent 时切换标签。回到原标签后即使拖到后面的文字再松开，选区也不会变长或触发自动复制。"
+ else if(s.name==="focus-pointer-pinned") note="远端终端有 62 行，窗口显示最后 50 行。点击或滚动底行时，应用收到第 50 行。拖到第 2 行再松开，移动和释放都报告第 2 行。"
+ else if(s.name==="focus-wheel-smooth") note="轻滚半行后，第 47 批输出在顶部只显示下半行，底部露出部分 Waiting for input。"
+ else if(s.name==="focus-wheel-aligned") note="程序接管鼠标后，第 47 批输出对齐首行，末行完整显示第 96 批。滚轮触发的方向键随程序要求切换编码。"
+ else if(s.name==="focus-pointer-selected") note="关闭鼠标上报后，在最底行选中 Agent mouse。选区来自屏幕上显示的第 62 行，右侧的 target 保持原色。"
+ else if(s.name==="focus-key-menu") note="按住 Alt+左方向键再先松开 Alt，连发仍按单词移动。打开 F10 菜单时终端保持焦点，松开方向键只上报一次。"
+ else if(s.name==="focus-output-resumed") note="最小化期间模拟 Agent 连续重绘 24 次。恢复后进度条为绿色，显示 24/24，首行原有选区保持不变。隐藏时的迟到输入不进入终端。"
+ else if(s.name==="focus-output-shown") note="通过托盘隐藏窗口后，Agent 最后输出一条蓝色短条并停止更新。重新显示时应看到蓝条和 Agent idle，首行选区保留，无需按键唤醒。"
+ else if(s.name==="focus-key-restored") note="关闭 F10 菜单后，Agent 仍然选中。切换标签或进入中文输入法则会结束原来的按压，延迟松键不会发往新终端。"
+ else if(s.name.startsWith("focus-")) note="终端程序启用焦点通知后，打开查找、切换标签页或最小化时会收到失焦通知。返回终端时恢复焦点。失焦时光标为空心轮廓，双宽字符占两格。"
+ else if(s.name.startsWith("app-menu-find")) note="在编辑菜单选中查找，按右键或回车展开子菜单，左键或 Esc 收起。Ctrl+G 查找下一个，Ctrl+Shift+G 在查找栏打开时查找上一个，关闭后打开目录。"
+ else if(s.name.startsWith("app-menu-edit")) note="F10 → 编辑。终端选区只读，编辑查找文字时可以撤销、重做、剪切或删除。禁用项目保留快捷键提示，方向键跳过它们。"
+ else if(s.name.startsWith("app-menu-window")||s.name==="app-menu-minimized") note="按 F10 和左方向键进入窗口菜单。✓ 标记当前窗口，◆ 标记已最小化的窗口。选择窗口可恢复并激活它。前置全部窗口会保留已最小化的窗口状态。"
+ else if(s.name.startsWith("app-menu-")) note="按 F10 打开应用菜单。左右键切换分类，上下键跳过分隔线与禁用项。Home 和 End 跳到首尾，Enter 执行，Esc 关闭。全屏时可选择退出全屏。"
+ else if(s.name==="tile-item-held") note="按住左侧贴靠，再按下并松开中键。窗口仍在原位，跨到右侧松开左键也不会贴靠。"
+ else if(s.name==="tile-keyboard-stay") note="鼠标移出菜单后改用键盘导航。原来的 240 毫秒延迟关闭计时失效，右侧贴靠保持高亮。"
+ else if(s.name==="tile-closing") note="长按绿灯打开菜单，按 Esc 取消。淡出 30 毫秒后仍可看到布局图标，菜单已停止拦截标题栏拖动。"
+ else if(s.name==="tile-middle-click") note="指针停在绿色按钮上时单击中键。超过悬停延时后，布局菜单仍保持关闭，窗口位置和大小不变。"
+ else if(s.name==="tile-dismissed") note="按 Esc 后在原绿灯上松手，菜单消失，窗口大小和位置不变，也不会进入全屏。"
+ else if(s.name==="fullscreen-drag-held") note="全屏时按住绿灯拖到标题栏外，按钮保持可见，方便拖回原位。"
+ else if(s.name==="fullscreen-drag-release") note="在标题栏外松手后无需继续移动鼠标，按钮自动收起，窗口仍保持全屏，终端列数不变。"
+ else if(s.name.startsWith("tile-")) note="悬停绿灯、按住绿灯或右键打开窗口菜单。八个图标对应四边和四角贴靠。可拖到图标后松开，或用方向键选中、回车执行、Esc 取消。连续贴靠后仍可恢复最初的位置与尺寸。"
+ else if(s.name==="lights-window-leave") note="指针从绿色按钮直接离开窗口，三个图标消失。等待超过悬停时间后平铺菜单仍未打开，重新进入绿色按钮后才开始计时。"
+ else if(s.name==="fullscreen-leave") note="全屏时指针从左上角直接移出窗口，标题栏滑回屏幕上方，终端保留原来的列数。"
+ else if(s.name.startsWith("fullscreen-") || s.name==="lights-fullscreen") note="全屏时左上角按钮随标题栏自动隐藏，指针移到屏幕顶部后滑入。黄色按钮禁用，绿灯退出全屏。标题栏覆盖在内容上方，终端列数保持不变。"
+ else if(s.name==="lights-settings") note="设置窗口的黄色按钮不可用。单击灰色圆点后，设置窗口仍应显示，红灯和绿灯在悬停时显示图标。"
+ else if(s.name==="lights-inactive") note="打开设置窗口后，主窗口的三个按钮均应变灰。"
+ else if(s.name==="lights-option-held") note="光标停在绿灯上时按住 Alt，绿灯变为加号。此时长按不会弹出平铺菜单。松开 Alt 后，光标不动也能重新触发悬停计时。"
+ else if(s.name==="lights-zoom-held") note="按住绿灯时按钮加深。在圆点内稍微移动，长按计时仍继续。菜单出现后可以拖到布局上松手。"
+ else if(s.name==="lights-close-chord") note="左键按住红色按钮时按下并松开中键，按钮仍保持按下，窗口保持打开。拖到黄色按钮再松开左键，两个按钮都不执行操作。"
+ else if(s.name==="lights-minimize-cross") note="按住黄色按钮后松开右键，窗口仍在。继续按住左键移到红色按钮，两枚按钮都恢复原色，关闭操作不会被触发。"
+ else if(s.name==="lights-minimize-reenter") note="左键仍按住时移回黄色按钮，按钮再次变深。松开左键才会最小化窗口。"
+ else if(s.name==="lights-minimize-held") note="按住黄灯时只加深中间的按钮。拖出再松手会取消最小化。"
+ else if(s.name==="lights-drag-out") note="在平铺菜单出现前按住绿灯并拖出，按钮恢复原色，停在外面不会弹出菜单，松手也不会进入全屏。"
+ else if(s.name.startsWith("lights-")||["maximized","restored"].includes(s.name)) note="按下红灯后移出再松开可取消关闭。单击绿灯切换全屏，全屏时黄灯禁用。按住 Alt 时绿灯显示加号，单击可最大化或还原。"
+ else if(s.name.startsWith("gesture-editor")) note="开发窗口向终端模拟器输入全屏编辑器画面。检查深色标题栏的文字、按钮和右上角侧栏开关，对比关闭“匹配程序背景”后的效果。"
+ else if(s.name.startsWith("gesture-")) note="开发窗口通过手势处理器接收模拟滚动事件。左侧栏随窗口一起调整宽度，右侧栏保持窗口宽度。缩放、还原和禁用状态都保留两个窗格。"
+ else if(s.name.startsWith("settings-developer")) note="开启开发者模式后可查看版本、工具安装状态和本地 API。隔离测试窗口没有连接真实服务端。实验渲染器在 Windows 的 DirectX 渲染路径中复用字形排版。关闭开发者模式会停用缓存，并保留开关偏好。"
+ else if(s.name==="settings-terminal-14") note="使用 14 点 Consolas，100% 缩放下按字体实际度量得到 8 × 17 像素的终端格。预览与实际网格的行高一致。"
+ else if(s.name==="settings-terminal-leading") note="固定字距增加 2 个物理像素。14 点 Consolas 每格宽度从 8 变为 10，行高仍为 17。"
+ else if(s.name==="settings-terminal-reordered") note="Arial 移到 Segoe UI 上方。第一行禁用上移，最后一行禁用下移。"
+ else if(s.name==="settings-terminal-spacing-reset") note="重置后字距回到 0，按钮变暗，行高仍为 25%。"
+ else if(s.name==="settings-terminal-synthesis") note="前两项适用于粗体和斜体。分隔线下方可单独启用或关闭这两种样式。"
+ else if(s.name==="settings-terminal-added") note="字距增加 2 像素，行高增加 25%。先应用调整再向上取整，得到 10 × 21 像素的网格。"
+ else if(s.name==="settings-terminal-blink") note="闪烁速度菜单与按钮对齐。关闭和自定义分别用分隔线隔开。从正常按两次下方向键，再按回车选择自定义。"
+ else if(s.name==="settings-terminal-cursor") note="光标样式菜单贴合当前选项。向下选择竖线，确认预览中的光标宽度变化且起点不动。"
+ else if(s.name==="settings-terminal-custom") note="选中自定义后可编辑闪烁间隔，单位为毫秒。输入 340 后回车保存。"
+ else if(s.name==="settings-terminal-effects") note="已保存 340 毫秒的闪烁间隔。光标效果菜单靠近窗口底部时会向上移动，保证全部选项可见。"
+ else if(["settings-font-scope-held","settings-font-sliding","settings-font-all"].includes(s.name)) note="两个字体范围等宽。按住后移到另一项松开，原范围保持不变。单击切换时高亮在 160 毫秒内滑动，按 Tab 可以切回等宽字体。"
+ else if(s.name==="settings-font-held") note="按住选择字体按钮时显示按压状态。在按钮外松开可取消，点击后才会打开字体列表。"
+ else if(["settings-font-selection","settings-font-ime"].includes(s.name)) note="选中 Consolas 的前三个字符，输入法预编辑只覆盖选区。提交后替换，Ctrl+Z 可以撤销编辑和清空。"
+ else if(["settings-font-hover","settings-font-keyboard"].includes(s.name)) note="鼠标进入第二行时高亮移到第二行。按上键返回第一行后，鼠标在第二行内移动，回车仍会应用第一行的字体。"
+ else if(s.name.startsWith("settings-type-")) note="在终端字体的高级设置中切换粗体和斜体选项。预览第三行的 Build complete! 使用粗体，耗时使用斜体。选择仅粗体或仅斜体时，另一段保持常规字形。"
+ else if(s.name.startsWith("settings-number-")) note="字号范围为 8 至 64 点。拖动鼠标或用 Shift 和方向键选择数字，按 Ctrl+Z 撤销编辑，按 Esc 取消草稿。按住箭头连续调节，移出暂停，松开或切换窗口即停止。"
+ else if(s.name.startsWith("settings-colors-")) note="启用强制主题调色板后，对比度自动开启并锁定。解除锁定后恢复之前的选择。检查浅色和深色模式下的 Display P3 开关。"
+ else if(s.name==="settings-search-updates") note="搜索自动更新，点击第一项跳到界面页的更新分组。"
+ else if(s.name.startsWith("settings-updates-drag-")) note="从按钮"+(s.name.endsWith("top")?"上缘":"下缘")+"按住拖到第三项，菜单位置不变。松手前勾选仍在第二项，移出菜单松开可取消。"
+ else if(s.name==="settings-blink-drag") note="按住闪烁速度菜单拖到快速，勾选仍在正常。松手后才从 500 毫秒切到 250 毫秒。"
+ else if(s.name==="settings-updates-menu") note="用 Home 和 End 选择更新模式。勾选标记保留原值，按 Esc 取消，按回车保存。"
+ else if(s.name==="settings-updates-held") note="按住检查更新可看到按钮变深。移出后松开会取消这次检查。"
+ else if(s.name.startsWith("settings-updates")) note="开发版没有配置更新源。检查后显示错误，重试会重新计时，6 秒后恢复版本号。自动更新偏好会保存。"
+ else if(s.name==="settings-notify-press") note="按住通知位置的右下角选项，选中标记暂时变浅。"
+ else if(s.name==="settings-notify-cancel") note="拖到左上角松手，取消本次点击。右下角仍为选中项，并且恢复原色。"
+ else if(s.name==="settings-card-held") note="按住深色卡片，浅色仍是当前选项，松开后才会切换。"
+ else if(s.name==="settings-card-out") note="按住深色卡片并拖出，原来的浅色选项保持选中。"
+ else if(s.name==="settings-card-reenter") note="拖回原卡片后恢复按压反馈。"
+ else if(s.name==="settings-card-quick") note="快速切换深色和浅色后，卡片恢复正常亮度。"
+ else if(s.name==="settings-card-icon-held") note="按住明亮图标，原来的动态图标仍被选中。"
+ else if(s.name==="settings-card-theme-held") note="按住相邻主题，只改变卡片亮度，尚未切换主题。"
+ else if(s.name==="settings-card-context") note="选完主题后打开右键菜单。左键没有误选菜单下方的卡片。"
+ else if(s.name==="settings-card-context-selected") note="按方向键选中主题菜单里的命令，Ctrl+W 不会关闭设置窗口。按回车才会打开编辑器。"
+ else if(s.name==="settings-card-theme-grip"||s.name==="onboarding-theme-grip") note="指针离开主题列表后继续拖动，滚动条停在最右端，当前主题保持不变。"
+ else if(s.name==="settings-card-theme-end") note="系统取消拖动后，松手不会把主题列表带回左侧。"
+ else if(s.name==="onboarding-theme-end") note="松开鼠标后滚动条隐藏，最后一张主题卡片留在原位。"
+ else if(s.name==="settings-notify-top") note="通知位置改为左上。点击胶囊周围的空白也能选择对应位置。"
+ else if(s.name==="settings-notify-blocked") note="等待响应时的提醒方式。顶部开关控制整个状态，下方的通知渠道和声音分成两组。"
+ else if(s.name==="settings-notify-sounds") note="音效菜单有七个选项。方向键移动高亮，Esc 取消，回车确认。"
+ else if(s.name==="settings-notify-preview") note="选中 Warning 后，按右侧播放按钮才会试听。实机检查只记录播放请求。"
+ else if(s.name==="settings-notify-muted") note="关闭播放声音后收起音效菜单和试听按钮，保留所选音效。"
+ else if(s.name==="settings-notify-disabled") note="关闭状态后只保留说明和总开关。重新开启时恢复原来的渠道和音效。"
+ else if(s.name==="settings-notify-working") note="工作中默认只在标签页显示，声音开关关闭。"
+ else if(s.name==="settings-notify-error") note="深色模式下的错误提醒。切换状态后，原页面的音效菜单关闭。"
+ else if(s.name==="settings-notify-done") note="深色中文界面中的完成状态、通知渠道与试听按钮。"
+ else if(s.name==="settings-nav-disabled-tip") note="没有前进记录时，悬停仍能看到按钮说明，点击不会跳转。"
+ else if(s.name==="settings-nav-forward-pressed") note="按住前进按钮，右半边加深，搜索框保持焦点。"
+ else if(s.name==="settings-nav-forward-out") note="按住左键移出前进按钮，背景恢复，仍停留在界面设置。"
+ else if(s.name==="settings-nav-forward-return") note="移回前进按钮，按压反馈恢复，松手后才前进到主题页。"
+ else if(s.name==="settings-nav-category-down") note="按住「主题」时图标与文字变淡。左键松开前仍显示「界面」，前进和后退记录都不改变。"
+ else if(s.name==="settings-nav-category-out") note="按住「主题」移到「终端」，原分类撤销按压反馈。跨行松开不会打开另一个页面。"
+ else if(s.name==="settings-nav-category-return") note="移回「主题」后恢复按压反馈。中键松开不会切换分类，左键在原按钮上松开后才打开。"
+ else if(s.name==="settings-split-release") note="从分隔线右侧 2 点处按住，最后一个移动事件在 227 点，松手在 249 点。侧栏最终宽 247 点，拖动区、搜索框和导航按钮一起移动。"
+ else if(s.name==="settings-nav-whitespace") note="切换设置分类后可以直接输入。只输入空格时，侧栏保留全部分类，搜索框不显示清除按钮。"
+ else if(["settings-nav-all","settings-nav-result"].includes(s.name)) note="点「所有设置」返回搜索结果，前进按钮仍可用。再次点击当前行不会多退一页。点前进后会重新打开终端设置，查询和选区保持不变。"
+ else if(s.name==="settings-nav-selection") note="Ctrl+F 选中整个查询。按回车打开结果，再按 Alt+← 返回，输入焦点和选区都会保留。"
+ else if(s.name.startsWith("settings-nav-")) note="按 Alt+← 或 Alt+→ 在访问过的设置页之间切换。按下箭头后移出再松开可取消。返回后打开新页面会清除前进记录。重新激活设置窗口会保留当前搜索。"
+ else if(s.name.startsWith("settings-split-")) note="拖动设置窗口分隔线可将侧栏调到 200 至 300 点，默认宽度为 215 点。前进、后退时保留当前宽度。检查主题卡片和输入框能否随可用空间调整。"
+ else if(["palette-app-icon-saved","palette-icon-visibility-saved"].includes(s.name)) note="重新打开选项页时，高亮已保存的第二项。按 ↑ 再按回车恢复默认值。应用图标与显示位置在所有独立窗口间同步。"
+ else if(s.name.startsWith("settings-interface-icon") || ["palette-app-icon","palette-icon-visibility"].includes(s.name)) note="动态模式跟随系统外观，也可固定为明亮或暮光。任务栏和系统托盘对应 Mac 的程序坞和菜单栏。选择仅系统托盘后，关闭全部窗口才会隐藏任务栏图标。"
+ else if(s.name.startsWith("switch-")) note=({
+  "switch-corner":"点击「填满可用空间」开关的透明圆角，开关保持关闭。",
+  "switch-held":"按住左键再单击右键。滑块向右加宽 2 点，仍处于关闭状态。",
+  "switch-away":"按住左键拖到上方的主题着色开关。原滑块收回，两个开关都不切换。",
+  "switch-return":"按住左键移回原开关，滑块再次加宽。",
+  "switch-on":"在原开关上松开左键，滑块移到右侧并保存设置。",
+  "switch-on-held":"按住已开启的开关，滑块向左加宽，右侧间距保持不变。",
+  "switch-cancel":"在另一个开关上松开，两个开关均保持开启。",
+  "switch-restored":"快速点击原开关，确认恢复关闭状态并保存。"
+ })[s.name]
+ else if(s.name.startsWith("settings-interface-startup") || ["palette-startup","palette-keep-running"].includes(s.name)) note="默认启动时显示窗口，关闭最后一个窗口时退出客户端。开启后台运行后，可从托盘重新打开窗口。独立运行的 Fugue Server 不受影响。"
+ else if(s.name.startsWith("settings-interface-") && !["dark","colors","glass","sidebar"].includes(s.name.split("-").pop())) note="可在“界面”中调整窗格样式、侧栏滑动、动画和语言。Windows 以 Alt 对应 Option，Ctrl 加滚轮可缩放窗格。"
+ else if(["attention-top-hover","attention-top-close","attention-side-close"].includes(s.name)) note="鼠标移入运行中的标签时，右侧三点替换为关闭按钮，左侧图标和标题不动。点击后台标签的关闭按钮会先确认，Esc 取消后仍在原标签。"
+ else if(s.name==="session-header-plus-held") note="按住会话标题的加号，仅加号变淡。松手前不会新增标签，也不会拖动整组。"
+ else if(s.name==="session-header-plus-cross") note="从加号移到折叠箭头，箭头显示悬停颜色。在这里松开不会新建标签或折叠会话。"
+ else if(s.name==="session-header-fold-held") note="按下折叠箭头，箭头变淡，标签列表保持展开。"
+ else if(s.name==="session-header-fold-out") note="鼠标越过箭头下方的按钮边界，回到会话标题行的留白。箭头取消按下反馈。"
+ else if(s.name==="session-header-fold-return") note="按住后移回折叠箭头，恢复按下反馈。松手时会话只折叠一次。"
+ else if(["session-header-long","session-header-long-tail"].includes(s.name)) note="窗口左侧的长会话名、中文名称和主机名分别从中间省略。前后两帧只改变三个名称的末位数字，便于核对末尾是否仍然可见。"
+ else if(["session-header-rename","session-header-ime"].includes(s.name)) note="会话标题内改名。回车或点击空白处提交，Esc 取消。输入法组字期间按回车保留编辑状态，结束后焦点回到原终端。"
+ else if(s.name==="onboarding-crossfade") note="前进到外观设置的第 60 毫秒，欢迎页与外观页交叉淡化。原页按钮已无法触发，标题栏保持静止。"
+ else if(s.name==="onboarding-back-held") note="按住圆形返回按钮时，箭头和背景一起变淡。"
+ else if(s.name==="onboarding-back-corner") note="拖到圆外的透明角，按钮恢复常态，松开后仍停留在集成与权限页。"
+ else if(s.name==="onboarding-agent-held") note="按住 Codex 时卡片和标签变淡。松开前保持未选中，继续按钮仍然禁用。"
+ else if(s.name==="onboarding-agent-out") note="从 Codex 拖到跳过迁移后，原卡恢复亮度。此时松手不会选中任何一项，拖回原卡再松手才会选中。"
+ else if(s.name==="onboarding-right") note="标签栏在右侧时，引导标题避开左上角窗口按钮。标题行支持窗口拖动，内容卡片仍可点击。"
+ else if(s.name.startsWith("onboarding-")) note="引导会话共五步。外观即时生效，权限按钮打开 Windows 隐私设置。迁移须选择一个代理或跳过，草稿只允许导入无冲突的快捷键。结束引导会保留其他标签页。"
+ else if(s.name.startsWith("binding-") || ["palette-shortcut-page","shortcut-recording","shortcut-conflict"].includes(s.name)) note="在命令列表按 Ctrl+Enter 可直接录制快捷键。快捷键页按操作名称筛选，上下键首尾循环。Esc 取消录制并恢复搜索和选中行，只有确认替换才会转移冲突的绑定。"
+ else if(["fade-root-30","fade-root-75","fade-root-open"].includes(s.name)) note="面板刚打开就按 ↑ 跳到末行。对比 30、75 和 150 毫秒的画面，最后一行应始终完整显示在底栏上方。"
+ else if(s.name.startsWith("fade-")) note="可切换查看打开时与关闭后 30 毫秒的画面。150 毫秒淡出时保留滚动位置和搜索词的可见部分，面板不再接收输入。"
+ else if(s.name.startsWith("host-field-")) note="主机搜索支持选区、撤销、重做和中文组合输入。配对链接只显示地址。按住结果拖出再松开可取消操作。"
+ else if(s.name.startsWith("picker-folder-") || s.name==="palette-go-to-directory") note="目录行显示文件夹名称。方向键可循环选择，Tab 补全路径，Enter 在该目录打开新标签页。输入法组合期间不会提前补全。"
+ else if(s.name.startsWith("picker-sound") || s.name==="palette-status-page") note="通知开关在当前页生效。进入声音列表会选中已保存的声音，Esc 返回后仍选中声音行。"
+ else if(["theme-page-dark","theme-merino-dark"].includes(s.name)) note="标签位于左侧。打开深色主题列表，按下方向键高亮第二项，再按 Esc，仍使用 Merino Dark。"
+ else if(s.name.startsWith("picker-theme-") || s.name==="palette-theme-page") note="浅色和深色主题分开保存。Merino 在首位，其他主题按名称自然排序。打开时选中已保存的主题，输入文字后定位到首个匹配项。"
+ else if(s.name==="picker-current") note="重新打开闪烁间隔列表时，对勾和选中行都落在已保存的 250 毫秒。"
+ else if(s.name.startsWith("metric-") || s.name==="palette-blink" || ["line","typed","spacing","invalid","padding"].some(n=>s.name==="palette-option-"+n)) note="上下键可循环选择，勾号标记当前设置。闪烁间隔接受 0 至 2000 的整数毫秒值。字距可用 px 或百分比，行高用百分比，内边距用 pt。Esc 先清空输入，再返回上一页。"
+ else if(s.name.startsWith("value-") || s.name.startsWith("palette-rename-") || s.name.startsWith("palette-font-size-")) note="重命名和字号页面沿用命令面板的 150 毫秒渐变。输入法组字期间不提前提交。窗格和标签标题留空可恢复默认标题，会话名留空则显示提示。字号支持 8 至 64 pt，允许小数。"
+ else if(s.name.startsWith("outside-")) note="在命令面板或侧栏会话切换器外按下鼠标，第一次点击即可切换标签、打开右键菜单或触发中键关闭确认。面板内的点击不会送给终端。切换后，首个按键只发给当前终端。"
+ else if(s.name==="tab-input-edge") note="鼠标停在第三、第四个标签重叠的边缘。第三个标签已选中，只有它显示关闭按钮。"
+ else if(s.name==="tab-input-edge-confirm") note="在重叠边缘按下并松开中键，关闭确认指向第三个标签。若从第四个标签按下再移到这里松开，取消关闭。"
+ else if(s.name.startsWith("tab-input-")) note="单独按住 Ctrl 160 毫秒，当前会话显示快捷键。前八项用 Ctrl+1 到 Ctrl+8，剩余标签只有最后一项显示 Ctrl+9。悬停时显示关闭按钮。中键在同一标签上按下并松开才能关闭，忙碌的终端会先请求确认。"
+ else if(s.name==="strip-motion-close") note="关闭首个顶部标签后 55 毫秒。移动中的标签右端仍可点击，左边腾出的空白区域可以拖动窗口。"
+ else if(s.name.startsWith("strip-motion-")) note="侧栏最上方插入标签后 55 毫秒。新标签只在已展开范围内响应点击，原标签随侧栏布局下移。"
+ else if(s.name.startsWith("strip-scroll-")) note="38 个标签。顶部选中项靠右显示，侧栏只滚到选中行刚好可见。拖到边缘 30 点内逐渐加速，最高每秒 420 点。顶部两端有 20 点渐隐，滚到底时相应一侧取消渐隐。"
+ else if(s.name.startsWith("peer-")) note="在两个镜像窗口间拖动标签。顶部竖线标出插入位置，Esc 取消。悬停 600 毫秒后，接收窗口展开折叠的会话。松手后，键盘输入跟随被移动的终端，来源窗口保留其余标签。"
+ else if(s.name==="session-header-drop-revoked") note="拖动标签时会话顺序发生变化，插入线应立即消失。即使松手前顺序恢复，标签也留在原来的会话。"
+ else if(s.name.startsWith("session-header-drop-")) note="标签移动 5 点后开始拖动。移入另一会话时，横线标出插入位置。悬停 600 毫秒展开折叠的会话，拖至列表下方可新建会话。Esc 取消标签拖动。顶部标签向外拖动 39 点后显示窗口预览。"
+ else if(s.name.startsWith("session-header-lean-")||s.name==="session-header-level") note="拖动分组时，卡片随横向速度向左或向右倾斜，最大 3°。停止横移 300 毫秒后回正，纵向拖动不受影响。"
+ else if(["session-header-lifted","session-header-moved"].includes(s.name)) note="在标题上移动 5 点开始拖动。分组前缘越过相邻组中线时让位，拖出列表边缘自动滚动。按 Esc 保持拖动，松手提交排序。"
+ else if(s.name.startsWith("session-header-")) note="悬停显示新建标签和折叠按钮。筛选时展开匹配组并禁用排序，右键菜单始终指向点中的会话。远程主机菜单使用模拟数据。"
+ else if(["toolbar-hold","toolbar-hover","toolbar-above","toolbar-right"].includes(s.name)) note="短按＋并在按钮内松手，新建一个标签。按住 350 毫秒打开新建标签与新建会话菜单，可以拖到菜单项上松手。"
+ else if(["toolbar-right-palette","toolbar-compact-right-palette"].includes(s.name)) note="面板打开时，工作区变暗，左上角窗口按钮和右侧栏开关保留原色。单击开关可以同时关闭面板并收起侧栏。"
+ else if(["toolbar-right-hidden","toolbar-compact-right-hidden"].includes(s.name)) note="侧栏收起后，开关留在右上角。再次单击即可展开，旁边的窗格操作按钮为它留出空间。"
+ else if(s.name.startsWith("toolbar-standard")||s.name.startsWith("toolbar-compact")) note="左侧栏按宽度收起按钮。标准布局在 227 和 197 点切换，紧凑布局在 215 和 185 点切换。右侧栏始终显示所有已启用的按钮。"
+ else if(s.name.startsWith("toolbar-header-")) note="检查窗格标题和操作按钮能否一起隐藏。左侧栏展开时终端首行上移，窗口按钮位于窗格上方时首行避开按钮。"
+ else if(s.name.startsWith("toolbar-caption-")) note="标题与目录使用同一字重，目录以标题 60% 的不透明度显示。末尾 6 点渐隐。最后一行用实心字符检查渐隐曲线。"
+ else if(s.name==="toolbar-tip"||s.name==="pane-header-tip") note="首次悬停 720 毫秒后提示淡入。命令和当前快捷键分开排版，快捷键带描边。"
+ else if(s.name==="toolbar-tip-warm") note="前一个提示消失后半秒内移到另一个按钮，等待 50 毫秒即可显示新提示。"
+ else if(s.name==="toolbar-tip-dismissed") note="按 Esc 立即关闭快捷键提示，鼠标停在原位时不重复弹出。"
+ else if(s.name.startsWith("toolbar-")) note="右键点击任一工具栏按钮可切换显示。全部隐藏后，右键点击空白处，选择「自定义视图」里的「标签页按钮」。隐藏窗格标题后，窗格按钮设置不可用。"
+ else if(["tab-menu-group-choice","tab-menu-groups"].includes(s.name)) note="启用 Web Shell 后可复制指向目标分屏的链接。飞书群绑定使用模拟数据，已绑定的群带勾且不可重复选择，方向键跳过该行。"
+ else if(["tab-menu-new-session","tab-menu-return"].includes(s.name)) note="将后台分屏移到新会话时保留两个终端和原目录。只有一个标签时，不能再移到新会话，仍可移回已有会话。"
+ else if(s.name==="tab-menu-close-pane") note="后台窗格没有可见标题栏时，关闭确认框指向当前选中的标签。程序清单显示后台的 Codex，键盘焦点仍在原标签。Esc 取消。"
+ else if(s.name.startsWith("tab-menu-")) note="右键点后台标签可改名、静音或移动，当前标签保持选中。顶部菜单提供左右移动，侧栏提供上下移动，筛选时禁用排序。Ctrl+Shift+PageUp 和 Ctrl+Shift+PageDown 移动当前标签。子菜单在右侧空间不足时向左展开，Esc 逐级返回。"
+ else if(s.name==="tab-preview-plan-empty") note="0/100 时进度条只有底色。进行中用左半圆标记，程序只发来空白提示时，显示原任务名称。"
+ else if(s.name==="tab-preview-plan-first") note="1/100 时显示 3 点宽的圆形进度。数字等宽，进度条起点与 0/100 时相同。完成项显示圆形勾和浅色删除线，下一项使用左半圆。"
+ else if(s.name==="tab-preview-plan-left") note="长列表缩成一项后，静止的鼠标已在卡片外。预览保留 330 毫秒，再用 100 毫秒淡出。"
+ else if(s.name==="tab-preview-report-left") note="鼠标停在最后一行时程序撤销状态。标题卡片收起，终端焦点保持不变。"
+ else if(s.name==="tab-preview-report-idle") note="程序明确上报空闲时，单窗格预览也会展开一行，显示 Idle 和所在目录。"
+ else if(s.name==="tab-preview-report-legacy") note="构建和审批程序同时上报。优先显示等待确认的 Approve build，用琥珀色标出。"
+ else if(s.name==="tab-preview-report-server") note="服务端判定任务正在运行，消息为空时只采用相同状态的 Building。"
+ else if(s.name==="tab-preview-report-done") note="任务已完成，预览中的绿色 Done 取代运行提示。"
+ else if(s.name==="tab-preview-report-error") note="任务失败时显示红色 Failed，旧的审批和构建消息都不会覆盖它。"
+ else if(s.name==="tab-preview-report-clear") note="程序撤销上报后，空闲终端的预览收起状态行，保留标题与目录。"
+ else if(s.name==="tab-preview-layout-swap") note="鼠标停在原地，前两行交换位置。预览立即显示移到鼠标下的分屏标签，终端焦点保持不变。"
+ else if(s.name==="tab-preview-layout-close") note="侧栏收窄到 208 点，关闭按钮移到鼠标下，原有预览淡出。"
+ else if(s.name==="tab-preview-layout-still") note="侧栏恢复到 240 点，鼠标仍然静止。关闭按钮随标签移动，超过 720 毫秒也不会自动弹出预览。"
+ else if(s.name==="tab-preview-layout-resumed") note="鼠标在同一行移动 1 点，重新停留 720 毫秒后显示预览。"
+ else if(s.name==="tab-preview-left-window"||s.name==="activity-panel-left-window") note="等待预览时指针直接移出窗口，取消计时并隐藏关闭按钮。原来的选择保持不变。"
+ else if(s.name==="tab-preview-reentered") note="重新进入同一标签，关闭按钮立即显示，预览需要重新等待 720 毫秒。"
+ else if(s.name==="tab-preview-close-slot") note="直接移到标签末尾的关闭按钮，只显示关闭提示，不弹出标签预览。"
+ else if(s.name==="tab-preview-row") note="指针停在第二个分屏上，只有这一行高亮。原来的标签和键盘焦点保持不变。"
+ else if(s.name==="tab-preview-row-corner") note="移到第二行左上角的透明区域后，高亮消失。在这里按下或松开鼠标都不会切换分屏。"
+ else if(s.name==="tab-preview-left-card"||s.name==="tab-preview-above-left") note="指针从预览卡或顶部标签直接离开窗口，保留 330 毫秒后淡出。"
+ else if(s.name.startsWith("tab-preview-")) note="停留 720 毫秒显示标签预览。横向标签向下展开，左右侧栏向内展开。切换标签时立即更新，移入卡片可点选分屏。移出后保留 330 毫秒，再用 100 毫秒淡出。已完成的待办在下一轮对话时收起。"
+ else if(s.name.startsWith("attention-")) note="等待输入时先显示问题，短消息保留 5.1 秒，再切回原标题 4.2 秒。长问题每秒滚动 34 点。等待输入和未读错误的图标一起跳动，已完成和静音标签保持静止。红点代表错误，蓝点代表等待或完成。"
+ else if(s.name==="activity") note="顶部标签的活动面板宽 300 点。macOS 弹窗可以超出主窗口，Windows 面板在窗口右侧留出 10 点，箭头对准眼睛按钮。"
+ else if(["keymap-mode","keymap-expanded","keymap-collapsed","keymap-exclusive","keymap-through","keymap-prefix"].includes(s.name)) note="等待 300 毫秒后，底部出现模式提示。点击提示可以用 150 毫秒展开或收起两列按键。Esc 先取消连续按键，再退出当前模式。一次性模式下被屏蔽的按键不会消耗这次操作。"
+ else if(s.name==="keymap-mode-held") note="按住模式提示时按钮变淡，松开前保持收起。"
+ else if(s.name==="keymap-mode-out") note="拖出模式提示后恢复正常颜色，在外侧松开不会展开。"
+ else if(s.name==="keymap-filter"||s.name==="keymap-root") note="用 navigation/ 查看模式说明、绑定来源和被屏蔽的按键。用 root/ctrl+k 只查询常规快捷键。连续按键必须在同一条绑定中连续匹配。"
+ else if(["keymap-by-key","keymap-record","keymap-transfer","keymap-restore"].includes(s.name)) note="用 root/ctrl+y 找到 Lua 动作，按 Ctrl+Enter 录入新快捷键。Esc 取消冲突并返回原搜索结果。重载配置后仍能使用新键，再次录入时可恢复默认值。"
+ else if(["keymap-configured","keymap-add","keymap-invalid","keymap-added","keymap-remove","keymap-name"].includes(s.name)) note="悬停在动作上显示加号。缺少修饰键时在录入框下方提示。带不同参数的动作分别列出，参数有误时在对应行显示警告。"
+ else if(s.name==="keymap-delete-hint") note="单按退格或 Delete 后，原快捷键仍保留，录入框下提示需要修饰键。"
+ else if(s.name==="keymap-prefix-conflict") note="录入 Ctrl+B 时列出已有的 Ctrl+B C 和配置来源。点击弹窗外侧不会确认或取消。"
+ else if(["keymap-controls","keymap-controls-zh"].includes(s.name)) note="快捷键页使用系统语言显示说明。右上角圆形菜单提供配置路径、导出和重置。搜索示例使用 Windows 的 Ctrl+K。"
+ else if(["keymap-changing","keymap-proposal","keymap-cancelled","keymap-confirmed"].includes(s.name)) note="为新建窗口录制 Ctrl+T。冲突确认前，新建窗口预览拟用的按键。点橙色箭头撤销录制，按 Esc 放弃替换，按 Enter 确认后原来的 Ctrl+N 解除绑定。"
+ else if(s.name==="keymap-binding-drag") note="右键按住拖到添加项时高亮，最终按松开位置选择命令。"
+ else if(s.name==="keymap-options-drag") note="从工具栏按住拖到全部重置时只高亮该项，松开后才打开确认框。"
+ else if(s.name.startsWith("keymap-binding-")) note="右键菜单跟随所点的命令或具体快捷键。上下键在可用项间循环，Esc 和点外部取消。恢复默认值前会列出需要另行重置的命令。"
+ else if(s.name.startsWith("keymap-")) note="Lua 快捷键支持连续按键和模式。配置文件加载失败时，原来的按键仍然可用。设置菜单可复制路径和导出修改。全部重置只清除界面中录入的修改。"
+ else if(s.name==="activity-panel-closing") note="按 Esc 后 25 毫秒，面板仍在淡出。输入已回到终端，原来的列表和筛选框不再响应点击。"
+ else if(s.name==="activity-panel-reopened") note="淡出期间重新打开活动面板，从关闭时的透明度继续显示，避免闪烁。"
+ else if(s.name==="activity-panel-departed") note="150 毫秒过渡结束后，移除整个面板并保持原终端焦点。关闭动态效果时立即移除。"
+ else if(s.name==="activity-panel-keyboard-held") note="鼠标停在 Review changes 行，按向下键后选中 Tests。鼠标再次移动时才恢复指针选择。"
+ else if(s.name==="activity-panel-pointer-reordered") note="鼠标静止时 Build 移到首行。高亮、关闭按钮和预览都跟随当前行，键盘输入仍属于原来的终端。"
+ else if(s.name==="activity-panel-pointer-return") note="Review changes 回到首行后，已经打开的预览直接换成它的两个分屏。"
+ else if(s.name==="activity-panel-close-replaced") note="按住关闭按钮期间，合并行切换到了另一个窗格。松手后没有出现关闭确认，六个窗格全部保留。"
+ else if(s.name==="activity-panel-row-replaced") note="按下和松开时合并行代表不同窗格。保留原来的输入焦点，下一次正常单击才选中目标。"
+ else if(s.name==="activity-panel-close-tip") note="活动面板的关闭提示只显示操作名称。单击关闭按钮时仅请求关闭该窗格。"
+ else if(s.name==="activity-panel-reordered") note="键盘选中的 Release 从已完成移到等待组。列表随任务滚动，选中行保持可见。"
+ else if(s.name==="activity-panel-selection") note="输入 bu 后按 Ctrl+A 选中筛选文本，终端不会收到这些按键。"
+ else if(s.name==="activity-list-disclosure") note="鼠标移到活动分组标题右端，折叠箭头加深。分组名称和等待标记保持原色。"
+ else if(s.name==="activity-list-disclosure-held") note="按住活动分组箭头，图标变淡。拖到分组外松开，列表保持展开。"
+ else if(s.name==="activity-list-header-exit") note="离开窗口后立即隐藏活动分组的箭头，不改变选中标签。"
+ else if(s.name==="offline-local-header") note="本机分组标题高 24 个逻辑像素。鼠标移入后显示折叠箭头和新建会话按钮。"
+ else if(s.name==="offline-local-folded") note="折叠本机后隐藏其会话和标签行，离线主机卡片向上移动。"
+ else if(s.name==="offline-local-menu") note="右击本机标题，菜单仅提供在本机新建会话的操作。"
+ else if(s.name==="offline-empty"||s.name==="offline-empty-hover") note="已连接但还没有会话的机器仍有标题。悬停时可以新建会话，没有折叠箭头。"
+ else if(s.name==="offline-create-held") note="按住右端的新建会话按钮。移出后松开，临时服务器上的会话数仍为零。"
+ else if(s.name==="offline-reconnect-held") note="重连按钮按下时变淡，移到主机名上松开可取消重连。"
+ else if(s.name==="offline-remote-menu") note="远程主机菜单提供新建会话、编辑、重连、断开连接和移除五项操作。"
+ else if(s.name==="footer-remote-header") note="本机在前，远端按保存顺序分组。主机之间留 10 个逻辑像素，主机名称只显示在组标题中。"
+ else if(s.name==="footer-remote-folded") note="折叠远程主机只收起其下属会话。本机选中的终端和底部离线卡片仍然可见。"
+ else if(s.name==="activity-list-restored") note="打开并关闭会话切换器，再切到顶部使用活动弹窗。回到左侧栏后保留按会话分组和原选中行。"
+ else if(s.name.startsWith("activity-panel-")) note="顶部活动面板按状态展示当前会话中的模拟进程，每行高 44 点。方向键在首尾停下，回车进入对应分屏。右键点击筛选框可以切换空闲进程和合并显示。"
+ else if(s.name.startsWith("activity-list-")) note="这里使用模拟任务。侧栏按优先级依次展示等待、出错、运行和已完成的任务。切换时选中行在 250 毫秒内滑到新位置。悬停时关闭按钮替换标题行的三个点，进度和时长保持可见。"
+ else if(s.name.startsWith("activity")||s.name.startsWith("unseen")) note="Windows 的进程状态由测试注入，用来检查工作中、完成及未读标记。"
+ else if(s.name.startsWith("shortcut-groups-scheme-")) note="client.appearance.switch_mode 只接受 light 或 dark。切换后工具栏与终端同步更新，显式选择的配色会保存。"
+ else if(s.name==="shortcut-groups-session") note="前往会话可通过 session.select 找到，显示配置说明，回车不会开始录制。"
+ else if(s.name==="shortcut-groups-close") note="关闭窗格默认无快捷键。单独绑定 pane.close 可直接关闭当前窗格。Ctrl+W 在有忙碌任务时会先确认。"
+ else if(["shortcut-groups-updates","shortcut-groups-idle"].includes(s.name)) note="安装更新和空闲时重启可单独录制。开发版没有更新源，按键仍交给终端。"
+ else if(s.name.startsWith("shortcut-groups-")) note="分组保留 macOS 的方向顺序，标题与固定参数不参与录制。终端将 Ctrl+Backspace 发送为 Ctrl+U，Ctrl+左右键发送为 Ctrl+A 和 Ctrl+E，Alt+左右键发送为 Alt+B 和 Alt+F。"
+ else if(s.name.includes("shortcut")) note="按 Ctrl 组合键录入。Esc 先取消录入，再清空搜索并返回上一级。Windows 的全屏快捷键默认为 Ctrl+Alt+F。"
+ else if(s.name==="close-background-chord") note="按住关闭会话，松开中键后仍等待左键。按压时胶囊和文字一起变淡，不会提前结束后台程序。"
+ else if(s.name==="close-background-outside") note="从关闭会话拖到取消，按压反馈消失。跨按钮松开保留原弹窗。"
+ else if(s.name==="close-background-cancel") note="按住取消，关闭会话仍是原色。透明圆角不接收点击。"
+ else if(s.name==="close-background-arrow") note="悬停到程序旁的箭头，保留次要文字的颜色。点击后转到正在工作的终端。"
+ else if(s.name==="close-background-arrow-held") note="只让正在按住的箭头变淡。拖到关闭按钮松开不会跳转或结束会话。"
+ else if(s.name==="close-background-fading") note="Esc 取消后 30 毫秒，弹窗向下收回，终端已能接收输入。关闭动画后立即移除残留画面。"
+ else if(s.name==="quit-alert-quit-held") note="按住退出 Fugue 时蓝色加深。松开中键不会提前确认退出。"
+ else if(s.name==="quit-alert-quit-out") note="从退出拖到取消，退出按钮恢复原色。松开左键后仍需明确选择。"
+ else if(s.name==="quit-alert-refocused") note="退出警告框重新获得焦点。失焦前按住的按钮已取消，原工作区在做出选择前保持禁用。"
+ else if(s.name.startsWith("close-background-")) note="右键关闭后台会话。点击外部取消，点击程序旁的箭头进入该终端。确认关闭时保留原来选中的会话和输入焦点，前台命令返回 retained-56。"
+ else if(s.name==="close-confirm-quit"||s.name.startsWith("quit-alert-")) note="独立退出警告框汇总所有窗口内即将停止的本地任务。最多列出 6 项，额外任务显示数量。Tab 切换按钮，Esc 取消。确认期间出现新任务时，更新清单并默认选中取消。"
+ else if(s.name.startsWith("close-confirm-")) note="箭头指向标签关闭按钮、窗格标题栏或会话名称。开发窗口模拟运行、等待回应和未读完成状态。Esc 取消关闭，箭头定位到对应程序。退出时排除由服务端托管的终端。"
+ else if(s.name.startsWith("close-")) note="关闭其他窗格时保留当前窗格，关闭其他标签页时保留当前标签页。这里只使用测试终端。"
+ else if(s.name.startsWith("pane-transfer-")) note="移到新标签页会保留原标签的焦点。移到已有标签页会选中目标，在原焦点右侧插入窗格。两个同名标签按各自的 ID 区分。"
+ else if(s.name.startsWith("tab-keys-")) note="Ctrl+9 始终选择当前会话的最后一个标签。Lua 的 client.tab.goto 用 index=9 选择第九个，index=-1 选择最后一个。设置中的编号行只读，改键需在 init.lua 中指定 index。"
+ else if(s.name.startsWith("pane-keys-")) note="pane.resize 调整焦点所在分屏最近的同方向分隔线，默认移动 5 个百分点，比例范围 15% 到 85%。实际显示还受终端最小尺寸限制。浮窗内部的行高可以独立调整。"
+ else if(s.name==="float-drag-group-zooming") note="放大浮窗下半部的 Agent。第 70 毫秒，Agent 仍在原来的浮窗层级，另外两个终端围绕各自中心缩小并淡出。"
+ else if(s.name==="float-drag-group-zoomed") note="放大后的 Agent 覆盖画布，保留浮窗圆角。八个调整大小的把手暂时隐藏，其他终端保持原有行列数。"
+ else if(s.name==="float-drag-group-grip-held") note="还原动画进行到 70 毫秒时抓住左边缘。按住 190 毫秒，浮窗和 Agent 内容停在按下时的位置，松开后继续还原。"
+ else if(s.name==="float-drag-group-grip-drag") note="从可见边缘向右拖动 32 点。左边缘随鼠标移动，右边缘保持在 1068，两个终端先维持原来的行列数。"
+ else if(s.name==="float-drag-group-grip-release") note="松开时又移动 16 点。左边缘最终位于 152，右侧保持不动，两个终端各更新一次尺寸。"
+ else if(s.name==="float-drag-group-unzooming") note="还原后第 70 毫秒，Agent 向浮窗下半部收回，另外两个终端淡入。窗格的移动范围可以越过浮窗最终边界。"
+ else if(s.name==="float-drag-minimizing") note="最小化后第 50 毫秒，浮窗背景已移除，两个终端分别缩小并淡出。键盘焦点回到底层终端。"
+ else if(s.name==="float-drag-restoring") note="点击右下角后第 50 毫秒，浮窗恢复，Agent 重新获得焦点。隐藏期间收到的 Done 也随终端一起出现。"
+ else if(s.name==="float-drag-transparent") note="在按钮透明圆角停留超过 720 毫秒，按钮保持原尺寸，不显示快捷键提示。"
+ else if(s.name==="float-drag-program-long") note="浮窗最小化后，后台程序切换到 PowerShell。中文提示显示完整目录，按钮内的标题和路径共用一行，从末尾省略。"
+ else if(s.name==="float-drag-program-accent") note="终端图标切换为强调色，浮窗仍然最小化。标题和路径保持原位。"
+ else if(s.name==="float-drag-program-theme") note="终端图标改为随主题着色，使用和标签栏相同的配色。"
+ else if(s.name==="float-drag-program-empty") note="后台切换到 Claude Code 并清空目录。旧路径消失，提示同时更新，键盘焦点留在可见终端。"
+ else if(s.name==="float-drag-held") note="按住恢复按钮，图标和文字变淡。中键松开不影响左键，键盘焦点仍属于底层终端。"
+ else if(s.name==="float-drag-held-out") note="按住左键移出按钮，恢复正常尺寸和对比度，浮窗仍处于最小化状态。"
+ else if(s.name==="float-drag-held-return") note="按住左键移回原按钮，恢复按压反馈，松手前不切换焦点。"
+ else if(s.name==="float-drag-tab-return") note="按住恢复按钮，切换标签页再返回，松手后两个浮窗仍然最小化。"
+ else if(s.name==="float-drag-tip") note="停留后在按钮上方显示程序名、工作目录和恢复快捷键。自定义窗格名仍保留在标题栏。"
+ else if(s.name==="float-drag-left-window") note="鼠标移出窗口，恢复提示消失，按钮回到原来大小。"
+ else if(s.name==="float-drag-two") note="Ctrl+Alt+Shift+Enter 同时收起两个浮窗。底部按钮按浮窗顺序排列，间距为 8 像素。"
+ else if(s.name==="float-drag-sliding") note="点击右侧恢复按钮后第 50 毫秒，左侧按钮已向右移动，右侧按钮原地缩小淡出。"
+ else if(s.name==="float-drag-remaining") note="右侧浮窗已恢复焦点，剩余按钮贴近右下角。再次收起并批量恢复时只恢复最近收起的浮窗。"
+ else if(s.name.startsWith("float-drag-")) note="浮窗四边的缩放区域宽 8 像素，四角为 16 × 16 像素。双击标题栏可放大终端。最小化按钮显示最近使用的终端，悬停 120 毫秒后放大 3%，点击恢复该终端的焦点。"
+ else if(s.name.startsWith("pane-fade-")) note=({
+   "off":"关闭淡化，两侧窗格保持相同亮度。",
+   "surface":"只淡化背景。右侧标题和终端的文字保持原有亮度。",
+   "content":"只淡化内容。右侧终端的黑白色块对比度为 60%。",
+   "both":"右侧同时淡化背景和内容，底色与仅淡化背景时一致。",
+   "header":"悬停右侧标题栏，操作按钮完整显示，终端输入仍归左侧。",
+   "inactive":"浅色舒适布局失焦时，原焦点窗格保留 85% 对比度，另一侧保留 50%。",
+   "inactive-disabled":"关闭窗口失焦淡化。原焦点窗格保持完整对比度。",
+   "compact-inactive":"浅色紧凑布局失焦，两个窗格均保留 60% 对比度。",
+   "glass-inactive":"深色玻璃窗口失焦，原焦点窗格保留 80% 对比度，另一侧保留 50%。",
+   "pane-glass-inactive":"开启窗格玻璃，窗口失焦时两个窗格均保留 50% 对比度。",
+   "pane-glass":"深色主题玻璃恢复激活，后台窗格保留 80% 对比度。",
+   "output":"后台窗格显示新增的 Background update，左侧仍有输入焦点。",
+   "refocused":"点击右侧终端后，只有该窗格收到方向键。"
+ })[s.name.slice(10)]
+ else if(s.name==="main-dark") note="深色窗格外框使用主题边框色。对照顶部、底部和两侧的亮度。"
+ else if(s.name==="pane-compact") note="紧凑模式下，两侧各有半点分隔线。窗口外缘不应再出现整圈深色描边。"
+ else if(["tabs-left","tabs-left-dark","tabs-left-three","tabs-right"].includes(s.name)) note="侧栏与窗格接缝只有窗格一条边框。检查选中行与侧栏两边的距离是否相等。"
+ else if(s.name==="split-three") note="三个窗格共用主题边框色，失焦只改变内部底色和文字。"
+ else if(s.name==="divider-system-light") note="经典浅色关闭随主题着色后，标题栏和选中标签使用中性灰，终端保留原有配色。"
+ else if(s.name==="divider-system-dark") note="切到经典深色后，标签底色比标题栏更亮，左右窗格仍然等宽。"
+ else if(s.name==="divider-system-glass") note="深色玻璃同时启用窗格玻璃。拖动标题栏空白区时，左侧窗格保留焦点。"
+ else if(s.name==="divider-system-restored") note="重新启用经典浅色和随主题着色，标题栏、标签和终端都恢复到切换前的颜色。"
+ else if(s.name==="divider-left-window") note="鼠标离开窗口，分隔线的白色悬停条消失。"
+ else if(s.name==="divider-reentered") note="鼠标回到原来的分隔线，高亮重新出现，分屏比例不变。"
+ else if(s.name==="divider-peer") note="拖动期间收到新的分屏比例，松手后保持远端更新的等分布局。"
+ else if(s.name==="divider-glass-dark-inactive") note="拖动时窗口失去焦点，拖动中止，高亮消失。深色分隔线由 1 点变为半点。"
+ else if(s.name.startsWith("divider-glass-floating")) note="舒适布局下，浮窗内部仍采用紧凑布局的玻璃分隔线，悬停条只覆盖浮窗内部。"
+ else if(s.name.startsWith("divider-glass-")) note=s.name.endsWith("-theme")?"从随附的 macOS 材质表读取分隔线颜色，按终端背景近似混合主题色。":"关闭主题着色后，玻璃分隔线在浅色模式用黑色，在深色模式用白色。线条沿物理像素对齐。"
+ else if(s.name.startsWith("divider-")) note="分隔线的悬停高亮宽 8 像素，两端各留 24 像素。拖动时保留抓取偏移，双击保持当前比例，执行等分命令才会重新分配空间。浅色示例在松手后更新终端列数，深色示例在拖动时实时更新行数。"
+ else if(s.name==="sidebar-resize-frame-minimum") note="宽度为 800 点时收起左侧栏，右边缘固定，窗口缩至最小宽度 760 点。同一帧内连续切换两次，窗口和终端网格均保持原状。"
+ else if(s.name.startsWith("sidebar-resize-frame-")) note="关闭保持窗口宽度后，收起 240 点宽的侧栏，窗口从 1280 点缩至 1040 点。左侧栏固定窗口右边缘，右侧栏固定左边缘。终端只接收最终尺寸。"
+ else if(s.name==="window-limit-background") note="左侧栏为 264 点，后台双栏需要 536 点。原标签保持选中，最小工作区为 800 × 440。"
+ else if(s.name==="window-limit-columns") note="后台增加第三列后，窗口自动扩展到 1068 × 440。切换到分屏标签时，三列各保留 260 点，左上角窗口按钮保持原位。"
+ else if(s.name==="sidebar-resize-closing") note="自然动画收起到第 70 毫秒，左侧栏从 240 点缩至约 144 点。两行终端文字跟随分隔线移动，终端列数保持不变。"
+ else if(s.name==="sidebar-resize-opening") note="自然动画展开到第 70 毫秒，左侧栏已露出约 96 点。终端保持原有行列数，动画结束时只提交一次最终尺寸。"
+ else if(s.name==="pty-local-restored") note="本地终端延迟读取粘贴的 8192 个 x 和末尾的「界」。最小化期间输出更新，恢复后第一次按 Z，终端立即显示 Restored Z。"
+ else if(s.name==="pty-codex-closing") note="右侧栏收起时，向上键将 Codex 欢迎页的选择从第二项移到第一项。此时终端仍沿用展开时的列数。"
+ else if(s.name==="pty-codex-opening") note="右侧栏展开时，向下键将 Codex 欢迎页的选择从第一项移回第二项。终端宽度在动画结束时恢复。"
+ else if(["sidebar-resize-protected","sidebar-resize-bottom","sidebar-resize-returned"].includes(s.name)) note="窗口宽 800 像素，后台分屏需要保留 536 像素，侧栏最多占 264 像素。终端仍有 58 行，窗口可显示 56 行。双击最后一行能选中 Live，光标返回顶部时前两行重新可见。"
+ else if(s.name.startsWith("sidebar-resize-")) note="侧栏可在 167 到 480 像素之间调整。松开鼠标时以指针的最终位置为准，Esc 保留当前宽度。关闭平滑调整后，拖动期间终端保持原列数。在 800 像素宽的窗口里，后台双栏分屏将侧栏上限降至 264 像素。"
+ else if(s.name.startsWith("offline-")) note="离线主机行高 39 像素。悬停时整行高亮，右键可重连、编辑或移除主机。自动重连期间，状态点和重试次数均为橙色。紧凑模式保留主机名称的开头和结尾。"
+ else if(s.name==="footer-idle"||s.name==="footer-idle-dark") note="下方放大对比侧栏底部三个按钮。macOS 取自同主题的左侧标签栏基准图，Windows 使用带远程主机的测试会话。两个加号都位于左下角。"
+ else if(s.name==="footer-filter-padding") note="鼠标停在筛选按钮右边的留白处，胶囊保持展开，图标恢复正常颜色。展开后的筛选按钮宽高均为 22 个逻辑像素。"
+ else if(s.name==="footer-new-held") note="按住新建会话，只有中间的按钮变淡。移到添加主机后松开，两项操作都取消。"
+ else if(s.name==="footer-tip-switch") note="顶部会话名称下方显示切换会话的快捷键。单击会话名称打开切换器。"
+ else if(s.name==="footer-tip-close-tab") note="关闭提示只显示操作名称。标签关闭按钮的提示区域是居中的 20 × 20 像素。"
+ else if(s.name==="footer-tip-new-tab"||s.name==="footer-tip-collapse") note="悬停在会话标题右边的加号或箭头上，提示跟随当前按钮，保持会话选择。"
+ else if(s.name==="footer-drag-filter") note="按住新建会话按钮拖到筛选图标，松手前不展开筛选框。松开后只显示预览，输入焦点留在终端。"
+ else if(s.name==="footer-host-hover") note="悬停在主机名称上，整行同步高亮。名称和右边的复选框是两个独立按钮。"
+ else if(s.name==="footer-host-held") note="按住主机名称，图标和文字变淡，复选框保持原色。松手前筛选条件不变。"
+ else if(s.name==="footer-host-cross") note="从主机名称拖到复选框，文字恢复亮度，跨区松开不改变筛选条件。"
+ else if(s.name==="footer-check-held") note="按住复选框时只让方框变淡。中键松开不会提前修改主机列表。"
+ else if(s.name==="footer-session-long") note="长主机名从中间省略，保留两端的识别信息。在线圆点和离线标签各自保留位置。"
+ else if(s.name==="footer-session-held") note="按住添加主机，移到另一行松手不会创建会话或打开添加窗口。"
+ else if(s.name==="footer-left-window") note="指针离开窗口，收起筛选预览和快捷键提示。"
+ else if(s.name.startsWith("footer-tip-")) note="侧栏底部提示显示在按钮上方，与按钮间隔 5 像素。新建会话使用当前快捷键，靠近窗口边缘时自动内移。"
+ else if(s.name.startsWith("footer-")) note="侧栏底部的筛选框在悬停时展开，高度为 30 像素。输入文字后，新建会话移到添加主机的位置。点击主机名称可单选，点击复选框可多选。收起时内容在 150 毫秒内淡出，左上角的窗口按钮保持原位。"
+ else if(s.name==="floating") note="浮窗阴影使用 16 点模糊半径，向下偏移 5 点，黑色不透明度为 14%。沿左、上、下三条边检查从阴影到背景的过渡。"
+ else if(s.name==="pane-motion-wide-grid") note="8 点字号，绿色标记从第 401 列延伸至终端右边缘。下一行的光标位于最后一列。切回原字号时恢复原行列数。"
+ else if(s.name==="pane-motion-created") note="新建浮窗时，终端从目标尺寸的 90% 开始，在浮窗中心淡入。下方的原窗格不改变大小。"
+ else if(s.name==="pane-motion-minimize-start") note="浮窗打开 70 毫秒时立刻最小化。六个按钮保留反向前的间距和位置。"
+ else if(s.name==="pane-motion-minimize-mid") note="最小化经过 40 毫秒，标题和按钮随浮窗继续缩小。"
+ else if(s.name==="pane-motion-restore-start") note="最小化途中恢复，第一帧从刚才显示的尺寸和位置开始。"
+ else if(s.name==="pane-motion-restore-mid") note="恢复经过 70 毫秒，操作按钮与标题一起向外展开，点击范围同步变化。"
+ else if(s.name==="pane-motion-close-before") note="关闭浮窗前，长标题在末尾省略，目录保留路径两端，右侧显示六个操作按钮。"
+ else if(s.name==="pane-motion-close-start") note="关闭第一帧保留原来的标题、路径和按钮布局，键盘焦点已交还给下方终端。"
+ else if(s.name==="pane-motion-close-mid") note="关闭 70 毫秒后，标题与六个按钮随窗格一起缩小淡出，不响应鼠标操作。"
+ else if(s.name==="pane-motion-created-rest") note="新浮窗完全展开后接收键盘输入，原窗格继续显示原来的文字和行列数。"
+ else if(s.name==="pane-motion-lifting") note="浮起后第 70 毫秒，原左窗格逐渐缩短，右窗格向左铺开。只淡入浮窗背景，终端文字保持清晰。"
+ else if(s.name==="pane-motion-lifted") note="浮窗目标高度为可用画布的 60%。关闭平滑调整时，终端在动画结束后一次更新行数。"
+ else if(s.name==="pane-motion-docking") note="停靠后第 70 毫秒，左窗格由浮窗位置展开，内容保持不透明。右窗格同步缩回原来的分屏位置。"
+ else if(s.name==="pty-codex-float-zooming") note="Codex 浮窗放大到第 70 毫秒，向上键已选回第一项，终端仍保持原浮窗的行列数。"
+ else if(s.name==="pty-codex-float-zoomed") note="浮窗放大完成后，服务端确认同一个 Codex 窗格处于放大状态，第一项仍被选中。"
+ else if(s.name==="pty-codex-lifting") note="浮起过程中按向下键，Codex 欢迎页立即选中第二项，终端行数保持不变。"
+ else if(s.name==="pty-codex-docking") note="在浮起途中反向停靠，按向上键选回第一项。终端保持焦点和原有行数。"
+ else if(s.name.startsWith("pane-motion-")) note="新窗格从目标尺寸的 90% 开始，围绕自身中心放大并淡入。缩放时相邻窗格缩小并淡出，恢复时反向播放。已禁用的关闭按钮也会显示直径 22 像素的悬停背景。"
+ else if(s.name==="pane-header-band") note="分屏时，窗格标题的拖动区域高 22 点。上方和下方的空白可以拖动整个窗口，悬停时显示后台窗格的操作按钮。"
+ else if(s.name==="status-exit-caption") note="在 Exited 37 上拖动会移动整个窗口，窗格标题保持静止，不显示移动手柄。"
+ else if(s.name==="status-exit-handle") note="在 Windows 单窗格或窗格放大时，按住图标、标题或目录都能拖动窗口。分屏时拖动标题移动窗格。退出码保持原色。"
+ else if(s.name==="pane-header-left-window") note="鼠标直接离开窗口，后台窗格收起操作按钮，焦点保持在右侧窗格。"
+ else if(s.name==="pane-header-return") note="鼠标直接回到原来的拆分按钮位置，左侧窗格立即显示按钮和悬停底色。"
+ else if(s.name==="pane-header-shift") note="按住向下拆分时隐藏关闭按钮。鼠标下方变为向右拆分，悬停底色跟随新按钮，松手不会执行任何拆分。"
+ else if(s.name==="pane-header-down-hover") note="悬停在后台窗格的向下拆分按钮上，焦点留在右侧。"
+ else if(s.name==="pane-header-out") note="按住向下拆分按钮并移出，图标恢复常态，松开前不拆分。"
+ else if(s.name==="pane-header-reenter") note="仍按住左键移回原按钮，图标再次变淡，焦点不变。"
+ else if(s.name==="pane-header-middle") note="左键按住向下拆分时按下并松开中键，保持两个窗格。移到缩放按钮松开左键也不会触发操作。"
+ else if(s.name==="pane-drag-snapshot") note="源窗格已经改名。指针旁的拖动图像保留起拖时的程序图标、标题和路径，直到松手或取消。"
+ else if(s.name==="pane-drag-interrupted") note="拖动窗格时弹出导入错误提示。标题浮层和蓝色预览框应消失，关闭提示后再松手，窗格顺序和焦点保持不变。"
+ else if(s.name==="pane-drag-return") note="按 Esc 立即撤销分屏预览。这里是回弹到原处的第 90 毫秒，起拖时的图标和文字保持不变。"
+ else if(s.name==="pane-drag-leave") note="指针移出窗口，取消目标标签的悬停计时。返回后重新等待 420 毫秒，才切换到目标标签。"
+ else if(s.name==="pane-drag-find") note="跨标签移动窗格后，查找框保留原选区。输入 ready 只替换选中的汉字，终端没有收到这次输入。"
+ else if(s.name.startsWith("pane-header-")||s.name.startsWith("pane-drag-")) note="悬停在后台窗格标题栏可显示操作按钮，焦点保持不变。拖动标题 4 像素后，移到目标中央交换位置，移到边缘分屏。在顶部或侧栏标签上停留 420 毫秒可切换标签页。按 Esc 取消拖动。"
+ else if(s.name.startsWith("pane-action-")) note="Ctrl+Shift+← 或 ↑ 在左侧或上方分屏，Ctrl+Enter 自动选择方向。Ctrl+Alt+方向键切换焦点，再按住 Shift 可在同一层交换窗格。"
+ else if(s.name.startsWith("pane-menu-")) note="右键单击窗格标题栏打开菜单。单窗格禁用浮动、缩放和关闭，放大后禁用分屏。有接力记录时显示搭档操作。"
+ else if(s.name==="handoff-selection") note="Shift 加方向键只选中交接说明，保留前面的智能体名称。"
+ else if(s.name==="handoff-ime") note="中文预编辑替换选区。候选状态按回车不会发送交接，提交后可以撤销和重做。"
+ else if(s.name==="handoff-export") note="首项按上键循环到导出，自动滚动至整行可见。按下键回到第一项。"
+ else if(s.name==="handoff-closing") note="关闭 30 毫秒时，导出行保留滚动位置，整页和背景同步淡出。"
+ else if(s.name==="handoff-filter") note="输入 trae 筛选拆分窗格和新标签两种去向。追加交接说明会恢复完整列表。"
+ else if(s.name==="palette-agent-relay") note="按 Ctrl+Alt+R 发起接力。输入智能体名称筛选，再加空格写交接说明。测试用本地 PowerShell 回显验证交接，未启动外部智能体。"
+ else if(["settings-remoteHosts-range","settings-remoteHosts-name","settings-remoteHosts-token"].includes(s.name)) note="检查中继地址和中文名称的选区、令牌遮罩与插入光标。页面使用临时数据，没有提交中继配置。"
+ else if(s.name.startsWith("settings-host-")) note="连接使用两台隔离的本机测试服务器。改名保留现有会话，地址更新失败保留旧连接。意外掉线会自动重连，主动断开则不重试。右键菜单随连接状态切换。"
+ else if(s.name.startsWith("settings-remoteHosts-route-")) note="鼠标切换中继和直连，检查名称选区、中文输入法和配对链接。切换目标清空令牌。只有机器明确允许匿名连接，或已填入所需令牌，才能连接。"
+ else if(s.name.startsWith("settings-remoteHosts-directory")) note="三台测试机器分别使用 macOS、Linux 和 Windows。识别已保存的直连地址后显示新建会话，其余机器显示连接按钮。空列表会说明如何加入中继。"
+ else if(s.name.startsWith("settings-remoteHosts-deploy")) note="点击整行展开或收起部署命令。箭头跟随动画旋转，说明区域根据实际换行高度展开。"
+ else if(/^settings-remoteHosts-(revealed|masked|partial|applying|cleartext|unauthorized|reconnecting)$/.test(s.name)) note="眼睛按钮切换测试令牌的显示和隐藏。Tab 和 Shift+Tab 跳过锁定项。保存时显示转动的进度图标，关闭动画后图标静止。明文地址有警告，拒绝令牌和重连中分别显示红色、橙色状态。"
+ else if(s.name.startsWith("settings-remoteHosts")) note="主机名、地址和二维码均为隔离测试数据。导入页读取了本轮局域网配对截图，未连接外部主机。"
+ else if(s.name.startsWith("settings-web-")) note="Web Shell 使用测试链接。点击眼睛显示访问令牌，切走设置窗口后令牌和二维码会隐藏。复制按钮在 2 秒后恢复，说明文字保留。重置链接会断开旧浏览器会话。"
+ else if(s.name==="settings-integrations-manual-selection") note="拖选 App ID 中的 preview，替换后撤销，恢复原文和选区。密钥保持遮罩，不进入撤销记录。"
+ else if(s.name==="settings-integrations-manual-ime") note="中文输入法组字时保留 cli_ 前缀，标出临时文本和插入点。这里使用模拟输入法事件。"
+ else if(s.name==="settings-schedules-defaults-clean") note="默认值与已保存配置相同时隐藏重置和应用。工作区名称始终可编辑。"
+ else if(s.name==="settings-schedules-defaults-mode") note="默认目标提供私聊和专用群两种投递方式。当前选项带勾，方向键可移动。"
+ else if(s.name==="settings-schedules-defaults-long") note="超长群名自动换行，标题模板随内容下移。"
+ else if(s.name==="settings-schedules-defaults-unknown") note="群列表里没有手输的 ID 时提示未找到，保留输入。"
+ else if(s.name==="settings-schedules-defaults-saved") note="模拟保存后应用按钮消失，保留已设置的时长、工作区名称和独立关闭的日历开关。"
+ else if(s.name==="settings-schedules-defaults-group") note="切换到专用群后，可以输入 oc_ 群 ID，也可以通过菜单选择。下方显示已知群名。"
+ else if(s.name==="settings-schedules-defaults-menu") note="菜单列出机器人加入的群。底部可刷新群列表。"
+ else if(s.name==="settings-schedules-defaults-dirty") note="存在修改时显示重置和应用。空闲时长允许为 0，运行上限支持小数。"
+ else if(s.name==="settings-schedules-defaults-reset") note="重置恢复已保存的工作区、标题、时区与运行限制，隐藏操作按钮。"
+ else if(s.name==="settings-schedules-defaults-invalid") note="最大运行时间必须大于 0。校验失败后保留草稿，在卡片下方显示原因。"
+ else if(s.name==="settings-schedules-defaults-title") note="标题模板变量无效时，错误提示替换实时预览。"
+ else if(s.name==="settings-schedules-defaults-checking") note="手动检查期间显示进度指示器，任务草稿保持可编辑。"
+ else if(s.name==="settings-schedules-defaults-failed-zh") note="日历校验失败时，以红色显示检查结果和错误详情。"
+ else if(s.name==="settings-schedules-defaults-disabled-dark") note="关闭自动更新后仍可手动检查。已禁用的说明只显示一次。"
+ else if(s.name==="settings-schedules-runs-range") note="在运行详情里拖选文字，选区仅覆盖第一条记录的部分详情。支持 Ctrl+C 复制。"
+ else if(s.name==="settings-schedules-runs-live") note="隔离测试在第二次读取时返回新记录。弹窗打开后每 3 秒刷新一次，关闭即停止，读取失败时保留上次记录。"
+ else if(s.name==="settings-schedules-runs-empty") note="无运行记录时显示居中的空状态，保留任务名称、数量和关闭按钮。"
+ else if(s.name.startsWith("settings-schedules-runs")) note="运行记录弹窗最多显示 30 条。每条标出结果、序号、触发方式、本地时间及详情。"
+ else if(s.name==="settings-schedules-delete-dismiss") note="用 Tab 切到删除按钮，再按 Esc 返回原列表。未提交删除请求。"
+ else if(s.name==="settings-schedules-delete") note="删除前显示任务名称并说明运行记录将保留。默认选中取消，Esc 关闭。"
+ else if(s.name.startsWith("settings-schedules-ledger")) note="任务列表包括已启用、暂停、已完成、日历过期和静默标记。连续失败次数用红色强调。"
+ else if(s.name==="settings-schedules-empty") note="尚未添加任务时只显示添加入口和说明，不显示数量。"
+ else if(s.name==="settings-schedules-trigger-once") note="带时区的 ISO 时间按指定时刻执行，标题按任务默认时区预览。单次触发时隐藏工作日历。"
+ else if(s.name==="settings-schedules-trigger-once-zh") note="本地时间支持空格或 T 分隔，秒数可选。预览日期按设置的运行时区显示。"
+ else if(s.name==="settings-schedules-trigger-macro") note="@daily 采用巴黎时区的午夜。根据该任务已派发的 6 次记录，预览显示第 7 次。"
+ else if(s.name==="settings-schedules-trigger-interval-dark") note="间隔默认 60 分钟，上限一周。标题模板留空时沿用已保存的默认模板。"
+ else if(s.name==="settings-schedules-trigger-fallback") note="名称留空时，预览使用提示词的前 36 个字符。保存时仍需填写任务名称。"
+ else if(s.name==="settings-schedules-trigger-title-error") note="模板变量无效时在输入框下方显示错误。尝试保存后，底栏也保留错误和原始输入。"
+ else if(s.name==="settings-schedules-trigger-zone-error") note="时区输入不接受 GMT+8 等偏移写法，提示改用 IANA 时区。"
+ else if(s.name==="settings-schedules-trigger-range") note="在底栏拖选 Cron 错误文本，可使用 Ctrl+C 复制选中内容。"
+ else if(s.name==="settings-schedules-trigger-once-error") note="不存在的日期无法保存，输入框保留原文，底栏提示可接受的时间格式。"
+ else if(s.name==="settings-schedules-trigger-interval-error") note="间隔超过 10080 分钟时，底栏标明输入值和可用范围。"
+ else if(s.name==="settings-schedules-trigger-corrected") note="将越界的分钟修正为 @weekly 后，清除之前的错误并更新下次标题。"
+ else if(s.name==="settings-schedules-trigger-agent") note="列表按 macOS 的顺序显示六个 Agent，并保留已有任务中未识别的标识。"
+ else if(s.name==="settings-schedules-editor") note="编辑任务时表头和底栏固定在弹窗内。滚动中间的表单即可编辑提示词、脚本和运行选项。"
+ else if(s.name==="settings-schedules-new-zh") note="新建任务使用中文界面，底栏提供取消和创建任务，名称为空。"
+ else if(s.name==="settings-schedules-reminder") note="仅发送提醒卡片时，隐藏 Agent、模型、工作目录和空闲关闭选项。"
+ else if(s.name==="settings-schedules-prompt") note="跨行拖选提示词。第一行从 line 开始，第二行到 Second 结束，保留后续中文和空行。"
+ else if(s.name==="settings-schedules-prompt-ime") note="中文组字临时替换跨行选区。使用模拟输入法事件，保留原有前缀和后缀。"
+ else if(s.name==="settings-schedules-prompt-long") note="30 行提示词在输入框内独立滚动，选中最后一行时底栏仍然可见。"
+ else if(s.name==="settings-schedules-script") note="前置条件使用独立的等宽多行编辑框。这里只展示样例，没有提交或运行脚本。"
+ else if(s.name==="settings-schedules-validation") note="启用前置条件但脚本为空时，错误显示在保存按钮旁，保留草稿。"
+ else if(s.name==="settings-schedules-pickers") note="点击 Agent 弹出列表，当前项有勾选标记。上下键移动，回车确认，Esc 取消。"
+ else if(s.name==="settings-schedules-group") note="选择团队日历和休息日，目标切换为指定群聊后可编辑群 ID。"
+ else if(s.name==="settings-schedules-selection") note="在计划任务名称中拖选 review。局部替换再撤销，恢复原有选区，保留其他字段。"
+ else if(s.name==="settings-integrations-feishu-change") note="更换机器人时显示紧凑卡片，保留当前机器人信息，提供新二维码和手动编辑入口。"
+ else if(s.name==="settings-integrations-feishu-change-editor") note="手动修改展开用时 150 毫秒。预填示例 App ID，密钥输入框保持为空。"
+ else if(s.name==="settings-integrations-scan-start") note="等待生成二维码时可以取消。关闭动态效果后，进度指示器停止旋转。"
+ else if(s.name==="settings-integrations-scan-failed") note="生成失败后在卡片内显示警告和重试按钮，不展示请求地址。"
+ else if(s.name==="settings-integrations-qr"||s.name==="settings-integrations-qr-zh") note="扫码说明、打开链接和取消操作与 150 点白色二维码底板并排布局。二维码只包含本地测试用的无效示例地址。"
+ else if(s.name.startsWith("settings-integrations-feishu-")) note="飞书集成使用示例机器人、群聊、授权码和脚本结果。未连接真实飞书账号，也未执行脚本。"
+ else if(s.name.startsWith("settings-schedules")||s.name.startsWith("settings-integrations")) note="Windows 设置截图使用隔离的示例数据。扫码、连接和任务操作均未提交到外部服务。"
+ else if(s.name.startsWith("settings-themes")) note="上下两排分别设置浅色和深色主题，滚轮浏览，右键可自定义。编辑器中的更改在保存后生效。"
+ else if(s.name.startsWith("settings-interface")) note="Windows 使用系统亚克力模糊实现玻璃效果。截图工具可能无法保留桌面透出的颜色。"
+ else if(s.name.startsWith("settings-terminal")||s.name==="language-chinese-settings") note="Windows 通过 DirectWrite 读取本机字体。缺少 Menlo 时优先使用 Cascadia Mono，再尝试 Consolas。字宽与抗锯齿会影响预览。光标效果菜单的静态截图只显示选项。"
+
+ else if(s.name.startsWith("restore-")||s.name.startsWith("settings-restore")||s.name.startsWith("palette-restore")) note="在设置的终端页或命令面板中启用“启动时恢复会话”。两个窗口共享终端，各自选中 Editor 和 Logs。Editor 保留 36% 的分屏比例和最小化浮窗，Logs 保留中文目录。关闭此选项会清除本机恢复记录。"
+ else if(s.name==="path-browser-middle") note="光标在 a 和 l 之间。灰色补全隐藏，按右键先移到末尾，再按一次才补全。"
+ else if(s.name==="path-browser-selection") note="选中输入内容的一部分时隐藏灰色建议，保留原来的候选项。"
+ else if(s.name==="path-browser-long-hint") note="中文和英文混排的长补全在右边缘显示省略号，文件列表保留文件扩展名。"
+ else if(s.name==="path-browser-wheel") note="500 条结果中只绘制可见行。滚轮移动列表时不改选中项，右边缘显示滚动条。"
+ else if(s.name==="path-browser-drag") note="按住滚动条向下拖动 120 点，到达列表中间。浮动滑块变宽，鼠标下的文件不会被插入。"
+ else if(s.name==="path-browser-bottom") note="在底部松手后显示最后 11 个文件，最后一项为 sample-499.log。"
+ else if(s.name==="path-browser-faded") note="停止滚动后滑块自动淡出，列表停留在最后一页。"
+ else if(s.name==="path-browser-replaced") note="按下文件行后搜索结果被替换。松开不会插入同一位置的新文件，也不会写入最近记录。"
+ else if(s.name.startsWith("path-browser")||s.name==="path-inserted"||s.name.startsWith("settings-path-browser")) note="Ctrl+Alt+I 在终端光标旁打开路径浏览器。↑↓ 选择，Tab 补全，有灰色提示时也可以在末尾按 →。Enter 或单击插入路径，命令仍需手动执行。Ctrl+Backspace 只移除最近记录，隐藏记录不会清空列表。"
+ else if(s.name.startsWith("settings-titles")||s.name.startsWith("title-")) note="程序名和工作目录默认一起显示。关闭优先生成标题后，Shell 设置的标题会替代它们。手动命名的标签页始终保留原名。"
+ else if(s.name.startsWith("settings-shell")||s.name==="shell-new-split") note="启动命令仅适用于本机新建的终端。支持带空格的路径、引号和独立参数。示例用 cmd.exe 验证新建标签页和分屏都执行命令，并沿用工作目录。"
+ else if(s.name.startsWith("settings-keyboard")||s.name==="palette-option-key") note="终端 → 键盘。Option 对应 Windows 的 Alt 键。可按键盘布局自动判断、输入字符，也可选择两侧、仅左侧或仅右侧发送 Alt。"
+ else if(s.name.startsWith("settings-links")) note="终端 → 链接。选择先询问、始终打开或从不打开。网页和邮件可直接打开，其他链接须通过协议检查并找到已注册的应用。"
+ else if(s.name.startsWith("settings-resizing")||s.name.startsWith("resize-")) note="平滑调整终端大小默认开启。关闭后拖动分隔条只改变可见区域，松开鼠标时终端才按新列数重排。"
+ else if(s.name.startsWith("key-sequence")) note="按下连续快捷键的第一个键后等待 300 毫秒显示提示。点击可展开多项候选。按 Esc 或等待 3 秒取消。关掉提示后快捷键仍然有效。"
+ else if(s.name.startsWith("settings-scrolling")) note="终端 → 滚动。平滑滚动默认关闭，历史回滚缓存默认 16 MiB，可选 8 至 256 MiB。查找期间和自行处理滚轮的程序按整行滚动。"
+ else if(s.name.startsWith("settings-selection")) note="终端 → 选区。预览中的 feature/tabs 应随文字颜色、背景颜色和圆角设置变化。可分别开关自动复制与复制动画。"
+ else if(s.name==="selection-shine") note="按 Ctrl+Shift+C 后保留选区。扫光从左到右持续 0.36 秒，仅在选区内显示。"
+ else if(s.name==="selection-autoscroll") note="拖出网格后立即滚动，每 40 毫秒按距离滚动 1 至 8 行。回到网格或松开鼠标即停止。"
+ else if(s.name==="terminal-menu-file") note="本机 file 链接可在文件资源管理器中定位。操作前重新检查指针下的目标，远程路径禁用本地定位。"
+ else if(s.name.startsWith("terminal-menu-")) note="在终端正文中右键打开菜单。复制取当前窗格的选区，方向键跳过禁用项。也可按住右键，拖到菜单项后松开。程序接管鼠标时按 Shift+右键。"
+ else if(["terminal-paste-long","terminal-paste-page","terminal-paste-tail"].includes(s.name)) note="用 Page Down 翻页，Ctrl+End 查看末尾。按 Shift 和方向键可以选中文字，组合字符和表情符号完整保留。Ctrl+空格切换输入法不会确认粘贴。"
+ else if(s.name==="terminal-paste-thumb") note="按住右侧滚动条拖回开头，滑块加深，已选的中文、组合字符和表情保持选中。"
+ else if(s.name==="terminal-paste-drag") note="拖选越过预览下缘会继续滚动。松手时即使指针停在粘贴按钮上也不会发送。Ctrl+C 复制选区，Esc 取消后保留终端原选区。"
+ else if(s.name.startsWith("terminal-paste-")) note="Ctrl+Shift+V 或中键粘贴。未开启括号粘贴时，多行文字先显示确认框。预览可选中，Tab 切换按钮，Esc 取消。"
+ else if(s.name==="terminal-drop-paths") note="将多个文件拖入终端，路径按目标 shell 的规则分别加引号，末尾留一个空格。这里是 PowerShell，文件名中的单引号会写两次。"
+ else if(s.name.startsWith("selection-")) note="双击选词，三击选逻辑行。按 Alt 拖动选择矩形区域，Ctrl+Shift+A 全选窗格。程序接管鼠标时按住 Shift 可选字。"
+ else if(s.name.includes("settings")) note="设置窗口的最小化按钮按 macOS 基准禁用。部分设置项和页面仍有差异。"
+ else if(s.name.startsWith("grid-inset-")) note="同一个 PowerShell 窗格输出红色背景。Extend 会延伸至左边缘，Background 保留 24 个逻辑像素的留白。隐藏标题时顶部留白设为 14，显示标题时固定为 2。"
+ else if(s.name==="palette-option-notice") note="测试使用本地终端输出和模拟的应用关联，检查 Ctrl+单击、拖动取消、禁止打开和 Esc 关闭提示。没有启动外部应用。"
+ else if(s.name.startsWith("palette-option-")) note="输入文字筛选选项，按 ↑ ↓ 选择，按 Enter 应用。打开时选中已保存的值，移动选中行后对勾仍留在原处。Esc 会先清空输入，再返回命令列表。字体列表来自这台 Windows 电脑。"
+ else if(s.name.startsWith("palette-host-move")||s.name==="palette-host-return") note="将含浮动窗格的标签页移到新会话，再移回原会话。两个终端都应保持运行。"
+ else if(s.name.startsWith("palette-host-")) note="远程主机、连接状态和配对链接使用隔离示例。测试核对主机筛选、重试、隐藏令牌和编辑表单，不会连接示例主机。"
+ else if(s.name==="prompt-theme") note="Agent 使用 ANSI 红色和第 235 号调色板颜色绘制两个色块，底色跟随浅色主题。"
+ else if(s.name==="prompt-program") note="分段发送 OSC 4、10 和 11，已显示的文字、底色和两个色块随程序配色更新，无需重新打印。"
+ else if(s.name==="prompt-program-dark") note="切换到深色主题。窗口标题栏随主题变化，程序已指定的终端配色保持不变。"
+ else if(s.name==="prompt-slot-reset") note="仅重置 ANSI 红色。左侧色块恢复到深色主题，右侧色块和底色保持程序设置。"
+ else if(s.name==="prompt-theme-dark") note="重置前景、背景与调色板后，原有内容恢复到当前深色主题。"
+ else if(s.name==="prompt-theme-return") note="返回浅色主题后，原有终端内容应与首帧一致，随后向下键仅发送一次。"
+ else if(s.name==="prompt-recovered") note="终端收到同步刷新开始指令后没有收到结束指令。即使没有新的按键、输出或光标闪烁，解析器的 150 毫秒期限到达后也应显示第五行。"
+ else if(s.name.startsWith("prompt-")) note="Ctrl+↑ 和 Ctrl+↓ 根据 OSC 133 提示符标记逐条导航。后退两次再前进一次，命令、输出和滚动条应恢复到第一次后退的位置。Ctrl+Home 与 Ctrl+End 仍跳到历史首尾。"
+ else if(s.name==="history-left-window") note="终端在最新一行，鼠标离开窗口后滚动条隐去。"
+ else if(s.name==="history-reentered") note="鼠标再次进入右侧 18 点感应区，滑块恢复到 8 点宽。"
+ else if(s.name==="history-release") note="按下后直接在左侧松手，最后一段垂直位移生效。滑块停在与普通拖动相同的行，宽度回到 5 点。"
+ else if(s.name==="history-interrupted") note="拖动期间按 Ctrl+F，原来的拖动立即取消。随后移动和松手都不会改变终端位置。"
+ else if(s.name==="history-find-edge") note="查找栏右边仍能感应鼠标。滑块在查找栏下方展开，留出 50 点空间。"
+ else if(s.name==="history-pinned") note="按住滑块时 Agent 输出新内容，松手后保留原来的首行。"
+ else if(s.name==="history-following") note="按 Ctrl+Down 回到实时终端，底部显示 Agent live again，滚动条隐藏。"
+ else if(s.name==="history-smooth") note="平滑滚动允许显示部分行。检查上、下两端的文字裁剪，以及指针点选时命中的行。"
+ else if(s.name==="history-find") note="查找打开时滚动条顶部留出 50 点。Ctrl+Home 和 Ctrl+End 在历史两端跳转，保留输入框焦点。"
+ else if(s.name.startsWith("history-")) note="有历史记录时，鼠标靠近右侧 18 点区域显示滚动条。拖动滑块定位，点击轨道或按 Shift+PageUp / PageDown 翻页，保留一行上下文。"
+ else if(s.name==="find-resume") note="点击左侧查找下一项后，左侧显示第 2 个匹配。右侧保留自己的查询和撤销记录。"
+ else if(s.name==="find-drag-out") note="按住查询开头向右下拖出查找栏。整段查询保持选中，终端原有选区保持不变。"
+ else if(s.name==="find-next-replaced") note="按住下一项时改词再恢复。按钮恢复正常亮度，松手后仍是第一项。"
+ else if(s.name==="find-history-copy-held") note="按住历史匹配右侧的复制按钮，图标变淡，当前行保持高亮。"
+ else if(s.name==="find-history-copy-cancelled") note="按住复制时滚动鼠标，图标恢复正常亮度，松手不会复制。"
+ else if(s.name==="find-history-collapse-held") note="按住历史列表的收起按钮，箭头变淡。松手后才收起列表。"
+ else if(s.name==="find-history-interrupted") note="切到第 13 项，在 120 毫秒的居中动画期间向上滚动。列表停在顶部，键盘选择保留第 13 项。"
+ else if(s.name==="find-next-pressed") note="按住查找下一项时，按钮底色加深，匹配位置保持不变。"
+ else if(s.name==="find-next-out") note="拖出按钮后，按下反馈立即撤销。在关闭按钮上松手不会关闭查找栏。"
+ else if(s.name==="find-next-tip") note="鼠标停留在查找下一项后显示提示。移出窗口后提示消失，按住左键时松开中键不会跳转。"
+ else if(s.name==="find-dark-glass") note="深色玻璃外观下，查找栏使用与 macOS 一致的深灰控件背景。"
+ else if(s.name==="find-history-copy-tip") note="复制按钮的提示跟随当前历史匹配。如果后台刷新替换了该行，松手不会复制新行。"
+ else if(s.name==="find-narrow"||s.name==="find-split") note="每个窗格独立保留搜索内容。查找栏距终端上缘和右缘各 8 点，宽度小于 300 点时隐藏计数。"
+ else if(s.name==="find-scroll-closed"||s.name==="find-scrollback") note="跨屏查找第五条记录，Esc 关闭后保留滚动位置和原有选区，清除所有匹配高亮。"
+ else if(s.name==="find-agent-conversation") note="临时服务端读取合成的 Codex 会话。普通终端当前没有匹配，列出两条历史对话，来源显示为 Codex。此时没有 TUI 翻页按钮。"
+ else if(s.name==="find-agent-nearby-zh") note="对话记录只在命中行前后各三行内寻找上下文，跳过加载符号和分隔线。这里仅保留下一条摘要。"
+ else if(s.name==="find-agent-copied-zh") note="复制选中项会保留原文的组合重音和相邻摘要，排除较远的对话。右侧对勾停留 1.2 秒。"
+ else if(s.name==="find-history-clusters") note="第一行用组合重音写 résumé，第二行用预组合字符。第三行为无重音对照。三行末尾的 end 应落在相同列。"
+ else if(s.name==="find-history-unicode-live") note="查找 café 时，预组合字符和组合重音各命中一次。终端按原始单元格定位高亮。"
+ else if(s.name==="find-history-unicode-moved") note="TUI 重绘后，已复制的 First Café 移到历史第二行。高亮和复制对勾跟随原文。"
+ else if(s.name==="find-agent-previous-zh") note="在历史对话中按 Enter 选中更早的用户提问。中文计数、来源和上下文一起更新。"
+ else if(s.name==="find-agent-isolated") note="两个会话共用同一工作目录。查找另一个会话独有的词时，这个窗格不显示匹配项。"
+ else if(s.name==="find-agent-live") note="同一个词重新出现在普通终端时，优先定位终端里的匹配，收起历史会话列表。"
+ else if(s.name==="find-history-mixed") note="模拟 Agent 重绘后，当前屏幕仍有 1 条匹配，另有 13 条来自备用屏幕历史。记录仅保存在当前终端的内存中。"
+ else if(s.name==="find-history-copied") note="复制选中项会包含上下文，复制其他项只取该行。对勾持续 1.2 秒。"
+ else if(s.name==="find-history-collapsed") note="收起历史列表后仍保留结果计数和选中状态。向上翻页按钮将输入送给当前 TUI。"
+ else if(s.name==="find-history-exit") note="退出备用屏幕后隐藏历史浮层，查找范围恢复为普通终端滚动记录。"
+ else if(s.name.startsWith("find-history-")) note="在模拟 Agent 的备用屏幕中用 Enter 和 Shift+Enter 循环查找。点击历史行展开前后文，选中项在 120 毫秒内滚动到中间。关闭动画后立即定位。"
+ else if(s.name.startsWith("find-")) note="Ctrl+F 查找，重复按下全选。Enter 或 Ctrl+G 找更早一条，Shift+Enter 反向循环。首次导航前仅禁用上箭头按钮。"
+ else if(s.name==="directory-windows") note="Ctrl+K 先列出本窗口的会话，再列出其他窗口的会话。同一个会话在镜像窗口中只显示一次。"
+ else if(s.name==="directory-exact") note="完整输入 Nimbus CI 后只显示已有会话，不再提供同名新建项。回车会激活它所在的窗口。"
+ else if(s.name==="directory-session") note="命令面板可以找到独立窗口中的会话，命中时显示标签数量和切换操作。"
+ else if(s.name==="directory-tab") note="搜索 Lighthouse 找到另一窗口的标签。长标题保留搜索高亮和末尾省略号，下方显示所属会话和目录。"
+ else if(s.name==="directory-restored") note="回车恢复最小化的窗口并切换到目标标签。PowerShell 输出 destination-56，原窗口未收到这次输入。"
+ else if(s.name==="session-create-held") note="按住创建结果，文字、回车符号和背景一起变淡。松开中键不会创建会话。"
+ else if(s.name==="session-create-out") note="从创建结果拖到现有会话，原行恢复亮度。跨行松开不会创建或切换会话。"
+ else if(s.name==="session-new-moved") note="按住新建会话时，列表新增一行。按钮下移 28 点，取消这次按下。"
+ else if(s.name==="session-new-return") note="临时会话消失，按钮回到鼠标下方，保持正常亮度。松手不会创建会话。"
+ else if(s.name==="session-list-filtered") note="滚动到底部的请求尚未显示时输入 lab，筛选结果从第一项 Lab 01 开始。"
+ else if(s.name==="session-new-held") note="按住底部的新建会话，图标、文字和快捷键一起变淡，上方高亮仍在原会话。"
+ else if(s.name==="session-host-held") note="按住在指定主机新建会话，移到相邻按钮松手不会打开主机选择或创建本地会话。"
+ else if(s.name==="session-sidebar-held") note="侧栏模式的会话切换器宽 330 点。按下后如果目录重排，松手不会打开新位置上的会话。"
+ else if(s.name==="session-list-fading") note="关闭 30 毫秒后，弹窗仍显示滚动到末尾的列表和末行高亮，已停止接收输入。"
+ else if(s.name==="session-list-reopened") note="淡出中重新打开，恢复首行的当前会话和顶部滚动位置，底部操作保持原位。"
+ else if(s.name==="session-corner") note="鼠标停在顶部会话按钮左下方的透明角。这里可以拖动窗口，没有悬停底色和快捷提示。"
+ else if(s.name==="session-capsule") note="移入会话按钮内部，胶囊显示 5% 的悬停底色。按住后拖到透明角松手不会打开弹窗。"
+ else if(s.name==="session-title-wide") note="会话改名后标题变宽，弹窗箭头重新跟随按钮。保留 reg 筛选词和第二行选择。"
+ else if(s.name==="session-switcher") note="点击顶部会话名称或按 Ctrl+K。194 点弹窗指向会话按钮，当前会话在左侧打勾，前九项显示 Ctrl+数字。"
+ else if(s.name==="session-compact") note="紧凑布局下，弹窗跟随会话按钮上移。示例把新建会话改为 Alt+N，底部按键提示随之更新。"
+ else if(s.name.startsWith("session-sidebar-")) note="侧栏模式下，Ctrl+K 打开居中的 330 点会话面板。右侧对勾标记当前会话，高亮行表示按 Enter 后切换到的会话。"
+ else if(s.name==="session-list-follow") note="列表更新后，当前会话从首行移到第 17 行。未手动选择时，高亮和滚动位置随当前会话移动。"
+ else if(s.name==="session-reordered") note="列表刷新后选中项仍与当前会话的对勾一致。Studio 主机标签紧跟 Café，余下空间留给右侧对勾。"
+ else if(s.name==="session-equivalent") note="搜索词用 E 和组合重音输入，匹配名称末尾的 é。按下方向键后仍只有原会话，不会重复创建。"
+ else if(s.name.startsWith("session-list-")) note="在首尾按 ↑ 或 ↓ 循环选择，列表滚动时保留搜索框、上下留白和底部新建按钮。"
+ else if(s.name.startsWith("session-host")) note="输入 stu 可按主机名找到 Studio 上的会话。已配置主机时会显示在指定主机新建会话的入口。这里使用离线示例。"
+ else if(s.name.startsWith("session-create")) note="当筛选词只匹配现有会话的一部分时，仍可选择新建。新会话沿用当前主机和工作目录。"
+ else if(s.name==="session-invalid") note="输入超过 128 个 Unicode 标量的名称后，列表不再提供按名称新建的选项。"
+ else if(s.name==="session-ime") note="拼音输入时显示预编辑下划线，确认后再筛选。Esc 先清空筛选，再关闭面板。"
+ else if(s.name.startsWith("session-")) note="打开时选中当前会话。移到另一行只改变高亮，移到底部新建按钮时保留列表选择。"
+ else if(s.name.startsWith("palette-destination")) note="搜索 Quasar 会同时列出会话和标签页。两个 Quasar Log 各自保留原标签页 ID。按 ↑ 可从第一项跳到末项，按 Enter 切换并展开所属会话。"
+ else if(s.name==="palette-last") note="第一项按 ↑ 会滚到最后一项，按 ↓ 则回到第一项。鼠标静止时，滚动不会抢走键盘选择。"
+ else if(s.name==="palette-grouped") note="搜索 pane。最佳匹配所属的分组排在前面，分组标题不参与键盘选择。"
+ else if(s.name.startsWith("palette-text-")) note="可拖选文字或按 Ctrl+A 全选。中文输入法的预编辑文字带下划线，确认后才会重新筛选。按 Ctrl+Z 可撤销编辑。"
+ else if(s.name==="palette-material-light") note="终端上半部为红色，下半部为蓝色。面板和搜索框随背景着色，交界处柔和过渡。"
+ else if(s.name==="palette-material-reversed") note="保持面板打开，终端交换红蓝两片底色，面板同步换色，选中项不变。"
+ else if(s.name==="palette-material-dark") note="同一块蓝红背景切换到深色模式。文字、搜索框和边缘同时适应深色材质。"
+ else if(s.name==="palette-material-clear") note="清屏后恢复浅色，面板不再保留上一个画面的红蓝底色。"
+ else if(s.name==="palette-scroll-held") note="保持按住第一项并滚到底部。先前按下的命令移出可见区域，指针下的新命令不继承按压。"
+ else if(s.name==="palette-scroll-return") note="在底部松手后回到顶部。第一项仍选中，按压状态已取消，没有执行其他命令。"
+ else if(s.name==="palette-no-results") note="分屏后搜索 zzqx，列表为空。方向键、回车和修改快捷键都不会执行先前的命令，右侧窗格保留焦点。"
+ else if(s.name==="palette-filter-after-wrap") note="从首项向上回绕到末尾后立即输入 Change T，新列表从分组标题开始，第一项完整可见。"
+ else if(s.name==="palette-empty-cleared") note="第一次按 Esc 清空搜索，回到命令列表第一项。再次按 Esc 才关闭面板。"
+ else if(s.name==="palette-press-idle") note="指针进入第一项，选中「切换会话」，尚未按下。"
+ else if(s.name==="palette-press-held") note="按住第一项，按钮和文字一起变淡，尚未执行命令。"
+ else if(s.name==="palette-press-out") note="按住移到第二项，第一项恢复正常亮度。此时松开不执行任何命令。"
+ else if(s.name==="palette-press-return") note="仍按住左键移回第一项，恢复按压反馈。"
+ else if(s.name==="palette-press-replaced") note="按住期间置顶「新建标签页」，新行不会继承先前的按压。即使顺序恢复，松开也不会执行。"
+ else if(s.name==="palette-root") note="面板边缘的 1 点描边居中，外侧叠在阴影上。按 Ctrl+Shift+P 搜索命令、会话、标签页和工作目录。按 Ctrl+Enter 可录制快捷键。"
+ else if(s.name==="palette-search-change-t") note="输入 Change T。两边都高亮 Change。对照 Commands 分组标题和第一条结果的文字基线，按上下键跳过标题。"
+ else if(["icons-shell","icons-start","icons-middle","icons-agent"].includes(s.name)) note="从 Shell 切换到 Codex 时，标签图标用 90 毫秒淡入淡出。第 0 毫秒保留原图，第 45 毫秒可见两层图案，第 90 毫秒只剩新图。标题直接更新。"
+ else if(s.name==="icons-off") note="关闭动画后切换窗格焦点，Shell 立即移到最前面。图标位置和尺寸应与 icons-split 一致。"
+ else if(s.name.startsWith("icons-")) note="分屏添加 Shell 后，图标从 85% 放大到完整尺寸。再次聚焦 Codex 时，两枚图标按窗格身份重新排序，前排向左倾斜 5 度，标题随图标组宽度移动。"
+ else if(s.name==="status-acknowledged-menu") note="中键保留错误提示。右键在终端内确认错误并打开菜单，按 Esc 返回终端后可继续输入。"
+ else if(s.name==="status-exited-split") note="左侧窗格缩至工作区的 24%。长标题与路径截断，退出码仍显示在操作按钮前。"
+ else if(s.name==="status-exited") note="本地 PowerShell 退出后，标题路径旁显示 Exited 37。终端保留 Process finished，停止接收输入。"
+ else if(s.name==="pty-peer-tall") note="另一端把终端加高 12 行并将光标移到顶部。Windows 仍显示最后一行的输入提示。"
+ else if(s.name==="pty-keys") note="在 Windows 按下回车，终端恢复本机的行列数。PowerShell 显示 Third Enter，确认收到了按键。"
+ else if(s.name==="pty-exited") note="服务端的终端正常退出后，标题显示 Exited 0。重新连接到同一会话仍可读到该退出码。"
+ else if(s.name==="pty-codex-peer-split") note="另一端新增 Peer shell 标签，把右侧 PowerShell 分成上下两个窗格，将上方高度调到 35%。左侧 Codex 仍接收方向键并选中第二项。"
+ else if(s.name==="pty-codex-peer-zoom") note="另一端缩放左侧 Codex，终端展开到整个工作区。Peer shell 标签保留，向上键将选择移回第一项。"
+ else if(s.name==="pty-codex-peer-restored") note="Windows 取消缩放并同步给另一端。对方随后关闭右下窗格和新增标签，当前窗口回到原来的两个终端，Codex 恢复输入。"
+ else if(s.name==="pty-codex-focus-shell") note="本机客户端通过 ui.focus 选中右侧 PowerShell，标签随焦点更新。左侧 Codex 变浅，仍保留第一项选择。"
+ else if(s.name==="pty-codex-revealed") note="最小化后，ui.focus 选中 Codex 并保持窗口最小化。ui.reveal 恢复窗口，左侧窗格拿回焦点。向下键选中了第二项。"
+ else if(s.name==="pty-codex-named") note="另一端将会话改名为 Team，标签改名为 Working copy，左侧窗格改名为 Review logs。Windows 原生标题同步为 Working copy - Team。"
+ else if(s.name==="pty-codex-reordered") note="另一端将 Working copy 移到第二位。左侧 Codex 仍持有键盘焦点，按下方向键后选中了第二项。"
+ else if(s.name==="pty-codex-named-side") note="切换到左侧栏后，Team 下的 Shell 排在前面，Working copy 保持选中。窗格仍显示 Review logs。"
+ else if(s.name==="pty-codex-pane-only") note="清空标签名称后，顶部恢复显示 Codex，窗格保留 Review logs。向上键已将选择移回第一项。"
+ else if(s.name==="pty-codex-order") note="两个客户端连接同一临时服务端。Windows 正在操作左侧 Codex，标签上第一枚图标是 Codex。"
+ else if(s.name==="pty-codex-peer") note="另一端聚焦右侧 Shell，图标移到最前面。本机标题仍为 Codex，键盘焦点和选中行不变。"
+ else if(s.name==="pty-codex-muted") note="另一端将标签静音，右侧出现静音标记。在本机按下方向键，左侧 Codex 选中第二项，Shell 仍排在最前面。"
+ else if(s.name==="pty-codex-return") note="另一端解除静音，本机在两窗格之间切换后回到 Codex。图标顺序和选中行都已恢复。"
+ else if(s.name.startsWith("lift-desktop-")) note="独立预览浮窗。拖出"+(s.name.endsWith("left")?"左":"右")+"边界 40 点，"+(s.name.includes("split")?"分栏终端保留第一次抬起时的画面。":"标题和终端快照保持完整。")+"只截取浮窗本身。"
+ else if(s.name==="lift-escape-start") note="预览完全展开后按 Esc，第一帧保留卡片的位置、大小与终端画面。"
+ else if(s.name==="lift-escape-flight") note="取消后 80 毫秒，卡片向原标签收回，尚未落下时仍可看到缩略图。"
+ else if(s.name==="lift-escape-landed") note="动画结束后原位恢复标签，顺序和焦点不变。"
+ else if(s.name==="lift-release-held") note="按住侧栏标签向右拖动 60 点，右端越过侧栏边界。"
+ else if(s.name==="lift-release-start") note="松手时保留完整标签和阴影，越过侧栏的部分不受列表裁切。"
+ else if(s.name==="lift-release-flight") note="松手后 80 毫秒，标签开始滑回原位。"
+ else if(s.name==="lift-release-repressed") note="回位中再次按下，前一次预览立即消失，原标签可直接操作。"
+ else if(s.name==="lift-split-landed") note="关闭动画时，松手立即恢复标签，分屏的两处新输出都保留。"
+ else if(s.name==="lift-split-source") note="右侧栏、紧凑分屏、关闭动画。左侧终端有红绿两行，右侧有蓝色一行。"
+ else if(s.name==="lift-split-capsule") note="右侧栏标签沿列表拖动，双窗格的内容保持可见。"
+ else if(s.name==="lift-split-card") note="紧凑卡片标题栏为 22 点。两边窗格和红绿蓝三行等比缩放，卡片内不含侧栏。"
+ else if(s.name==="lift-split-output") note="拖动期间两个终端继续刷新，新增紫色和青色两行。卡片保留首次展开时的画面。"
+ else if(s.name==="lift-split-again") note="不松开鼠标，拖回右侧栏再拉出，仍使用首次展开时的缩略图。"
+ else if(s.name==="lift-split-return") note="拖回原位后预览收起，两个窗格的新增输出仍然可见。"
+ else if(s.name==="lift-paused") note="关闭动画时，两个标签的工作指示点都停在第一帧。"
+ else if(s.name==="lift-hover") note="悬停时，当前标签的工作指示点换成关闭按钮，旁边的标签仍显示工作状态。"
+ else if(s.name.startsWith("lift-")&&s.name.endsWith("-half")) note="展开到 50% 时，预览逐渐显现，三个工作指示点淡出，舒适模式的标题栏过渡到 30 点。"
+ else if(s.name.startsWith("lift-")&&s.name.endsWith("-card")) note="拖出标签栏，卡片在指针附近完全展开。顶部和侧栏按各自的终端画布比例缩放。"
+ else if(s.name.startsWith("lift-")&&s.name.endsWith("-return")) note="按住鼠标拖回原处，卡片收回标签大小，恢复工作指示点。两个终端均未收到额外输入。"
+ else if(s.name.startsWith("lift-")&&s.name.endsWith("-capsule")) note="在标签栏内拖动时，原位留空，浮起的标签保留工作状态。"
+ else if(s.name.startsWith("lift-")) note="工作指示点每 900 毫秒循环一次，每 300 毫秒轮换亮度峰值。两个标签保持同一节奏。"
+ else if(s.name==="titles-left-status") note="第二个标签正在工作，第三个标签已静音。为工作指示点和静音图标留出空间，长目录渐隐时不碰关闭按钮。"
+ else if(s.name==="tabs-right-dark-mixed-caption") note="右侧栏深色模式下重命名为中英文混排标题。使用系统字体，保留首项选中状态和窗格原始路径，长标签仍在末端渐隐。"
+ else if(["titles-left","titles-left-dark","titles-right"].includes(s.name)) note="与 macOS 使用相同的 bash 进程名、目录和提示符。对照侧栏的会话名、标签文字与窗格路径。"
+ else if(["titles-above-three","titles-left-three"].includes(s.name)) note="三个标签使用相同的 bash 和工作目录，首项选中。逐行核对未选中文字的透明度、路径末端渐隐和选中项位置。"
+ else if(s.name.startsWith("titles-")) note="标题对照使用与 macOS 基准相同的程序名、目录、提示符。重命名窗格保留原标签标题。标签可以单独命名。Agent 标题后显示工作目录，普通程序自报标题时隐藏目录。"
+ else if(s.name==="cursor-split-right") note="两个终端的光标都在第 16 行、第 25 列。Ctrl+Alt+→ 切到右侧窗格，彩虹轨迹穿过分隔线。系统减少动态效果时直接切换。"
+ else if(s.name==="cursor-split-left") note="Ctrl+Alt+← 返回左侧。接收焦点的终端启用了焦点报告，轨迹仍会从右侧起点穿过分隔线。"
+ else if(s.name==="cursor-split-rest") note="约 500 毫秒后，跨分屏的彩虹轨迹消失。左侧光标实心，右侧保持空心。"
+ else if(s.name.startsWith("cursor-dpi-")) note="向隔离窗口发送 Windows 缩放消息，当前为 "+s.name.slice(11)+"%。光标位于第 7 行第 25 列，点击同一位置的按下和松开报告均指向该单元格。使用单屏模拟，未切换物理显示器。"
+ else if(s.name==="cursor-history-live") note="终端把绿色块状光标停在第 3 行。下方仍有空行。"
+ else if(s.name==="cursor-history-block") note="向上查看两行历史，光标随 Input: 一起移到第 5 行。"
+ else if(s.name==="cursor-history-bar" || s.name==="cursor-history-line") note="再向上滚动半行，绿色竖线和下划线都应与文字在同一行。"
+ else if(s.name==="cursor-history-wide") note="程序把光标放在“界”的后半格，块状光标覆盖两格，输入法锚点仍在汉字左缘。"
+ else if(s.name==="cursor-history-hidden") note="程序隐藏光标，中文字符和输入法锚点保持原位。"
+ else if(s.name==="cursor-history-outside") note="光标随文字滚出可见区域，暂停闪烁，移除屏幕外的输入法锚点。"
+ else if(s.name==="cursor-history-returned") note="仍在查看一行历史，光标重新可见并恢复闪烁。截图记录随后切换的常亮块状光标。"
+ else if(s.name.startsWith("cursor-")) note="终端程序可以用 OSC 12 指定光标颜色，用 OSC 112 恢复主题色。关闭强制样式后会恢复程序最新要求的形状。隐藏、常亮、输入法选词和光标滚出可见区域时暂停闪烁。"
+ else if(s.name.startsWith("ime-palette-")) note="长输入向左滚动，候选框跟随光标。取消后立即按 End，光标回到 font 的末尾，终端不会收到这个按键。"
+ else if(s.name==="ime-ended") note="输入法仅发出结束消息后，拼音消失。紧接着的向下键只发送一次。"
+ else if(s.name==="ime-edge") note="最后一列的插入光标留在窗格内，候选框和鼠标定位使用同一坐标。"
+ else if(s.name.startsWith("ime-tall-")) note="预编辑超过窗格高度时，首行选区和末行光标随输入位置滚动。取消后清除预编辑，终端内容和光标位置保持不变。"
+ else if(s.name.startsWith("ime-")) note="Agent 隐藏终端光标时，拼音和中文预编辑仍然可见。候选位置与文字同步换行，到底部时整体上移。取消会恢复原画面，确认后仅向终端发送一次文字。"
+ else if(s.name.startsWith("slider-segment-")) note=({
+  "slider-segment-tip":"在左侧布局选项上停留，显示该选项的名称。",
+  "slider-segment-held":"按住左键时单击右键。左侧选项仍处于按下状态，当前布局仍为顶部标签。",
+  "slider-segment-out":"按住左键移到右侧选项，原选项的按压反馈消失。",
+  "slider-segment-cancel":"在其他选项上松开左键，保留顶部标签和五个图标的设置。",
+  "slider-segment-return":"移回左侧选项时按压反馈恢复，松开后切换为左侧栏。"
+ })[s.name]
+ else if(s.name==="slider-icons-tip") note="在图标数量一行停留，说明竖向标签最多显示三个窗格图标。"
+ else if(s.name==="slider-above-again") note="从右侧栏回到顶部标签时恢复五个图标，滑块回到最右端。"
+ else if(s.name==="slider-right") note="切到右侧栏时，开关行隐藏，图标数量滑块显示上限 3，横向标签保留原先的 5。"
+ else if(s.name.startsWith("slider-")) note="横向标签可显示 0 到 5 个图标，侧栏最多 3 个。拖出轨道仍可调整原滑块。字号保持在 13 到 15 点之间，点回转箭头可恢复系统设置。窗口失焦时滑块变灰并取消拖动。"
+ else if(s.name.startsWith("badge-")) note="未读提醒在主窗口和镜像窗口共用一份计数。关闭标签页提醒后，标签和活动按钮的蓝点一起消失，任务栏和托盘仍显示 1。"
+ else if(s.name.startsWith("status-")) note="本地 PowerShell 通过 OSC 7501 报告构建、测试和确认请求。展开时显示三条任务，合并时保留当前标签的焦点。点击提醒后返回原窗格，清除子任务并确认完成后仍可继续输入。"
+ else if(s.name.startsWith("alert-")) note="左侧标签立即显示问题或错误，活动按钮同步显示未读标记。普通会话等待 350 毫秒，恢复的会话在首次输入前等待 2.5 秒。状态消失会取消提醒，点击提醒后切换窗格并清除未读标记。"
+ else if(s.name.startsWith("notice-")) note="系统通知区域控制 OSC 9 和 OSC 777。静音标签、历史快照和关闭通知期间的消息不会弹出。点击通知后回到对应窗格，键盘输入随焦点切换。"
+ else if(s.name==="palette-catalog-spaces") note="只有空格时按原始顺序展示命令。按 Esc 清空查询后恢复置顶分组。"
+ else if(s.name==="palette-catalog-workspace") note="用 Rename Workspace 找到重命名会话，按回车进入名称编辑页。"
+ else if(s.name.startsWith("palette-catalog-machine")) note="选择主机的别名可与中英文搜索词组合，回车打开在指定主机上新建会话的页面。"
+ else if(s.name==="palette-catalog-accent") note="同一查询匹配两种写法的 Café。方向键移到标签页后，会话名中的完整词仍有强调色。"
+ else if(s.name.startsWith("palette-catalog-")) note=s.name.endsWith("pinned")?"空查询时按保存顺序展示固定命令。搜索后恢复普通排序，隐藏不可用的命令。":"从命令面板修改界面、光标和非活动窗格淡化样式。重新打开时高亮和勾选跟随保存值。17 个开关都经过双向检查，中文搜索“下划线”后选中第三项。"
+ else if(s.name.includes("palette")) note="Windows 使用 Ctrl 快捷键。命令清单、排序和底部操作仍有差异。"
+ else if(s.name.startsWith("shared-")) note="两个独立窗口共享配色、字号、标签位置和快捷键。先在深色下折叠一个窗口的侧栏，再从顶部切回右侧。两边分别保留 240 和 277 的宽度，终端输入回显 shared-72。"
+ else if(s.name==="window-move-release") note="松手时的原窗口。预览保持完整，新窗口刚开始淡入，原窗口恢复选中的标签。"
+ else if(s.name==="window-move-fading") note="松手后 50 毫秒的原窗口。预览不透明度约为 42%，新窗口约为 45%，两者同时过渡。"
+ else if(s.name==="window-move-revealed") note="松手后 200 毫秒，原窗口的预览已消失。新窗口继续淡入，到 280 毫秒时完全不透明。"
+ else if(s.name==="window-move-preview") note="抓住标签中心左侧 30 点，拖到横坐标 640 点。预览中心在 670 点，镜像窗口顶边与卡片对齐，淡入持续 280 毫秒。"
+ else if(s.name==="window-move-local-preview") note="关闭动画时，拖出本地终端直接打开独立窗口。顶边和水平中心跟随预览，原终端进程保留。"
+ else if(s.name.startsWith("window-move-")) note="移到新窗口后，目标窗口只有移走的标签。原窗口继续显示其余标签，两边都可独立新建标签和接收输入。重启时按窗口恢复会话列表，镜像仍共享同一终端。"
+ else if(s.name==="mirror-history-pinned") note="镜像窗口使用 50 行。后台窗口缩到 26 行后仍显示最后一行的待执行命令，滚动位置保持在底部。"
+ else if(s.name==="mirror-history-short") note="切到较矮的窗口并立即按回车。PowerShell 返回 short-grid-26，表明首个按键到达时终端已恢复为 26 行。"
+ else if(s.name==="mirror-history-tall") note="切回镜像窗口并立即按回车。PowerShell 返回 tall-grid-50，同一会话中仍能看到上一次的 short-grid-26。"
+ else if(s.name.startsWith("mirror-history-")) note="镜像窗口用 Shift+PageUp 翻到历史输出并选中首行。主窗口继续输出 44 条构建记录，镜像的首行、选区和链接保持原位。在镜像输入命令后回到实时画面，显示 resume-91。"
+ else if(s.name.startsWith("tab-mirror")) note="两个窗口共用同一组终端。镜像选中第一个标签，原窗口选中第二个。"
+ else if(s.name.startsWith("tab")||s.name.startsWith("main")) note="可核对左上角窗口按钮、选中标签、标题栏和终端卡片。"
+ if(s.name.startsWith("pane-border-")) note="活动窗格的内边框宽 2 点。蓝色是默认强调色，红色是自定义色。单窗格、放大和浮动时也显示。"
+ if(s.name.startsWith("settings-border-")) note="在窗格行为里切换高亮颜色和过渡，编辑内边距。横向和纵向输入框可用 Tab 切换。"
+ if(s.name.startsWith("settings-shortcuts-")) note="筛选框支持按词选择、撤销、重做及中文预编辑。录制快捷键时单独处理键盘输入。"
+ if(s.name.startsWith("settings-nav-ime")) note="设置搜索框内预编辑“字体”，候选框跟随中间的插入点。取消后无需按键即可恢复搜索提示。"
+ if(s.name==="path-browser-ime-ended") note="取消中文输入后，恢复 zzz 选区。第二次收到取消消息也要保留选中的文字。"
+ if(["settings-search-range","settings-search-drag","settings-search-long","settings-search-preedit"].includes(s.name)) note="用 Ctrl+Shift+左方向键选择单词，或拖动鼠标选择部分文本。长查询会随光标滚动，中文输入时下划线标记待确认的文字。"
+ else if(s.name==="settings-search-font") note="标题从工具栏下方 12 点开始。卡片分隔线高 1 点，左右各内缩 10 点，位于两个可点击区域之间。"
+ else if(s.name==="settings-search-row-held") note="按住首个字体结果时，路径、标题、说明和右箭头一起变淡，底色跟随卡片顶部圆角，松开前保留原页面。"
+ else if(s.name==="settings-search-row-out") note="按住首行并移到第二行，首行恢复正常亮度。跨行松开不会跳转。"
+ else if(s.name==="settings-search-clear-held") note="按住清除按钮，查询仍然存在。移出后松开可取消清除，输入焦点仍在搜索框。"
+ else if(s.name==="settings-search-bottom") note="用向下键到达最后一个结果，整行滚入可见区域，选中底色贴合卡片底部圆角。长说明按实际高度换行，不按固定行高估算。"
+ else if(s.name==="settings-search-first") note="连续按向上键回到首个结果。键盘选区保留，搜索框文字不变。"
+ else if(s.name.startsWith("settings-search-")&&s.name!=="settings-search-updates") note="Ctrl+F 聚焦搜索，方向键选择结果，回车打开。Alt+左方向键返回结果，再按一次回到原页。"
+ get("note").textContent=note
+}
+choice.onchange=show
+get("prev").onclick=()=>{choice.selectedIndex=(choice.selectedIndex+states.length-1)%states.length;show()}
+get("next").onclick=()=>{choice.selectedIndex=(choice.selectedIndex+1)%states.length;show()}
+get("mode").onclick=()=>{stack=!stack;show()}
+get("diff").onchange=()=>{
+ const enabled=get("diff").checked
+ get("opacity").disabled=enabled
+ get("stack").setAttribute("data-diff",String(enabled))
+}
+get("opacity").oninput=()=>{get("stack").children[1].style.opacity=get("opacity").value/100}
+function openState(){
+ const name=globalThis.location?.hash.slice(1)
+ choice.value=states.some(s=>s.name===name)?name:"main-light"
+ if(states.length)show()
+}
+globalThis.addEventListener?.("hashchange",openState)
+openState()
+</script>
+</html>

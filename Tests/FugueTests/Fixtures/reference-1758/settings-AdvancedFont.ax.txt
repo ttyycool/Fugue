@@ -1,0 +1,91 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Advanced Font Settings | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | Value=Selected | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXGroup | @837,356 485x228
+            AXGroup | Description=Typography preview: regular, bold, and italic terminal text. | @847,366 465x58
+            AXStaticText | Value=Character spacing | @847,440 111x16
+            AXButton | Description=Reset character spacing | Help=Reset character spacing | DISABLED | @1159,441 11x14
+            AXScrollArea | @1189,440 38x16
+              AXTextArea | Description=Character spacing adjustment in pixels | Value=0 | PlaceholderValue=0 | @1189,440 38x16
+            AXIncrementor | Description=Character spacing adjustment in pixels | Value=0 | @1231,437 15x22
+              AXButton | Subrole=AXIncrementArrow | @1232,438 13x10
+              AXButton | Subrole=AXDecrementArrow | @1232,448 13x10
+            AXPopUpButton | Description=Character spacing unit | Value=px | @1257,435 56x26
+            AXStaticText | Value=Line height | @847,479 67x16
+            AXScrollArea | @1237,479 38x16
+              AXTextArea | Description=Line height adjustment in percent | Value=0 | PlaceholderValue=0 | @1237,479 38x16
+            AXIncrementor | Description=Line height adjustment in percent | Value=0 | @1279,476 15x22
+              AXButton | Subrole=AXIncrementArrow | @1280,477 13x10
+              AXButton | Subrole=AXDecrementArrow | @1280,487 13x10
+            AXStaticText | Value=% | @1300,479 12x16
+            AXStaticText | Value=Ligatures | @847,518 56x16
+            AXCheckBox | Subrole=AXToggle | Description=Ligatures | Value=1 | @1276,518 36x16
+            AXStaticText | Value=Bold and italic | @847,557 85x16
+            AXPopUpButton | Value=Always | @1221,552 92x26
+          AXStaticText | Value=Always draws bold or slanted text, even when the font doesn't include those styles. | @847,594 401x13
+          AXGroup | @837,637 485x84
+            AXStaticText | Value=Font smoothing | @847,648 95x16
+            AXCheckBox | Subrole=AXToggle | Description=Font smoothing | Value=0 | @1276,648 36x16
+            AXStaticText | Value=Fallback fonts | @847,682 84x16
+            AXStaticText | Value=Used in order for characters the terminal font doesn't have. | @847,702 286x13
+            AXButton | Description=Add... | @1256,686 55x24
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 187x52
+      AXStaticText | Description=Settings page | Value=Advanced Font Settings | @906,307 181x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

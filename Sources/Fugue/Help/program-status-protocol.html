@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Program Status Protocol (OSC 7501) · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html" aria-current="page">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Program Status Protocol (OSC 7501)</h1>
+<p class="lead">A program running in a terminal can tell Fugue what it is doing: working, blocked on the user, done, or failed. Fugue shows the status on the program’s tab and in the Activity view, and it can badge the Dock, play a sound or post a notification.</p>
+
+<pre><code>ESC ] 7501 ; state=blocked:kind=permission:app=terraform:msg=QXBwbHk/ ESC \</code></pre>
+<p>This report says that <code>terraform</code> is blocked and needs permission, with the message “Apply?”.</p>
+
+<h2 id="why">Motivation</h2>
+<p>Long-running work such as builds, deploys and coding agents often happens in a pane you aren’t looking at. Watching for a prompt or a spinner doesn’t work across tabs. With this protocol, the program states its condition directly, and the terminal decides how to show it.</p>
+
+<h2 id="syntax">Syntax</h2>
+<pre><code>OSC 7501 ; pairs ST        <span class="c">a status report</span>
+OSC 7501 ; ? ST            <span class="c">a support query</span>
+
+pairs := pair (":" pair)*
+pair  := key "=" value
+value := [A-Za-z0-9_.,+/=-]*</code></pre>
+<ul>
+<li>OSC is <code>ESC ]</code> (bytes <code>1B 5D</code>). ST is either <code>ESC \</code> or BEL (<code>07</code>).</li>
+<li>Pairs are separated by colons. A pair without <code>=</code>, or a value with bytes outside the allowed set, is skipped. Unknown keys are ignored. If a key appears more than once, the last value wins.</li>
+<li><code>msg</code> and <code>title</code> carry UTF-8 text encoded as standard base64; the <code>=</code> padding is optional. The decoded text must be valid UTF-8 with no control characters, or the report is discarded.</li>
+</ul>
+
+<h2 id="records">Records and IDs</h2>
+<p>Fugue keeps a set of status records for each terminal. A report addresses one record by its <code>id</code>; without an <code>id</code>, it addresses the root record, which stands for the program itself. Each report <em>replaces</em> its record completely. Keys left out of a report are gone from the record, not kept from the last one.</p>
+<pre><code>id      := segment ("/" segment)*
+segment := [A-Za-z0-9_.+-]{1,32}</code></pre>
+<p>A slash makes one record the child of another: <code>deploy/us-east</code> is a child of <code>deploy</code>. Children matter for <code>clear</code>, which removes a record and everything beneath it. A parent doesn’t need to exist. A report with an invalid <code>id</code> is discarded, so it can never fall back to the root record.</p>
+
+<h2 id="states">States</h2>
+<p><code>state</code> is required. A report whose state is missing or unknown is discarded.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>State</th><th>Meaning</th><th>Fugue shows</th></tr></thead>
+<tbody>
+<tr><td><code>idle</code></td><td>At rest, waiting for the user’s next instruction.</td><td>Idle</td></tr>
+<tr><td><code>working</code></td><td>Busy. May carry <code>progress</code>.</td><td>Running</td></tr>
+<tr><td><code>done</code></td><td>Finished something the user hasn’t looked at yet.</td><td>Done</td></tr>
+<tr><td><code>blocked</code></td><td>Can’t continue until the user acts. <code>kind</code> says what it needs. May carry <code>progress</code>.</td><td>Waiting for you</td></tr>
+<tr><td><code>error</code></td><td>Failed and stopped.</td><td>Failed</td></tr>
+<tr><td><code>clear</code></td><td>Not a state. Removes the addressed record and its children. Without an <code>id</code>, removes every record in the terminal.</td><td>—</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="keys">Keys</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td><code>state</code></td><td>Required. One of the states above.</td></tr>
+<tr><td><code>id</code></td><td>The record, as described above. Omit it for the root record.</td></tr>
+<tr><td><code>kind</code></td><td>Only with <code>blocked</code>: <code>permission</code> (approve something), <code>question</code> (type an answer) or <code>auth</code> (log in or give a credential). Unknown kinds are ignored.</td></tr>
+<tr><td><code>progress</code></td><td>Only with <code>working</code> or <code>blocked</code>: a whole number from 0 to 100. Leave it out when the work has no percentage. Out-of-range values are ignored.</td></tr>
+<tr><td><code>app</code></td><td>A stable, machine-readable name for the program, such as <code>cargo</code> or <code>claude-code</code>: <code>[A-Za-z0-9_.+-]</code>, up to 32 bytes. It is used for grouping, not as a label.</td></tr>
+<tr><td><code>title</code></td><td>A short human label for the record, base64. Fugue validates it but doesn’t display it yet.</td></tr>
+<tr><td><code>msg</code></td><td>One line of human text about what the record is doing or waiting for, base64.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="detection">Feature Detection</h2>
+<p>Send <code>?</code> as the body to ask whether the terminal supports the protocol. Fugue answers with the same terminator you used:</p>
+<pre><code>program:  ESC ] 7501 ; ? ESC \
+Fugue:     ESC ] 7501 ; ?:states=idle,working,done,blocked,error:kinds=permission,question,auth ESC \</code></pre>
+<p>A terminal that doesn’t support the protocol sends nothing back. To avoid waiting for a timeout, send a Primary Device Attributes request (<code>CSI c</code>) right after the query. If its answer arrives first, the protocol isn’t supported. Asking is optional; you can send reports without it.</p>
+
+<h2 id="limits">Limits</h2>
+<p>A report that breaks any limit is discarded as a whole. Limits count bytes.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Item</th><th>Limit</th></tr></thead>
+<tbody>
+<tr><td>Whole sequence, from <code>ESC ]</code> to the terminator</td><td>4096</td></tr>
+<tr><td>Key</td><td>16</td></tr>
+<tr><td><code>msg</code></td><td>2732 encoded, 2048 decoded</td></tr>
+<tr><td><code>title</code></td><td>256 encoded, 192 decoded</td></tr>
+<tr><td><code>app</code></td><td>32</td></tr>
+<tr><td><code>id</code></td><td>128 in total, 32 per segment, 8 segments</td></tr>
+<tr><td>Records per terminal</td><td>256. When a report would create a record past the cap, the record that was updated least recently is removed.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="in-fugue">Program Status in Fugue</h2>
+<ul>
+<li><strong>Where it shows.</strong> The tab shows the most urgent record: blocked first, then error, done, working and idle. If the tab has more records, a count follows, such as “+2”. The Activity view (<kbd>⌘.</kbd>) lists tabs or individual processes with their status. Done, blocked and error records can badge the Dock icon. Records without an <code>app</code> are labelled with the tab’s name.</li>
+<li><strong>Notifications and sounds.</strong> Settings › Notifications › Program Activity sets, for each of Working, Blocked, Error and Done, whether it appears in tabs, posts a macOS notification, badges the Dock or plays a sound. See the <a href="reference-settings.html#notifications">Settings reference</a>.</li>
+<li><strong>Lifetime.</strong> <code>idle</code>, <code>working</code> and <code>blocked</code> records are removed when a new shell prompt starts (OSC 133 prompt mark) and when the terminal’s process exits. <code>done</code> and <code>error</code> survive both. They stay until you click in the pane or type into it.</li>
+<li><strong>No heartbeat.</strong> A record stays until it is replaced, cleared or removed as above. If your program can be killed while reporting <code>working</code>, the next prompt clears it.</li>
+<li><strong>Titles and apps.</strong> A record’s <code>title</code> is its label in Activity and in notifications. A record without <code>app</code> takes it from its nearest ancestor that has one (<code>build/test</code> → <code>build</code> → the root record).</li>
+</ul>
+
+<h2 id="security">Security</h2>
+<p>Treat every report as untrusted text from whatever is printing to the terminal, including <code>cat</code> on a file someone else wrote. Fugue only displays reports; it never runs anything because of one. The support reply is fixed and never echoes report contents back to the program.</p>
+
+<h2 id="relationship">Relationship to Other Sequences</h2>
+<ul>
+<li><strong>OSC 9 and OSC 777</strong> post a one-off notification. Use them for a message, and OSC 7501 for an ongoing state.</li>
+<li><strong>OSC 133</strong> marks shell prompts and commands. Fugue uses a new prompt mark to clear transient records.</li>
+<li><strong>OSC 0/2</strong> set the window title. That is a label, not a state.</li>
+</ul>
+
+<h2 id="examples">Examples</h2>
+<h3 id="one-program">One Program</h3>
+<pre><code>printf '\033]7501;state=working:app=build:progress=40\033\\'
+printf '\033]7501;state=blocked:kind=question:app=build:msg=%s\033\\' "$(printf 'Which target?' | base64)"
+printf '\033]7501;state=done:app=build\033\\'</code></pre>
+
+<h3 id="several">Several Records</h3>
+<pre><code>printf '\033]7501;state=working:id=deploy:app=deployer\033\\'
+printf '\033]7501;state=working:id=deploy/us-east:app=deployer:progress=70\033\\'
+printf '\033]7501;state=error:id=deploy/eu-west:app=deployer:msg=%s\033\\' "$(printf 'Health check failed' | base64)"
+printf '\033]7501;state=clear:id=deploy\033\\'   <span class="c"># removes deploy and both regions</span></code></pre>
+
+<h3 id="shell-function">A Shell Function</h3>
+<pre><code>status() {  <span class="c"># status STATE [MESSAGE]</span>
+  if [ -n "${2-}" ]; then
+    printf '\033]7501;state=%s:msg=%s\033\\' "$1" "$(printf '%s' "$2" | base64 | tr -d '\n')"
+  else
+    printf '\033]7501;state=%s\033\\' "$1"
+  fi
+}
+
+status working "Running migrations"
+./migrate &amp;&amp; status done "Migrations applied" || status error "Migration failed"</code></pre>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="shell-scripting.html"><small>Previous</small>Shell Scripting</a>
+<a class="next" href="reference-cli.html"><small>Next</small>CLI Commands</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

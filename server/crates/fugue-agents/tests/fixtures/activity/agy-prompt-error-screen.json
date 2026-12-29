@@ -1,0 +1,14 @@
+{
+  "about": "agy printed an error right under the prompt and logged nothing: error, with the error's first line. A later exchange clears it.",
+  "seeded_from": "DeckToolDetailsTests.testAnErrorPrintedUnderAPromptIsFound / testAnOldErrorOrAWarningMidTurnIsNotTakenForTheAnswer",
+  "agent": "agy",
+  "steps": [
+    {"t": 0, "process": {"program": "agy", "title": "agy", "group": 100}},
+    {"t": 100, "screen_file": "agy-prompt-error.txt"},
+    {"expect": {"phase": "error", "error": "failed to construct executor: unknown model key MODEL_X: model not found", "source": "screen", "unread": true}},
+    {"t": 200, "screen_file": "agy-prompt-error-input-box.txt"},
+    {"expect": {"phase": "error", "changed": false}},
+    {"t": 300, "screen_file": "agy-moved-on.txt"},
+    {"expect": {"phase": "idle"}}
+  ]
+}

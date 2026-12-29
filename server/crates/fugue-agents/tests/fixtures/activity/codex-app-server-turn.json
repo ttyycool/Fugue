@@ -1,0 +1,21 @@
+{
+  "about": "A Codex app-server thread linked to the tab: Deck's reports drive the block (working, done unread, seen); a lease refresh of the same done is no new attention; acknowledged it stays idle.",
+  "seeded_from": "DeckStore app-server notifications (turn/started, turn/completed), decision D8",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}},
+    {"t": 100, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "tu1", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "source": "app_server", "confidence": "native", "working.sub": "turn", "turn": 1, "since": 100}},
+    {"t": 4000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "tu1", "phase": "done", "lease_ms": 30000}},
+    {"expect": {"phase": "done", "unread": true, "turn": 1, "since": 4000}},
+    {"t": 4100, "seen": true},
+    {"t": 14000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "tu1", "phase": "done", "lease_ms": 30000}},
+    {"expect": {"phase": "done", "unread": false, "changed": false}},
+    {"t": 15000, "acknowledge": true},
+    {"expect": {"phase": "idle"}},
+    {"t": 24000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "tu1", "phase": "done", "lease_ms": 30000}},
+    {"expect": {"phase": "idle", "changed": false}},
+    {"t": 25000, "app_server": {"provider": "codex", "thread_id": "th1", "turn_id": "tu2", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "turn": 2}}
+  ]
+}

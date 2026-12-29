@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue sampled activity sounds v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "referenceBuild",
+    "capture",
+    "sampleRate",
+    "channels",
+    "bitsPerSample",
+    "gainNormalized",
+    "trimThreshold",
+    "sounds"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-activity-sounds-v1"
+    },
+    "referenceBuild": {
+      "const": "1696"
+    },
+    "capture": {
+      "type": "string"
+    },
+    "sampleRate": {
+      "const": 48000
+    },
+    "channels": {
+      "const": 2
+    },
+    "bitsPerSample": {
+      "const": 16
+    },
+    "gainNormalized": {
+      "const": false
+    },
+    "trimThreshold": {
+      "const": 1e-06
+    },
+    "sounds": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "file",
+          "sourceSHA256",
+          "sourceFrames",
+          "firstActiveFrame",
+          "lastActiveFrame",
+          "frames",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "enum": [
+              "attention",
+              "warning",
+              "error",
+              "success",
+              "ready",
+              "loading",
+              "tap"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^(attention|warning|error|success|ready|loading|tap)\\.wav$"
+          },
+          "sourceSHA256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceFrames": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstActiveFrame": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastActiveFrame": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

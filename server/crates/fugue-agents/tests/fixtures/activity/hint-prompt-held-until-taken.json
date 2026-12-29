@@ -1,0 +1,18 @@
+{
+  "about": "A prompt sent from Deck keeps the block working until the agent takes it: readings that still say the last turn is done do not flip it back; the elapsed time does not restart when the agent starts.",
+  "seeded_from": "DeckSentPromptActivityTests.testWorkingStaysOnFromThePromptUntilTheTurnEnds",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "turn": 1}},
+    {"t": 1000, "seen": true},
+    {"t": 2000, "prompt_sent": {"id": "deck-pending-1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt", "source": "hint", "prompt_pending.prompt_id": "deck-pending-1", "prompt_pending.client": "deck", "since": 2000, "turn": 1}},
+    {"t": 2100, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt", "changed": false}},
+    {"t": 2140, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "source": "native", "prompt_pending": null, "since": 2000, "turn": 2}},
+    {"t": 6000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true, "turn": 2, "since": 6000}}
+  ]
+}

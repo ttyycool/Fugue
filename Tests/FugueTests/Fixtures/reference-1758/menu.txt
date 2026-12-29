@@ -1,0 +1,173 @@
+== Fugue
+  About Fugue
+  Check for Updates...
+  ---
+  Settings… [0:,]
+  ---
+  Services
+      ---
+      Development
+      Activity Monitor
+      Allocations & Leaks
+      File Activity
+      System Trace
+      Time Profile Active Application
+      Time Profile App Under Mouse
+      Time Profile Entire System
+      Toggle Instruments Recording
+      ---
+      Services Settings…
+  ---
+  Hide Fugue [0:H]
+  Hide Others [2:H]
+  Show All
+  ---
+  Quit Fugue [0:Q]
+== File
+  New Window [0:N]
+  New Session [1:N]
+  Add Remote Host…
+  New Tab [0:T]
+  Go to Directory… [1:G]
+  ---
+  ---
+  Close [0:W]
+  Close Tab [2:W]
+  Close Session
+  Close Window [1:W]
+== Edit
+  Undo [0:Z]
+  Redo [1:Z]
+  ---
+  Cut [0:X]
+  Copy [0:C]
+  Paste [0:V]
+  Delete
+  Select All [0:A]
+  Insert Path… [4:I]
+  Find
+      Find… [0:F]
+      ---
+      Find Next [0:G]
+      Find Previous [1:G]
+  ---
+  AutoFill
+      Contact…
+      Passwords…
+      Credit Card…
+  Start Dictation… [8:🎤]
+  Emoji & Symbols [24:E]
+== View
+  Command Palette… [1:P]
+  Change Session… [0:K]
+  Refresh Sessions [0:R]
+  ---
+  Pane
+      Split Left [1:]
+      Split Right [0:D]
+      Split Up [1:]
+      Split Down [1:D]
+      Split Best Fit [0:]
+      ---
+      Float Pane [2:]
+      Minimize Floating Window [2:M]
+      Minimize Floating Windows [3:]
+      Zoom Pane [1:]
+      ---
+      Focus Left [2:]
+      Focus Right [2:]
+      Focus Up [2:]
+      Focus Down [2:]
+      Focus Previous Pane [0:[]
+      Focus Next Pane [0:]]
+      ---
+      Move Pane Left [3:]
+      Move Pane Right [3:]
+      Move Pane Up [3:]
+      Move Pane Down [3:]
+  ---
+  Customize View
+      Change Theme…
+      ---
+      Color Scheme
+          Auto
+          ---
+          Light
+          Dark
+      Tab Style
+          Above
+          Left Side
+          Right Side
+      Pane Style
+          Comfortable
+          Compact
+      Interface Style
+          Classic
+          Glass
+          ---
+          Tint with theme
+  ---
+  Reset Font Size [0:0]
+  Increase Font Size [0:+]
+  Decrease Font Size [0:-]
+  ---
+  Toggle Sidebar [0:/]
+  Show Activity [0:.]
+  Focus Tab Filter
+  Enter Full Screen [24:F]
+== Window
+  Minimize [0:M]
+  Minimize All
+  Zoom
+  Zoom All
+  Fill [28:F]
+  Center [28:C]
+  ---
+  Move & Resize
+      Halves
+      Left
+      Right
+      Top
+      Bottom
+      ---
+      Quarters
+      Top Left
+      Top Right
+      Bottom Left
+      Bottom Right
+      ---
+      Arrange
+      Left & Right
+      Left & Quarters
+      Right & Left
+      Right & Quarters
+      Top & Bottom
+      Top & Quarters
+      Bottom & Top
+      Bottom & Quarters
+      Quarters
+      ---
+      Return to Previous Size [28:R]
+  Full Screen Tile
+  ---
+  Remove Window from Set
+  ---
+  Fugue Diagnostics [1:,]
+  Copy Version Info
+  Copy Debug Info
+  ---
+  Show Previous Tab [13:	]
+  Show Next Tab [12:	]
+  Move Tab Backward [13:]
+  Move Tab Forward [13:]
+  ---
+  Previous Session
+  Next Session
+  ---
+  Bring All to Front
+  Arrange in Front
+  ---
+  zsh ~ - lunar-cedar
+== Help
+  Fugue Help [0:?]
+

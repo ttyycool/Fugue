@@ -1,0 +1,31 @@
+{
+  "about": "One of two shells is left when the user sends a prompt. After its 'done' the user types in the terminal, which drops that report: only the shell's own is left, and the agent's turn is over as before.",
+  "seeded_from": "recorded from Claude Code 2.1.354, 2026-12-23 (texts replaced)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 3841, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 3918, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 3991, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 6070, "records": {"": {"state": "working", "app": "claude-code", "msg": "2 shells still running"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "2 shells still running", "background.shells": 2, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 11952, "records": {"": {"state": "working", "app": "claude-code"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "turn": 1, "own_turn": 2, "unread": false}},
+    {"t": 13857, "records": {"": {"state": "working", "app": "claude-code", "msg": "1 shell still running"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "1 shell still running", "background.shells": 1, "turn": 1, "own_turn": 2, "unread": false}},
+    {"t": 18932, "records": {"": {"state": "working", "app": "claude-code"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "turn": 1, "own_turn": 3, "unread": false}},
+    {"t": 21445, "records": {"": {"state": "done", "app": "claude-code"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "1 shell still running", "background.shells": 1, "turn": 1, "own_turn": 3, "unread": false}},
+    {"t": 25557, "records": {"b2": {"state": "working", "app": "claude-code", "title": "A command"}}, "acknowledge": true},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "1 shell still running", "background.shells": 1, "turn": 1, "own_turn": 3, "unread": false}},
+    {"t": 49061, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "turn": 1, "own_turn": 4, "unread": false}},
+    {"t": 51032, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "background": null, "turn": 1, "own_turn": 4, "unread": true}}
+  ]
+}

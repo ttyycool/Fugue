@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue terminal input preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "optionKey",
+    "smoothScrolling"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-input-v1"
+    },
+    "optionKey": {
+      "enum": [
+        "automatic",
+        "composesCharacters",
+        "sendsAlt",
+        "leftSendsAlt",
+        "rightSendsAlt"
+      ],
+      "default": "automatic"
+    },
+    "smoothScrolling": {
+      "type": "boolean",
+      "default": false
+    },
+    "showKeySequenceHints": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the pending key-sequence hint. Omitted legacy v1 values use true."
+    }
+  }
+}

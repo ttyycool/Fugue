@@ -1,0 +1,12 @@
+{
+  "about": "The agent exits with a non-zero code while its own turn works: error 'exited 1' (decision D7); acknowledging clears it.",
+  "seeded_from": "design 1.3 rule 1 (D7), dual_track exit handling",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 500, "exit": 1, "records": {}},
+    {"expect": {"phase": "error", "error": "exited 1", "source": "process", "group": "failed", "unread": true, "turn": 1}},
+    {"t": 900, "acknowledge": true},
+    {"expect": {"phase": "idle"}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "about": "Subagents run: the log says whether Claude Code's own turn is over (waiting for them: background only) or going on (alongside), for every Claude block, not only Deck's selected one.",
+  "seeded_from": "DeckBackgroundWorkTests (refined(ownTurnOver:)), DeckBackgroundWork.claudeTurnOver",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}, "a1": {"state": "working", "app": "claude-code", "title": "Explore"}}, "claude_log": {"attach": []}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "background.own_turn_over": false}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "research"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "m1", "role": "assistant", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "Agent", "input": {}}]}}, {"type": "user", "isSidechain": false, "toolUseResult": {}, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}, {"type": "assistant", "isSidechain": false, "message": {"id": "m2", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}]}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "waiting_for_agents", "background.own_turn_over": true, "background.agents": 1, "since": 0}},
+    {"t": 200, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>"}, "origin": {"kind": "task-notification"}}]}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside"}},
+    {"t": 300, "claude_log": {"append": [{"type": "assistant", "isSidechain": false, "message": {"id": "m3", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}, {"type": "user", "isSidechain": true, "message": {"role": "user", "content": "subagent prompt"}}]}},
+    {"expect": {"working.sub": "background_only", "background.phase": "waiting_for_agents"}}
+  ]
+}

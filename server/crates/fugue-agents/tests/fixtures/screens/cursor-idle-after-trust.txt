@@ -1,0 +1,19 @@
+  │  Do you trust the contents of this directory?  │
+  │                                                │
+  │    /private/tmp                                │
+  │                                                │
+  │                                                │
+  │  ▶ [a] Trust this workspace                    │
+  │    [q] Quit                                    │
+  │                                                │
+  │  Use arrow keys to navigate                    │
+  │                                                │
+  ╰────────────────────────────────────────────────╯
+
+  Cursor Agent
+  v2026.11.22-e9042b2
+
+  → Plan, search, build anything
+
+  Gemini 4 Neon · MAX     Run Everything
+  /private/tmp

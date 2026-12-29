@@ -1,0 +1,14 @@
+{
+  "about": "Cursor's startup trust box is blocked; answered (the box stays in scrollback above the new composer) it settles to idle, not done: there was no work.",
+  "seeded_from": "CursorAgentTests.blockedTrust / idleAfterTrust; testActivityStateMachine... (trustMachine)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 11}},
+    {"t": 100, "screen_file": "cursor-blocked-trust.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "Trust workspace"}},
+    {"t": 300, "screen_file": "cursor-idle-after-trust.txt"},
+    {"expect": {"phase": "blocked"}},
+    {"t": 1000},
+    {"expect": {"phase": "idle", "unread": false}}
+  ]
+}

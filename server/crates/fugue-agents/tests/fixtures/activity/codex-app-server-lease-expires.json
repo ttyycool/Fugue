@@ -1,0 +1,14 @@
+{
+  "about": "When the client stops reporting (Deck quit), the report lapses with its lease and the terminal's own reports remain.",
+  "seeded_from": "server-state design 2.3 (lease_ms: 30000, refreshed every 10 s)",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}, "records": {"": {"state": "idle", "app": "codex"}}},
+    {"t": 100, "app_server": {"provider": "codex", "thread_id": "th1", "phase": "working", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "source": "app_server"}},
+    {"t": 30000},
+    {"expect": {"phase": "working"}},
+    {"t": 30102},
+    {"expect": {"phase": "idle", "source": "native"}}
+  ]
+}

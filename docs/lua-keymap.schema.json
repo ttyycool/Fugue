@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue evaluated Lua keymap document v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "bindings",
+    "removals",
+    "modes",
+    "actions",
+    "diagnostics"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-file-keymap-v1"
+    },
+    "bindings": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/binding"
+      }
+    },
+    "removals": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/removal"
+      }
+    },
+    "modes": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "exclusive",
+          "source"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]+$",
+            "not": {
+              "const": "root"
+            }
+          },
+          "exclusive": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string",
+        "array",
+        "object"
+      ],
+      "items": {
+        "$ref": "#/$defs/value"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/value"
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "source"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "mode": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$",
+          "not": {
+            "const": "root"
+          }
+        },
+        "action": {
+          "type": "string"
+        },
+        "callback": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "args": {
+          "$ref": "#/$defs/value"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "action"
+          ],
+          "not": {
+            "required": [
+              "callback"
+            ]
+          }
+        },
+        {
+          "required": [
+            "callback"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "required": [
+                  "mode"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "removal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "source"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "mode": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$",
+          "not": {
+            "const": "root"
+          }
+        },
+        "action": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "key": {
+                "const": ""
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "mode"
+            ],
+            "not": {
+              "required": [
+                "action"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "title",
+        "category",
+        "repeats",
+        "callback",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "keywords": {
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/value"
+        },
+        "repeats": {
+          "type": "boolean"
+        },
+        "callback": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "message",
+        "source"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$",
+          "not": {
+            "const": "root"
+          }
+        }
+      }
+    },
+    "callResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handled",
+        "queued"
+      ],
+      "properties": {
+        "handled": {
+          "type": "boolean"
+        },
+        "queued": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "args": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/value"
+        },
+        "error": {
+          "type": "string"
+        },
+        "updated": {
+          "$ref": "#"
+        }
+      }
+    }
+  },
+  "description": "Internal evaluated declaration document, not a live preferences request. Full key grammar, valid UTF-8, finite numbers and local interpreter budgets are enforced by the native loader. Callback references belong to the VM that produced the document. Runtime updates use the same document; merging with native/GUI layers is a separate pending interface."
+}

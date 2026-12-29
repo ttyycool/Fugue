@@ -1,0 +1,25 @@
+{
+  "path": "/Users/developer/repos/Fugue/.cache/reference-keymap-config-source-keys.lua",
+  "exists": true,
+  "bindings": 5,
+  "removals": 0,
+  "modes": 0,
+  "actions": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-keys.lua:4",
+      "message": "unknown key \"f35\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-keys.lua:7",
+      "message": "mode name \"root\" is reserved for bindings outside every mode"
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-keys.lua:8",
+      "message": "fugue.bind: expected a string, got table"
+    }
+  ]
+}

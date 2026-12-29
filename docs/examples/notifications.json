@@ -1,0 +1,45 @@
+{
+  "format": "fugue-notifications-v1",
+  "position": "bottom-right",
+  "showActivityInTabs": true,
+  "showSystemNotifications": true,
+  "badgeDockIcon": true,
+  "playSounds": true,
+  "includeIdleProcesses": true,
+  "showProcessesInActivity": true,
+  "terminalNotifications": true,
+  "policies": {
+    "working": {
+      "tabs": true,
+      "notifications": false,
+      "dockBadge": false,
+      "sound": false,
+      "enabled": true,
+      "soundChoice": "loading"
+    },
+    "blocked": {
+      "tabs": true,
+      "notifications": true,
+      "dockBadge": true,
+      "sound": true,
+      "enabled": true,
+      "soundChoice": "attention"
+    },
+    "error": {
+      "tabs": true,
+      "notifications": true,
+      "dockBadge": true,
+      "sound": true,
+      "enabled": true,
+      "soundChoice": "error"
+    },
+    "done": {
+      "tabs": true,
+      "notifications": true,
+      "dockBadge": true,
+      "sound": true,
+      "enabled": true,
+      "soundChoice": "success"
+    }
+  }
+}

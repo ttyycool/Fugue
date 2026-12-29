@@ -1,0 +1,163 @@
+{
+  "format": "fugue-settings-art-v1",
+  "images": [
+    {
+      "appearance": "light",
+      "file": "InterfaceChoice-light.heic",
+      "name": "InterfaceChoice",
+      "sha256": "1e83e4bfbff0acb0defb0abcc3f162b000ed448141f5b3eb66e014f9977f644f"
+    },
+    {
+      "appearance": "dark",
+      "file": "InterfaceChoice-dark.heic",
+      "name": "InterfaceChoice",
+      "sha256": "7305df5f753adaa42279ef2a3427e89511b220e41b050647fb527cd44a0c22b8"
+    },
+    {
+      "appearance": "light",
+      "file": "InterfaceTrafficLights-light.png",
+      "name": "InterfaceTrafficLights",
+      "sha256": "b853bbd152ef6f4441e37f92a593c69711244200e2cbc7ebadbff8922b8752fe"
+    },
+    {
+      "appearance": "dark",
+      "file": "InterfaceTrafficLights-dark.png",
+      "name": "InterfaceTrafficLights",
+      "sha256": "b853bbd152ef6f4441e37f92a593c69711244200e2cbc7ebadbff8922b8752fe"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconInterface-light.heic",
+      "name": "SettingsIconInterface",
+      "sha256": "4fbf3759589eb69c45a3163e4333617caf91fe31f2d865ae566c5179f07cc98f"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconInterface-dark.heic",
+      "name": "SettingsIconInterface",
+      "sha256": "d083f9afe56547d7b30875486bce181b3d677fcf4a911da613e95da5e96e1398"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconThemes-light.heic",
+      "name": "SettingsIconThemes",
+      "sha256": "7410cbc0e7ab25f80a865733c2e3f4c3fea08fdbb8f046dd9231edd8c6df378e"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconThemes-dark.heic",
+      "name": "SettingsIconThemes",
+      "sha256": "7febd1d666b18e823fbf1353e565d450c82026d8b3ba8f1c4be150a36354d55e"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconTerminal-light.heic",
+      "name": "SettingsIconTerminal",
+      "sha256": "406c18ed9e21f38a5e64d5f667ea74ee5647c38f82120e71ade6a730f6f8f321"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconTerminal-dark.heic",
+      "name": "SettingsIconTerminal",
+      "sha256": "e83f0a952146d6776e305a85fed67d50895d40c354575be3cb1e4f2bddf8da23"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconShortcuts-light.heic",
+      "name": "SettingsIconShortcuts",
+      "sha256": "4a47220d04af24d979b07ceeaf1e1a1c50514b3c0d1f4507039463ca0b283196"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconShortcuts-dark.heic",
+      "name": "SettingsIconShortcuts",
+      "sha256": "3b5492234ccdf0fc35deab3743095126bf6c48abbb0aeb4df2e3de40413569ea"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconNotifications-light.heic",
+      "name": "SettingsIconNotifications",
+      "sha256": "c8697d38868dfb3902c0752cbd9eaf0b92804f4bea9c454a9ecf30e000d21ea2"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconNotifications-dark.heic",
+      "name": "SettingsIconNotifications",
+      "sha256": "228a3a0582a880f48788a2e2f4c9dec54d4e5a0631a588cce813066675d1cea6"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconNotiProgress-light.heic",
+      "name": "SettingsIconNotiProgress",
+      "sha256": "fd324a7cd259ada8bf6360b9000cf06ddb6e2aab29a598657cc0e937aef49e40"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconNotiProgress-dark.heic",
+      "name": "SettingsIconNotiProgress",
+      "sha256": "346411b4928aaab04ae8f581ecea3b0d8af23b9aeb1de7103e4007de64bbc32c"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconNotiBlocked-light.heic",
+      "name": "SettingsIconNotiBlocked",
+      "sha256": "d3ce8d150d44499aedc154f0c7a66886bf4acb55af8970468a2e45d60903e2a3"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconNotiBlocked-dark.heic",
+      "name": "SettingsIconNotiBlocked",
+      "sha256": "c1a50eb748accf6173ca6461f7b96de76e728dca9af6fa370aad66e449b42f38"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconNotiError-light.heic",
+      "name": "SettingsIconNotiError",
+      "sha256": "4eda5952247c2246f061a6bdba6e29b82a06360676feee0558bbb71f72494716"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconNotiError-dark.heic",
+      "name": "SettingsIconNotiError",
+      "sha256": "8d387a1eb778548c9602b37ddc78008310f49c63a9a8104c2c71e5ec701fc804"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconNotiDone-light.heic",
+      "name": "SettingsIconNotiDone",
+      "sha256": "1ffda5af74f5ec508556731a1692a47af06ff65f7a6ae5eab22bd87979029056"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconNotiDone-dark.heic",
+      "name": "SettingsIconNotiDone",
+      "sha256": "e6f639f2c7e343007e684b41ad132287ab5563cc1e30648816aa119ae6050447"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconIntegrations-light.heic",
+      "name": "SettingsIconIntegrations",
+      "sha256": "1e70367a3eadef68b0d88709467804a90f7095f932d0ebc11787f9d466a362b7"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconIntegrations-dark.heic",
+      "name": "SettingsIconIntegrations",
+      "sha256": "7e87bc20efe3594f1444f9dc050e82d23d2af5f4bdec46cbac9ea3b816ee7297"
+    },
+    {
+      "appearance": "light",
+      "file": "SettingsIconDeveloper-light.heic",
+      "name": "SettingsIconDeveloper",
+      "sha256": "19e4fb7770014713566ba9e51369c6d6975d9bc9ee131360ede3954e546c7520"
+    },
+    {
+      "appearance": "dark",
+      "file": "SettingsIconDeveloper-dark.heic",
+      "name": "SettingsIconDeveloper",
+      "sha256": "3a74a5497b25d33ab0800ea6cb8c1a15e2f1d7bf0388ef1208686f2e297b1ff0"
+    }
+  ],
+  "referenceBuild": "1696",
+  "sourceAssetsSHA256": "972f43272a40ac42711b9c2eb6004f6f04f84b30102d4f8f864970fec6750a29"
+}

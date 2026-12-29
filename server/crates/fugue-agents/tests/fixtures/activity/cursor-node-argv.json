@@ -1,0 +1,11 @@
+{
+  "about": "Cursor's CLI runs as node with argv[0] 'agent': detected as cursor, and its probe drives the state.",
+  "seeded_from": "ProgramIcon.programName (node + agent/cursor-agent); CursorAgentTests.testCursorStartedAsAgentIsRestoredAsCursorAgent (live argv 2026.12.04)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "node", "argv": ["/Users/u/.local/bin/agent", "--disable-sigusr1", "--use-system-ca", "/Users/u/.local/share/cursor-agent/versions/2026.12.04-3564be9/index.js", "--yolo"], "title": "", "group": 70}},
+    {"expect": {"agent": "cursor", "phase": "idle"}},
+    {"t": 50, "cursor": {"state": "working"}},
+    {"expect": {"phase": "working", "source": "screen", "working.sub": "turn"}}
+  ]
+}

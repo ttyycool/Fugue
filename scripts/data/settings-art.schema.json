@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue settings art provenance v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "referenceBuild",
+    "sourceAssetsSHA256",
+    "images"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-settings-art-v1"
+    },
+    "referenceBuild": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "sourceAssetsSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "images": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 26,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "appearance",
+          "file",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "enum": [
+              "InterfaceChoice",
+              "InterfaceTrafficLights",
+              "SettingsIconInterface",
+              "SettingsIconThemes",
+              "SettingsIconTerminal",
+              "SettingsIconShortcuts",
+              "SettingsIconNotifications",
+              "SettingsIconNotiProgress",
+              "SettingsIconNotiBlocked",
+              "SettingsIconNotiError",
+              "SettingsIconNotiDone",
+              "SettingsIconIntegrations",
+              "SettingsIconDeveloper"
+            ]
+          },
+          "appearance": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+-(light|dark)\\.png$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

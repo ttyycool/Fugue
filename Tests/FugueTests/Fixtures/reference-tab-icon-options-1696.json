@@ -1,0 +1,52 @@
+{
+  "format": "fugue-reference-tab-icon-options-v1",
+  "referenceBuild": "1696",
+  "sourceReport": ".cache/reference-theme-ref-78txi8ur/native-tab-icons-source-report.json",
+  "sourceReportSHA256": "d49079b02518502b7d0de470789e235ce577b94357a7b5bd287f15462497d16d",
+  "defaults": {
+    "format": "fugue-tab-icons-v1",
+    "maximumIcons": 3,
+    "colorMode": "always"
+  },
+  "minimumIcons": 0,
+  "maximumIcons": 5,
+  "colorLabels": [
+    "Always",
+    "For active panes",
+    "For active tabs",
+    "Never"
+  ],
+  "comfortableCaptionAdvancePoints": {
+    "0": 0,
+    "3": 39,
+    "4": 45,
+    "5": 51
+  },
+  "screenshots": [
+    {
+      "name": "icons-default-three",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-78txi8ur/icons-default-three.png",
+      "sha256": "1105234fd98fc6b09af0e80c85cdc41aa876246353e0cf881d2a6f63fd53fa5e"
+    },
+    {
+      "name": "icons-limit-5",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-78txi8ur/icons-limit-5.png",
+      "sha256": "2434e7ed2c41b1cc1df493aa7da8b4d8fcd8ca8cebc62e45569fff53f165a6ec"
+    },
+    {
+      "name": "icons-limit-4",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-78txi8ur/icons-limit-4.png",
+      "sha256": "814fc06a007b0f054603b0d858af625c5b7ed1eb84b7238aec44cedf5810992f"
+    },
+    {
+      "name": "icons-limit-0",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-78txi8ur/icons-limit-0.png",
+      "sha256": "2fb43bc46e58cde91e23b21f3f0d4acabbf6128bb2934330d595b3771ef26b59"
+    }
+  ],
+  "pending": [
+    "Shell icon theme chooser did not expose options; not accepted or represented as a dead control",
+    "Compact/sidebar 4/5 icon slots and exact stack pixels",
+    "All four tint histories across inactive app/window/tab/pane"
+  ]
+}

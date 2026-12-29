@@ -1,0 +1,15 @@
+{
+  "about": "The restore flag set right after the block was created (session.create/window.new/block.split with restored: true) suppresses the stale first done like one given at creation.",
+  "seeded_from": "TerminalPane restore suppression; server-state design 1.3 (restored flag on creation)",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}},
+    {"t": 10, "mark_restored": true},
+    {"t": 100, "records": {"": {"state": "working", "app": "claude-code", "msg": ""}}},
+    {"t": 600, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "idle", "unread": false}},
+    {"t": 1000, "records": {"": {"state": "working", "app": "claude-code", "msg": ""}}},
+    {"t": 4000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true}}
+  ]
+}

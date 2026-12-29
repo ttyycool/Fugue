@@ -1,0 +1,82 @@
+{
+  "format": "fugue-activity-sounds-v1",
+  "referenceBuild": "1696",
+  "capture": "ScreenCaptureKit, owned reference application audio only",
+  "sampleRate": 48000,
+  "channels": 2,
+  "bitsPerSample": 16,
+  "gainNormalized": false,
+  "trimThreshold": 1e-06,
+  "sounds": [
+    {
+      "name": "attention",
+      "file": "attention.wav",
+      "sourceSHA256": "c6f250a5bcda52b70657653f82ead395253da88c9e8b7a9a11066b8b6d04e296",
+      "sourceFrames": 136320,
+      "firstActiveFrame": 63336,
+      "lastActiveFrame": 107655,
+      "frames": 46000,
+      "sha256": "e314715837373979e405abbe357a45bf835d4e0b460e287a6ff78ffdc7254573"
+    },
+    {
+      "name": "warning",
+      "file": "warning.wav",
+      "sourceSHA256": "281d2d3aa3c044c504d897359e9ad2ef6940e999fb83aab0da06d9c7ab25882c",
+      "sourceFrames": 125760,
+      "firstActiveFrame": 23628,
+      "lastActiveFrame": 44099,
+      "frames": 22152,
+      "sha256": "9e031b8b6dbc24ee35ab6038458575c4bbac277d6e813c664ee4d1af2dcfbff3"
+    },
+    {
+      "name": "error",
+      "file": "error.wav",
+      "sourceSHA256": "ac59a253d57ed03181d48566607764ae2a597a2626943ca7df2a531d668027f4",
+      "sourceFrames": 133440,
+      "firstActiveFrame": 31759,
+      "lastActiveFrame": 48752,
+      "frames": 18674,
+      "sha256": "3813f537dd0c3dae8c99c4fbdfaf3f00c4ec3c884f2e649bc1697579d416d7a9"
+    },
+    {
+      "name": "success",
+      "file": "success.wav",
+      "sourceSHA256": "2ccd855146ffde0158e1186599f6463d9bd8f74aa412122fd43f05fbfafda2f3",
+      "sourceFrames": 119040,
+      "firstActiveFrame": 16634,
+      "lastActiveFrame": 50728,
+      "frames": 35775,
+      "sha256": "b6fed0feae6ef09d8e61164b7ebce600ae98540c52ef0c76efece5afa4da1501"
+    },
+    {
+      "name": "ready",
+      "file": "ready.wav",
+      "sourceSHA256": "6d4937147e142f14cbb46c43fe83aadc2187800022c569a56317745ac4a0342f",
+      "sourceFrames": 125760,
+      "firstActiveFrame": 21091,
+      "lastActiveFrame": 56971,
+      "frames": 37561,
+      "sha256": "13e249d71bd5f41f8db83e6bf5bc582049353a8fe47de818d297d666f9f5bed5"
+    },
+    {
+      "name": "loading",
+      "file": "loading.wav",
+      "sourceSHA256": "524ac1f61ee07718c36f091d0f0c01fe60e0f3617dd3834677c74c849f4a1c8c",
+      "sourceFrames": 135360,
+      "firstActiveFrame": 32444,
+      "lastActiveFrame": 93539,
+      "frames": 62776,
+      "sha256": "81b3b5e6c8613949aadb70b1511d36e16a0c1953543e9654c37462252202c7c6"
+    },
+    {
+      "name": "tap",
+      "file": "tap.wav",
+      "sourceSHA256": "06177d1eb3a34c2e6aab14ac2174e49685c4ed484fbe1560462937063d356401",
+      "sourceFrames": 128640,
+      "firstActiveFrame": 26028,
+      "lastActiveFrame": 39474,
+      "frames": 15127,
+      "sha256": "0ac54d2aa920ea736815e9acb480509c79987282c93c4588e2bcaf5b7880daf3"
+    }
+  ]
+}

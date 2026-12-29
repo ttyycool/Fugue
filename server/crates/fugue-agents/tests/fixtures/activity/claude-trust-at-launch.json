@@ -1,0 +1,12 @@
+{
+  "about": "Claude Code started in a folder it has not seen shows its trust dialog before any report: blocked, interstitial folder_trust. Once it reports working, the stale dialog text is not read over it.",
+  "seeded_from": "DeckLaunchTrustPromptTests; DeckAgentInterstitialTests.claudeTrust (capture)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "claude", "group": 100}},
+    {"t": 300, "screen_file": "claude-launch-trust.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "interstitial", "blocked.detail": "folder_trust", "source": "screen", "confidence": "derived"}},
+    {"t": 5000, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "source": "native"}}
+  ]
+}

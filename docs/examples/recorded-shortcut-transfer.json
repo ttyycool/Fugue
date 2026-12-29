@@ -1,0 +1,25 @@
+{
+  "format": "fugue-shortcuts-v1",
+  "overrides": [
+    {
+      "action": "newTab",
+      "sequence": [
+        {
+          "key": "d",
+          "code": 2,
+          "modifiers": 1
+        }
+      ]
+    },
+    {
+      "action": "splitColumns",
+      "sequence": [
+        {
+          "key": "",
+          "code": 124,
+          "modifiers": 9
+        }
+      ]
+    }
+  ]
+}

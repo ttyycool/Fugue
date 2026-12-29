@@ -1,0 +1,11 @@
+{
+  "about": "Stopping the agent ends the wait: the block is what the agent says right away.",
+  "seeded_from": "DeckSentPromptActivityTests.testStoppingEndsTheWait",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"t": 1200, "interrupt": true},
+    {"expect": {"phase": "done", "prompt_pending": null}}
+  ]
+}

@@ -1,0 +1,8 @@
+fugue.bind("ctrl+/", "pane.zoom")
+fugue.bind("shift+cmd+=", "pane.zoom")
+fugue.bind("f20", "pane.zoom")
+fugue.bind("f35", "pane.zoom")
+fugue.bind("ctrl+[KeyA]", "pane.zoom")
+fugue.bind("cmd++", "pane.zoom")
+fugue.bind("root/x", "pane.zoom")
+fugue.bind({}, "pane.zoom")

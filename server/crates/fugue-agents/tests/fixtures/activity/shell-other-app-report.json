@@ -1,0 +1,9 @@
+{
+  "about": "A plain shell whose program reports status under its own app: the phase follows the report, the shell is no agent (as in the server's seen test).",
+  "seeded_from": "server tests/seen_state.rs (app=test under /bin/sh)",
+  "agent": "shell",
+  "steps": [
+    {"t": 0, "process": {"program": "sh", "title": "", "group": 50}, "records": {"agent": {"state": "done", "app": "test"}}},
+    {"expect": {"phase": "done", "agent": null, "unread": true}}
+  ]
+}

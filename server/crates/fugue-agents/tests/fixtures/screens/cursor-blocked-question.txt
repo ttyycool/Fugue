@@ -1,0 +1,2 @@
+  Which option do you prefer?
+  → Answer questions (Enter to select/next, Esc to skip)

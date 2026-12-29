@@ -1,0 +1,1893 @@
+{
+  "cases": [
+    {
+      "case": "required-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_0",
+      "key": "ctrl+alt+f1",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "case": "required-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "instance": {},
+      "action": "schema_case_1",
+      "key": "ctrl+alt+f2",
+      "warnings": [
+        "arguments for \"schema_case_1\": missing required property \"value\""
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "case": "type-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        }
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_2",
+      "key": "ctrl+alt+f3",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "type-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        }
+      },
+      "instance": {
+        "value": "1"
+      },
+      "action": "schema_case_3",
+      "key": "ctrl+alt+f4",
+      "warnings": [
+        "arguments for \"schema_case_3\": \"value\" must be integer, not string"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "range-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 5
+          }
+        }
+      },
+      "instance": {
+        "value": 2
+      },
+      "action": "schema_case_4",
+      "key": "ctrl+alt+f5",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "exclusiveMinimum": 0,
+            "maximum": 5,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "range-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 5
+          }
+        }
+      },
+      "instance": {
+        "value": 0
+      },
+      "action": "schema_case_5",
+      "key": "ctrl+alt+f6",
+      "warnings": [
+        "arguments for \"schema_case_5\": property \"value\": exclusiveMinimum: 0/1 is less than or equal to 0.000000"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "exclusiveMinimum": 0,
+            "maximum": 5,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "multiple-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "multipleOf": 0.25
+          }
+        }
+      },
+      "instance": {
+        "value": 0.75
+      },
+      "action": "schema_case_6",
+      "key": "ctrl+alt+f7",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "multipleOf": 0.25,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "multiple-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "multipleOf": 0.25
+          }
+        }
+      },
+      "instance": {
+        "value": 0.3
+      },
+      "action": "schema_case_7",
+      "key": "ctrl+alt+f8",
+      "warnings": [
+        "arguments for \"schema_case_7\": property \"value\": multipleOf: 5404319552844595/18014398509481984 is not a multiple of 0.250000"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "multipleOf": 0.25,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "enum-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": "light"
+      },
+      "action": "schema_case_8",
+      "key": "ctrl+alt+f9",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "enum-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": "auto"
+      },
+      "action": "schema_case_9",
+      "key": "ctrl+alt+f10",
+      "warnings": [
+        "arguments for \"schema_case_9\": property \"value\": enum: auto does not equal any of: [light dark]"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "const-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "const": "fixed"
+          }
+        }
+      },
+      "instance": {
+        "value": "fixed"
+      },
+      "action": "schema_case_10",
+      "key": "ctrl+alt+f11",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "const": "fixed"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "const-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "const": "fixed"
+          }
+        }
+      },
+      "instance": {
+        "value": "other"
+      },
+      "action": "schema_case_11",
+      "key": "ctrl+alt+f12",
+      "warnings": [
+        "arguments for \"schema_case_11\": property \"value\": const: other does not equal fixed"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "const": "fixed"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "unicode-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 3
+          }
+        }
+      },
+      "instance": {
+        "value": "\u4f60\u597d"
+      },
+      "action": "schema_case_12",
+      "key": "ctrl+alt+f13",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "maxLength": 3,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "unicode-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 3
+          }
+        }
+      },
+      "instance": {
+        "value": "\u4f60"
+      },
+      "action": "schema_case_13",
+      "key": "ctrl+alt+f14",
+      "warnings": [
+        "arguments for \"schema_case_13\": property \"value\": minLength: \"\u4f60\" contains 1 Unicode code points, fewer than 2"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "maxLength": 3,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "pattern-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      },
+      "instance": {
+        "value": "abc"
+      },
+      "action": "schema_case_14",
+      "key": "ctrl+alt+f15",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "pattern-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      },
+      "instance": {
+        "value": "A1"
+      },
+      "action": "schema_case_15",
+      "key": "ctrl+alt+f16",
+      "warnings": [
+        "arguments for \"schema_case_15\": property \"value\": pattern: \"A1\" does not match regular expression \"^[a-z]+$\""
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "array-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          2
+        ]
+      },
+      "action": "schema_case_16",
+      "key": "ctrl+alt+f17",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "array-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          1
+        ]
+      },
+      "action": "schema_case_17",
+      "key": "ctrl+alt+f18",
+      "warnings": [
+        "arguments for \"schema_case_17\": property \"value\": uniqueItems: array items 1 and 0 are equal"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "contains-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "contains": {
+              "const": "ready"
+            },
+            "minContains": 1,
+            "maxContains": 1
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          "ready",
+          "other"
+        ]
+      },
+      "action": "schema_case_18",
+      "key": "ctrl+alt+f19",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "contains": {
+              "const": "ready"
+            },
+            "maxContains": 1,
+            "minContains": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "contains-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "contains": {
+              "const": "ready"
+            },
+            "minContains": 1,
+            "maxContains": 1
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          "other"
+        ]
+      },
+      "action": "schema_case_19",
+      "key": "ctrl+alt+f20",
+      "warnings": [
+        "arguments for \"schema_case_19\": property \"value\": contains: [other] does not have an item matching <anonymous schema>"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "contains": {
+              "const": "ready"
+            },
+            "maxContains": 1,
+            "minContains": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "tuple-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "items": false
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          "a"
+        ]
+      },
+      "action": "schema_case_20",
+      "key": "ctrl+alt+f21",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "items": false,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "tuple-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "items": false
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          "a",
+          3
+        ]
+      },
+      "action": "schema_case_21",
+      "key": "ctrl+alt+f22",
+      "warnings": [
+        "arguments for \"schema_case_21\": property \"value/items\": not: validated against <anonymous schema>"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "items": false,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "additional-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_22",
+      "key": "ctrl+alt+f23",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "additional-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "instance": {
+        "value": 1,
+        "extra": true
+      },
+      "action": "schema_case_23",
+      "key": "ctrl+alt+f24",
+      "warnings": [
+        "arguments for \"schema_case_23\": unknown property \"extra\""
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "property_name-valid",
+      "schema": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "instance": {
+        "valid": 1
+      },
+      "action": "schema_case_24",
+      "key": "ctrl+alt+f25",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "propertyNames": {
+          "pattern": "^[a-z]+$"
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "property_name-invalid",
+      "schema": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "instance": {
+        "Invalid": 1
+      },
+      "action": "schema_case_25",
+      "key": "ctrl+alt+f1",
+      "warnings": [
+        "arguments for \"schema_case_25\": pattern: \"Invalid\" does not match regular expression \"^[a-z]+$\""
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "propertyNames": {
+          "pattern": "^[a-z]+$"
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "pattern_property-valid",
+      "schema": {
+        "type": "object",
+        "patternProperties": {
+          "^n_": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "instance": {
+        "n_count": 2
+      },
+      "action": "schema_case_26",
+      "key": "ctrl+alt+f2",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "additionalProperties": false,
+        "patternProperties": {
+          "^n_": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "pattern_property-invalid",
+      "schema": {
+        "type": "object",
+        "patternProperties": {
+          "^n_": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "instance": {
+        "n_count": "bad"
+      },
+      "action": "schema_case_27",
+      "key": "ctrl+alt+f3",
+      "warnings": [
+        "arguments for \"schema_case_27\": arguments must be integer, not string"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "additionalProperties": false,
+        "patternProperties": {
+          "^n_": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "dependent-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "boolean"
+          },
+          "second": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "first": [
+            "second"
+          ]
+        }
+      },
+      "instance": {
+        "first": true,
+        "second": "ok"
+      },
+      "action": "schema_case_28",
+      "key": "ctrl+alt+f4",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "dependentRequired": {
+          "first": [
+            "second"
+          ]
+        },
+        "properties": {
+          "first": {
+            "type": "boolean"
+          },
+          "second": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "dependent-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "boolean"
+          },
+          "second": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "first": [
+            "second"
+          ]
+        }
+      },
+      "instance": {
+        "first": true
+      },
+      "action": "schema_case_29",
+      "key": "ctrl+alt+f5",
+      "warnings": [
+        "arguments for \"schema_case_29\": dependentRequired[\"first\"]: missing properties [\"second\"]"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "dependentRequired": {
+          "first": [
+            "second"
+          ]
+        },
+        "properties": {
+          "first": {
+            "type": "boolean"
+          },
+          "second": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "all_of-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "allOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "minimum": 2
+              }
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": 3
+      },
+      "action": "schema_case_30",
+      "key": "ctrl+alt+f6",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "allOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "minimum": 2
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "all_of-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "allOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "minimum": 2
+              }
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_31",
+      "key": "ctrl+alt+f7",
+      "warnings": [
+        "arguments for \"schema_case_31\": property \"value/allOf/1\": minimum: 1/1 is less than 2.000000"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "allOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "minimum": 2
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "one_of-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": "ok"
+      },
+      "action": "schema_case_32",
+      "key": "ctrl+alt+f8",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "one_of-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "instance": {
+        "value": true
+      },
+      "action": "schema_case_33",
+      "key": "ctrl+alt+f9",
+      "warnings": [
+        "arguments for \"schema_case_33\": property \"value\": oneOf: did not validate against any of [<anonymous schema> <anonymous schema>]"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "not-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "not": {
+              "const": "blocked"
+            }
+          }
+        }
+      },
+      "instance": {
+        "value": "ok"
+      },
+      "action": "schema_case_34",
+      "key": "ctrl+alt+f10",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "not": {
+              "const": "blocked"
+            }
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "not-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "not": {
+              "const": "blocked"
+            }
+          }
+        }
+      },
+      "instance": {
+        "value": "blocked"
+      },
+      "action": "schema_case_35",
+      "key": "ctrl+alt+f11",
+      "warnings": [
+        "arguments for \"schema_case_35\": property \"value\": not: validated against <anonymous schema>"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "not": {
+              "const": "blocked"
+            }
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "conditional-valid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "count"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "integer"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "instance": {
+        "kind": "count",
+        "value": 2
+      },
+      "action": "schema_case_36",
+      "key": "ctrl+alt+f12",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "else": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "count"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "integer"
+            }
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "conditional-invalid",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "count"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "integer"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "instance": {
+        "kind": "count",
+        "value": "bad"
+      },
+      "action": "schema_case_37",
+      "key": "ctrl+alt+f13",
+      "warnings": [
+        "arguments for \"schema_case_37\": arguments must be integer, not string"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "else": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "count"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "integer"
+            }
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "reference-valid",
+      "schema": {
+        "$defs": {
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/count"
+          }
+        }
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_38",
+      "key": "ctrl+alt+f14",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "$defs": {
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/count"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "reference-invalid",
+      "schema": {
+        "$defs": {
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/count"
+          }
+        }
+      },
+      "instance": {
+        "value": 0
+      },
+      "action": "schema_case_39",
+      "key": "ctrl+alt+f15",
+      "warnings": [
+        "arguments for \"schema_case_39\": minimum: 0/1 is less than 1.000000"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "$defs": {
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/count"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "recursive-valid",
+      "schema": {
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "next": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        },
+        "$ref": "#/$defs/node"
+      },
+      "instance": {
+        "value": 1,
+        "next": {
+          "value": 2
+        }
+      },
+      "action": "schema_case_40",
+      "key": "ctrl+alt+f16",
+      "warnings": [],
+      "retained": true,
+      "declared": false,
+      "declarationDiagnostics": [
+        "fugue.action: field \"args\": shorthand type for \"$defs\" must be a string, got table"
+      ]
+    },
+    {
+      "case": "recursive-invalid",
+      "schema": {
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "next": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        },
+        "$ref": "#/$defs/node"
+      },
+      "instance": {
+        "value": 1,
+        "next": {
+          "value": "bad"
+        }
+      },
+      "action": "schema_case_41",
+      "key": "ctrl+alt+f17",
+      "warnings": [],
+      "retained": true,
+      "declared": false,
+      "declarationDiagnostics": [
+        "fugue.action: field \"args\": shorthand type for \"$defs\" must be a string, got table"
+      ]
+    },
+    {
+      "case": "unevaluated-valid",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "properties": {
+              "value": {
+                "type": "integer"
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_42",
+      "key": "ctrl+alt+f18",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "allOf": [
+          {
+            "properties": {
+              "value": {
+                "type": "integer"
+              }
+            }
+          }
+        ],
+        "type": "object",
+        "unevaluatedProperties": false
+      }
+    },
+    {
+      "case": "unevaluated-invalid",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "properties": {
+              "value": {
+                "type": "integer"
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "instance": {
+        "value": 1,
+        "extra": true
+      },
+      "action": "schema_case_43",
+      "key": "ctrl+alt+f19",
+      "warnings": [
+        "arguments for \"schema_case_43\": not: validated against <anonymous schema>"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "allOf": [
+          {
+            "properties": {
+              "value": {
+                "type": "integer"
+              }
+            }
+          }
+        ],
+        "type": "object",
+        "unevaluatedProperties": false
+      }
+    },
+    {
+      "case": "draft7-valid",
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "additionalItems": false
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          "ok"
+        ]
+      },
+      "action": "schema_case_44",
+      "key": "ctrl+alt+f20",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "value": {
+            "additionalItems": false,
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "draft7-invalid",
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "array",
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "additionalItems": false
+          }
+        }
+      },
+      "instance": {
+        "value": [
+          1,
+          "ok",
+          3
+        ]
+      },
+      "action": "schema_case_45",
+      "key": "ctrl+alt+f21",
+      "warnings": [
+        "arguments for \"schema_case_45\": property \"value/additionalItems\": not: validated against <anonymous schema>"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "value": {
+            "additionalItems": false,
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "invalid-schema-type",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "invalid"
+          }
+        }
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_46",
+      "key": "ctrl+alt+f22",
+      "warnings": [
+        "arguments for \"schema_case_46\": \"value\" must be invalid, not integer"
+      ],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "type": "invalid"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "invalid-schema-regexp",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "pattern": "["
+          }
+        }
+      },
+      "instance": {
+        "value": "ok"
+      },
+      "action": "schema_case_47",
+      "key": "ctrl+alt+f23",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [
+        "action \"schema_case_47\": bindings to this action are not checked, because its args schema is invalid: pattern: error parsing regexp: missing closing ]: `[`"
+      ],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "pattern": "["
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "default-annotation",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "default": "bad"
+          }
+        }
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_48",
+      "key": "ctrl+alt+f24",
+      "warnings": [],
+      "retained": true,
+      "declared": true,
+      "declarationDiagnostics": [],
+      "normalizedSchema": {
+        "properties": {
+          "value": {
+            "default": "bad",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "case": "external-ref",
+      "schema": {
+        "$ref": "https://example.invalid/argument.json"
+      },
+      "instance": {
+        "value": 1
+      },
+      "action": "schema_case_49",
+      "key": "ctrl+alt+f25",
+      "warnings": [],
+      "retained": true,
+      "declared": false,
+      "declarationDiagnostics": [
+        "fugue.action: field \"args\": unknown shorthand type \"https://example.invalid/argument.json\" for \"$ref\""
+      ]
+    }
+  ],
+  "passed": true,
+  "removedInvalidStillWarns": true,
+  "serverExit": 0,
+  "privateRuntimeRemoved": true
+}

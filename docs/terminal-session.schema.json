@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue local terminal session preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "preferGeneratedTitles",
+    "startupCommand"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-session-v1"
+    },
+    "preferGeneratedTitles": {
+      "type": "boolean",
+      "default": true
+    },
+    "startupCommand": {
+      "type": "string",
+      "maxLength": 8192,
+      "pattern": "^[^\\u0000]*$",
+      "default": "",
+      "description": "Literal executable and argument draft; quoting is checked before creating a PTY. Empty uses the default login shell. No variable or shell expansion."
+    }
+  }
+}

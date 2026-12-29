@@ -1,0 +1,179 @@
+{
+ "about": "Codex update_plan replaces the whole plan (steps have no id; the step text names them), carries an explanation, stays across turns of the thread and is reset by another rollout (/new, another thread).",
+ "seeded_from": "codex 0.174 rollout record shapes (response_item function_call with JSON-string arguments {explanation?, plan:[{step,status}]}); this Mac's Codex rollouts hold no update_plan call (multi_agent_v2 config), texts are made up.",
+ "agent": "codex",
+ "steps": [
+  {
+   "t": 0,
+   "session": "rollout-a",
+   "records": [
+    {
+     "timestamp": "2026-12-09T03:00:00.000Z",
+     "type": "session_meta",
+     "payload": {
+      "id": "01a2b3c4-0000-7000-8000-00000000c0de",
+      "cwd": "/work/demo",
+      "cli_version": "0.174.0",
+      "base_instructions": {
+       "text": "…use the update_plan tool…"
+      }
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:00:00.100Z",
+     "type": "event_msg",
+     "payload": {
+      "type": "task_started",
+      "turn_id": "turn-1"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:01:00.000Z",
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": "update_plan",
+      "arguments": "{\"plan\": [{\"step\": \"Find the flaky test\", \"status\": \"in_progress\"}, {\"step\": \"Fix the race\", \"status\": \"pending\"}, {\"step\": \"Run the suite twice\", \"status\": \"pending\"}], \"explanation\": \"Starting with the flaky test.\"}",
+      "call_id": "call_plan1"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:01:01.000Z",
+     "type": "response_item",
+     "payload": {
+      "type": "function_call_output",
+      "call_id": "call_plan1",
+      "output": "Plan updated"
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.source": "codex_plan",
+    "todos.total": 3,
+    "todos.done": 0,
+    "todos.explanation": "Starting with the flaky test.",
+    "todos.current": "Find the flaky test",
+    "todos.items.0.active_text": null
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "timestamp": "2026-12-09T03:02:00.000Z",
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": "update_plan",
+      "arguments": "{\"plan\": [{\"step\": \"Find the flaky test\", \"status\": \"completed\"}, {\"step\": \"Fix the race\", \"status\": \"in_progress\"}, {\"step\": \"Run the suite twice\", \"status\": \"pending\"}]}",
+      "call_id": "call_plan2"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:02:01.000Z",
+     "type": "response_item",
+     "payload": {
+      "type": "function_call_output",
+      "call_id": "call_plan2",
+      "output": "Plan updated"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:02:05.000Z",
+     "type": "event_msg",
+     "payload": {
+      "type": "task_complete",
+      "turn_id": "turn-1",
+      "last_agent_message": "Fixed the race."
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.explanation": null,
+    "prev.todos.done": 0
+   }
+  },
+  {
+   "t": 2000,
+   "records": [
+    {
+     "timestamp": "2026-12-09T03:03:00.000Z",
+     "type": "event_msg",
+     "payload": {
+      "type": "task_started",
+      "turn_id": "turn-2"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:03:00.100Z",
+     "type": "response_item",
+     "payload": {
+      "type": "message",
+      "role": "developer",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "<system-reminder>\nThe update_plan tool hasn't been used recently.\n</system-reminder>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.total": 3,
+    "changed": false
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "timestamp": "2026-12-09T03:04:00.000Z",
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": "update_plan",
+      "arguments": "{\"plan\": [{\"step\": \"Find the flaky test\", \"status\": \"completed\"}, {\"step\": \"Fix the race\", \"status\": \"completed\"}, {\"step\": \"Run the suite twice\", \"status\": \"completed\"}], \"explanation\": \"All green twice.\"}",
+      "call_id": "call_plan4"
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 3,
+    "todos.total": 3,
+    "todos.current": null,
+    "history.len": 4
+   }
+  },
+  {
+   "t": 4000,
+   "session": "rollout-b",
+   "records": [
+    {
+     "timestamp": "2026-12-09T04:00:00.000Z",
+     "type": "session_meta",
+     "payload": {
+      "id": "01a2b3c4-0000-7000-8000-00000000beef",
+      "cwd": "/work/demo"
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos": null,
+    "history.len": 0
+   }
+  }
+ ]
+}

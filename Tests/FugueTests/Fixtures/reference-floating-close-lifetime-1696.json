@@ -1,0 +1,303 @@
+{
+  "format": "fugue-reference-floating-close-render-lifetime-v1",
+  "referenceBuild": "1696",
+  "scope": "Light active Comfortable tinted Glass, upper pane closes from two-pane floating group",
+  "limit": "Public native presence and subview order; source SwiftUI opacity is not exposed by this observer",
+  "sharedRenderLifetime": true,
+  "lastPresent": 0.571040153503418,
+  "firstAbsent": 0.5920732021331787,
+  "samples": [
+    {
+      "elapsed": 0.007123231887817383,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.05199718475341797,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.07403922080993652,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.09935116767883301,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.10576415061950684,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.12339520454406738,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.14017629623413086,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.1554422378540039,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.17077112197875977,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.19020605087280273,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.2027120590209961,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.22286510467529297,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.2579193115234375,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.270679235458374,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.2861461639404297,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.30622005462646484,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.3217892646789551,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.3366522789001465,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.3546931743621826,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.372251033782959,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.3888692855834961,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.4028282165527344,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.42351317405700684,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.440075159072876,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.45617103576660156,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.4711470603942871,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.48593711853027344,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.5069880485534668,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.5231070518493652,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.5390641689300537,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.5558300018310547,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.571040153503418,
+      "foregroundPresent": true,
+      "backgroundPresent": true
+    },
+    {
+      "elapsed": 0.5920732021331787,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6067991256713867,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6196842193603516,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6369631290435791,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6558279991149902,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6719832420349121,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.6873421669006348,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.706841230392456,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.7234091758728027,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.740117073059082,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.7564032077789307,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.8428611755371094,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.8567380905151367,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.8725521564483643,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.8901190757751465,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.9036102294921875,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.9233880043029785,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.9395332336425781,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.9526691436767578,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 0.981072187423706,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.0149781703948975,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.0226671695709229,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.0385792255401611,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.0641851425170898,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.092273235321045,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    },
+    {
+      "elapsed": 1.1031451225280762,
+      "foregroundPresent": false,
+      "backgroundPresent": false
+    }
+  ],
+  "observerSHA256": "1d90d374861b91d458776484d29803cf920be0fa53350c530a0c019082ed4322",
+  "exitingHostOrderedAboveLiveSibling": true
+}

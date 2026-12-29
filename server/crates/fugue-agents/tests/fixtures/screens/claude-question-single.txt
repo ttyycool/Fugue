@@ -1,0 +1,12 @@
+⏺ Which one?
+
+────────────────────────────────────────────────
+ Pick a database?
+
+ ❯ 1. SQLite
+      file based
+   2. Postgres
+      server
+   3. Type something.
+
+ Enter to select · ↑/↓ to navigate · Esc to cancel

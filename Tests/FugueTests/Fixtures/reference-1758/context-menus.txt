@@ -1,0 +1,233 @@
+## tab-row
+  Rename Tab
+  Mute Tab
+  --- (disabled)
+  Move Tab Up [13:]
+  Move Tab Down [13:]
+  --- (disabled)
+  Close Tab [2:W]
+  --- (disabled)
+## session-header
+  New Tab in Session
+  --- (disabled)
+  Rename Session
+  --- (disabled)
+  Move Session Up (disabled)
+  Move Session Down
+  --- (disabled)
+  Close Session
+  --- (disabled)
+## sidebar-bg
+  New Tab [0:T]
+  --- (disabled)
+  Rename Session…
+  Close Session
+  --- (disabled)
+  New Session [1:N]
+  Add Remote Host…
+  --- (disabled)
+  Customize View
+      Change Theme…
+      --- (disabled)
+      Color Scheme
+          ✓Auto
+          --- (disabled)
+          Light
+          Dark
+      Tab Style
+          Above
+          ✓Left Side
+          Right Side
+      Pane Style
+          ✓Comfortable
+          Compact
+      Interface Style
+          ✓Classic
+          Glass
+          --- (disabled)
+          ✓Tint with theme
+      --- (disabled)
+      Tab Buttons
+          ✓Activity
+          ✓Command Palette
+          ✓New Tab
+      Pane Buttons
+          ✓Split Right
+          ✓Split Down
+          ✓Float Pane
+          ✓Zoom Pane
+          ✓Minimize Floating Window
+          ✓Close Pane
+  --- (disabled)
+## pane-header
+  Reset Terminal
+  --- (disabled)
+  Split Right
+  Split Down
+  --- (disabled)
+  Float Pane (disabled)
+  Zoom Pane (disabled)
+  --- (disabled)
+  Close Pane (disabled)
+  --- (disabled)
+## terminal
+  Copy (disabled)
+  Paste
+  --- (disabled)
+  Split Right
+  Split Left
+  Split Down
+  Split Up
+  Float Pane
+  Zoom Pane
+  --- (disabled)
+  Close Pane
+  Reset Terminal
+  --- (disabled)
+  --- (disabled)
+  --- (disabled)
+  AutoFill
+      Contact…
+      Passwords…
+      Credit Card…
+## chrome-activity
+  ✓Activity
+  ✓Command Palette
+  ✓New Tab
+  --- (disabled)
+## chrome-palette
+  ✓Activity
+  ✓Command Palette
+  ✓New Tab
+  --- (disabled)
+## chrome-newtab
+  ✓Activity
+  ✓Command Palette
+  ✓New Tab
+  --- (disabled)
+## hide-sidebar
+  New Tab [0:T]
+  --- (disabled)
+  Rename Session…
+  Close Session
+  --- (disabled)
+  New Session [1:N]
+  Add Remote Host…
+  --- (disabled)
+  Customize View
+      Change Theme…
+      --- (disabled)
+      Color Scheme
+          ✓Auto
+          --- (disabled)
+          Light
+          Dark
+      Tab Style
+          Above
+          ✓Left Side
+          Right Side
+      Pane Style
+          ✓Comfortable
+          Compact
+      Interface Style
+          ✓Classic
+          Glass
+          --- (disabled)
+          ✓Tint with theme
+      --- (disabled)
+      Tab Buttons
+          ✓Activity
+          ✓Command Palette
+          ✓New Tab
+      Pane Buttons
+          ✓Split Right
+          ✓Split Down
+          ✓Float Pane
+          ✓Zoom Pane
+          ✓Minimize Floating Window
+          ✓Close Pane
+  --- (disabled)
+## filter-hosts
+  New Tab [0:T]
+  --- (disabled)
+  Rename Session…
+  Close Session
+  --- (disabled)
+  New Session [1:N]
+  Add Remote Host…
+  --- (disabled)
+  Customize View
+      Change Theme…
+      --- (disabled)
+      Color Scheme
+          ✓Auto
+          --- (disabled)
+          Light
+          Dark
+      Tab Style
+          Above
+          ✓Left Side
+          Right Side
+      Pane Style
+          ✓Comfortable
+          Compact
+      Interface Style
+          ✓Classic
+          Glass
+          --- (disabled)
+          ✓Tint with theme
+      --- (disabled)
+      Tab Buttons
+          ✓Activity
+          ✓Command Palette
+          ✓New Tab
+      Pane Buttons
+          ✓Split Right
+          ✓Split Down
+          ✓Float Pane
+          ✓Zoom Pane
+          ✓Minimize Floating Window
+          ✓Close Pane
+  --- (disabled)
+## new-session
+  New Tab [0:T]
+  --- (disabled)
+  Rename Session…
+  Close Session
+  --- (disabled)
+  New Session [1:N]
+  Add Remote Host…
+  --- (disabled)
+  Customize View
+      Change Theme…
+      --- (disabled)
+      Color Scheme
+          ✓Auto
+          --- (disabled)
+          Light
+          Dark
+      Tab Style
+          Above
+          ✓Left Side
+          Right Side
+      Pane Style
+          ✓Comfortable
+          Compact
+      Interface Style
+          ✓Classic
+          Glass
+          --- (disabled)
+          ✓Tint with theme
+      --- (disabled)
+      Tab Buttons
+          ✓Activity
+          ✓Command Palette
+          ✓New Tab
+      Pane Buttons
+          ✓Split Right
+          ✓Split Down
+          ✓Float Pane
+          ✓Zoom Pane
+          ✓Minimize Floating Window
+          ✓Close Pane
+  --- (disabled)

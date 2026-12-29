@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reference-program-glyphs.schema.json",
+  "title": "Bundled native program glyphs, display names and calibrated tile roles",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "source",
+    "glyphs",
+    "tileRoles",
+    "unmeasuredRolePolicy"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-program-glyphs-v1"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application",
+        "build",
+        "bundle",
+        "resource"
+      ],
+      "properties": {
+        "application": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "bundle": {
+          "type": "string"
+        },
+        "resource": {
+          "type": "string"
+        }
+      }
+    },
+    "glyphs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "assetName",
+          "file",
+          "aliases",
+          "tileRole",
+          "tileRendering",
+          "headerRendering"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "assetName": {
+            "type": "string",
+            "pattern": "^block-glyph-[a-z0-9-]+$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+\\.(pdf|png)$"
+          },
+          "aliases": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9+_.-]*$"
+            }
+          },
+          "tileRole": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "tileRendering": {
+            "enum": [
+              "template",
+              "original"
+            ]
+          },
+          "headerRendering": {
+            "enum": [
+              "alpha",
+              "luminance"
+            ]
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The title the reference app shows for every alias of this glyph."
+          },
+          "foregroundGradient": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Linear gradient layers painted over a template glyph in place of its single foreground colour.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "angle",
+                "stops"
+              ],
+              "properties": {
+                "angle": {
+                  "type": "number",
+                  "description": "Degrees, 0 = left to right, 90 = bottom to top."
+                },
+                "stops": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{8}$"
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tileRoles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "top",
+          "middle",
+          "bottom",
+          "foreground"
+        ],
+        "properties": {
+          "top": {
+            "$ref": "#/$defs/color"
+          },
+          "middle": {
+            "$ref": "#/$defs/color"
+          },
+          "bottom": {
+            "$ref": "#/$defs/color"
+          },
+          "foreground": {
+            "$ref": "#/$defs/color"
+          }
+        }
+      }
+    },
+    "unmeasuredRolePolicy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "displayNames": {
+      "type": "object",
+      "description": "Display titles for process names that have no glyph of their own (the reference app shows them on the terminal tile).",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    }
+  }
+}

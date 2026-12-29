@@ -1,0 +1,14 @@
+{
+  "about": "App-server and native reports of one thread: the more urgent wins by group order; the app-server wins a tie (it carries the approval). An error carries its line.",
+  "seeded_from": "server-state design 1.5 (app-server vs native)",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 200}, "records": {"": {"state": "blocked", "kind": "permission", "app": "codex"}}},
+    {"t": 100, "app_server": {"provider": "codex", "thread_id": "th1", "phase": "blocked", "blocked_kind": "approval", "lease_ms": 30000}},
+    {"expect": {"phase": "blocked", "blocked.kind": "approval", "source": "app_server"}},
+    {"t": 200, "records": {"": {"state": "working", "app": "codex"}}, "app_server": {"provider": "codex", "thread_id": "th1", "phase": "done", "lease_ms": 30000}},
+    {"expect": {"phase": "working", "source": "native"}},
+    {"t": 300, "app_server": {"provider": "codex", "thread_id": "th1", "phase": "error", "error": "stream disconnected", "lease_ms": 30000}},
+    {"expect": {"phase": "error", "error": "stream disconnected", "source": "app_server"}}
+  ]
+}

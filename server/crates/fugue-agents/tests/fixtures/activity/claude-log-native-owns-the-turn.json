@@ -1,0 +1,12 @@
+{
+  "about": "Once Claude Code reports natively, the log does not decide working or done (it lags): a closed turn in the log with a working record stays working.",
+  "seeded_from": "server-state design 1.5 (native vs log)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": []}},
+    {"t": 100, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "x"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_1", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}]}},
+    {"expect": {"phase": "working", "source": "native"}},
+    {"t": 200, "records": {"": {"state": "idle", "app": "claude-code"}}},
+    {"expect": {"phase": "idle"}}
+  ]
+}

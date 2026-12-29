@@ -1,0 +1,8 @@
+    ✓ Done
+  B-OK
+  Run `sleep 8`, then reply C-OK.
+  $ sleep 8 12s
+  C-OK
+  → Add a follow-up
+  Auto Balance · MAX                                                                                                         Run Everything
+  /private/tmp/cs-scratch2

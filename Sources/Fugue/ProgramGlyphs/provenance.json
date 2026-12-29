@@ -1,0 +1,1079 @@
+{
+  "catalogSHA256": "f8fb4a2880bb368bff19320468f5c72548a76bb4909c6edacc58fa045b280337",
+  "format": "fugue-program-glyph-export-v1",
+  "glyphs": [
+    {
+      "file": "amp.pdf",
+      "height": 280,
+      "id": "amp",
+      "sha256": "18d1f65851872f3c7c0f7652a15ebe662e4285b1b6c83e2c6f6411f1a9e68898",
+      "width": 360
+    },
+    {
+      "file": "android.pdf",
+      "height": 400,
+      "id": "android",
+      "sha256": "ec4542f4de5886440fb6d354f09e32429a10e53f98ff04edace912c5205c5011",
+      "width": 500
+    },
+    {
+      "file": "antigravity.pdf",
+      "height": 480,
+      "id": "antigravity",
+      "sha256": "661c649e3aa9ff3199e0eaff2d38aa1bdfdc4d6ab166266feb209184ebf9a01b",
+      "width": 480
+    },
+    {
+      "file": "apple-container.pdf",
+      "height": 392,
+      "id": "apple-container",
+      "sha256": "38009119e38ad2a4961af59e64841013d29404820a6ebbea25573d916a78989e",
+      "width": 392
+    },
+    {
+      "file": "azure.pdf",
+      "height": 494,
+      "id": "azure",
+      "sha256": "0f8ed8508bec14e541a8fb44e224dec97d6cedb3b37e8ddb7696f4a15ef95e21",
+      "width": 528
+    },
+    {
+      "file": "bash.pdf",
+      "height": 392,
+      "id": "bash",
+      "sha256": "c0a1a62812761e79f2e17ce91652d2b8583828b5de0d1fae206fbd6e00a5a341",
+      "width": 392
+    },
+    {
+      "file": "bat.pdf",
+      "height": 480,
+      "id": "bat",
+      "sha256": "b2086553259b62ae394dd09d9ae518204f946fb2d891d9dd7444fe96e76418dc",
+      "width": 660
+    },
+    {
+      "file": "bazel.pdf",
+      "height": 480,
+      "id": "bazel",
+      "sha256": "55b98f5a2892e1222dabd2f145753e205329dfbe3d08b6994cb6a0af7c043660",
+      "width": 480
+    },
+    {
+      "file": "boundary.pdf",
+      "height": 100,
+      "id": "boundary",
+      "sha256": "31039fdd93d9212b64d08b1c53f222459e9060da9dcfee7e4b61db000a90c6c7",
+      "width": 100
+    },
+    {
+      "file": "brew.pdf",
+      "height": 100,
+      "id": "brew",
+      "sha256": "a3183db98fbd14da433f79f7b5afb380cd91bf75b4cfc1dec1421351cbe1e55f",
+      "width": 100
+    },
+    {
+      "file": "browser.pdf",
+      "height": 480,
+      "id": "browser",
+      "sha256": "47a88eb0a722e99333ed0f1a9f369543b3b42449df3494415e2c5aafc8677577",
+      "width": 480
+    },
+    {
+      "file": "btop.pdf",
+      "height": 108,
+      "id": "btop",
+      "sha256": "1835226420e418ceaa40e7b33506bc8acc1d1f36cf792c2615e643210b7fb22a",
+      "width": 134
+    },
+    {
+      "file": "buck.pdf",
+      "height": 392,
+      "id": "buck",
+      "sha256": "e594d0518fdb579f98c14b216e2a6087a576fa1bbd1c0aece8649e741f8dec32",
+      "width": 392
+    },
+    {
+      "file": "buildkite.pdf",
+      "height": 480,
+      "id": "buildkite",
+      "sha256": "983d0678fdf388a2db09598a3abc6c4290cde93731e244f22aff57851f8e3509",
+      "width": 660
+    },
+    {
+      "file": "bun.pdf",
+      "height": 92,
+      "id": "bun",
+      "sha256": "518f506124c7e4f9417088ab9cc0c41d123b40e32f17ac833d31fb4ae7cb5736",
+      "width": 112
+    },
+    {
+      "file": "butler.pdf",
+      "height": 392,
+      "id": "butler",
+      "sha256": "b3f0de59e84ee3b32020c7cd95b4fd6ff08bd0b39279548028c3c13e897b4960",
+      "width": 392
+    },
+    {
+      "file": "caddy.pdf",
+      "height": 400,
+      "id": "caddy",
+      "sha256": "216fbeb7eea5270051026d99a3a3914f247fea4e57f0d79c204fcd5523c59ab5",
+      "width": 400
+    },
+    {
+      "file": "caffeinate.pdf",
+      "height": 48,
+      "id": "caffeinate",
+      "sha256": "2b53b95927d82b1b687cabb8d30d37b1d3ee805007f1ffb89767d026418d5413",
+      "width": 48
+    },
+    {
+      "file": "charm.pdf",
+      "height": 400,
+      "id": "charm",
+      "sha256": "151ec36e373b9eec0e703e0519b6feea4861bc1de5c7ba8b7f97430bd81a51a4",
+      "width": 400
+    },
+    {
+      "file": "clang.pdf",
+      "height": 448,
+      "id": "clang",
+      "sha256": "e1d2aa4a3d2b55e3e9a8c2d0008f06f37cb76ceb0e6e5311c7b8f31166d9a418",
+      "width": 641
+    },
+    {
+      "file": "claude.pdf",
+      "height": 48,
+      "id": "claude",
+      "sha256": "4e336b920bfd370b8df3cc04a6346678316d76e523f0cd69a8a2034caf097ad8",
+      "width": 48
+    },
+    {
+      "file": "cloudflare.pdf",
+      "height": 92,
+      "id": "cloudflare",
+      "sha256": "a3c8d0c55b0ddf6c534d9a62ce83b6f8881467afdf55900f970fbeb6ed7ecc31",
+      "width": 112
+    },
+    {
+      "file": "coder.pdf",
+      "height": 480,
+      "id": "coder",
+      "sha256": "597b4448f8f62da66d5c50681865f0f9cdcca8d5e7effe66ba51084c6097c12e",
+      "width": 602
+    },
+    {
+      "file": "codex.pdf",
+      "height": 48,
+      "id": "codex",
+      "sha256": "e7b1616d37d8c46148793316aa96198903fc1cf8f18668d94f0209eacccd08cb",
+      "width": 48
+    },
+    {
+      "file": "consul.pdf",
+      "height": 100,
+      "id": "consul",
+      "sha256": "bce94115034d3be294ce07f8fd6de1e6553b11ac2bc72f1642dc5c2e33b37cc1",
+      "width": 100
+    },
+    {
+      "file": "copilot.pdf",
+      "height": 256,
+      "id": "copilot",
+      "sha256": "1b13c00e217c5ec391697a1173689335560d14d215be414a60088303372a198c",
+      "width": 256
+    },
+    {
+      "file": "crush.pdf",
+      "height": 400,
+      "id": "crush",
+      "sha256": "f08786afb1ebb5c42dc94c870e7e283ac7b36f1871f3d2019288c47090e1b5bc",
+      "width": 478
+    },
+    {
+      "file": "cua.pdf",
+      "height": 500,
+      "id": "cua",
+      "sha256": "fbda8abd09c951d700f6cd02cb6c1ef2eb73fc672552b6f77e7b7bd7017baddb",
+      "width": 600
+    },
+    {
+      "file": "cursor.pdf",
+      "height": 400,
+      "id": "cursor",
+      "sha256": "bf9b1376edd7983091518598cd591abff0049ff6e52863deb904ebcfe9d673cf",
+      "width": 400
+    },
+    {
+      "file": "d2.pdf",
+      "height": 272,
+      "id": "d2",
+      "sha256": "0d0223f6e2e3e3b0dd982fad813e68c161dadfaf91dcb9897b1b09d9924620f7",
+      "width": 272
+    },
+    {
+      "file": "dart.pdf",
+      "height": 192,
+      "id": "dart",
+      "sha256": "0ed0da64b7d7c619a66f59251fb259bcf728bf82af3e1f43fae35065862dbe32",
+      "width": 192
+    },
+    {
+      "file": "datadog.pdf",
+      "height": 400,
+      "id": "datadog",
+      "sha256": "dd717b65362a15180376b4ffb21fdf18c851cac40985ad9482a2d5f1657a3c2b",
+      "width": 400
+    },
+    {
+      "file": "dbcli.pdf",
+      "height": 400,
+      "id": "dbcli",
+      "sha256": "69684a66ed9eac693c739fecad5769dbb8ab6c23dc56ddc8357910b21f74439d",
+      "width": 400
+    },
+    {
+      "file": "delta.pdf",
+      "height": 400,
+      "id": "delta",
+      "sha256": "97055e5f7caafc8932397445788f292a79deee2e580368e607d7b1021c7187db",
+      "width": 400
+    },
+    {
+      "file": "depot.pdf",
+      "height": 400,
+      "id": "depot",
+      "sha256": "b66c241f37fe7971da67cedbfcaeb603a3407154c8c2ab5c1ac5532cca4b0994",
+      "width": 400
+    },
+    {
+      "file": "devin.pdf",
+      "height": 168,
+      "id": "devin",
+      "sha256": "d5bdd1d6fcb03c4d330baa7e52adaf9fb51782b358cb7580a41afff00bdb04e8",
+      "width": 168
+    },
+    {
+      "file": "docker.pdf",
+      "height": 100,
+      "id": "docker",
+      "sha256": "d6d5fa722dd14771184a8edbad146f88a04d14c7c70a31540960bf8eeff5c4fa",
+      "width": 100
+    },
+    {
+      "file": "dotnet.pdf",
+      "height": 480,
+      "id": "dotnet",
+      "sha256": "93bc313b94a6693da945084eaf6ad765c7eaceccb38a2b63832131bd46967bb6",
+      "width": 480
+    },
+    {
+      "file": "droid.pdf",
+      "height": 480,
+      "id": "droid",
+      "sha256": "7e355b30d2f0db64ad3ed6552c28250f8bd6db1258170be090c8c960c5d90577",
+      "width": 480
+    },
+    {
+      "file": "duckdb.pdf",
+      "height": 500,
+      "id": "duckdb",
+      "sha256": "3a521e4bd9e5402e76c8399f0ad5f3c57ba7e8392622274d7caa42bfe09640a2",
+      "width": 600
+    },
+    {
+      "file": "e2b.pdf",
+      "height": 400,
+      "id": "e2b",
+      "sha256": "bf4da71254ecfdea16f976805ae1413ba97ffff36704ff6d60dc5dff3e166e6e",
+      "width": 400
+    },
+    {
+      "file": "elixir.pdf",
+      "height": 400,
+      "id": "elixir",
+      "sha256": "38b6cd233149fa1b16910eea12f27a1ce0c7c47958ea6043e06de17581c60000",
+      "width": 400
+    },
+    {
+      "file": "emacs.pdf",
+      "height": 240,
+      "id": "emacs",
+      "sha256": "1209bb664c4c5b03b4b4733b18bf75ac8cbe9ff5e5971c5cd8ce9ed8e4248a61",
+      "width": 240
+    },
+    {
+      "file": "expo.pdf",
+      "height": 400,
+      "id": "expo",
+      "sha256": "c920437c7d5de5653c03050fde6b1de3901ff4e441d142dabb825adbbfcc31f7",
+      "width": 400
+    },
+    {
+      "file": "fish.pdf",
+      "height": 392,
+      "id": "fish",
+      "sha256": "35fc857175d953c6ffdfc22cd02ef81c8db0deb2a1120f117c52309146561835",
+      "width": 480
+    },
+    {
+      "file": "flutter.pdf",
+      "height": 272,
+      "id": "flutter",
+      "sha256": "aad51b532f1bdfa271712f590a605ec83bc8d48fa806c63ef73b6aed742d9125",
+      "width": 272
+    },
+    {
+      "file": "fm.pdf",
+      "height": 400,
+      "id": "fm",
+      "sha256": "529310662dddfcb9d0d400648f7e55cbbfc55d958f1a00e03b3993a69e328004",
+      "width": 400
+    },
+    {
+      "file": "fx.pdf",
+      "height": 101,
+      "id": "fx",
+      "sha256": "97dd082c6006d1d773989f81bed67963a1cc89dd76e4b7861aab6fe729be3463",
+      "width": 101
+    },
+    {
+      "file": "gemini.pdf",
+      "height": 48,
+      "id": "gemini",
+      "sha256": "adf5e325c3ff17a5fe41e352e9e4a9b64d72b05db5d8e0732c356e04e6208b57",
+      "width": 48
+    },
+    {
+      "file": "git.pdf",
+      "height": 78,
+      "id": "git",
+      "sha256": "a43c9ff338005f487748bea94599aa56330dc08de32659caddb9df683a0c481c",
+      "width": 78
+    },
+    {
+      "file": "gitchanges.pdf",
+      "height": 48,
+      "id": "gitchanges",
+      "sha256": "14f065b2ad22678d37bbce51e57faeec0c13b229276e1e0330044052e17f90ea",
+      "width": 48
+    },
+    {
+      "file": "github.pdf",
+      "height": 32,
+      "id": "github",
+      "sha256": "c118aff84b0141b3a110299e0db47716495f170504fe8fa4b07a4e79e5ba502f",
+      "width": 32
+    },
+    {
+      "file": "gitlab.pdf",
+      "height": 400,
+      "id": "gitlab",
+      "sha256": "aa786e75c113b0892cdb200596951dade0084c64321e8708d78a1db057d17bf5",
+      "width": 400
+    },
+    {
+      "file": "gnu.pdf",
+      "height": 244,
+      "id": "gnu",
+      "sha256": "3c3d2f549e35916343df8d307c7fc7d8f2156f06f61ad80006cda2e4bab5231d",
+      "width": 244
+    },
+    {
+      "file": "go.pdf",
+      "height": 291,
+      "id": "go",
+      "sha256": "916b67a51c4ab869818739ea696974b394274495b7b56248cbf08408418eef40",
+      "width": 402
+    },
+    {
+      "file": "goose.pdf",
+      "height": 400,
+      "id": "goose",
+      "sha256": "9dc4749799ab9e22e759030ca16ff2e96bb8de4a176477382781f1347a8b5e3c",
+      "width": 400
+    },
+    {
+      "file": "gradle.pdf",
+      "height": 400,
+      "id": "gradle",
+      "sha256": "e50d5c22f6cf619136d479b3dc142641b654647fed609f26679212395e3b2f06",
+      "width": 500
+    },
+    {
+      "file": "grok.pdf",
+      "height": 48,
+      "id": "grok",
+      "sha256": "022b165d7b724a039df96bf83367015c37487323c330f7338c6f9b7a0fb635c1",
+      "width": 48
+    },
+    {
+      "file": "hermes.pdf",
+      "height": 400,
+      "id": "hermes",
+      "sha256": "e97175166536ea0f529e565d315d31d84e38c33cd6b39884e522f7d6c7eceeed",
+      "width": 400
+    },
+    {
+      "file": "heroku.pdf",
+      "height": 250,
+      "id": "heroku",
+      "sha256": "824d1f3829f43d0adc468d1fe4db8b115f8619d2c1aef029af51dd244ca9f821",
+      "width": 250
+    },
+    {
+      "file": "homey.pdf",
+      "height": 393,
+      "id": "homey",
+      "sha256": "0ef7e85bc2a7dbebcf0294a662257b0a60f359acbc2d19ee6e6095f74b2fd18e",
+      "width": 393
+    },
+    {
+      "file": "htop.pdf",
+      "height": 108,
+      "id": "htop",
+      "sha256": "58f833570bce0b2f581433a2beafc53bc0bc271290eca89411afa6421056f0f7",
+      "width": 134
+    },
+    {
+      "file": "hugging-face.pdf",
+      "height": 392,
+      "id": "hugging-face",
+      "sha256": "0460c27094750c171d45abf0a394ba50b5ceeea21025f8b760eebeb409c8b214",
+      "width": 392
+    },
+    {
+      "file": "hunk.pdf",
+      "height": 115,
+      "id": "hunk",
+      "sha256": "88b8d643c1a16bf8443cfc4ac2c74ed40e0fc2d9072723d58941f277da1c2fd6",
+      "width": 116
+    },
+    {
+      "file": "hx.pdf",
+      "height": 904,
+      "id": "hx",
+      "sha256": "4aa7a190d3de8b8a16f0ab62c038497e0548689a964b1908f763a274d8ab35aa",
+      "width": 904
+    },
+    {
+      "file": "ibm-bob.pdf",
+      "height": 400,
+      "id": "ibm-bob",
+      "sha256": "a5decbebbced4d5874d054d8fef9193c9eb4e74b9df6a93eb2aeaac293aaf14a",
+      "width": 438
+    },
+    {
+      "file": "inspector.pdf",
+      "height": 48,
+      "id": "inspector",
+      "sha256": "e0e21fb31c7d59d949dfb1948ba4be8baefa7aee66162d5601f43b03ded2bf2e",
+      "width": 48
+    },
+    {
+      "file": "jj.pdf",
+      "height": 116,
+      "id": "jj",
+      "sha256": "54ac65db073e329aefaad060c872f7ed0fd4ccd81ada526c5f1b79fa2c105a36",
+      "width": 116
+    },
+    {
+      "file": "julia.pdf",
+      "height": 400,
+      "id": "julia",
+      "sha256": "04ba7a0b9ddf311b47b8febc1587f4f13e564aa7f9fcc3b2233c2bf527f7722a",
+      "width": 400
+    },
+    {
+      "file": "junie.pdf",
+      "height": 400,
+      "id": "junie",
+      "sha256": "c5aa5b599a0d741b2f78945910bd6a9a911269cc84fc2453023deae5f479c04e",
+      "width": 400
+    },
+    {
+      "file": "jupyter.pdf",
+      "height": 56,
+      "id": "jupyter",
+      "sha256": "371cd1dd7ca946933446b0d3c3c20fb22f1959c24a109fb19f78d89cbd0288e8",
+      "width": 56
+    },
+    {
+      "file": "k9s.pdf",
+      "height": 480,
+      "id": "k9s",
+      "sha256": "aebfd521b5e1ec90add7842c9034ced195ec29ebf27a00acf1724adf8738e41a",
+      "width": 660
+    },
+    {
+      "file": "kakoune.pdf",
+      "height": 240,
+      "id": "kakoune",
+      "sha256": "52f95a8201da063bb09aadd90d70531fe99240e17b5177c731c43c4f5c58dd16",
+      "width": 240
+    },
+    {
+      "file": "kiro.pdf",
+      "height": 392,
+      "id": "kiro",
+      "sha256": "5d23d6672c95a83d0e6f031029582440434d3c5f1aa3c4b028e1d1bf808f3b8e",
+      "width": 392
+    },
+    {
+      "file": "kube.pdf",
+      "height": 272,
+      "id": "kube",
+      "sha256": "a14c8ae5b7a797ee94d1a49f79583e1311d80714ac604897bab1d83ce4627799",
+      "width": 272
+    },
+    {
+      "file": "llama-cpp.pdf",
+      "height": 392,
+      "id": "llama-cpp",
+      "sha256": "2576dd66635c32076de634b142bdc1d1f7cead9b847dc8cb56ecb7ebfb5a0ba0",
+      "width": 392
+    },
+    {
+      "file": "log.pdf",
+      "height": 48,
+      "id": "log",
+      "sha256": "c1668daa43aafe343252b865990589b756e0a8fadff021eb82ef105c242dd092",
+      "width": 48
+    },
+    {
+      "file": "maki.pdf",
+      "height": 400,
+      "id": "maki",
+      "sha256": "823e57ba56be43d30e038d78dd761f2101f368ca28c0b12eaf1e3e5b59cb3846",
+      "width": 500
+    },
+    {
+      "file": "mastra.pdf",
+      "height": 366,
+      "id": "mastra",
+      "sha256": "172fd40d73bf74e43d31abc0e9d65d41bb489e722c8939ac14cd433b986c7635",
+      "width": 460
+    },
+    {
+      "file": "meta.pdf",
+      "height": 401,
+      "id": "meta",
+      "sha256": "42686638afd915e2ace21187b7807930299506da23691d0a8a18c35965bc0dd3",
+      "width": 516
+    },
+    {
+      "file": "micro.pdf",
+      "height": 400,
+      "id": "micro",
+      "sha256": "c8520f4b18cc32e8e292b7e3c238cd63dcb53dccdd1b9262f544a648eefa0241",
+      "width": 400
+    },
+    {
+      "file": "minimal.pdf",
+      "height": 480,
+      "id": "minimal",
+      "sha256": "b25cc35c9f31e15bb307e9a51c9b5dfccadafd065081626c0925376829298ac5",
+      "width": 480
+    },
+    {
+      "file": "mise.pdf",
+      "height": 400,
+      "id": "mise",
+      "sha256": "96267a8a2a953c1c7ec6713a87abbc7643d212898e6bb01d501bec66c8e839a0",
+      "width": 400
+    },
+    {
+      "file": "mistral.pdf",
+      "height": 392,
+      "id": "mistral",
+      "sha256": "b1f3c0266a9eee53e6d08c6bdcb211d2b6452e1b7a1d2b498755824108b2ee18",
+      "width": 392
+    },
+    {
+      "file": "modal.pdf",
+      "height": 200,
+      "id": "modal",
+      "sha256": "c5e1b125110267475d56648bfa0d6cb48724f2d070164e040f36329f9e970a75",
+      "width": 284
+    },
+    {
+      "file": "mole.pdf",
+      "height": 480,
+      "id": "mole",
+      "sha256": "efa02cab62a0b1101337e0272a4adec2822288673cba06b6e131db4947c9898b",
+      "width": 660
+    },
+    {
+      "file": "moon.pdf",
+      "height": 392,
+      "id": "moon",
+      "sha256": "e7ec80c9e0f1e1ab59baed94c5d99b63466fb79ecc2a1c0337fb1180fb1ed842",
+      "width": 392
+    },
+    {
+      "file": "nano.pdf",
+      "height": 387,
+      "id": "nano",
+      "sha256": "b03fc8ddccf0db7e503fa62c96ebe1109722adc48364a24792a742dc8241ca96",
+      "width": 387
+    },
+    {
+      "file": "neovim.pdf",
+      "height": 24,
+      "id": "neovim",
+      "sha256": "53502f9a390b427c4f5d4b3ddbc0d66a797c546aac9b84b3f25501d858cb339c",
+      "width": 24
+    },
+    {
+      "file": "nextflow.pdf",
+      "height": 400,
+      "id": "nextflow",
+      "sha256": "c717c93423b182f6f6634f671542a427b55e4d190fb67557925d97f9555bc9a2",
+      "width": 400
+    },
+    {
+      "file": "nix.pdf",
+      "height": 400,
+      "id": "nix",
+      "sha256": "a2b7dd46b40f2839d21a05edccbb426ff5b6aff736c22af027a06bfccebc5778",
+      "width": 400
+    },
+    {
+      "file": "node.png",
+      "height": 116,
+      "id": "node",
+      "sha256": "25075e6d1814f113b76db93e18a53cdc47e0a881ea754f535d6aae4402dd72f0",
+      "width": 116
+    },
+    {
+      "file": "nomad.pdf",
+      "height": 100,
+      "id": "nomad",
+      "sha256": "cbf7037c3051eace9ca13d1ee4ab5e7311cc84330247862f3579ddd8c2bfe4f2",
+      "width": 100
+    },
+    {
+      "file": "nushell.pdf",
+      "height": 392,
+      "id": "nushell",
+      "sha256": "e3d9b2424966c48bc3b7b4148c90e24a5802ca7b273bb7ca32ad7cbb36312fdf",
+      "width": 392
+    },
+    {
+      "file": "ollama.pdf",
+      "height": 100,
+      "id": "ollama",
+      "sha256": "e81a4dca09b5443cbdf3f27196754a9e1a9369d60b7227649e2efa4472259fa9",
+      "width": 100
+    },
+    {
+      "file": "omp.pdf",
+      "height": 400,
+      "id": "omp",
+      "sha256": "3c0ff12e026126fb9b7f83a1cc0d4fe32ca3efde51d313db15efc725843809f9",
+      "width": 400
+    },
+    {
+      "file": "openclaw.pdf",
+      "height": 480,
+      "id": "openclaw",
+      "sha256": "67eb7a8e0e37c8a96a07c8250eddb5e11d38a64a788d30be782b71bc04514ebb",
+      "width": 480
+    },
+    {
+      "file": "opencode.pdf",
+      "height": 48,
+      "id": "opencode",
+      "sha256": "e5a49059cfc17d76169f018c21baf7835a8e3d298113858e342750c3062399e1",
+      "width": 48
+    },
+    {
+      "file": "opscope.pdf",
+      "height": 400,
+      "id": "opscope",
+      "sha256": "8d989c3c55ac1f29f317e2bcd012cabd8cb428c1dd46fb8944bee063604d1763",
+      "width": 400
+    },
+    {
+      "file": "orbstack.pdf",
+      "height": 400,
+      "id": "orbstack",
+      "sha256": "085fd2a6b0b9d4abe5f563991ef1a8436b3a631af8f92be86e1bdcfc94726ce2",
+      "width": 400
+    },
+    {
+      "file": "oxide.pdf",
+      "height": 392,
+      "id": "oxide",
+      "sha256": "dcd4ffbf6c29c3c11f82dd1c6389d0407829a546b05353192f468fd051448ab1",
+      "width": 392
+    },
+    {
+      "file": "pack.pdf",
+      "height": 400,
+      "id": "pack",
+      "sha256": "83b4bdb00538d76afada13fc17de7a2640d56755eb6505376c6d0481b39db12c",
+      "width": 400
+    },
+    {
+      "file": "packer.pdf",
+      "height": 100,
+      "id": "packer",
+      "sha256": "e26a621c1b70507cbb0b7ddbbe0ba414977332506c7838b42e0396ba170627de",
+      "width": 100
+    },
+    {
+      "file": "php.pdf",
+      "height": 480,
+      "id": "php",
+      "sha256": "de45ff85a4afe29e3d70c915c6418941d42145b13d7a4be58b29dbffe235f8c1",
+      "width": 660
+    },
+    {
+      "file": "pi.pdf",
+      "height": 700,
+      "id": "pi",
+      "sha256": "e827c253045f925fd707f4ec3c556db3a2beb87a12c808d16d153a5755fe149d",
+      "width": 700
+    },
+    {
+      "file": "pixi.pdf",
+      "height": 400,
+      "id": "pixi",
+      "sha256": "2f3046888d3bf4e65d2caad9d12d48f9cdf102a6d039b4feb88738746e74507f",
+      "width": 400
+    },
+    {
+      "file": "placeholder.pdf",
+      "height": 24,
+      "id": "placeholder",
+      "sha256": "77d777210631e21b0a5655e587741d62f2fa6a0bd11db7a0721afa6baac01e82",
+      "width": 24
+    },
+    {
+      "file": "pnpm.pdf",
+      "height": 400,
+      "id": "pnpm",
+      "sha256": "ccd3e3738f1699276af2e9c1d327dcfbc52f02dfaaa8d96a80f2ab9a69a8ef34",
+      "width": 400
+    },
+    {
+      "file": "podman.pdf",
+      "height": 392,
+      "id": "podman",
+      "sha256": "b9728004ce6a1628e8a6fb307c2c8c7ecc160a20b2b9ae7e895ee1594baa6f06",
+      "width": 392
+    },
+    {
+      "file": "poolside-icon.pdf",
+      "height": 48,
+      "id": "poolside-icon",
+      "sha256": "5598a3955ee98faf12d0c2cff38193288ed74288aeba188a49f87894344f046f",
+      "width": 48
+    },
+    {
+      "file": "porter.pdf",
+      "height": 400,
+      "id": "porter",
+      "sha256": "6c95d92fca707269d9d9f9ac01e6f2819c15640fd328c8e47492705a2e8df6c2",
+      "width": 400
+    },
+    {
+      "file": "postgres.pdf",
+      "height": 266,
+      "id": "postgres",
+      "sha256": "f4fc4b9084aeb3f6a0b73fc73f20010cee0f35efc60cb15eb5848f2df8d391f7",
+      "width": 266
+    },
+    {
+      "file": "prime-agent.pdf",
+      "height": 240,
+      "id": "prime-agent",
+      "sha256": "1ae49ff171081525377f48e406c7fd90ddaa2a19a00f371f161134ba04fce8c3",
+      "width": 310
+    },
+    {
+      "file": "proto.pdf",
+      "height": 392,
+      "id": "proto",
+      "sha256": "26c1808091cd9239408b7130d13ccdbfcbbeba43666adc5937cfeb63fa4cb2c1",
+      "width": 392
+    },
+    {
+      "file": "proton-drive.pdf",
+      "height": 392,
+      "id": "proton-drive",
+      "sha256": "343660f7ca5f592b4da874f78e54cbc6a79de4002c8afa860025339197e4e137",
+      "width": 392
+    },
+    {
+      "file": "proton-pass.pdf",
+      "height": 392,
+      "id": "proton-pass",
+      "sha256": "eb2e676c1f8bce1e2b10ad0cd3564e02b20b7596a183479684014a740a77fd5b",
+      "width": 392
+    },
+    {
+      "file": "python.png",
+      "height": 116,
+      "id": "python",
+      "sha256": "1fc41aa7b7ea5f53f723c4c5f16307a11f184228887fd6f91ddf988e9ed48c34",
+      "width": 116
+    },
+    {
+      "file": "railway.pdf",
+      "height": 64,
+      "id": "railway",
+      "sha256": "7248778db236636013315c1826b5a3698df1b9d9fa6b010b8ccb0c65f52f7b69",
+      "width": 64
+    },
+    {
+      "file": "rclone.pdf",
+      "height": 400,
+      "id": "rclone",
+      "sha256": "14a658b8ea3c989d8b6573305536bdde41cef81d73ca08f9830f3711cfd06798",
+      "width": 400
+    },
+    {
+      "file": "redis.pdf",
+      "height": 400,
+      "id": "redis",
+      "sha256": "cc51f97053e1cceddc281f3a50cb2542094698b932fb9d4998513e8e3984ac67",
+      "width": 400
+    },
+    {
+      "file": "render.pdf",
+      "height": 116,
+      "id": "render",
+      "sha256": "02fa7e4272b934c83f518b8c4285dfba6ac60718602b005052529f87643efedf",
+      "width": 116
+    },
+    {
+      "file": "ruby.pdf",
+      "height": 116,
+      "id": "ruby",
+      "sha256": "08e5f4059c0e49db00dc9dc25de953ed0a8f41eb16de4856d94508c43c25c8eb",
+      "width": 116
+    },
+    {
+      "file": "rust.pdf",
+      "height": 106,
+      "id": "rust",
+      "sha256": "6b66578f332fb7ab9a112f18cd51bfa4cf281abf664ad2fd8f8eb9621020cd2b",
+      "width": 106
+    },
+    {
+      "file": "sail.pdf",
+      "height": 400,
+      "id": "sail",
+      "sha256": "28aad7c3e5bbdf610f4f5c0c5e877c6d93dd4eb6e8b7ca077711c1285c8602ef",
+      "width": 400
+    },
+    {
+      "file": "sanity.pdf",
+      "height": 480,
+      "id": "sanity",
+      "sha256": "6225326d0c75875f7c4d9b007fb1081f69b5868e30429eb814860079f68e0daf",
+      "width": 480
+    },
+    {
+      "file": "shell-container.pdf",
+      "height": 48,
+      "id": "shell-container",
+      "sha256": "a756d7dda70132c61133921d93deea20382e35e8d6d6b4448593ad3969663b1d",
+      "width": 48
+    },
+    {
+      "file": "shopify.pdf",
+      "height": 170,
+      "id": "shopify",
+      "sha256": "85e6723aafa6fa7db47dfe76720c5f915020daa4da20eaf1920a40bf0877107e",
+      "width": 170
+    },
+    {
+      "file": "sleep.pdf",
+      "height": 48,
+      "id": "sleep",
+      "sha256": "783e669aca6b2bd28e6c209ceca9e23e2dc6db045e57c8d9f351de13821b8ba8",
+      "width": 48
+    },
+    {
+      "file": "snowflake.pdf",
+      "height": 400,
+      "id": "snowflake",
+      "sha256": "e833a2e86d31e894ffd25e6cd2a81f67574abd263f12f5940016afb498ccd271",
+      "width": 400
+    },
+    {
+      "file": "sofka.pdf",
+      "height": 400,
+      "id": "sofka",
+      "sha256": "eaff36bf4693bedfd62dd81baaad01d262b09e4cec526676bb5e85720a16f32b",
+      "width": 400
+    },
+    {
+      "file": "sqlite.pdf",
+      "height": 266,
+      "id": "sqlite",
+      "sha256": "3265c2d2e196f0fe0616a244af41f1ea0af62aadda18537eab78391bc0aab805",
+      "width": 266
+    },
+    {
+      "file": "stripe.pdf",
+      "height": 512,
+      "id": "stripe",
+      "sha256": "3eaec7760c5183d2cc2243a2c33d1673fa379d47d90101bf5eb1dc8e3aa7e1be",
+      "width": 512
+    },
+    {
+      "file": "swift.pdf",
+      "height": 250,
+      "id": "swift",
+      "sha256": "7ae3b6b772d5b8eb8a5d4d95c95fc15b59c5137624500e2229c60a2c463cd15e",
+      "width": 250
+    },
+    {
+      "file": "tailscale.pdf",
+      "height": 80,
+      "id": "tailscale",
+      "sha256": "c2acd16420df9659811cde9e33df08d1f757e0698f663669f3dfcc4cdcf98a24",
+      "width": 80
+    },
+    {
+      "file": "task.pdf",
+      "height": 400,
+      "id": "task",
+      "sha256": "e97dade0780467f6f54225eb4ad50e477d34a38b637438663e5704d326cd8432",
+      "width": 400
+    },
+    {
+      "file": "terminal.pdf",
+      "height": 48,
+      "id": "terminal",
+      "sha256": "6ccd36407ef22814151b9c98b105c3c3de0a64d8cff0cb4f7590481b53f87256",
+      "width": 48
+    },
+    {
+      "file": "terraform.pdf",
+      "height": 100,
+      "id": "terraform",
+      "sha256": "4c39c95152c1ad6d2487583fa2fa22139ade500fc0622e02fd9ca57887f88500",
+      "width": 100
+    },
+    {
+      "file": "top.pdf",
+      "height": 48,
+      "id": "top",
+      "sha256": "73f0ea03d8ef1f495478176d1b2de81e3167bf83a0a6e51354db741e697cde69",
+      "width": 48
+    },
+    {
+      "file": "turborepo.pdf",
+      "height": 400,
+      "id": "turborepo",
+      "sha256": "353d96b9eb69eed54ebf992b26990a82761d83e6217b861e3109ca1102be669c",
+      "width": 400
+    },
+    {
+      "file": "unreal-engine.pdf",
+      "height": 400,
+      "id": "unreal-engine",
+      "sha256": "38acf004c34c6f0bd48b8b6d4fbc212b4cf89de9b06878451648fa4796332d09",
+      "width": 400
+    },
+    {
+      "file": "uv.pdf",
+      "height": 41,
+      "id": "uv",
+      "sha256": "3eb24eb256d115a8e119ed78534491ab0614fd6378062d509e856ba2ceeb4750",
+      "width": 41
+    },
+    {
+      "file": "vagrant.pdf",
+      "height": 100,
+      "id": "vagrant",
+      "sha256": "decfdd4c316cd64ff07652eb09ae0a30d987014a7519b600d215a4cfa516f272",
+      "width": 100
+    },
+    {
+      "file": "vakna.pdf",
+      "height": 400,
+      "id": "vakna",
+      "sha256": "8e1158b48335ec640dabf0bf85c486bbf13e1795e7ba7bb95f8be3380b51f318",
+      "width": 400
+    },
+    {
+      "file": "vault.pdf",
+      "height": 100,
+      "id": "vault",
+      "sha256": "96de523e442f59f9801c8eeb46c29c864841657f1634b53f5fb7d8bfd35a74a5",
+      "width": 100
+    },
+    {
+      "file": "vercel.pdf",
+      "height": 48,
+      "id": "vercel",
+      "sha256": "9ddd3630372a6d9e380dc999cb1282fcc81ceabf883fd0bb5b73e5bced770c05",
+      "width": 48
+    },
+    {
+      "file": "vim.pdf",
+      "height": 240,
+      "id": "vim",
+      "sha256": "3fd6d9f6677d84be36201750428d13d03881015c25b92dbe62639fa2a249a5d7",
+      "width": 240
+    },
+    {
+      "file": "vite.pdf",
+      "height": 400,
+      "id": "vite",
+      "sha256": "1ac019e7bc3a9e05c07fdd643ea24a31f8a6977e05d4454a4b1039ed95bb0ca1",
+      "width": 478
+    },
+    {
+      "file": "vite-plus.pdf",
+      "height": 400,
+      "id": "vite-plus",
+      "sha256": "2a26d2d162368b24f07f0af654cc28d250d9bb2245c02ae4e861a375b8f566e2",
+      "width": 478
+    },
+    {
+      "file": "waypoint.pdf",
+      "height": 100,
+      "id": "waypoint",
+      "sha256": "248b6f4fad5b27af51ec3a624c9b99388f040e2fcbaadf60b7a892cc65770dd0",
+      "width": 100
+    },
+    {
+      "file": "xcode.pdf",
+      "height": 480,
+      "id": "xcode",
+      "sha256": "6b7519b52a979a70b49a92ab011274fd3a634c159e2f8f28a3856b4f81565626",
+      "width": 480
+    },
+    {
+      "file": "yazi.pdf",
+      "height": 480,
+      "id": "yazi",
+      "sha256": "bde5ee4bde65d1ce40ae654a0598fbe86a024ee3935ca7606b8ef25a13c9d86d",
+      "width": 480
+    },
+    {
+      "file": "zig.pdf",
+      "height": 154,
+      "id": "zig",
+      "sha256": "6009b86b483432862ea53933610f0867441e60da422e3a616abe783b8f08ddc2",
+      "width": 154
+    },
+    {
+      "file": "zsh.pdf",
+      "height": 392,
+      "id": "zsh",
+      "sha256": "ac3ca774c94884e5d7da755f5edd29f76ee840fa565ee331d911d55891ff7370",
+      "width": 480
+    }
+  ],
+  "packSHA256": "b0a0ce0c13e56c59516f87759fe42a870cc159411e6df5cf2bdc474bbfd3c94a",
+  "sourceAssetSHA256": "6c0a9b7e4fdff05997d1c1b9a8080c0821e26bb2f9934514f94c1e64a6230962"
+}

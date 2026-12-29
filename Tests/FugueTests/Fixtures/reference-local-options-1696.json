@@ -1,0 +1,13 @@
+{
+  "format": "fugue-reference-local-options-v1",
+  "referenceBuild": "1696",
+  "sourceReport": ".cache/reference-theme-ref-elfiwzeg/settings-pages.json",
+  "sourceReportSHA256": "fcad87507e800a30ff2a0d71458385173f398c9f50311f80e3082e31a4e7723f",
+  "defaults": {
+    "format": "fugue-workspace-local-v1",
+    "fillAvailableTabSpace": false,
+    "matchProgramBackgrounds": true,
+    "showRecentPaths": true
+  },
+  "evidenceScope": "Observed control labels and values only; exact enabled tab geometry and program-background pixels remain separate acceptance work."
+}

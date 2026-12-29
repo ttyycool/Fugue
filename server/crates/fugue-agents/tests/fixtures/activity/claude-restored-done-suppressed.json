@@ -1,0 +1,14 @@
+{
+  "about": "A restored pane's done after under 2 s of work is its last session's: idle, no dot. After sustained work a done counts.",
+  "seeded_from": "TerminalPane restore suppression (restoredDoneMinimumWorkingDuration)",
+  "agent": "claude",
+  "restored": true,
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 500, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "idle", "unread": false, "group": null}},
+    {"t": 1000, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 4000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true}}
+  ]
+}

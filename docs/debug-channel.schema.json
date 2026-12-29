@@ -1,0 +1,1092 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue debug protocol v1 request",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "const": "hello"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "const": "state"
+        },
+        "text": {
+          "const": "capture"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "const": "quit"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "const": "newWindow"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "axis"
+      ],
+      "properties": {
+        "op": {
+          "const": "split"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "axis": {
+          "enum": [
+            "columns",
+            "rows"
+          ]
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "closePane"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "zoom"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "float"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "balance"
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "focus"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "newTab"
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "tab"
+      ],
+      "properties": {
+        "op": {
+          "const": "selectTab"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "tab": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "find"
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "text"
+      ],
+      "properties": {
+        "op": {
+          "const": "text"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string",
+          "description": "At most 32768 UTF-8 bytes"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "text",
+        "keyCode"
+      ],
+      "properties": {
+        "op": {
+          "const": "key"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string",
+          "description": "At most 32768 UTF-8 bytes"
+        },
+        "keyCode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "command",
+              "shift",
+              "control",
+              "option"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "event",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "op": {
+          "const": "pointer"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "event": {
+          "enum": [
+            "click",
+            "down",
+            "drag",
+            "up",
+            "move"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "command",
+              "shift",
+              "control",
+              "option"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "pane",
+        "action",
+        "value",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "op": {
+          "const": "gesture"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "action": {
+          "enum": [
+            "pinch",
+            "sidebar"
+          ]
+        },
+        "value": {
+          "enum": [
+            "began",
+            "changed",
+            "ended",
+            "cancelled"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "y": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "pinch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "x": {
+                "minimum": -0.25,
+                "maximum": 0.25
+              },
+              "y": {
+                "const": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "op": {
+          "const": "resize"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 760,
+          "maximum": 3000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 440,
+          "maximum": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "animation"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "snappy",
+            "natural",
+            "off"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "appearance"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window"
+      ],
+      "properties": {
+        "op": {
+          "const": "screenshot"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "paneStyle"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "paneHeaders"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "shown",
+            "hidden"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "typography"
+      ],
+      "properties": {
+        "op": {
+          "const": "typography"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "typography": {
+          "title": "Fugue terminal typography v1",
+          "type": "object",
+          "required": [
+            "format",
+            "postScriptName",
+            "characterSpacing",
+            "characterSpacingUnit",
+            "lineHeightAdjustment",
+            "fontSmoothing"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "const": "fugue-terminal-typography-v1"
+            },
+            "postScriptName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Canonical PostScript name of a font installed on this Mac; runtime validation also resolves the font."
+            },
+            "characterSpacing": {
+              "type": "number",
+              "minimum": -50,
+              "maximum": 200
+            },
+            "characterSpacingUnit": {
+              "enum": [
+                "pixels",
+                "percent"
+              ]
+            },
+            "lineHeightAdjustment": {
+              "type": "number",
+              "minimum": -50,
+              "maximum": 200
+            },
+            "fontSmoothing": {
+              "type": "boolean"
+            },
+            "fallbackPostScriptNames": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": "Optional ordered installed fallback faces; omitted in earlier v1 payloads and interpreted as an empty list."
+            },
+            "ligatures": {
+              "type": "boolean",
+              "default": true,
+              "description": "Optional v1 extension; controls ligatures and contextual alternates. Older payloads default to enabled."
+            },
+            "boldItalic": {
+              "enum": [
+                "always",
+                "ifFontHasThem",
+                "boldOnly",
+                "italicOnly",
+                "neither"
+              ],
+              "default": "always",
+              "description": "Optional v1 extension (Build 1758 Bold and italic). Always fakes faces the font lacks; ifFontHasThem uses only real faces; boldOnly/italicOnly draw the other style plainly; neither draws both plainly."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "characterSpacingUnit": {
+                    "const": "pixels"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "characterSpacing": {
+                    "minimum": -5,
+                    "maximum": 20
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 28
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "themes"
+      ],
+      "properties": {
+        "op": {
+          "const": "theme"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "themes": {
+          "title": "Fugue workspace theme selection",
+          "type": "object",
+          "required": [
+            "format",
+            "light",
+            "dark"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "const": "fugue-theme-selection-v1"
+            },
+            "light": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "alpine-milk",
+                    "buttercream-diner",
+                    "coastal-linen",
+                    "glacier-mint",
+                    "ivory-gallery",
+                    "lavender-postcard",
+                    "merino-light",
+                    "newsprint-fog",
+                    "orchard-breeze",
+                    "peach-veranda",
+                    "porcelain-morning",
+                    "silver-point-light",
+                    "sunlit-parchment",
+                    "terracotta-noon"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^custom-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                }
+              ]
+            },
+            "dark": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "abyssal-trench",
+                    "basalt-shore",
+                    "cathode-amber",
+                    "charcoal-atelier",
+                    "cinder-peak",
+                    "cobalt-foundry",
+                    "ember-hollow",
+                    "heliotrope-haze",
+                    "ink-meridian",
+                    "juniper-smoke",
+                    "merino-dark",
+                    "midnight-tundra",
+                    "misty-forest",
+                    "moss-cathedral",
+                    "neon-arcade",
+                    "nocturne-rose",
+                    "oxblood-library",
+                    "petrol-lagoon",
+                    "phosphor-archive",
+                    "polar-aurora",
+                    "roasted-umber",
+                    "saffron-nightfall",
+                    "silver-point-dark",
+                    "sonoran-dusk",
+                    "static-noir",
+                    "velvet-dusk",
+                    "whitby-bay"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^custom-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                }
+              ]
+            },
+            "lightExtendedPalette": {
+              "type": "boolean",
+              "default": true,
+              "description": "Use the selected theme for colors 16\u2013255; false uses xterm defaults while retaining ANSI 0\u201315. Omission preserves earlier Fugue behavior."
+            },
+            "darkExtendedPalette": {
+              "type": "boolean",
+              "default": true,
+              "description": "Use the selected theme for colors 16\u2013255; false uses xterm defaults while retaining ANSI 0\u201315. Omission preserves earlier Fugue behavior."
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "interface"
+      ],
+      "properties": {
+        "op": {
+          "const": "interface"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "interface": {
+          "title": "Fugue interface appearance v1",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format",
+            "style",
+            "tintWithTheme",
+            "paneGlass"
+          ],
+          "properties": {
+            "format": {
+              "const": "fugue-interface-appearance-v1"
+            },
+            "style": {
+              "enum": [
+                "classic",
+                "glass"
+              ]
+            },
+            "tintWithTheme": {
+              "type": "boolean"
+            },
+            "paneGlass": {
+              "type": "boolean",
+              "description": "Retained while Classic is selected; used only in Glass mode."
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "path"
+      ],
+      "properties": {
+        "op": {
+          "const": "themeImport"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "themeRemove"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "tabStyle"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "above",
+            "left",
+            "right"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "sidebar"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "shown",
+            "hidden"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "sidebarGroup"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "enum": [
+            "expanded",
+            "collapsed"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "const": "toggle"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "op": {
+          "const": "hover"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "op",
+        "window",
+        "action"
+      ],
+      "properties": {
+        "op": {
+          "const": "sample"
+        },
+        "window": {
+          "type": "integer"
+        },
+        "action": {
+          "enum": [
+            "split",
+            "closePane",
+            "zoom",
+            "balance",
+            "float",
+            "resize",
+            "sidebar"
+          ]
+        },
+        "pane": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "axis": {
+          "enum": [
+            "columns",
+            "rows"
+          ]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 760,
+          "maximum": 3000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 440,
+          "maximum": 2000
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 0.1
+        },
+        "value": {
+          "enum": [
+            "shown",
+            "hidden"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "split"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "axis"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "resize"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "width",
+              "height"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "sidebar"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

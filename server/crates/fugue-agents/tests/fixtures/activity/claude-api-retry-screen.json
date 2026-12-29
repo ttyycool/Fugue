@@ -1,0 +1,12 @@
+{
+  "about": "Claude waits to retry the API: working, sub api_retry with the seconds and attempt the spinner line shows.",
+  "seeded_from": "DeckClaudeSessionDialogTests.testReadsClaudesRetryLine / testTheRetryLineIsTheActiveThreadsStatus",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 100, "screen_file": "claude-api-retry.txt"},
+    {"expect": {"phase": "working", "working.sub": "api_retry", "working.retry.seconds": 12, "working.retry.attempt": 0}},
+    {"t": 200, "screen_file": "claude-api-retry-older.txt"},
+    {"expect": {"working.sub": "api_retry", "working.retry.seconds": 5, "working.retry.attempt": 2}}
+  ]
+}

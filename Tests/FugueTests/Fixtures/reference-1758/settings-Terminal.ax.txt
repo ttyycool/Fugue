@@ -1,0 +1,160 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Terminal | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | Value=Selected | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXHeading | Description=Typography | @847,356 75x16
+          AXGroup | @837,382 485x228
+            AXGroup | Description=Typography preview: regular, bold, and italic terminal text. | @847,392 465x58
+            AXStaticText | Value=Terminal font | @847,466 79x16
+            AXStaticText | Value=Menlo | @1183,466 39x15
+            AXButton | Description=Choose... | @1234,462 77x24
+            AXStaticText | Value=Font size | @847,505 55x16
+            AXScrollArea | @1236,505 38x16
+              AXTextArea | Description=Font size | Value=12 | PlaceholderValue=12 | @1236,505 38x16
+            AXIncrementor | Description=Font size | Value=0 | @1278,502 15x22
+              AXButton | Subrole=AXIncrementArrow | @1279,503 13x10
+              AXButton | Subrole=AXDecrementArrow | @1279,513 13x10
+            AXStaticText | Value=pt | @1299,505 13x16
+            AXUnknown | @847,532 465x1
+            AXStaticText | Value=Style | @847,544 30x16
+            AXPopUpButton | Value=Regular | @1217,539 96x26
+            AXButton | Description=Advanced | Help=Opens Advanced Font Settings | @847,583 465x16
+          AXHeading | Description=Colors | @847,640 41x16
+          AXGroup | @837,666 485x137
+            AXStaticText | Value=Improve text contrast | @847,672 129x16
+            AXStaticText | Value=Adjust unreadable text against its background. | @847,692 224x13
+            AXCheckBox | Subrole=AXSwitch | Description=Improve text contrast | Value=1 | Help=Included automatically when Force theme palette for text is enabled. | @1275,679 38x18
+            AXStaticText | Value=Force theme palette for text | @847,718 169x16
+            AXStaticText | Value=Map text colors to the nearest theme color. | @847,738 208x13
+            AXCheckBox | Subrole=AXSwitch | Description=Force theme palette for text | Value=0 | Help=Map text colors to the nearest theme color. | @1275,725 38x18
+            AXStaticText | Value=Use Display P3 color space | @847,764 165x16
+            AXStaticText | Value=Read theme and program colors as wide-gamut Display P3. | @847,784 285x13
+            AXCheckBox | Subrole=AXSwitch | Description=Use Display P3 color space | Value=0 | Help=Read theme and program colors as wide-gamut Display P3. | @1275,771 38x18
+          AXHeading | Description=Cursor | @847,833 43x16
+          AXGroup | @837,859 485x168
+            AXGroup | Description=Cursor preview: the selected cursor at a terminal prompt. | @847,869 465x30
+            AXStaticText | Value=Cursor style | @847,915 73x16
+            AXPopUpButton | Value=Block | @1230,910 83x26
+            AXStaticText | Value=Blink speed | @847,954 70x16
+            AXPopUpButton | Value=Normal | @1219,949 93x26
+            AXStaticText | Value=Blink interval | DISABLED | @847,978 465x45
+            AXStaticText | Value=Force style | @847,988 67x16
+            AXStaticText | Value=Ignore application requests to change cursor shape. | @847,1008 251x13
+            AXCheckBox | Subrole=AXSwitch | Description=Force style | Value=0 | Help=Ignore application requests to change cursor shape. | @1275,995 38x18
+          AXHeading | Description=Keyboard | @847,1057 60x16
+          AXGroup | @837,1083 485x77
+            AXStaticText | Value=Show key sequence hints | @847,1094 153x16
+            AXCheckBox | Subrole=AXToggle | Description=Show key sequence hints | Value=1 | @1276,1094 36x16
+            AXStaticText | Value=Option key | @847,1133 65x16
+            AXPopUpButton | Value=Automatic (by keyboard layout) | @1074,1128 239x26
+          AXStaticText | Value=Automatic sends Alt on U.S. layouts and types special keys elsewhere. Applies to all terminals on this Mac, including remote hosts. | @847,1170 454x26
+          AXHeading | Description=Scrolling | @847,1226 56x16
+          AXGroup | @837,1252 485x38
+            AXStaticText | Value=Smooth scrolling | @847,1263 102x16
+            AXCheckBox | Subrole=AXToggle | Description=Smooth scrolling | Value=0 | @1276,1263 36x16
+          AXStaticText | Value=Move through terminal history smoothly with a trackpad or Magic Mouse. Programs that handle scrolling themselves, and scrolling while Find is open, still move b | @847,1300 461x26
+          AXHeading | Description=Resizing | @847,1356 53x16
+          AXGroup | @837,1382 485x45
+            AXStaticText | Value=Smooth terminal resizing | @847,1388 150x16
+            AXStaticText | Value=Reflow text on the frame a pane changes size, without waiting for the server. | @847,1408 369x13
+            AXCheckBox | Subrole=AXSwitch | Description=Smooth terminal resizing | Value=1 | Help=Reflow text on the frame a pane changes size, without waiting for the server. | @1275,1395 38x18
+          AXHeading | Description=Selection | @847,1457 59x16
+          AXGroup | @837,1483 485x239
+            AXGroup | Description=Selection preview: highlighted terminal text. | @847,1493 465x30
+            AXStaticText | Value=Copy on selection | @847,1539 109x16
+            AXCheckBox | Subrole=AXToggle | Description=Copy on selection | Value=0 | @1276,1539 36x16
+            AXStaticText | Value=Play animation on copy | @847,1578 139x16
+            AXCheckBox | Subrole=AXToggle | Description=Play animation on copy | Value=1 | @1276,1578 36x16
+            AXStaticText | Value=Foreground | @847,1617 70x16
+            AXPopUpButton | Value=Theme | @1221,1612 91x26
+            AXStaticText | Value=Background | @847,1656 72x16
+            AXPopUpButton | Value=Theme | @1221,1651 91x26
+            AXStaticText | Value=Rounded corners | @847,1695 104x16
+            AXCheckBox | Subrole=AXToggle | Description=Rounded corners | Value=1 | @1276,1695 36x16
+          AXHeading | Description=Links | @847,1752 33x16
+          AXGroup | @837,1778 485x38
+            AXStaticText | Value=Links that open apps | @847,1789 126x16
+            AXPopUpButton | Value=Ask First | @1211,1784 102x26
+          AXStaticText | Value=Web, mail, and file links open directly. Other links, such as ssh://, launch the app registered for them, and any program in a terminal can print one. | @847,1826 457x26
+          AXHeading | Description=Integrated Path Browser | @847,1883 153x16
+          AXUnknown | Description=⌃⌘I | @1008,1882 32x18
+          AXGroup | @837,1910 485x38
+            AXStaticText | Value=Show recently used paths | @847,1921 156x16
+            AXCheckBox | Subrole=AXToggle | Description=Show recently used paths | Value=1 | @1276,1921 36x16
+          AXStaticText | Value=Insert Path types the path of a file or folder at the cursor. Recently used paths are shared by every session on the same host. | @847,1958 447x26
+          AXHeading | Description=Titles | @847,2014 35x16
+          AXGroup | @837,2040 485x38
+            AXStaticText | Value=Prefer generated titles | @847,2051 136x16
+            AXCheckBox | Subrole=AXToggle | Description=Prefer generated titles | Value=1 | @1276,2051 36x16
+          AXStaticText | Value=Show the running program and its directory instead of titles that shells set. Titles that programs set for themselves, and names you give tabs, still appear. | @847,2088 464x26
+          AXHeading | Description=Shell | @847,2144 31x16
+          AXGroup | @837,2168 486x45
+            AXStaticText | Value=Startup command | @847,2183 108x16
+            AXScrollArea | @996,2183 310x16
+              AXTextArea | Description=Startup command | PlaceholderValue=Default login shell | @996,2183 310x16
+          AXStaticText | Value=Executable and arguments. Use quotes to group arguments. Applies to new terminals on this Mac. Remote hosts use their own default shell. New tabs and splits use | @847,2220 450x39
+          AXScrollBar | Value=0 | @1324,343 19x504
+            AXValueIndicator | Value=0 | @1328,347 11x142
+            AXButton | Subrole=AXIncrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXDecrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXIncrementPage | @1328,490 11x353
+            AXButton | Subrole=AXDecrementPage | @1328,347 11x0
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 78x52
+      AXStaticText | Description=Settings page | Value=Terminal | @906,307 72x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

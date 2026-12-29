@@ -1,0 +1,294 @@
+{
+  "format": "fugue-reference-compact-material-reference-v1",
+  "referenceBuild": "1696",
+  "scope": "Active main window, Glass tinted Lavender Postcard/Merino Dark, three panes in L shape, bottom-right focused",
+  "limit": "Recorded macOS/backdrop only; no claim for all palettes, app-inactive, floating/group or motion histories",
+  "points": {
+    "left": [
+      320,
+      500
+    ],
+    "top": [
+      960,
+      350
+    ],
+    "bottom": [
+      960,
+      700
+    ],
+    "verticalLeft": [
+      639.5,
+      500
+    ],
+    "verticalRight": [
+      640,
+      500
+    ],
+    "horizontalTop": [
+      960,
+      419.5
+    ],
+    "horizontalBottom": [
+      960,
+      420
+    ]
+  },
+  "samples": {
+    "light": {
+      "compactGlass": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ]
+      },
+      "compactPlain": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ]
+      },
+      "compactGlassRestored": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ]
+      }
+    },
+    "dark": {
+      "compactGlass": {
+        "left": [
+          43,
+          45,
+          47
+        ],
+        "top": [
+          43,
+          45,
+          47
+        ],
+        "bottom": [
+          53,
+          55,
+          57
+        ],
+        "verticalLeft": [
+          78,
+          84,
+          90
+        ],
+        "verticalRight": [
+          96,
+          102,
+          109
+        ],
+        "horizontalTop": [
+          78,
+          84,
+          90
+        ],
+        "horizontalBottom": [
+          96,
+          102,
+          109
+        ]
+      },
+      "compactPlain": {
+        "left": [
+          34,
+          38,
+          41
+        ],
+        "top": [
+          34,
+          38,
+          41
+        ],
+        "bottom": [
+          43,
+          48,
+          51
+        ],
+        "verticalLeft": [
+          61,
+          71,
+          78
+        ],
+        "verticalRight": [
+          78,
+          89,
+          97
+        ],
+        "horizontalTop": [
+          61,
+          71,
+          78
+        ],
+        "horizontalBottom": [
+          78,
+          89,
+          97
+        ]
+      },
+      "compactGlassRestored": {
+        "left": [
+          43,
+          45,
+          47
+        ],
+        "top": [
+          43,
+          45,
+          47
+        ],
+        "bottom": [
+          53,
+          55,
+          57
+        ],
+        "verticalLeft": [
+          78,
+          84,
+          90
+        ],
+        "verticalRight": [
+          96,
+          102,
+          109
+        ],
+        "horizontalTop": [
+          78,
+          84,
+          90
+        ],
+        "horizontalBottom": [
+          96,
+          102,
+          109
+        ]
+      }
+    }
+  },
+  "sourceImages": {
+    "light": {
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "8e36f357800b8111a07af2c77b9b8f636902c7960f666cb4dca83a73af2c7ff9"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "8e36f357800b8111a07af2c77b9b8f636902c7960f666cb4dca83a73af2c7ff9"
+      },
+      "compactGlassRestored": {
+        "file": "compactGlassRestored.png",
+        "sha256": "8e36f357800b8111a07af2c77b9b8f636902c7960f666cb4dca83a73af2c7ff9"
+      }
+    },
+    "dark": {
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "4479209a93d2b3873800dea4c83ca456ac96ad0c7b564f56c8469f6e94e4e6a1"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "59e42f148e15badc3b8551694bc4a0b23c83c60a764a29bd8d7230878224a893"
+      },
+      "compactGlassRestored": {
+        "file": "compactGlassRestored.png",
+        "sha256": "0d16fd43edfe8a07f3cbe62df183708366a94fe59b8c562744d9d29eeacaea78"
+      }
+    }
+  }
+}

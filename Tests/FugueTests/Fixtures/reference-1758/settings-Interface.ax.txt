@@ -1,0 +1,137 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Interface | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | Value=Selected | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXHeading | Description=Appearance | @847,356 76x16
+          AXGroup | @837,382 485x202
+            AXGroup | Description=Color scheme | @852,393 254x104
+              AXHeading | Description=Color scheme | @852,393 80x15
+              AXButton | Description=Auto | Value=Selected | Help=Auto | @852,418 77x79
+              AXButton | Description=Light | Value=Not selected | Help=Light | @941,418 76x79
+              AXButton | Description=Dark | Value=Not selected | Help=Dark | @1029,418 77x79
+            AXGroup | Description=Interface style | @1141,393 165x104
+              AXHeading | Description=Interface style | @1141,393 83x15
+              AXButton | Description=Classic | Value=Selected | Help=Classic | @1141,418 76x79
+              AXButton | Description=Glass | Value=Not selected | Help=Glass | @1230,418 77x79
+            AXStaticText | Value=Tint with theme | @847,518 94x16
+            AXCheckBox | Subrole=AXToggle | Description=Tint with theme | Value=1 | @1276,518 36x16
+          AXHeading | Description=Tabs | @847,575 30x16
+          AXGroup | @837,602 485x161
+            AXStaticText | Value=Tab style | @847,615 54x16
+            AXRadioGroup | Description=Tab style | @1034,609 279x30
+              AXRadioButton | Subrole=AXSegment | Description=Above | Value=0 | Help=Above | @1035,610 79x28
+              AXRadioButton | Subrole=AXSegment | Description=Left Side | Value=1 | Help=Left Side | @1115,610 94x28
+              AXRadioButton | Subrole=AXSegment | Description=Right Side | Value=0 | Help=Right Side | @1210,610 102x28
+            AXStaticText | Value=Show tab icons | @847,657 92x16
+            AXSlider | Description=Show tab icons | Value=3 | Help=Show up to three pane icons in vertical tabs. | @1134,655 162x20
+              AXValueIndicator | Value=3 | @1285,656 10x18
+            AXStaticText | Value=Use color for tab icons | @847,696 137x16
+            AXPopUpButton | Value=Always | @1221,692 92x26
+            AXStaticText | Value=Shell icon theme | @847,735 100x16
+            AXPopUpButton | Value=Default | @1219,731 93x26
+          AXHeading | Description=Window | @847,792 51x16
+          AXGroup | @837,819 485x77
+            AXStaticText | Value=Preserve width when resizing sidebar | @847,829 226x16
+            AXCheckBox | Subrole=AXToggle | Description=Preserve width when resizing sidebar | Value=1 | Help=Keeps the window width unchanged when showing or hiding the sidebar. Full-screen and maximized windows always keep their width. | @1276,830 36x16
+            AXStaticText | Value=Use a gesture to toggle the sidebar | @847,868 213x16
+            AXPopUpButton | Value=Swipe | @1226,864 86x26
+          AXStaticText | Value=Hold the ⌥ key to scroll content sideways, such as long lines in a terminal. | @847,905 359x13
+          AXHeading | Description=Panes | @847,948 38x16
+          AXGroup | @837,975 485x161
+            AXStaticText | Value=Pane style | @847,988 62x16
+            AXRadioGroup | Description=Pane style | @1099,982 214x30
+              AXRadioButton | Subrole=AXSegment | Description=Comfortable | Value=1 | Help=Comfortable | @1100,983 116x28
+              AXRadioButton | Subrole=AXSegment | Description=Compact | Value=0 | Help=Compact | @1217,983 95x28
+            AXStaticText | Value=Show pane headers | @847,1030 119x16
+            AXCheckBox | Subrole=AXToggle | Description=Show pane headers | Value=1 | Help=Pane headers are always shown when the vertical sidebar is hidden or positioned on the right. | @1276,1031 36x16
+            AXStaticText | Value=Match program backgrounds | @847,1069 175x16
+            AXCheckBox | Subrole=AXToggle | Description=Match program backgrounds | Value=1 | Help=Colors a pane and its header with the background a full-screen program such as an editor paints. Works when the terminal padding color extends. | @1276,1070 36x16
+            AXButton | Description=Customize pane behavior | Help=Opens Pane Behavior settings | @847,1109 465x16
+          AXHeading | Description=Gestures | @847,1165 57x16
+          AXGroup | @837,1192 485x44
+            AXStaticText | Value=Use trackpad gestures | @847,1197 137x16
+            AXStaticText | Value=Pinch to zoom panes and swipe to toggle the sidebar | @847,1215 278x14
+            AXCheckBox | Subrole=AXToggle | Description=Use trackpad gestures | Value=1 | @1276,1206 36x16
+          AXHeading | Description=Animation | @847,1265 64x16
+          AXGroup | @837,1292 485x44
+            AXStaticText | Value=Animation style | @847,1305 93x16
+            AXRadioGroup | Description=Animation style | @1150,1299 163x30
+              AXRadioButton | Subrole=AXSegment | Description=Snappy | Value=0 | Help=Snappy | @1151,1300 62x28
+              AXRadioButton | Subrole=AXSegment | Description=Natural | Value=1 | Help=Natural | @1214,1300 61x28
+              AXRadioButton | Subrole=AXSegment | Description=Off | Value=0 | Help=Off | @1276,1300 36x28
+          AXHeading | Description=App Icon | @847,1365 56x16
+          AXGroup | @837,1392 485x144
+            AXGroup | Description=App icon | @852,1407 455x79
+              AXButton | Description=Default — Dynamic | Value=Selected | Help=Default — Dynamic | @852,1407 215x79
+              AXButton | Description=Bright | Value=Not selected | Help=Bright | @1079,1407 108x79
+              AXButton | Description=Twilight | Value=Not selected | Help=Twilight | @1199,1407 107x79
+            AXStaticText | Value=Show app icon | @847,1509 89x16
+            AXPopUpButton | Value=Dock and menu bar | Help=With Menu bar only, the Dock icon is hidden only while all Fugue windows are closed. | @1145,1504 167x26
+          AXGroup | @837,1546 485x38
+            AXStaticText | Value=Show window on launch | @847,1557 145x16
+            AXCheckBox | Subrole=AXToggle | Description=Show window on launch | Value=1 | @1276,1557 36x16
+          AXScrollBar | Value=0 | @1324,343 19x504
+            AXValueIndicator | Value=0 | @1328,347 11x216
+            AXButton | Subrole=AXIncrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXDecrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXIncrementPage | @1328,563 11x280
+            AXButton | Subrole=AXDecrementPage | @1328,347 11x0
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 81x52
+      AXStaticText | Description=Settings page | Value=Interface | @906,307 75x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

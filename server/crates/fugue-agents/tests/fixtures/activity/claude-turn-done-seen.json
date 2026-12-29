@@ -1,0 +1,23 @@
+{
+  "about": "A turn: working, then done unseen; any client shows it (block.mark_seen) and it is seen for all; the next turn's done is unseen again.",
+  "seeded_from": "ServerSeenStateTests, DeckSeenStateTests, server tests/seen_state.rs",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}},
+    {"expect": {"agent": "claude", "phase": "idle", "turn": 0, "seen": true, "group": null}},
+    {"t": 100, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "working.message": "Thinking", "group": "working", "turn": 1, "since": 100, "source": "native", "confidence": "native", "unread": false, "prev.phase": "idle"}},
+    {"t": 900, "seen": true},
+    {"expect": {"changed": false}},
+    {"t": 2000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "group": "done", "since": 2000, "turn": 1, "seen": false, "unread": true, "working": null, "prev.phase": "working", "prev.since_ms": 100}},
+    {"t": 2500, "seen": true},
+    {"expect": {"phase": "done", "seen": true, "unread": false, "since": 2000, "changed": true}},
+    {"t": 2600, "seen": true},
+    {"expect": {"changed": false}},
+    {"t": 5000, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "turn": 2, "seen": true}},
+    {"t": 6000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "turn": 2, "unread": true, "since": 6000}}
+  ]
+}

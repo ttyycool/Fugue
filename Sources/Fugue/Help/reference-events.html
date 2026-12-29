@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Events · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html" aria-current="page">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Events</h1>
+<p class="lead">Fugue emits an event whenever something changes: a tab opens, a terminal changes directory, a program exits, a workspace closes. Scripts handle them with <a href="lua-events.html"><code>fugue.on</code> and <code>fugue.wait</code></a>, and <code>fugue events</code> streams them from the CLI.</p>
+<p>Events come from three places:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Kind</th><th>Describes</th><th>Lua name</th></tr></thead>
+<tbody>
+<tr><td><a href="#session">Session events</a></td><td>Changes to one workspace’s tabs and panes.</td><td>The event’s type, such as <code>block_closed</code>.</td></tr>
+<tr><td><a href="#terminal">Terminal events</a></td><td>Things a terminal reports.</td><td><code>terminal.</code> and the event, such as <code>terminal.bell</code>.</td></tr>
+<tr><td><a href="#server">Server events</a></td><td>Workspaces created and closed, and the configuration.</td><td>The event’s type, such as <code>session_created</code>.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="in-lua">Events in Lua</h2>
+<p>A handler is called with <code>ctx</code> and <code>ev</code>. The fields listed for each event below are found directly on <code>ev</code>:</p>
+<pre><code>fugue.on("terminal.child_exited", function(ctx, ev)
+  print(ctx.block_id, ev.exit_code)
+end)</code></pre>
+<p>Every <code>ev</code> also has:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>ev.type</code></td><td>The event’s type. For every terminal event this is <code>block_event</code>.</td></tr>
+<tr><td><code>ev.session_id</code></td><td>The workspace the event happened in. Absent for <code>keymap_changed</code>.</td></tr>
+<tr><td><code>ev.payload</code></td><td>The event’s own fields again, as a table of their own.</td></tr>
+</tbody>
+</table></div>
+<p>A terminal event adds <code>ev.block_id</code>, <code>ev.creator_name</code> (always <code>com.superlogical.terminal</code>) and <code>ev.name</code>, the event’s name without the creator, such as <code>bell</code>. <code>ctx.session_id</code> and <code>ctx.block_id</code> hold the same IDs and are what API calls in the handler default to. Register for <code>block_event</code> to receive every terminal event.</p>
+
+<h2 id="session">Session Events</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Event</th><th>When</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td><code>window_created</code></td><td>A tab is opened.</td><td><code>window_id</code>, <code>label</code></td></tr>
+<tr><td><code>window_closed</code></td><td>A tab is closed.</td><td><code>window_id</code></td></tr>
+<tr><td><code>window_label_changed</code></td><td>A tab is renamed.</td><td><code>window_id</code>, <code>label</code></td></tr>
+<tr><td><code>active_window_changed</code></td><td>A different tab becomes the selected one.</td><td><code>window_id</code></td></tr>
+<tr><td><code>block_created</code></td><td>A pane is created, or moves into the workspace.</td><td><code>block_id</code></td></tr>
+<tr><td><code>block_closed</code></td><td>A pane is closed, or moves out of the workspace.</td><td><code>block_id</code></td></tr>
+<tr><td><code>session_label_changed</code></td><td>The workspace is renamed.</td><td><code>label</code></td></tr>
+<tr><td><code>session_view_changed</code></td><td>The layout changes in any way: tabs, splits, ratios, floating panes, focus, zoom or labels.</td><td><code>revision</code></td></tr>
+</tbody>
+</table></div>
+<p><code>session_view_changed</code> follows the other events for the same change. Call <code>fugue.session.view</code> to get the new layout; its <code>revision</code> matches. Fugue notices layout changes as they happen, and coalesces several changes made in one turn of the app into one event.</p>
+
+<h2 id="terminal">Terminal Events</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Event</th><th>When</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td><code>terminal.child_exited</code></td><td>The terminal’s program exits.</td><td><code>exit_code</code>, and <code>error</code> when it isn’t zero</td></tr>
+<tr><td><code>terminal.pwd_changed</code></td><td>The terminal’s directory changes, from <code>OSC 7</code> or the running process.</td><td><code>pwd</code>, <code>owner</code></td></tr>
+<tr><td><code>terminal.title_changed</code></td><td>The pane’s title changes.</td><td><code>title</code>, <code>owner</code></td></tr>
+<tr><td><code>terminal.bell</code></td><td>The terminal receives a bell character.</td><td></td></tr>
+<tr><td><code>terminal.process_changed</code></td><td>The foreground program changes.</td><td><code>generation</code>, <code>foreground</code></td></tr>
+<tr><td><code>terminal.desktop_notification</code></td><td>A program asks for a notification with <code>OSC 9</code> or <code>OSC 777</code>.</td><td><code>title</code>, <code>body</code></td></tr>
+<tr><td><code>terminal.progress_report</code></td><td>A program reports progress with <code>OSC 9;4</code>.</td><td><code>state</code>, <code>progress</code></td></tr>
+<tr><td><code>terminal.clipboard_written</code></td><td>A program writes to the clipboard with <code>OSC 52</code>.</td><td><code>text</code></td></tr>
+<tr><td><code>terminal.program_status_changed</code></td><td>A program reports or updates its status.</td><td><code>id</code>, <code>record</code>, <code>reason</code></td></tr>
+<tr><td><code>terminal.program_status_removed</code></td><td>Program status records are removed.</td><td><code>ids</code>, <code>reason</code></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>terminal.child_exited</code> is about the program the pane started, usually your shell, not each command you run in it. The status is 128 plus the signal number when a signal ended the program.</li>
+<li><code>pwd</code> is a URL such as <code>file://hostname/Users/you/src</code>, not a plain path.</li>
+<li><code>owner</code> is a table with the <code>name</code> of the foreground program. <code>foreground</code> has its <code>name</code> and <code>cwd</code>.</li>
+<li><code>record</code> has <code>state</code> (<code>idle</code>, <code>working</code>, <code>done</code>, <code>blocked</code> or <code>error</code>), and when present <code>kind</code>, <code>progress</code>, <code>app</code> (inherited from the nearest ancestor), <code>title</code> and <code>msg</code>. See the <a href="program-status-protocol.html">Program Status Protocol</a>. <code>reason</code> is <code>report</code> for a change and <code>cleared</code> for a removal.</li>
+<li><code>state</code> in <code>terminal.progress_report</code> is <code>remove</code>, <code>set</code>, <code>error</code>, <code>indeterminate</code> or <code>pause</code>; <code>progress</code> is 0–100 and absent when the program sent none.</li>
+</ul>
+
+<h2 id="server">Server Events</h2>
+<p>A script hears these with <code>--all</code>, and <code>fugue events</code> prints them by default.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Event</th><th>When</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td><code>session_created</code></td><td>A workspace is created.</td><td><code>session</code>, a table with <code>session_id</code> and <code>label</code></td></tr>
+<tr><td><code>session_destroyed</code></td><td>A workspace is closed.</td><td><code>session_id</code></td></tr>
+<tr><td><code>keymap_changed</code></td><td>The configuration is reloaded or recorded shortcuts change.</td><td><code>generation</code>, <code>hash</code></td></tr>
+</tbody>
+</table></div>
+<p>Local scripts receive events from the current client.</p>
+
+<h2 id="cli">Events on the CLI</h2>
+<p><code>fugue events --json</code> prints one JSON object per line. Each has a <code>type</code> and a <code>payload</code> holding the fields listed on this page:</p>
+<pre><code>{"payload":{"session":{"label":"work","session_id":"session:…"}},"type":"session_created"}</code></pre>
+<p>A session event arrives wrapped in a <code>session_event</code>, which adds the workspace it belongs to. A terminal event is wrapped once more, in a <code>block_event</code> (shown here on several lines):</p>
+<pre><code>{"type":"session_event","payload":{
+  "session_id":"session:…",
+  "event":{"type":"block_event","payload":{
+    "block_id":"block:…",
+    "creator_name":"com.superlogical.terminal",
+    "name":"child_exited",
+    "payload":{"exit_code":2,"error":"exit status 2"}}}}}</code></pre>
+<p>Lua removes both layers, which is why a handler sees <code>exit_code</code> directly on <code>ev</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>Prints</th></tr></thead>
+<tbody>
+<tr><td><code>fugue events</code></td><td>Server events: workspaces created and closed, and <code>keymap_changed</code>.</td></tr>
+<tr><td><code>fugue events -s SESSION</code></td><td>Everything in one workspace, including terminal events, and its closing.</td></tr>
+<tr><td><code>fugue events --all</code></td><td>Everything.</td></tr>
+</tbody>
+</table></div>
+<p>The stream runs over the same private control socket as other commands: the request is one line with <code>"op": "events"</code>, the reply starts with one acknowledgement line, and each event follows on its own line. A client that stops reading for a few seconds is disconnected.</p>
+
+<h2 id="key-values">Values Passed to Key Bindings and Actions</h2>
+<h3 id="ctx"><code>ctx</code></h3>
+<p>The first argument of a key-bound function and of an action’s <code>run</code> function in the configuration file.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>origin</code></td><td>What triggered the call: <code>"key"</code>, <code>"palette"</code> or <code>"cli"</code>.</td></tr>
+<tr><td><code>session_id</code></td><td>The workspace, as <code>session:UUID</code>.</td></tr>
+<tr><td><code>block_id</code></td><td>The focused pane (for <code>"key"</code> and <code>"palette"</code>) or the target pane (for <code>"cli"</code>), as <code>block:UUID</code>, when there is one.</td></tr>
+<tr><td><code>client_id</code></td><td>The app, as <code>client:UUID</code>.</td></tr>
+<tr><td><code>server</code></td><td><code>"local"</code>.</td></tr>
+</tbody>
+</table></div>
+<h3 id="ev"><code>ev</code></h3>
+<p>The second argument of a key-bound function. Action <code>run</code> functions receive <code>args</code> instead.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>keybinding</code></td><td>The key that completed the binding, written as in the configuration file, such as <code>"ctrl+s"</code>.</td></tr>
+<tr><td><code>prefix</code></td><td>An array of the keys before it in a sequence. Empty for a single key.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="sequences">Terminal Sequences</h2>
+<p>Programs talk to Fugue by printing escape sequences. These are the ones Fugue acts on beyond normal terminal emulation, and the event each one produces:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Sequence</th><th>What Fugue does</th><th>Event</th></tr></thead>
+<tbody>
+<tr><td><code>OSC 0</code> / <code>OSC 2</code> (title)</td><td>Sets the terminal’s title. With <strong>Prefer generated titles</strong> on, a title set by the shell is replaced with the running program and directory.</td><td><code>terminal.title_changed</code></td></tr>
+<tr><td><code>OSC 7</code> (<code>file://</code> URL)</td><td>Sets the terminal’s working directory. Fugue also reads the directory of the running process directly.</td><td><code>terminal.pwd_changed</code></td></tr>
+<tr><td><code>OSC 133</code> (prompt marks)</td><td>Marks prompts and commands, for Jump to Previous / Next Prompt and to clear transient program status at each prompt.</td><td>—</td></tr>
+<tr><td><code>OSC 9</code> / <code>OSC 777</code> (notification)</td><td>Shows a notification, if <strong>Terminal notifications</strong> is on and the pane isn’t muted. The event is sent either way.</td><td><code>terminal.desktop_notification</code></td></tr>
+<tr><td><code>OSC 52</code> (clipboard)</td><td>Writes the text to the clipboard. Reads aren’t answered.</td><td><code>terminal.clipboard_written</code></td></tr>
+<tr><td><code>APC G</code> (Kitty graphics)</td><td>Shows still and animated images in the terminal. Images scroll with the text and are kept in memory only, up to 320 MB per screen.</td><td>—</td></tr>
+<tr><td><code>OSC 1337 File=</code> (iTerm2 images)</td><td>Shows images sent by <code>imgcat</code> and other iTerm2 tools: PNG, JPEG, GIF, WebP, HEIC and BMP. Animated GIF and PNG play. Files sent for download (<code>inline=0</code>) are ignored.</td><td>—</td></tr>
+<tr><td><code>BEL</code></td><td>Reported to scripts and event streams.</td><td><code>terminal.bell</code></td></tr>
+<tr><td><code>OSC 7501</code> (program status)</td><td>Adds, replaces or clears a status record.</td><td><code>terminal.program_status_changed</code>, <code>terminal.program_status_removed</code></td></tr>
+<tr><td>Process exit</td><td>The pane stays open with “Exited <em>n</em>” in its header, and transient program status is cleared.</td><td><code>terminal.child_exited</code></td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="reference-lua.html"><small>Previous</small>Lua API</a>
+<a class="next" href="privacy.html"><small>Next</small>Privacy</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

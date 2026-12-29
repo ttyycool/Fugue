@@ -1,0 +1,71 @@
+{
+  "format": "fugue-reference-horizontal-tabs-v1",
+  "application": "reference application",
+  "build": "1696",
+  "source": ".cache/reference-motion-1FBEAA5E-CF82-4304-AA98-A63B2EFDE05F/report.json",
+  "units": "points relative to a tab hit rectangle",
+  "tabWidth": 242,
+  "tabStride": 241,
+  "selectionInset": 1,
+  "strokeBand": 0.5,
+  "dividerWidth": 1,
+  "dividerHeight": 18,
+  "cases": [
+    {
+      "name": "light-comfortable",
+      "paneStyle": "comfortable",
+      "dark": false,
+      "tabHeight": 32,
+      "track": "#e8e5ed",
+      "divider": "#c9c6cd",
+      "surface": "#faf8fd",
+      "strokeOuter": "#fefbff",
+      "strokeInner": "#fffdff",
+      "captionOrigin": 44,
+      "trackOutset": 1
+    },
+    {
+      "name": "dark-comfortable",
+      "paneStyle": "comfortable",
+      "dark": true,
+      "tabHeight": 32,
+      "track": "#1e2023",
+      "divider": "#47484b",
+      "surface": "#2d3035",
+      "strokeOuter": "#46494f",
+      "strokeInner": "#3c3f44",
+      "captionOrigin": 44,
+      "trackOutset": 1
+    },
+    {
+      "name": "light-compact",
+      "paneStyle": "compact",
+      "dark": false,
+      "tabHeight": 30,
+      "track": "#e8e5ed",
+      "divider": "#c9c6cd",
+      "surface": "#faf8fd",
+      "strokeOuter": "#fefbff",
+      "strokeInner": "#fffdff",
+      "captionOrigin": 37,
+      "trackOutset": 1
+    },
+    {
+      "name": "dark-compact",
+      "paneStyle": "compact",
+      "dark": true,
+      "tabHeight": 30,
+      "track": "#1e2023",
+      "divider": "#47484b",
+      "surface": "#2d3035",
+      "strokeOuter": "#46494f",
+      "strokeInner": "#3c3f44",
+      "captionOrigin": 37,
+      "trackOutset": 0
+    }
+  ],
+  "limits": [
+    "Active Classic Above only. Other layouts, general themes and inactive-window paint are not certified.",
+    "Exact selection shadow kernel and all text/icon raster pixels remain separately unverified."
+  ]
+}

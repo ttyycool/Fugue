@@ -1,0 +1,9 @@
+{
+  "about": "Between steps with only a background shell: the agent's own turn goes on (alongside), sub turn.",
+  "seeded_from": "background-badge-cases.json (between steps with only a background shell)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}, "bdcloxsg2": {"state": "working", "app": "claude-code", "title": "npm run dev"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "background.shells": 1, "background.own_turn_over": false}}
+  ]
+}

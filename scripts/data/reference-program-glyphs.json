@@ -1,0 +1,2849 @@
+{
+  "format": "fugue-program-glyphs-v1",
+  "source": {
+    "application": "Third-party reference application",
+    "build": "1853",
+    "bundle": "SuperBlockIcons_SuperBlockIcons.bundle",
+    "resource": "Assets.car"
+  },
+  "glyphs": [
+    {
+      "id": "amp",
+      "assetName": "block-glyph-amp",
+      "file": "amp.pdf",
+      "aliases": [
+        "amp"
+      ],
+      "tileRole": "amp",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Amp"
+    },
+    {
+      "id": "android",
+      "assetName": "block-glyph-android",
+      "file": "android.pdf",
+      "aliases": [
+        "android"
+      ],
+      "tileRole": "android",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Android"
+    },
+    {
+      "id": "antigravity",
+      "assetName": "block-glyph-antigravity",
+      "file": "antigravity.pdf",
+      "aliases": [
+        "antigravity"
+      ],
+      "tileRole": "antigravity",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Antigravity",
+      "foregroundGradient": [
+        {
+          "angle": 90,
+          "stops": [
+            [
+              0,
+              "#4282f6ff"
+            ],
+            [
+              0.45,
+              "#5a83cbff"
+            ],
+            [
+              0.72,
+              "#8a8c66ff"
+            ],
+            [
+              1,
+              "#cb942cff"
+            ]
+          ]
+        },
+        {
+          "angle": 0,
+          "stops": [
+            [
+              0,
+              "#57a27d99"
+            ],
+            [
+              0.5,
+              "#7f7f9000"
+            ],
+            [
+              1,
+              "#b9664399"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apple-container",
+      "assetName": "block-glyph-apple-container",
+      "file": "apple-container.pdf",
+      "aliases": [
+        "apple-container"
+      ],
+      "tileRole": "apple-container",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Apple Container"
+    },
+    {
+      "id": "azure",
+      "assetName": "block-glyph-azure",
+      "file": "azure.pdf",
+      "aliases": [
+        "azure"
+      ],
+      "tileRole": "azure",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Azure"
+    },
+    {
+      "id": "bash",
+      "assetName": "block-glyph-bash",
+      "file": "bash.pdf",
+      "aliases": [],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    },
+    {
+      "id": "bat",
+      "assetName": "block-glyph-bat",
+      "file": "bat.pdf",
+      "aliases": [
+        "bat"
+      ],
+      "tileRole": "bat",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Bat"
+    },
+    {
+      "id": "bazel",
+      "assetName": "block-glyph-bazel",
+      "file": "bazel.pdf",
+      "aliases": [
+        "bazel"
+      ],
+      "tileRole": "bazel",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Bazel"
+    },
+    {
+      "id": "boundary",
+      "assetName": "block-glyph-boundary",
+      "file": "boundary.pdf",
+      "aliases": [
+        "boundary"
+      ],
+      "tileRole": "boundary",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Boundary"
+    },
+    {
+      "id": "brew",
+      "assetName": "block-glyph-brew",
+      "file": "brew.pdf",
+      "aliases": [
+        "brew"
+      ],
+      "tileRole": "brew",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Homebrew"
+    },
+    {
+      "id": "browser",
+      "assetName": "block-glyph-browser",
+      "file": "browser.pdf",
+      "aliases": [
+        "browser"
+      ],
+      "tileRole": "browser",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Browser"
+    },
+    {
+      "id": "btop",
+      "assetName": "block-glyph-btop",
+      "file": "btop.pdf",
+      "aliases": [
+        "btop"
+      ],
+      "tileRole": "btop",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "btop"
+    },
+    {
+      "id": "buck",
+      "assetName": "block-glyph-buck",
+      "file": "buck.pdf",
+      "aliases": [
+        "buck"
+      ],
+      "tileRole": "buck",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Buck"
+    },
+    {
+      "id": "buildkite",
+      "assetName": "block-glyph-buildkite",
+      "file": "buildkite.pdf",
+      "aliases": [
+        "buildkite"
+      ],
+      "tileRole": "buildkite",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Buildkite"
+    },
+    {
+      "id": "bun",
+      "assetName": "block-glyph-bun",
+      "file": "bun.pdf",
+      "aliases": [
+        "bun",
+        "bunx"
+      ],
+      "tileRole": "bun",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Bun"
+    },
+    {
+      "id": "butler",
+      "assetName": "block-glyph-butler",
+      "file": "butler.pdf",
+      "aliases": [
+        "butler"
+      ],
+      "tileRole": "butler",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Git Butler"
+    },
+    {
+      "id": "caddy",
+      "assetName": "block-glyph-caddy",
+      "file": "caddy.pdf",
+      "aliases": [
+        "caddy"
+      ],
+      "tileRole": "caddy",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Caddy"
+    },
+    {
+      "id": "caffeinate",
+      "assetName": "block-glyph-caffeinate",
+      "file": "caffeinate.pdf",
+      "aliases": [
+        "caffeinate"
+      ],
+      "tileRole": "caffeinate",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "caffeinate"
+    },
+    {
+      "id": "charm",
+      "assetName": "block-glyph-charm",
+      "file": "charm.pdf",
+      "aliases": [
+        "charm",
+        "gum"
+      ],
+      "tileRole": "charm",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Charm"
+    },
+    {
+      "id": "clang",
+      "assetName": "block-glyph-clang",
+      "file": "clang.pdf",
+      "aliases": [
+        "clang",
+        "clang++",
+        "clang-cl",
+        "clang-cpp"
+      ],
+      "tileRole": "clang",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Clang"
+    },
+    {
+      "id": "claude",
+      "assetName": "block-glyph-claude",
+      "file": "claude.pdf",
+      "aliases": [
+        "claude",
+        "claude-code"
+      ],
+      "tileRole": "claude",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Claude Code"
+    },
+    {
+      "id": "cloudflare",
+      "assetName": "block-glyph-cloudflare",
+      "file": "cloudflare.pdf",
+      "aliases": [
+        "cloudflare",
+        "cloudflared",
+        "wrangler"
+      ],
+      "tileRole": "cloudflare",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Cloudflare"
+    },
+    {
+      "id": "coder",
+      "assetName": "block-glyph-coder",
+      "file": "coder.pdf",
+      "aliases": [
+        "coder"
+      ],
+      "tileRole": "coder",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Coder"
+    },
+    {
+      "id": "codex",
+      "assetName": "block-glyph-codex",
+      "file": "codex.pdf",
+      "aliases": [
+        "codex"
+      ],
+      "tileRole": "codex",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Codex"
+    },
+    {
+      "id": "consul",
+      "assetName": "block-glyph-consul",
+      "file": "consul.pdf",
+      "aliases": [
+        "consul"
+      ],
+      "tileRole": "consul",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Consul"
+    },
+    {
+      "id": "copilot",
+      "assetName": "block-glyph-copilot",
+      "file": "copilot.pdf",
+      "aliases": [
+        "copilot"
+      ],
+      "tileRole": "copilot",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Copilot"
+    },
+    {
+      "id": "crush",
+      "assetName": "block-glyph-crush",
+      "file": "crush.pdf",
+      "aliases": [
+        "crush"
+      ],
+      "tileRole": "crush",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Crush"
+    },
+    {
+      "id": "cua",
+      "assetName": "block-glyph-cua",
+      "file": "cua.pdf",
+      "aliases": [
+        "cua"
+      ],
+      "tileRole": "cua",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Cua"
+    },
+    {
+      "id": "cursor",
+      "assetName": "block-glyph-cursor",
+      "file": "cursor.pdf",
+      "aliases": [
+        "cursor",
+        "cursor-agent"
+      ],
+      "tileRole": "cursor",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Cursor"
+    },
+    {
+      "id": "d2",
+      "assetName": "block-glyph-d2",
+      "file": "d2.pdf",
+      "aliases": [
+        "d2"
+      ],
+      "tileRole": "d2",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "D2"
+    },
+    {
+      "id": "dart",
+      "assetName": "block-glyph-dart",
+      "file": "dart.pdf",
+      "aliases": [
+        "dart"
+      ],
+      "tileRole": "dart",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Dart"
+    },
+    {
+      "id": "datadog",
+      "assetName": "block-glyph-datadog",
+      "file": "datadog.pdf",
+      "aliases": [
+        "datadog"
+      ],
+      "tileRole": "datadog",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Datadog"
+    },
+    {
+      "id": "dbcli",
+      "assetName": "block-glyph-dbcli",
+      "file": "dbcli.pdf",
+      "aliases": [
+        "dbcli"
+      ],
+      "tileRole": "dbcli",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "DBCLI"
+    },
+    {
+      "id": "delta",
+      "assetName": "block-glyph-delta",
+      "file": "delta.pdf",
+      "aliases": [
+        "delta"
+      ],
+      "tileRole": "delta",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Delta"
+    },
+    {
+      "id": "depot",
+      "assetName": "block-glyph-depot",
+      "file": "depot.pdf",
+      "aliases": [
+        "depot"
+      ],
+      "tileRole": "depot",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Depot"
+    },
+    {
+      "id": "devin",
+      "assetName": "block-glyph-devin",
+      "file": "devin.pdf",
+      "aliases": [
+        "devin"
+      ],
+      "tileRole": "devin",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Devin"
+    },
+    {
+      "id": "docker",
+      "assetName": "block-glyph-docker",
+      "file": "docker.pdf",
+      "aliases": [
+        "docker"
+      ],
+      "tileRole": "docker",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Docker"
+    },
+    {
+      "id": "dotnet",
+      "assetName": "block-glyph-dotnet",
+      "file": "dotnet.pdf",
+      "aliases": [
+        "dotnet"
+      ],
+      "tileRole": "dotnet",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": ".Net"
+    },
+    {
+      "id": "droid",
+      "assetName": "block-glyph-droid",
+      "file": "droid.pdf",
+      "aliases": [
+        "droid"
+      ],
+      "tileRole": "droid",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Droid"
+    },
+    {
+      "id": "duckdb",
+      "assetName": "block-glyph-duckdb",
+      "file": "duckdb.pdf",
+      "aliases": [
+        "duckdb"
+      ],
+      "tileRole": "duckdb",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "DuckDB"
+    },
+    {
+      "id": "e2b",
+      "assetName": "block-glyph-e2b",
+      "file": "e2b.pdf",
+      "aliases": [
+        "e2b"
+      ],
+      "tileRole": "e2b",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "E2B"
+    },
+    {
+      "id": "elixir",
+      "assetName": "block-glyph-elixir",
+      "file": "elixir.pdf",
+      "aliases": [
+        "elixir"
+      ],
+      "tileRole": "elixir",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Elixir"
+    },
+    {
+      "id": "emacs",
+      "assetName": "block-glyph-emacs",
+      "file": "emacs.pdf",
+      "aliases": [
+        "emacs",
+        "emacsclient"
+      ],
+      "tileRole": "emacs",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Emacs"
+    },
+    {
+      "id": "expo",
+      "assetName": "block-glyph-expo",
+      "file": "expo.pdf",
+      "aliases": [
+        "expo"
+      ],
+      "tileRole": "expo",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Expo"
+    },
+    {
+      "id": "fish",
+      "assetName": "block-glyph-fish",
+      "file": "fish.pdf",
+      "aliases": [],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    },
+    {
+      "id": "flutter",
+      "assetName": "block-glyph-flutter",
+      "file": "flutter.pdf",
+      "aliases": [
+        "flutter"
+      ],
+      "tileRole": "flutter",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Flutter"
+    },
+    {
+      "id": "fm",
+      "assetName": "block-glyph-fm",
+      "file": "fm.pdf",
+      "aliases": [
+        "fm"
+      ],
+      "tileRole": "fm",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Foundation Models"
+    },
+    {
+      "id": "fx",
+      "assetName": "block-glyph-fx",
+      "file": "fx.pdf",
+      "aliases": [
+        "fx"
+      ],
+      "tileRole": "fx",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "fx"
+    },
+    {
+      "id": "gemini",
+      "assetName": "block-glyph-gemini",
+      "file": "gemini.pdf",
+      "aliases": [
+        "gemini"
+      ],
+      "tileRole": "gemini",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Gemini",
+      "foregroundGradient": [
+        {
+          "angle": 0,
+          "stops": [
+            [
+              0,
+              "#f2c25aff"
+            ],
+            [
+              0.5,
+              "#8a6fb0ff"
+            ],
+            [
+              1,
+              "#4688f4ff"
+            ]
+          ]
+        },
+        {
+          "angle": 90,
+          "stops": [
+            [
+              0,
+              "#45b07fff"
+            ],
+            [
+              0.42,
+              "#45b07f00"
+            ],
+            [
+              0.58,
+              "#d8504f00"
+            ],
+            [
+              1,
+              "#d8504fff"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "git",
+      "assetName": "block-glyph-git",
+      "file": "git.pdf",
+      "aliases": [
+        "git"
+      ],
+      "tileRole": "git",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Git"
+    },
+    {
+      "id": "gitchanges",
+      "assetName": "block-glyph-gitchanges",
+      "file": "gitchanges.pdf",
+      "aliases": [
+        "gitchanges",
+        "gitui",
+        "lazygit"
+      ],
+      "tileRole": "gitchanges",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Git Changes"
+    },
+    {
+      "id": "github",
+      "assetName": "block-glyph-github",
+      "file": "github.pdf",
+      "aliases": [
+        "github"
+      ],
+      "tileRole": "github",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "GitHub"
+    },
+    {
+      "id": "gitlab",
+      "assetName": "block-glyph-gitlab",
+      "file": "gitlab.pdf",
+      "aliases": [
+        "gitlab"
+      ],
+      "tileRole": "gitlab",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "GitLab"
+    },
+    {
+      "id": "gnu",
+      "assetName": "block-glyph-gnu",
+      "file": "gnu.pdf",
+      "aliases": [
+        "configure",
+        "gmake",
+        "gnu",
+        "libtool",
+        "make"
+      ],
+      "tileRole": "gnu",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Gnu"
+    },
+    {
+      "id": "go",
+      "assetName": "block-glyph-go",
+      "file": "go.pdf",
+      "aliases": [
+        "go"
+      ],
+      "tileRole": "go",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Go"
+    },
+    {
+      "id": "goose",
+      "assetName": "block-glyph-goose",
+      "file": "goose.pdf",
+      "aliases": [
+        "goose"
+      ],
+      "tileRole": "goose",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Goose"
+    },
+    {
+      "id": "gradle",
+      "assetName": "block-glyph-gradle",
+      "file": "gradle.pdf",
+      "aliases": [
+        "gradle"
+      ],
+      "tileRole": "gradle",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Gradle"
+    },
+    {
+      "id": "grok",
+      "assetName": "block-glyph-grok",
+      "file": "grok.pdf",
+      "aliases": [
+        "grok"
+      ],
+      "tileRole": "grok",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Grok"
+    },
+    {
+      "id": "hermes",
+      "assetName": "block-glyph-hermes",
+      "file": "hermes.pdf",
+      "aliases": [
+        "hermes"
+      ],
+      "tileRole": "hermes",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Hermes"
+    },
+    {
+      "id": "heroku",
+      "assetName": "block-glyph-heroku",
+      "file": "heroku.pdf",
+      "aliases": [
+        "heroku"
+      ],
+      "tileRole": "heroku",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Heroku"
+    },
+    {
+      "id": "homey",
+      "assetName": "block-glyph-homey",
+      "file": "homey.pdf",
+      "aliases": [
+        "homey"
+      ],
+      "tileRole": "homey",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Homey"
+    },
+    {
+      "id": "htop",
+      "assetName": "block-glyph-htop",
+      "file": "htop.pdf",
+      "aliases": [
+        "htop"
+      ],
+      "tileRole": "htop",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "htop"
+    },
+    {
+      "id": "hugging-face",
+      "assetName": "block-glyph-hugging-face",
+      "file": "hugging-face.pdf",
+      "aliases": [
+        "hugging-face"
+      ],
+      "tileRole": "hugging-face",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Hugging Face"
+    },
+    {
+      "id": "hunk",
+      "assetName": "block-glyph-hunk",
+      "file": "hunk.pdf",
+      "aliases": [
+        "hunk"
+      ],
+      "tileRole": "hunk",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Hunk"
+    },
+    {
+      "id": "hx",
+      "assetName": "block-glyph-hx",
+      "file": "hx.pdf",
+      "aliases": [
+        "hx"
+      ],
+      "tileRole": "hx",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Helix"
+    },
+    {
+      "id": "ibm-bob",
+      "assetName": "block-glyph-ibm-bob",
+      "file": "ibm-bob.pdf",
+      "aliases": [
+        "bob",
+        "ibm-bob"
+      ],
+      "tileRole": "ibm-bob",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "IBM Bob"
+    },
+    {
+      "id": "inspector",
+      "assetName": "block-glyph-inspector",
+      "file": "inspector.pdf",
+      "aliases": [
+        "inspector"
+      ],
+      "tileRole": "inspector",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Inspector"
+    },
+    {
+      "id": "jj",
+      "assetName": "block-glyph-jj",
+      "file": "jj.pdf",
+      "aliases": [
+        "jj"
+      ],
+      "tileRole": "jj",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "JJ"
+    },
+    {
+      "id": "julia",
+      "assetName": "block-glyph-julia",
+      "file": "julia.pdf",
+      "aliases": [
+        "julia"
+      ],
+      "tileRole": "julia",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Julia"
+    },
+    {
+      "id": "junie",
+      "assetName": "block-glyph-junie",
+      "file": "junie.pdf",
+      "aliases": [
+        "junie"
+      ],
+      "tileRole": "junie",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Junie"
+    },
+    {
+      "id": "jupyter",
+      "assetName": "block-glyph-jupyter",
+      "file": "jupyter.pdf",
+      "aliases": [
+        "jupyter"
+      ],
+      "tileRole": "jupyter",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Jupyter"
+    },
+    {
+      "id": "k9s",
+      "assetName": "block-glyph-k9s",
+      "file": "k9s.pdf",
+      "aliases": [
+        "k9s"
+      ],
+      "tileRole": "k9s",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "K9s"
+    },
+    {
+      "id": "kakoune",
+      "assetName": "block-glyph-kakoune",
+      "file": "kakoune.pdf",
+      "aliases": [
+        "kakoune"
+      ],
+      "tileRole": "kakoune",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Kakoune"
+    },
+    {
+      "id": "kiro",
+      "assetName": "block-glyph-kiro",
+      "file": "kiro.pdf",
+      "aliases": [
+        "kiro",
+        "kiro-cli"
+      ],
+      "tileRole": "kiro",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Kiro"
+    },
+    {
+      "id": "kube",
+      "assetName": "block-glyph-kube",
+      "file": "kube.pdf",
+      "aliases": [
+        "kube",
+        "kubectl",
+        "kubectx",
+        "kubens"
+      ],
+      "tileRole": "kube",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Kubernetes"
+    },
+    {
+      "id": "llama-cpp",
+      "assetName": "block-glyph-llama-cpp",
+      "file": "llama-cpp.pdf",
+      "aliases": [
+        "llama-cpp"
+      ],
+      "tileRole": "llama-cpp",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Llama"
+    },
+    {
+      "id": "log",
+      "assetName": "block-glyph-log",
+      "file": "log.pdf",
+      "aliases": [
+        "log",
+        "tail"
+      ],
+      "tileRole": "log",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "log"
+    },
+    {
+      "id": "maki",
+      "assetName": "block-glyph-maki",
+      "file": "maki.pdf",
+      "aliases": [
+        "maki"
+      ],
+      "tileRole": "maki",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Maki"
+    },
+    {
+      "id": "mastra",
+      "assetName": "block-glyph-mastra",
+      "file": "mastra.pdf",
+      "aliases": [
+        "mastra"
+      ],
+      "tileRole": "mastra",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Mastra"
+    },
+    {
+      "id": "meta",
+      "assetName": "block-glyph-meta",
+      "file": "meta.pdf",
+      "aliases": [
+        "meta"
+      ],
+      "tileRole": "meta",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Meta"
+    },
+    {
+      "id": "micro",
+      "assetName": "block-glyph-micro",
+      "file": "micro.pdf",
+      "aliases": [
+        "micro"
+      ],
+      "tileRole": "micro",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Micro"
+    },
+    {
+      "id": "minimal",
+      "assetName": "block-glyph-minimal",
+      "file": "minimal.pdf",
+      "aliases": [
+        "minimal"
+      ],
+      "tileRole": "minimal",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Minimal"
+    },
+    {
+      "id": "mise",
+      "assetName": "block-glyph-mise",
+      "file": "mise.pdf",
+      "aliases": [
+        "mise"
+      ],
+      "tileRole": "mise",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Mise"
+    },
+    {
+      "id": "mistral",
+      "assetName": "block-glyph-mistral",
+      "file": "mistral.pdf",
+      "aliases": [
+        "mistral"
+      ],
+      "tileRole": "mistral",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Mistral"
+    },
+    {
+      "id": "modal",
+      "assetName": "block-glyph-modal",
+      "file": "modal.pdf",
+      "aliases": [
+        "modal"
+      ],
+      "tileRole": "modal",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Modal"
+    },
+    {
+      "id": "mole",
+      "assetName": "block-glyph-mole",
+      "file": "mole.pdf",
+      "aliases": [
+        "mole"
+      ],
+      "tileRole": "mole",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Mole"
+    },
+    {
+      "id": "moon",
+      "assetName": "block-glyph-moon",
+      "file": "moon.pdf",
+      "aliases": [
+        "moon"
+      ],
+      "tileRole": "moon",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Moon"
+    },
+    {
+      "id": "nano",
+      "assetName": "block-glyph-nano",
+      "file": "nano.pdf",
+      "aliases": [
+        "nano"
+      ],
+      "tileRole": "nano",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Nano"
+    },
+    {
+      "id": "neovim",
+      "assetName": "block-glyph-neovim",
+      "file": "neovim.pdf",
+      "aliases": [
+        "neovim",
+        "nvim"
+      ],
+      "tileRole": "neovim",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Neovim"
+    },
+    {
+      "id": "nextflow",
+      "assetName": "block-glyph-nextflow",
+      "file": "nextflow.pdf",
+      "aliases": [
+        "nextflow"
+      ],
+      "tileRole": "nextflow",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Nextflow"
+    },
+    {
+      "id": "nix",
+      "assetName": "block-glyph-nix",
+      "file": "nix.pdf",
+      "aliases": [
+        "nix",
+        "nix-build",
+        "nix-env",
+        "nix-shell",
+        "nix-store"
+      ],
+      "tileRole": "nix",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Nix"
+    },
+    {
+      "id": "node",
+      "assetName": "block-glyph-node",
+      "file": "node.png",
+      "aliases": [
+        "node"
+      ],
+      "tileRole": "node",
+      "tileRendering": "original",
+      "headerRendering": "luminance",
+      "displayName": "Node"
+    },
+    {
+      "id": "nomad",
+      "assetName": "block-glyph-nomad",
+      "file": "nomad.pdf",
+      "aliases": [
+        "nomad"
+      ],
+      "tileRole": "nomad",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Nomad"
+    },
+    {
+      "id": "nushell",
+      "assetName": "block-glyph-nushell",
+      "file": "nushell.pdf",
+      "aliases": [],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    },
+    {
+      "id": "ollama",
+      "assetName": "block-glyph-ollama",
+      "file": "ollama.pdf",
+      "aliases": [
+        "ollama"
+      ],
+      "tileRole": "ollama",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Ollama"
+    },
+    {
+      "id": "omp",
+      "assetName": "block-glyph-omp",
+      "file": "omp.pdf",
+      "aliases": [
+        "omp"
+      ],
+      "tileRole": "omp",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "omp"
+    },
+    {
+      "id": "openclaw",
+      "assetName": "block-glyph-openclaw",
+      "file": "openclaw.pdf",
+      "aliases": [
+        "openclaw"
+      ],
+      "tileRole": "openclaw",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "OpenClaw"
+    },
+    {
+      "id": "opencode",
+      "assetName": "block-glyph-opencode",
+      "file": "opencode.pdf",
+      "aliases": [
+        "opencode"
+      ],
+      "tileRole": "opencode",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "OpenCode"
+    },
+    {
+      "id": "opscope",
+      "assetName": "block-glyph-opscope",
+      "file": "opscope.pdf",
+      "aliases": [
+        "opscope"
+      ],
+      "tileRole": "opscope",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Opscope"
+    },
+    {
+      "id": "orbstack",
+      "assetName": "block-glyph-orbstack",
+      "file": "orbstack.pdf",
+      "aliases": [
+        "orb",
+        "orbstack"
+      ],
+      "tileRole": "orbstack",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "OrbStack"
+    },
+    {
+      "id": "oxide",
+      "assetName": "block-glyph-oxide",
+      "file": "oxide.pdf",
+      "aliases": [
+        "oxide"
+      ],
+      "tileRole": "oxide",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Oxide"
+    },
+    {
+      "id": "pack",
+      "assetName": "block-glyph-pack",
+      "file": "pack.pdf",
+      "aliases": [
+        "pack"
+      ],
+      "tileRole": "pack",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Pack"
+    },
+    {
+      "id": "packer",
+      "assetName": "block-glyph-packer",
+      "file": "packer.pdf",
+      "aliases": [
+        "packer"
+      ],
+      "tileRole": "packer",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Packer"
+    },
+    {
+      "id": "php",
+      "assetName": "block-glyph-php",
+      "file": "php.pdf",
+      "aliases": [
+        "php"
+      ],
+      "tileRole": "php",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "PHP"
+    },
+    {
+      "id": "pi",
+      "assetName": "block-glyph-pi",
+      "file": "pi.pdf",
+      "aliases": [
+        "pi"
+      ],
+      "tileRole": "pi",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Pi"
+    },
+    {
+      "id": "pixi",
+      "assetName": "block-glyph-pixi",
+      "file": "pixi.pdf",
+      "aliases": [
+        "pixi"
+      ],
+      "tileRole": "pixi",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Pixi"
+    },
+    {
+      "id": "placeholder",
+      "assetName": "block-glyph-placeholder",
+      "file": "placeholder.pdf",
+      "aliases": [],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    },
+    {
+      "id": "pnpm",
+      "assetName": "block-glyph-pnpm",
+      "file": "pnpm.pdf",
+      "aliases": [
+        "pnpm"
+      ],
+      "tileRole": "pnpm",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "pnpm"
+    },
+    {
+      "id": "podman",
+      "assetName": "block-glyph-podman",
+      "file": "podman.pdf",
+      "aliases": [
+        "podman"
+      ],
+      "tileRole": "podman",
+      "tileRendering": "original",
+      "headerRendering": "alpha",
+      "displayName": "Podman"
+    },
+    {
+      "id": "poolside-icon",
+      "assetName": "block-glyph-poolside-icon",
+      "file": "poolside-icon.pdf",
+      "aliases": [
+        "poolside-icon"
+      ],
+      "tileRole": "poolside-icon",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Poolside"
+    },
+    {
+      "id": "porter",
+      "assetName": "block-glyph-porter",
+      "file": "porter.pdf",
+      "aliases": [
+        "porter"
+      ],
+      "tileRole": "porter",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Porter"
+    },
+    {
+      "id": "postgres",
+      "assetName": "block-glyph-postgres",
+      "file": "postgres.pdf",
+      "aliases": [
+        "postgres",
+        "psql"
+      ],
+      "tileRole": "postgres",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Postgres"
+    },
+    {
+      "id": "prime-agent",
+      "assetName": "block-glyph-prime-agent",
+      "file": "prime-agent.pdf",
+      "aliases": [
+        "prime-agent"
+      ],
+      "tileRole": "prime-agent",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Prime Agent"
+    },
+    {
+      "id": "proto",
+      "assetName": "block-glyph-proto",
+      "file": "proto.pdf",
+      "aliases": [
+        "proto"
+      ],
+      "tileRole": "proto",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Proto"
+    },
+    {
+      "id": "proton-drive",
+      "assetName": "block-glyph-proton-drive",
+      "file": "proton-drive.pdf",
+      "aliases": [
+        "proton-drive"
+      ],
+      "tileRole": "proton-drive",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Proton Drive"
+    },
+    {
+      "id": "proton-pass",
+      "assetName": "block-glyph-proton-pass",
+      "file": "proton-pass.pdf",
+      "aliases": [
+        "proton-pass"
+      ],
+      "tileRole": "proton-pass",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Proton Pass"
+    },
+    {
+      "id": "python",
+      "assetName": "block-glyph-python",
+      "file": "python.png",
+      "aliases": [
+        "python",
+        "python3",
+        "python3.12"
+      ],
+      "tileRole": "python",
+      "tileRendering": "original",
+      "headerRendering": "luminance",
+      "displayName": "Python"
+    },
+    {
+      "id": "railway",
+      "assetName": "block-glyph-railway",
+      "file": "railway.pdf",
+      "aliases": [
+        "railway"
+      ],
+      "tileRole": "railway",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Railway"
+    },
+    {
+      "id": "rclone",
+      "assetName": "block-glyph-rclone",
+      "file": "rclone.pdf",
+      "aliases": [
+        "rclone"
+      ],
+      "tileRole": "rclone",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Rclone"
+    },
+    {
+      "id": "redis",
+      "assetName": "block-glyph-redis",
+      "file": "redis.pdf",
+      "aliases": [
+        "redis",
+        "redis-cli"
+      ],
+      "tileRole": "redis",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Redis"
+    },
+    {
+      "id": "render",
+      "assetName": "block-glyph-render",
+      "file": "render.pdf",
+      "aliases": [
+        "render"
+      ],
+      "tileRole": "render",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Render"
+    },
+    {
+      "id": "ruby",
+      "assetName": "block-glyph-ruby",
+      "file": "ruby.pdf",
+      "aliases": [
+        "ruby"
+      ],
+      "tileRole": "ruby",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Ruby"
+    },
+    {
+      "id": "rust",
+      "assetName": "block-glyph-rust",
+      "file": "rust.pdf",
+      "aliases": [
+        "cargo",
+        "rust",
+        "rustc"
+      ],
+      "tileRole": "rust",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Rust"
+    },
+    {
+      "id": "sail",
+      "assetName": "block-glyph-sail",
+      "file": "sail.pdf",
+      "aliases": [
+        "sail"
+      ],
+      "tileRole": "sail",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Sail"
+    },
+    {
+      "id": "sanity",
+      "assetName": "block-glyph-sanity",
+      "file": "sanity.pdf",
+      "aliases": [
+        "sanity"
+      ],
+      "tileRole": "sanity",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Sanity"
+    },
+    {
+      "id": "shell-container",
+      "assetName": "block-glyph-shell-container",
+      "file": "shell-container.pdf",
+      "aliases": [
+        "lazydocker",
+        "shell-container"
+      ],
+      "tileRole": "shell-container",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "container"
+    },
+    {
+      "id": "shopify",
+      "assetName": "block-glyph-shopify",
+      "file": "shopify.pdf",
+      "aliases": [
+        "shopify"
+      ],
+      "tileRole": "shopify",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Shopify"
+    },
+    {
+      "id": "sleep",
+      "assetName": "block-glyph-sleep",
+      "file": "sleep.pdf",
+      "aliases": [
+        "sleep"
+      ],
+      "tileRole": "sleep",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "sleep"
+    },
+    {
+      "id": "snowflake",
+      "assetName": "block-glyph-snowflake",
+      "file": "snowflake.pdf",
+      "aliases": [
+        "snow",
+        "snowflake"
+      ],
+      "tileRole": "snowflake",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Snowflake"
+    },
+    {
+      "id": "sofka",
+      "assetName": "block-glyph-sofka",
+      "file": "sofka.pdf",
+      "aliases": [
+        "sofka"
+      ],
+      "tileRole": "sofka",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Sofka"
+    },
+    {
+      "id": "sqlite",
+      "assetName": "block-glyph-sqlite",
+      "file": "sqlite.pdf",
+      "aliases": [
+        "sqlite",
+        "sqlite3"
+      ],
+      "tileRole": "sqlite",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "SQLite"
+    },
+    {
+      "id": "stripe",
+      "assetName": "block-glyph-stripe",
+      "file": "stripe.pdf",
+      "aliases": [
+        "stripe"
+      ],
+      "tileRole": "stripe",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Stripe"
+    },
+    {
+      "id": "swift",
+      "assetName": "block-glyph-swift",
+      "file": "swift.pdf",
+      "aliases": [
+        "swift"
+      ],
+      "tileRole": "swift",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Swift"
+    },
+    {
+      "id": "tailscale",
+      "assetName": "block-glyph-tailscale",
+      "file": "tailscale.pdf",
+      "aliases": [
+        "tailscale"
+      ],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Tailscale"
+    },
+    {
+      "id": "task",
+      "assetName": "block-glyph-task",
+      "file": "task.pdf",
+      "aliases": [
+        "task"
+      ],
+      "tileRole": "task",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Task"
+    },
+    {
+      "id": "terminal",
+      "assetName": "block-glyph-terminal",
+      "file": "terminal.pdf",
+      "aliases": [
+        "terminal",
+        "sh",
+        "bash",
+        "zsh",
+        "dash",
+        "ksh",
+        "tcsh",
+        "csh",
+        "fish",
+        "pwsh",
+        "powershell",
+        "nu",
+        "nushell"
+      ],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    },
+    {
+      "id": "terraform",
+      "assetName": "block-glyph-terraform",
+      "file": "terraform.pdf",
+      "aliases": [
+        "terraform"
+      ],
+      "tileRole": "terraform",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Terraform"
+    },
+    {
+      "id": "top",
+      "assetName": "block-glyph-top",
+      "file": "top.pdf",
+      "aliases": [
+        "top"
+      ],
+      "tileRole": "top",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "top"
+    },
+    {
+      "id": "turborepo",
+      "assetName": "block-glyph-turborepo",
+      "file": "turborepo.pdf",
+      "aliases": [
+        "turborepo"
+      ],
+      "tileRole": "turborepo",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Turborepo"
+    },
+    {
+      "id": "unreal-engine",
+      "assetName": "block-glyph-unreal-engine",
+      "file": "unreal-engine.pdf",
+      "aliases": [
+        "unreal-engine"
+      ],
+      "tileRole": "unreal-engine",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Unreal Engine"
+    },
+    {
+      "id": "uv",
+      "assetName": "block-glyph-uv",
+      "file": "uv.pdf",
+      "aliases": [
+        "uv"
+      ],
+      "tileRole": "uv",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "uv"
+    },
+    {
+      "id": "vagrant",
+      "assetName": "block-glyph-vagrant",
+      "file": "vagrant.pdf",
+      "aliases": [
+        "vagrant"
+      ],
+      "tileRole": "vagrant",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vagrant"
+    },
+    {
+      "id": "vakna",
+      "assetName": "block-glyph-vakna",
+      "file": "vakna.pdf",
+      "aliases": [
+        "vakna"
+      ],
+      "tileRole": "vakna",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vakna"
+    },
+    {
+      "id": "vault",
+      "assetName": "block-glyph-vault",
+      "file": "vault.pdf",
+      "aliases": [
+        "vault"
+      ],
+      "tileRole": "vault",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vault"
+    },
+    {
+      "id": "vercel",
+      "assetName": "block-glyph-vercel",
+      "file": "vercel.pdf",
+      "aliases": [
+        "vercel"
+      ],
+      "tileRole": "vercel",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vercel"
+    },
+    {
+      "id": "vim",
+      "assetName": "block-glyph-vim",
+      "file": "vim.pdf",
+      "aliases": [
+        "vim"
+      ],
+      "tileRole": "vim",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vim"
+    },
+    {
+      "id": "vite",
+      "assetName": "block-glyph-vite",
+      "file": "vite.pdf",
+      "aliases": [
+        "vite"
+      ],
+      "tileRole": "vite",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vite"
+    },
+    {
+      "id": "vite-plus",
+      "assetName": "block-glyph-vite-plus",
+      "file": "vite-plus.pdf",
+      "aliases": [
+        "vite-plus"
+      ],
+      "tileRole": "vite-plus",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Vite+"
+    },
+    {
+      "id": "waypoint",
+      "assetName": "block-glyph-waypoint",
+      "file": "waypoint.pdf",
+      "aliases": [
+        "waypoint"
+      ],
+      "tileRole": "waypoint",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Waypoint"
+    },
+    {
+      "id": "xcode",
+      "assetName": "block-glyph-xcode",
+      "file": "xcode.pdf",
+      "aliases": [
+        "xcode"
+      ],
+      "tileRole": "xcode",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Xcode"
+    },
+    {
+      "id": "yazi",
+      "assetName": "block-glyph-yazi",
+      "file": "yazi.pdf",
+      "aliases": [
+        "yazi"
+      ],
+      "tileRole": "yazi",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Yazi"
+    },
+    {
+      "id": "zig",
+      "assetName": "block-glyph-zig",
+      "file": "zig.pdf",
+      "aliases": [
+        "zig"
+      ],
+      "tileRole": "zig",
+      "tileRendering": "template",
+      "headerRendering": "alpha",
+      "displayName": "Zig"
+    },
+    {
+      "id": "zsh",
+      "assetName": "block-glyph-zsh",
+      "file": "zsh.pdf",
+      "aliases": [],
+      "tileRole": "terminal",
+      "tileRendering": "template",
+      "headerRendering": "alpha"
+    }
+  ],
+  "tileRoles": {
+    "amp": {
+      "top": "#e6e6d0",
+      "middle": "#dedec3",
+      "bottom": "#d8d8bd",
+      "foreground": "#2b3835"
+    },
+    "android": {
+      "top": "#5fba77",
+      "middle": "#33a652",
+      "bottom": "#2da04c",
+      "foreground": "#ebf6ee"
+    },
+    "antigravity": {
+      "top": "#fafbfb",
+      "middle": "#f8f8f7",
+      "bottom": "#f2f2f1",
+      "foreground": "#8c896b"
+    },
+    "apple-container": {
+      "top": "#9396a6",
+      "middle": "#777b8e",
+      "bottom": "#717588",
+      "foreground": "#dddee3"
+    },
+    "azure": {
+      "top": "#58c4f0",
+      "middle": "#2cb1eb",
+      "bottom": "#26abe5",
+      "foreground": "#e7f6fd"
+    },
+    "bat": {
+      "top": "#5c60b3",
+      "middle": "#31369d",
+      "bottom": "#2b3097",
+      "foreground": "#ffffff"
+    },
+    "bazel": {
+      "top": "#93dc92",
+      "middle": "#76d175",
+      "bottom": "#70cb6f",
+      "foreground": "#ffffff"
+    },
+    "boundary": {
+      "top": "#e77e7e",
+      "middle": "#df5959",
+      "bottom": "#d95353",
+      "foreground": "#ffffff"
+    },
+    "brew": {
+      "top": "#fcc168",
+      "middle": "#faaf40",
+      "bottom": "#f4a93a",
+      "foreground": "#fef1dd"
+    },
+    "browser": {
+      "top": "#6fc7fa",
+      "middle": "#297ef7",
+      "bottom": "#2378f1",
+      "foreground": "#e1f1fe"
+    },
+    "btop": {
+      "top": "#523937",
+      "middle": "#230503",
+      "bottom": "#1d0000",
+      "foreground": "#d2574b"
+    },
+    "buck": {
+      "top": "#c97c62",
+      "middle": "#e98736",
+      "bottom": "#e38130",
+      "foreground": "#f8e4da"
+    },
+    "buildkite": {
+      "top": "#45d79a",
+      "middle": "#14cb7f",
+      "bottom": "#0ec579",
+      "foreground": "#ffffff"
+    },
+    "bun": {
+      "top": "#faf4e8",
+      "middle": "#f6edde",
+      "bottom": "#f0e7d8",
+      "foreground": "#605f5d"
+    },
+    "butler": {
+      "top": "#d0ecec",
+      "middle": "#c2e6e6",
+      "bottom": "#bce0e0",
+      "foreground": "#000000"
+    },
+    "caddy": {
+      "top": "#485e6e",
+      "middle": "#183648",
+      "bottom": "#123042",
+      "foreground": "#04d0a9"
+    },
+    "caffeinate": {
+      "top": "#57585c",
+      "middle": "#2b2d31",
+      "bottom": "#25272b",
+      "foreground": "#93db8c"
+    },
+    "charm": {
+      "top": "#b177f1",
+      "middle": "#4e7cf3",
+      "bottom": "#4876ed",
+      "foreground": "#ffffff"
+    },
+    "clang": {
+      "top": "#dcf3fe",
+      "middle": "#d0edfb",
+      "bottom": "#cae7f5",
+      "foreground": "#6e919e"
+    },
+    "claude": {
+      "top": "#df8f71",
+      "middle": "#d46e48",
+      "bottom": "#ce6842",
+      "foreground": "#ffffff"
+    },
+    "cloudflare": {
+      "top": "#eca164",
+      "middle": "#e6873b",
+      "bottom": "#e08135",
+      "foreground": "#fefefe"
+    },
+    "coder": {
+      "top": "#ffffff",
+      "middle": "#fefefe",
+      "bottom": "#f8f8f8",
+      "foreground": "#000000"
+    },
+    "codex": {
+      "top": "#f9f9f9",
+      "middle": "#f6f6f6",
+      "bottom": "#f0f0f0",
+      "foreground": "#1c1c1c"
+    },
+    "consul": {
+      "top": "#db7196",
+      "middle": "#cd4775",
+      "bottom": "#c7416f",
+      "foreground": "#ffffff"
+    },
+    "copilot": {
+      "top": "#fbfbfb",
+      "middle": "#f9f9f9",
+      "bottom": "#f3f3f3",
+      "foreground": "#837cff"
+    },
+    "crush": {
+      "top": "#b978f0",
+      "middle": "#528ff3",
+      "bottom": "#4c89ed",
+      "foreground": "#f8f5fe"
+    },
+    "cua": {
+      "top": "#c7834c",
+      "middle": "#b7611d",
+      "bottom": "#b15b17",
+      "foreground": "#ecd5c1"
+    },
+    "cursor": {
+      "top": "#f9f9f7",
+      "middle": "#f6f6f2",
+      "bottom": "#f0f0ec",
+      "foreground": "#474740"
+    },
+    "d2": {
+      "top": "#f6f8ff",
+      "middle": "#f2f4fe",
+      "bottom": "#eceef8",
+      "foreground": "#5979f0"
+    },
+    "dart": {
+      "top": "#59c6f8",
+      "middle": "#2cb6f5",
+      "bottom": "#26b0ef",
+      "foreground": "#ffffff"
+    },
+    "datadog": {
+      "top": "#9b34ff",
+      "middle": "#7f00fe",
+      "bottom": "#7900f8",
+      "foreground": "#ffffff"
+    },
+    "dbcli": {
+      "top": "#4f4947",
+      "middle": "#1f1916",
+      "bottom": "#191310",
+      "foreground": "#cecdcd"
+    },
+    "delta": {
+      "top": "#faf8f4",
+      "middle": "#f6f3ee",
+      "bottom": "#f0ede8",
+      "foreground": "#c7553e"
+    },
+    "depot": {
+      "top": "#f0f1f4",
+      "middle": "#e9ebef",
+      "bottom": "#e3e5e9",
+      "foreground": "#000000"
+    },
+    "devin": {
+      "top": "#fdfdfd",
+      "middle": "#fbfbfb",
+      "bottom": "#f5f5f5",
+      "foreground": "#000000"
+    },
+    "docker": {
+      "top": "#5381ff",
+      "middle": "#255ffe",
+      "bottom": "#1f59f8",
+      "foreground": "#ffffff"
+    },
+    "dotnet": {
+      "top": "#8752e8",
+      "middle": "#4e2ed6",
+      "bottom": "#4828d0",
+      "foreground": "#ffffff"
+    },
+    "droid": {
+      "top": "#333434",
+      "middle": "#000000",
+      "bottom": "#000000",
+      "foreground": "#f0eff0"
+    },
+    "duckdb": {
+      "top": "#fff435",
+      "middle": "#fef000",
+      "bottom": "#f8ea00",
+      "foreground": "#1b1b1b"
+    },
+    "e2b": {
+      "top": "#353535",
+      "middle": "#000000",
+      "bottom": "#000000",
+      "foreground": "#ff3101"
+    },
+    "elixir": {
+      "top": "#a16dc8",
+      "middle": "#8747b8",
+      "bottom": "#8141b2",
+      "foreground": "#ede2f4"
+    },
+    "emacs": {
+      "top": "#987dc2",
+      "middle": "#7857ad",
+      "bottom": "#7251a7",
+      "foreground": "#ffffff"
+    },
+    "expo": {
+      "top": "#ffffff",
+      "middle": "#fefefe",
+      "bottom": "#f8f8f8",
+      "foreground": "#000000"
+    },
+    "flutter": {
+      "top": "#96d2f6",
+      "middle": "#7ac4f3",
+      "bottom": "#74beed",
+      "foreground": "#eff8fe"
+    },
+    "fm": {
+      "top": "#96eca7",
+      "middle": "#29a2d6",
+      "bottom": "#239cd0",
+      "foreground": "#edfdf3"
+    },
+    "fx": {
+      "top": "#424242",
+      "middle": "#111111",
+      "bottom": "#0b0b0b",
+      "foreground": "#ffffff"
+    },
+    "gemini": {
+      "top": "#fafafa",
+      "middle": "#f8f8f8",
+      "bottom": "#f2f2f2",
+      "foreground": "#787294"
+    },
+    "git": {
+      "top": "#f4f3ed",
+      "middle": "#eeede5",
+      "bottom": "#e8e7df",
+      "foreground": "#e15532"
+    },
+    "gitchanges": {
+      "top": "#86c880",
+      "middle": "#64b65d",
+      "bottom": "#5eb057",
+      "foreground": "#feffff"
+    },
+    "github": {
+      "top": "#fafafa",
+      "middle": "#f7f7f7",
+      "bottom": "#f1f1f1",
+      "foreground": "#000000"
+    },
+    "gitlab": {
+      "top": "#e96b56",
+      "middle": "#fc8b19",
+      "bottom": "#f68513",
+      "foreground": "#ffebe0"
+    },
+    "gnu": {
+      "top": "#ffffff",
+      "middle": "#fdfefd",
+      "bottom": "#f7f8f7",
+      "foreground": "#000000"
+    },
+    "go": {
+      "top": "#35bedf",
+      "middle": "#00abd6",
+      "bottom": "#00a5d0",
+      "foreground": "#ffffff"
+    },
+    "goose": {
+      "top": "#ffffff",
+      "middle": "#fdfdfd",
+      "bottom": "#f7f7f7",
+      "foreground": "#000000"
+    },
+    "gradle": {
+      "top": "#5dc7d0",
+      "middle": "#31b4c3",
+      "bottom": "#2baebd",
+      "foreground": "#ffffff"
+    },
+    "grok": {
+      "top": "#363636",
+      "middle": "#000000",
+      "bottom": "#000000",
+      "foreground": "#ffffff"
+    },
+    "hermes": {
+      "top": "#f5f5f5",
+      "middle": "#f0f0f0",
+      "bottom": "#eaeaea",
+      "foreground": "#0702e8"
+    },
+    "heroku": {
+      "top": "#875bbe",
+      "middle": "#6b35ae",
+      "bottom": "#652fa8",
+      "foreground": "#e2d8f0"
+    },
+    "homey": {
+      "top": "#f2f17b",
+      "middle": "#93b0cb",
+      "bottom": "#8daac5",
+      "foreground": "#f7f7de"
+    },
+    "htop": {
+      "top": "#595c59",
+      "middle": "#2d312d",
+      "bottom": "#272b27",
+      "foreground": "#539543"
+    },
+    "hugging-face": {
+      "top": "#ffdd4d",
+      "middle": "#fdd01e",
+      "bottom": "#f7ca18",
+      "foreground": "#7d5610"
+    },
+    "hunk": {
+      "top": "#f8f6f1",
+      "middle": "#f2efe8",
+      "bottom": "#ece9e2",
+      "foreground": "#1f7a35"
+    },
+    "hx": {
+      "top": "#57468f",
+      "middle": "#291471",
+      "bottom": "#230e6b",
+      "foreground": "#dae7fe"
+    },
+    "ibm-bob": {
+      "top": "#7c7afa",
+      "middle": "#6f52f8",
+      "bottom": "#694cf2",
+      "foreground": "#eae8fe"
+    },
+    "inspector": {
+      "top": "#6e90f8",
+      "middle": "#446ef5",
+      "bottom": "#3e68ef",
+      "foreground": "#fdfdff"
+    },
+    "jj": {
+      "top": "#57b3e6",
+      "middle": "#2e9ddc",
+      "bottom": "#2897d6",
+      "foreground": "#163b69"
+    },
+    "julia": {
+      "top": "#849e7c",
+      "middle": "#b64b8e",
+      "bottom": "#b04588",
+      "foreground": "#ffffff"
+    },
+    "junie": {
+      "top": "#353535",
+      "middle": "#000000",
+      "bottom": "#000000",
+      "foreground": "#49e355"
+    },
+    "jupyter": {
+      "top": "#ea9865",
+      "middle": "#e27c3d",
+      "bottom": "#dc7637",
+      "foreground": "#fffffe"
+    },
+    "k9s": {
+      "top": "#5779f6",
+      "middle": "#2a55f3",
+      "bottom": "#244fed",
+      "foreground": "#ffffff"
+    },
+    "kakoune": {
+      "top": "#dd9884",
+      "middle": "#d27d64",
+      "bottom": "#cc775e",
+      "foreground": "#ffffff"
+    },
+    "kiro": {
+      "top": "#ad65f7",
+      "middle": "#983ff4",
+      "bottom": "#9239ee",
+      "foreground": "#ffffff"
+    },
+    "kube": {
+      "top": "#6789e4",
+      "middle": "#406adc",
+      "bottom": "#3a64d6",
+      "foreground": "#ffffff"
+    },
+    "llama-cpp": {
+      "top": "#ffffff",
+      "middle": "#fdfdfd",
+      "bottom": "#f7f7f7",
+      "foreground": "#000000"
+    },
+    "log": {
+      "top": "#58595c",
+      "middle": "#2a2c30",
+      "bottom": "#24262a",
+      "foreground": "#90d68a"
+    },
+    "maki": {
+      "top": "#e8e9fd",
+      "middle": "#f1d6e5",
+      "bottom": "#ebd0df",
+      "foreground": "#6a5b6f"
+    },
+    "mastra": {
+      "top": "#484848",
+      "middle": "#171717",
+      "bottom": "#111111",
+      "foreground": "#ffffff"
+    },
+    "meta": {
+      "top": "#ffffff",
+      "middle": "#fefefe",
+      "bottom": "#f8f8f8",
+      "foreground": "#1b7ff7"
+    },
+    "micro": {
+      "top": "#585aa9",
+      "middle": "#2e3191",
+      "bottom": "#282b8b",
+      "foreground": "#ffffff"
+    },
+    "minimal": {
+      "top": "#f6f6f4",
+      "middle": "#ebecec",
+      "bottom": "#e5e6e6",
+      "foreground": "#000000"
+    },
+    "mise": {
+      "top": "#fffdfa",
+      "middle": "#fdfaf7",
+      "bottom": "#f7f4f1",
+      "foreground": "#a96f88"
+    },
+    "mistral": {
+      "top": "#ffd649",
+      "middle": "#f13e06",
+      "bottom": "#eb3800",
+      "foreground": "#fff6f2"
+    },
+    "modal": {
+      "top": "#484949",
+      "middle": "#181818",
+      "bottom": "#121212",
+      "foreground": "#96e47e"
+    },
+    "mole": {
+      "top": "#697968",
+      "middle": "#40553f",
+      "bottom": "#3a4f39",
+      "foreground": "#faf5e9"
+    },
+    "moon": {
+      "top": "#3f556d",
+      "middle": "#0e2846",
+      "bottom": "#082240",
+      "foreground": "#79b3f6"
+    },
+    "nano": {
+      "top": "#66398f",
+      "middle": "#3d0672",
+      "bottom": "#37006c",
+      "foreground": "#ffffff"
+    },
+    "neovim": {
+      "top": "#6fb6dc",
+      "middle": "#47a0d1",
+      "bottom": "#419acb",
+      "foreground": "#f6fbfd"
+    },
+    "nextflow": {
+      "top": "#3fcdb2",
+      "middle": "#0dbf9c",
+      "bottom": "#07b996",
+      "foreground": "#ffffff"
+    },
+    "nix": {
+      "top": "#89b9e1",
+      "middle": "#547fc0",
+      "bottom": "#4e79ba",
+      "foreground": "#fdfdfe"
+    },
+    "node": {
+      "top": "#759e6d",
+      "middle": "#518447",
+      "bottom": "#4b7e41",
+      "foreground": "#f9fbf9"
+    },
+    "nomad": {
+      "top": "#7dd3a9",
+      "middle": "#5bc691",
+      "bottom": "#55c08b",
+      "foreground": "#ffffff"
+    },
+    "ollama": {
+      "top": "#fafafb",
+      "middle": "#f8f8f8",
+      "bottom": "#f2f2f2",
+      "foreground": "#363635"
+    },
+    "omp": {
+      "top": "#dc6be6",
+      "middle": "#9f56fd",
+      "bottom": "#9950f7",
+      "foreground": "#ffffff"
+    },
+    "openclaw": {
+      "top": "#e07d6c",
+      "middle": "#c84738",
+      "bottom": "#c24132",
+      "foreground": "#f9e7e5"
+    },
+    "opencode": {
+      "top": "#646464",
+      "middle": "#525252",
+      "bottom": "#4c4c4c",
+      "foreground": "#fefefe"
+    },
+    "opscope": {
+      "top": "#efefef",
+      "middle": "#e6e6e6",
+      "bottom": "#e0e0e0",
+      "foreground": "#000000"
+    },
+    "orbstack": {
+      "top": "#cde5fd",
+      "middle": "#afc0f9",
+      "bottom": "#a9baf3",
+      "foreground": "#884dc6"
+    },
+    "oxide": {
+      "top": "#597265",
+      "middle": "#2c4b3c",
+      "bottom": "#264536",
+      "foreground": "#49dc9b"
+    },
+    "pack": {
+      "top": "#7a72b0",
+      "middle": "#76328c",
+      "bottom": "#702c86",
+      "foreground": "#f0eaf3"
+    },
+    "packer": {
+      "top": "#70b8ee",
+      "middle": "#4ba4e8",
+      "bottom": "#459ee2",
+      "foreground": "#ffffff"
+    },
+    "php": {
+      "top": "#757da7",
+      "middle": "#515b8e",
+      "bottom": "#4b5588",
+      "foreground": "#dee2fd"
+    },
+    "pi": {
+      "top": "#f0edeb",
+      "middle": "#eae5e2",
+      "bottom": "#e4dfdc",
+      "foreground": "#000000"
+    },
+    "pixi": {
+      "top": "#f9d76f",
+      "middle": "#f5ca48",
+      "bottom": "#efc442",
+      "foreground": "#021935"
+    },
+    "pnpm": {
+      "top": "#fabe35",
+      "middle": "#f8ac00",
+      "bottom": "#f2a600",
+      "foreground": "#ffffff"
+    },
+    "podman": {
+      "top": "#d7cce3",
+      "middle": "#cabdd9",
+      "bottom": "#c4b7d3",
+      "foreground": "#4b3d63"
+    },
+    "poolside-icon": {
+      "top": "#6560f7",
+      "middle": "#3f37f4",
+      "bottom": "#3931ee",
+      "foreground": "#fefeff"
+    },
+    "porter": {
+      "top": "#fdf189",
+      "middle": "#fbea69",
+      "bottom": "#f5e463",
+      "foreground": "#0a0a07"
+    },
+    "postgres": {
+      "top": "#5b85a8",
+      "middle": "#336690",
+      "bottom": "#2d608a",
+      "foreground": "#ffffff"
+    },
+    "prime-agent": {
+      "top": "#454646",
+      "middle": "#151515",
+      "bottom": "#0f0f0f",
+      "foreground": "#ffffff"
+    },
+    "proto": {
+      "top": "#38424a",
+      "middle": "#040f1b",
+      "bottom": "#000915",
+      "foreground": "#e779fc"
+    },
+    "proton-drive": {
+      "top": "#b073f2",
+      "middle": "#b553de",
+      "bottom": "#af4dd8",
+      "foreground": "#fefcff"
+    },
+    "proton-pass": {
+      "top": "#cf8cd9",
+      "middle": "#e5969f",
+      "bottom": "#df9099",
+      "foreground": "#fefcfd"
+    },
+    "python": {
+      "top": "#7ba0c4",
+      "middle": "#5480b0",
+      "bottom": "#4e7aaa",
+      "foreground": "#ffffff"
+    },
+    "railway": {
+      "top": "#43424a",
+      "middle": "#13111c",
+      "bottom": "#0d0b16",
+      "foreground": "#ffffff"
+    },
+    "rclone": {
+      "top": "#8dd6f5",
+      "middle": "#70c9f1",
+      "bottom": "#6ac3eb",
+      "foreground": "#ffffff"
+    },
+    "redis": {
+      "top": "#ff6b61",
+      "middle": "#fe4338",
+      "bottom": "#f83d32",
+      "foreground": "#ffffff"
+    },
+    "render": {
+      "top": "#ffffff",
+      "middle": "#fdfefd",
+      "bottom": "#f7f8f7",
+      "foreground": "#000000"
+    },
+    "ruby": {
+      "top": "#e14d48",
+      "middle": "#db3d38",
+      "bottom": "#d53732",
+      "foreground": "#f8d5d3"
+    },
+    "rust": {
+      "top": "#f0eff0",
+      "middle": "#e8e8e9",
+      "bottom": "#e2e2e3",
+      "foreground": "#000000"
+    },
+    "sail": {
+      "top": "#4d68c0",
+      "middle": "#1e3fae",
+      "bottom": "#1839a8",
+      "foreground": "#ffffff"
+    },
+    "sanity": {
+      "top": "#ffffff",
+      "middle": "#fefefe",
+      "bottom": "#f8f8f8",
+      "foreground": "#000000"
+    },
+    "shell-container": {
+      "top": "#595b5e",
+      "middle": "#4f6a51",
+      "bottom": "#49644b",
+      "foreground": "#7cb179"
+    },
+    "shopify": {
+      "top": "#accd6d",
+      "middle": "#94be47",
+      "bottom": "#8eb841",
+      "foreground": "#ffffff"
+    },
+    "sleep": {
+      "top": "#595b5d",
+      "middle": "#2b2d31",
+      "bottom": "#25272b",
+      "foreground": "#99e591"
+    },
+    "snowflake": {
+      "top": "#73b2e0",
+      "middle": "#4d9bd6",
+      "bottom": "#4795d0",
+      "foreground": "#ffffff"
+    },
+    "sofka": {
+      "top": "#42434a",
+      "middle": "#11111a",
+      "bottom": "#0b0b14",
+      "foreground": "#b8c0fb"
+    },
+    "sqlite": {
+      "top": "#409ad7",
+      "middle": "#0f7fca",
+      "bottom": "#0979c4",
+      "foreground": "#ecf5fa"
+    },
+    "stripe": {
+      "top": "#7763fd",
+      "middle": "#533afc",
+      "bottom": "#4d34f6",
+      "foreground": "#ffffff"
+    },
+    "swift": {
+      "top": "#f2755b",
+      "middle": "#ed502f",
+      "bottom": "#e74a29",
+      "foreground": "#ffffff"
+    },
+    "task": {
+      "top": "#55ccc1",
+      "middle": "#29bdaf",
+      "bottom": "#23b7a9",
+      "foreground": "#ffffff"
+    },
+    "terminal": {
+      "top": "#585b5e",
+      "middle": "#2b2e32",
+      "bottom": "#272a2e",
+      "foreground": "#7be78d"
+    },
+    "terraform": {
+      "top": "#ae8add",
+      "middle": "#976ad2",
+      "bottom": "#9164cc",
+      "foreground": "#ffffff"
+    },
+    "top": {
+      "top": "#5d6061",
+      "middle": "#3c4b40",
+      "bottom": "#36453a",
+      "foreground": "#91d98b"
+    },
+    "turborepo": {
+      "top": "#8c92ff",
+      "middle": "#d446d0",
+      "bottom": "#ce40ca",
+      "foreground": "#ffffff"
+    },
+    "unreal-engine": {
+      "top": "#373737",
+      "middle": "#000001",
+      "bottom": "#000000",
+      "foreground": "#ffffff"
+    },
+    "uv": {
+      "top": "#d987e8",
+      "middle": "#cd66e0",
+      "bottom": "#c760da",
+      "foreground": "#ffffff"
+    },
+    "vagrant": {
+      "top": "#6886e8",
+      "middle": "#3f65e0",
+      "bottom": "#395fda",
+      "foreground": "#ffffff"
+    },
+    "vakna": {
+      "top": "#f1735f",
+      "middle": "#e94c33",
+      "bottom": "#e3462d",
+      "foreground": "#000000"
+    },
+    "vault": {
+      "top": "#f8d96c",
+      "middle": "#f6d04f",
+      "bottom": "#f0ca49",
+      "foreground": "#000000"
+    },
+    "vercel": {
+      "top": "#424342",
+      "middle": "#111111",
+      "bottom": "#0b0b0b",
+      "foreground": "#ffffff"
+    },
+    "vim": {
+      "top": "#6aa96c",
+      "middle": "#459249",
+      "bottom": "#3f8c43",
+      "foreground": "#e3eee3"
+    },
+    "vite": {
+      "top": "#9c69f9",
+      "middle": "#7a58f6",
+      "bottom": "#7452f0",
+      "foreground": "#ffffff"
+    },
+    "vite-plus": {
+      "top": "#7f81f9",
+      "middle": "#5484f1",
+      "bottom": "#4e7eeb",
+      "foreground": "#ffffff"
+    },
+    "waypoint": {
+      "top": "#7ed0d4",
+      "middle": "#5cc2c8",
+      "bottom": "#56bcc2",
+      "foreground": "#ffffff"
+    },
+    "xcode": {
+      "top": "#72b4fe",
+      "middle": "#3e7df7",
+      "bottom": "#3877f1",
+      "foreground": "#f7fbff"
+    },
+    "yazi": {
+      "top": "#eda970",
+      "middle": "#e68f4a",
+      "bottom": "#e08944",
+      "foreground": "#fff8aa"
+    },
+    "zig": {
+      "top": "#efba6a",
+      "middle": "#eaa742",
+      "bottom": "#e4a13c",
+      "foreground": "#ffffff"
+    }
+  },
+  "displayNames": {
+    "terminal": "Shell",
+    "java": "Java"
+  },
+  "unmeasuredRolePolicy": "Tile colours were sampled from build 1853 sidebar rows in light appearance (each program run under its own name). Cloudflare was sampled as `wrangler`; Tailscale was not run and uses the terminal tile; dark-appearance tiles reuse the light colours."
+}

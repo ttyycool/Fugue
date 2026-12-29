@@ -1,0 +1,1308 @@
+{
+  "format": "fugue-reference-compact-inactive-material-reference-v1",
+  "referenceBuild": "1696",
+  "scope": "Three-pane tinted Compact main window active / not key under same-app Settings; Light/Dark and pane glass on/off/on",
+  "limit": "Same-app Settings does not prove app-inactive or floating/group/other-theme/backdrop histories",
+  "points": {
+    "left": [
+      320,
+      500
+    ],
+    "top": [
+      960,
+      350
+    ],
+    "bottom": [
+      960,
+      700
+    ],
+    "verticalLeft": [
+      639.5,
+      500
+    ],
+    "verticalRight": [
+      640,
+      500
+    ],
+    "horizontalTop": [
+      960,
+      419.5
+    ],
+    "horizontalBottom": [
+      960,
+      420
+    ],
+    "left-rgbSame": [
+      200,
+      140
+    ],
+    "left-paletteSame": [
+      200,
+      168
+    ],
+    "left-inverse": [
+      200,
+      196
+    ],
+    "left-rgbOther": [
+      200,
+      224
+    ],
+    "top-rgbSame": [
+      840,
+      140
+    ],
+    "top-paletteSame": [
+      840,
+      168
+    ],
+    "top-inverse": [
+      840,
+      196
+    ],
+    "top-rgbOther": [
+      840,
+      224
+    ],
+    "bottom-rgbSame": [
+      840,
+      521
+    ],
+    "bottom-paletteSame": [
+      840,
+      549
+    ],
+    "bottom-inverse": [
+      840,
+      577
+    ],
+    "bottom-rgbOther": [
+      840,
+      605
+    ]
+  },
+  "samples": {
+    "light": {
+      "compactGlass": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ],
+        "left-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "left-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "left-inverse": [
+          116,
+          109,
+          127
+        ],
+        "left-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "top-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "top-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "top-inverse": [
+          116,
+          109,
+          127
+        ],
+        "top-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          64,
+          55,
+          79
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactGlass-settings-key": {
+        "left": [
+          247,
+          246,
+          248
+        ],
+        "top": [
+          247,
+          246,
+          248
+        ],
+        "bottom": [
+          247,
+          246,
+          248
+        ],
+        "verticalLeft": [
+          238,
+          236,
+          239
+        ],
+        "verticalRight": [
+          238,
+          236,
+          239
+        ],
+        "horizontalTop": [
+          238,
+          236,
+          239
+        ],
+        "horizontalBottom": [
+          238,
+          236,
+          239
+        ],
+        "left-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "left-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "left-inverse": [
+          137,
+          131,
+          147
+        ],
+        "left-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "top-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "top-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "top-inverse": [
+          137,
+          131,
+          147
+        ],
+        "top-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "bottom-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "bottom-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "bottom-inverse": [
+          137,
+          131,
+          147
+        ],
+        "bottom-rgbOther": [
+          147,
+          110,
+          171
+        ]
+      },
+      "compactPlain": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ],
+        "left-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "left-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "left-inverse": [
+          116,
+          109,
+          127
+        ],
+        "left-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "top-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "top-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "top-inverse": [
+          116,
+          109,
+          127
+        ],
+        "top-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          64,
+          55,
+          79
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactPlain-settings-key": {
+        "left": [
+          247,
+          246,
+          248
+        ],
+        "top": [
+          247,
+          246,
+          248
+        ],
+        "bottom": [
+          247,
+          246,
+          248
+        ],
+        "verticalLeft": [
+          238,
+          236,
+          239
+        ],
+        "verticalRight": [
+          238,
+          236,
+          239
+        ],
+        "horizontalTop": [
+          238,
+          236,
+          239
+        ],
+        "horizontalBottom": [
+          238,
+          236,
+          239
+        ],
+        "left-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "left-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "left-inverse": [
+          137,
+          131,
+          147
+        ],
+        "left-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "top-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "top-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "top-inverse": [
+          137,
+          131,
+          147
+        ],
+        "top-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          91,
+          83,
+          104
+        ],
+        "bottom-rgbOther": [
+          105,
+          54,
+          139
+        ]
+      },
+      "compactGlassRestored": {
+        "left": [
+          237,
+          237,
+          240
+        ],
+        "top": [
+          237,
+          237,
+          240
+        ],
+        "bottom": [
+          246,
+          246,
+          247
+        ],
+        "verticalLeft": [
+          218,
+          217,
+          223
+        ],
+        "verticalRight": [
+          227,
+          226,
+          230
+        ],
+        "horizontalTop": [
+          218,
+          217,
+          223
+        ],
+        "horizontalBottom": [
+          227,
+          226,
+          230
+        ],
+        "left-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "left-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "left-inverse": [
+          116,
+          109,
+          127
+        ],
+        "left-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "top-rgbSame": [
+          244,
+          242,
+          248
+        ],
+        "top-paletteSame": [
+          244,
+          242,
+          248
+        ],
+        "top-inverse": [
+          116,
+          109,
+          127
+        ],
+        "top-rgbOther": [
+          127,
+          85,
+          156
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          64,
+          55,
+          79
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactGlassRestored-settings-key": {
+        "left": [
+          247,
+          246,
+          248
+        ],
+        "top": [
+          247,
+          246,
+          248
+        ],
+        "bottom": [
+          247,
+          246,
+          248
+        ],
+        "verticalLeft": [
+          238,
+          236,
+          239
+        ],
+        "verticalRight": [
+          238,
+          236,
+          239
+        ],
+        "horizontalTop": [
+          238,
+          236,
+          239
+        ],
+        "horizontalBottom": [
+          238,
+          236,
+          239
+        ],
+        "left-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "left-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "left-inverse": [
+          137,
+          131,
+          147
+        ],
+        "left-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "top-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "top-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "top-inverse": [
+          137,
+          131,
+          147
+        ],
+        "top-rgbOther": [
+          147,
+          110,
+          171
+        ],
+        "bottom-rgbSame": [
+          247,
+          245,
+          250
+        ],
+        "bottom-paletteSame": [
+          247,
+          245,
+          250
+        ],
+        "bottom-inverse": [
+          137,
+          131,
+          147
+        ],
+        "bottom-rgbOther": [
+          147,
+          110,
+          171
+        ]
+      }
+    },
+    "dark": {
+      "compactGlass": {
+        "left": [
+          43,
+          45,
+          47
+        ],
+        "top": [
+          43,
+          45,
+          47
+        ],
+        "bottom": [
+          53,
+          55,
+          57
+        ],
+        "verticalLeft": [
+          78,
+          84,
+          90
+        ],
+        "verticalRight": [
+          96,
+          102,
+          109
+        ],
+        "horizontalTop": [
+          78,
+          84,
+          90
+        ],
+        "horizontalBottom": [
+          96,
+          102,
+          109
+        ],
+        "left-rgbSame": [
+          186,
+          185,
+          190
+        ],
+        "left-paletteSame": [
+          186,
+          185,
+          190
+        ],
+        "left-inverse": [
+          174,
+          180,
+          185
+        ],
+        "left-rgbOther": [
+          69,
+          27,
+          98
+        ],
+        "top-rgbSame": [
+          186,
+          185,
+          190
+        ],
+        "top-paletteSame": [
+          186,
+          185,
+          190
+        ],
+        "top-inverse": [
+          174,
+          180,
+          185
+        ],
+        "top-rgbOther": [
+          69,
+          27,
+          98
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          230,
+          237,
+          243
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactGlass-settings-key": {
+        "left": [
+          26,
+          31,
+          35
+        ],
+        "top": [
+          26,
+          31,
+          35
+        ],
+        "bottom": [
+          26,
+          31,
+          35
+        ],
+        "verticalLeft": [
+          26,
+          31,
+          35
+        ],
+        "verticalRight": [
+          36,
+          41,
+          45
+        ],
+        "horizontalTop": [
+          26,
+          31,
+          35
+        ],
+        "horizontalBottom": [
+          36,
+          41,
+          45
+        ],
+        "left-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "left-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "left-inverse": [
+          128,
+          134,
+          139
+        ],
+        "left-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "top-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "top-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "top-inverse": [
+          128,
+          134,
+          139
+        ],
+        "top-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "bottom-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "bottom-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "bottom-inverse": [
+          128,
+          134,
+          139
+        ],
+        "bottom-rgbOther": [
+          53,
+          25,
+          78
+        ]
+      },
+      "compactPlain": {
+        "left": [
+          34,
+          38,
+          41
+        ],
+        "top": [
+          34,
+          38,
+          41
+        ],
+        "bottom": [
+          43,
+          48,
+          51
+        ],
+        "verticalLeft": [
+          61,
+          71,
+          78
+        ],
+        "verticalRight": [
+          78,
+          89,
+          97
+        ],
+        "horizontalTop": [
+          61,
+          71,
+          78
+        ],
+        "horizontalBottom": [
+          78,
+          89,
+          97
+        ],
+        "left-rgbSame": [
+          184,
+          183,
+          189
+        ],
+        "left-paletteSame": [
+          184,
+          183,
+          189
+        ],
+        "left-inverse": [
+          172,
+          178,
+          183
+        ],
+        "left-rgbOther": [
+          66,
+          25,
+          96
+        ],
+        "top-rgbSame": [
+          184,
+          183,
+          189
+        ],
+        "top-paletteSame": [
+          184,
+          183,
+          189
+        ],
+        "top-inverse": [
+          172,
+          178,
+          183
+        ],
+        "top-rgbOther": [
+          66,
+          25,
+          96
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          230,
+          237,
+          243
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactPlain-settings-key": {
+        "left": [
+          26,
+          31,
+          35
+        ],
+        "top": [
+          26,
+          31,
+          35
+        ],
+        "bottom": [
+          26,
+          31,
+          35
+        ],
+        "verticalLeft": [
+          26,
+          31,
+          35
+        ],
+        "verticalRight": [
+          36,
+          41,
+          45
+        ],
+        "horizontalTop": [
+          26,
+          31,
+          35
+        ],
+        "horizontalBottom": [
+          36,
+          41,
+          45
+        ],
+        "left-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "left-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "left-inverse": [
+          128,
+          134,
+          139
+        ],
+        "left-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "top-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "top-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "top-inverse": [
+          128,
+          134,
+          139
+        ],
+        "top-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "bottom-rgbSame": [
+          203,
+          201,
+          208
+        ],
+        "bottom-paletteSame": [
+          203,
+          201,
+          208
+        ],
+        "bottom-inverse": [
+          189,
+          196,
+          201
+        ],
+        "bottom-rgbOther": [
+          69,
+          22,
+          103
+        ]
+      },
+      "compactGlassRestored": {
+        "left": [
+          43,
+          45,
+          47
+        ],
+        "top": [
+          43,
+          45,
+          47
+        ],
+        "bottom": [
+          53,
+          55,
+          57
+        ],
+        "verticalLeft": [
+          78,
+          84,
+          90
+        ],
+        "verticalRight": [
+          96,
+          102,
+          109
+        ],
+        "horizontalTop": [
+          78,
+          84,
+          90
+        ],
+        "horizontalBottom": [
+          96,
+          102,
+          109
+        ],
+        "left-rgbSame": [
+          186,
+          185,
+          190
+        ],
+        "left-paletteSame": [
+          186,
+          185,
+          190
+        ],
+        "left-inverse": [
+          174,
+          180,
+          185
+        ],
+        "left-rgbOther": [
+          69,
+          27,
+          98
+        ],
+        "top-rgbSame": [
+          186,
+          185,
+          190
+        ],
+        "top-paletteSame": [
+          186,
+          185,
+          190
+        ],
+        "top-inverse": [
+          174,
+          180,
+          185
+        ],
+        "top-rgbOther": [
+          69,
+          27,
+          98
+        ],
+        "bottom-rgbSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-paletteSame": [
+          247,
+          244,
+          251
+        ],
+        "bottom-inverse": [
+          230,
+          237,
+          243
+        ],
+        "bottom-rgbOther": [
+          80,
+          20,
+          120
+        ]
+      },
+      "compactGlassRestored-settings-key": {
+        "left": [
+          26,
+          31,
+          35
+        ],
+        "top": [
+          26,
+          31,
+          35
+        ],
+        "bottom": [
+          26,
+          31,
+          35
+        ],
+        "verticalLeft": [
+          26,
+          31,
+          35
+        ],
+        "verticalRight": [
+          36,
+          41,
+          45
+        ],
+        "horizontalTop": [
+          26,
+          31,
+          35
+        ],
+        "horizontalBottom": [
+          36,
+          41,
+          45
+        ],
+        "left-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "left-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "left-inverse": [
+          128,
+          134,
+          139
+        ],
+        "left-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "top-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "top-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "top-inverse": [
+          128,
+          134,
+          139
+        ],
+        "top-rgbOther": [
+          53,
+          25,
+          78
+        ],
+        "bottom-rgbSame": [
+          137,
+          138,
+          143
+        ],
+        "bottom-paletteSame": [
+          137,
+          138,
+          143
+        ],
+        "bottom-inverse": [
+          128,
+          134,
+          139
+        ],
+        "bottom-rgbOther": [
+          53,
+          25,
+          78
+        ]
+      }
+    }
+  },
+  "sourceImages": {
+    "light": {
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "ad570b045268f1b45c8ce46e6ac73965c4ba91130ba5ec23de1c6f795dfa18a7"
+      },
+      "compactGlass-settings-key": {
+        "file": "compactGlass-settings-key.png",
+        "sha256": "29c553fac826b70d5381a31bfb66f1ff93371ddbe30c5be3e96019e3ef4486c1"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "bd14065cdd6d0531935a4c747eeddd19f7a3cd39705df5435b1cc5490442a29f"
+      },
+      "compactPlain-settings-key": {
+        "file": "compactPlain-settings-key.png",
+        "sha256": "6dc01118aeee239cc52290cd919a934cbbce2e2e49e05498f15b5f1c9e478dda"
+      },
+      "compactGlassRestored": {
+        "file": "compactGlassRestored.png",
+        "sha256": "bd14065cdd6d0531935a4c747eeddd19f7a3cd39705df5435b1cc5490442a29f"
+      },
+      "compactGlassRestored-settings-key": {
+        "file": "compactGlassRestored-settings-key.png",
+        "sha256": "c60605c41740fdc7bb77240e650ebb6dd862a087646db4fe016afae289584fc8"
+      }
+    },
+    "dark": {
+      "compactGlass": {
+        "file": "compactGlass.png",
+        "sha256": "30673607f509c7a716ce63a2626619d6c899c1acc71f92d39dbc604d48b4d4c9"
+      },
+      "compactGlass-settings-key": {
+        "file": "compactGlass-settings-key.png",
+        "sha256": "12f15652640bf954b821ae8f70ebef756a87731536ba7c1b1f41c00f977f6d19"
+      },
+      "compactPlain": {
+        "file": "compactPlain.png",
+        "sha256": "7fbe6828506f5ab19928b82bcb94030b3a1c7cdff8ba20a7f75066053de05b96"
+      },
+      "compactPlain-settings-key": {
+        "file": "compactPlain-settings-key.png",
+        "sha256": "632fb1339b886477b969ed1edfdb6dd4a268e267604b7764709b291062caccd0"
+      },
+      "compactGlassRestored": {
+        "file": "compactGlassRestored.png",
+        "sha256": "30673607f509c7a716ce63a2626619d6c899c1acc71f92d39dbc604d48b4d4c9"
+      },
+      "compactGlassRestored-settings-key": {
+        "file": "compactGlassRestored-settings-key.png",
+        "sha256": "415ab36892a718964e7f48a1bd32c4f56945248b01a74042bb144e2d904c1108"
+      }
+    }
+  }
+}

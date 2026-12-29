@@ -1,0 +1,12 @@
+{
+  "about": "Cursor's own 'Cancelled by user' above the composer: the turn ends idle, not done.",
+  "seeded_from": "CursorAgentTests.cancelledIdle",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-narrow-working.txt"},
+    {"t": 300, "screen_file": "cursor-cancelled-idle.txt"},
+    {"t": 1000},
+    {"expect": {"phase": "idle", "unread": false}}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "about": "cursor-agent --resume draws its spinner beside 'Loading conversation' for a second: not a turn, so a resume never ends in a false done (2e33637).",
+  "seeded_from": "CursorAgentTests.testResumeLoadingSpinnerIsNotATurn (live 2026.12.04 screens)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 7}},
+    {"t": 100, "screen_file": "cursor-resume-loading.txt"},
+    {"expect": {"phase": "idle", "cursor_record.state": 0}},
+    {"t": 900, "screen_file": "cursor-resume-loaded.txt"},
+    {"expect": {"phase": "idle", "changed": false}},
+    {"t": 2100},
+    {"expect": {"phase": "idle", "unread": false, "turn": 0}}
+  ]
+}

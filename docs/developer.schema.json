@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue developer preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "enabled"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-developer-v1"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "cursorShadersEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "cursorShader": {
+      "type": "string",
+      "enum": [
+        "warp",
+        "sweep",
+        "comet",
+        "blaze",
+        "blazeTapered",
+        "blazeNoTrail",
+        "rainbow",
+        "gradient",
+        "frozen"
+      ],
+      "default": "comet"
+    }
+  }
+}

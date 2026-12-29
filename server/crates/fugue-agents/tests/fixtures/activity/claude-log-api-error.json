@@ -1,0 +1,16 @@
+{
+  "about": "A failed request the log shows (usage limit) while the agent does not say it works is an error with its line; acknowledging (typing) makes it idle; the next prompt clears it.",
+  "seeded_from": "DeckLocalTrackAReader.settledActivity (last system turn -> error)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "idle", "app": "claude-code"}}, "claude_log": {"attach": []}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "go on"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_err", "role": "assistant", "stop_reason": "stop_sequence", "content": [{"type": "text", "text": "API Error: 529 Overloaded. Please try again."}]}, "isApiErrorMessage": true}]}},
+    {"expect": {"phase": "error", "error": "API Error: 529 Overloaded. Please try again.", "source": "log", "group": "failed", "unread": true}},
+    {"t": 200, "acknowledge": true},
+    {"expect": {"phase": "idle", "unread": false}},
+    {"t": 300, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "try again"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_err", "role": "assistant", "stop_reason": "stop_sequence", "content": [{"type": "text", "text": "API Error: 529 Overloaded."}]}, "isApiErrorMessage": true}]}},
+    {"expect": {"phase": "error", "unread": true, "error": "API Error: 529 Overloaded."}},
+    {"t": 400, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "once more"}}]}},
+    {"expect": {"phase": "idle", "error": null}}
+  ]
+}

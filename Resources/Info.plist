@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Fugue</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Files and Folders</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>Fugue</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.fugue.terminal</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Fugue</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>local.fugue.terminal</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fugue</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to control other apps with AppleScript. Fugue does not send these commands itself.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to record your system's audio. Fugue does not record audio itself.</string>
+	<key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
+	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use Bluetooth. Fugue does not use Bluetooth itself.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to read your calendars. Fugue does not read them itself.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use your camera. Fugue does not use the camera itself.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to read your contacts. Fugue does not read them itself.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Programs you run in Fugue terminals use this to find and connect to devices on your local network.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to know your location. Fugue does not track location itself.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to use your microphone. Fugue does not record audio itself.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>A program running in a Fugue terminal wants to access your photo library. Fugue does not read your photos itself.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUPublicEDKey</key>
+	<string>i1KeMIokmBQhdy1CC1cIhtXhe4iTo/yX36UCRQjHSU0=</string>
+</dict>
+</plist>

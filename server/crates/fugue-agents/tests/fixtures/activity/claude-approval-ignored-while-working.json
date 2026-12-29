@@ -1,0 +1,12 @@
+{
+  "about": "Claude's numbered permission dialog on screen while its own reports say working is not read as blocked (native owns the block); Claude reports the permission itself (state 3).",
+  "seeded_from": "design 1.3 rule 2f; DeckPermissionModeTests.claudePermissionDialog",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 200, "screen_file": "claude-permission-dialog.txt"},
+    {"expect": {"phase": "working", "working.sub": "turn"}},
+    {"t": 300, "records": {"": {"state": "blocked", "kind": "permission", "app": "claude-code", "msg": "Bash command"}}},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "source": "native"}}
+  ]
+}

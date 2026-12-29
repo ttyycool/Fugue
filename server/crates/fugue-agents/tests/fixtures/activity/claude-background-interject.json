@@ -1,0 +1,27 @@
+{
+  "about": "Two shells run after a turn ('2 shells still running'), and the user sends a prompt meanwhile. From then on Claude Code ends its turns with 'done', also those a finished shell wakes it for, while a shell still runs: its own turn is over all the same.",
+  "seeded_from": "recorded from Claude Code 2.1.354, 2026-12-23 (texts replaced)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "answering_since": 0, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 6350, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "answering_since": 0, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 7937, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running a command"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "answering_since": 0, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 9820, "records": {"": {"state": "working", "app": "claude-code", "msg": "2 shells still running"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "2 shells still running", "background.shells": 2, "answering_since": null, "turn": 1, "own_turn": 1, "unread": false}},
+    {"t": 14378, "records": {"": {"state": "working", "app": "claude-code"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "answering_since": 14378, "turn": 1, "own_turn": 2, "unread": false}},
+    {"t": 16868, "records": {"": {"state": "done", "app": "claude-code"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}, "b2": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "2 shells still running", "background.shells": 2, "answering_since": null, "turn": 1, "own_turn": 2, "unread": false}},
+    {"t": 47990, "records": {"": {"state": "working", "app": "claude-code"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": "alongside", "answering_since": 47990, "turn": 1, "own_turn": 3, "unread": false}},
+    {"t": 50220, "records": {"": {"state": "done", "app": "claude-code"}, "b1": {"state": "working", "app": "claude-code", "title": "A command"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "working.message": "1 shell still running", "background.shells": 1, "answering_since": null, "turn": 1, "own_turn": 3, "unread": false}},
+    {"t": 88028, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "background.phase": null, "answering_since": 88028, "turn": 1, "own_turn": 4, "unread": false}},
+    {"t": 90345, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "background": null, "answering_since": null, "turn": 1, "own_turn": 4, "unread": true}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "about": "An agent that never takes the prompt is not shown working for ever: after 10 s the block's own state comes back (a done already seen stays seen).",
+  "seeded_from": "DeckSentPromptActivityTests.testAPromptTheAgentNeverTakesGivesWayAfterAWhile",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"t": 10, "seen": true},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt"}},
+    {"t": 10900},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt"}},
+    {"t": 11001},
+    {"expect": {"phase": "done", "prompt_pending": null, "unread": false, "turn": 1, "prev.phase": "working"}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "about": "Codex and TRAE report a permission wait without a message: what it is for comes from the dialog on screen. The model list the user opens in between turns asks nothing.",
+  "seeded_from": "made up, laid out as Codex 0.180",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 100}, "records": {"": {"state": "working", "app": "codex"}}},
+    {"t": 100, "records": {"": {"state": "blocked", "kind": "permission", "app": "codex"}}},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "", "since": 100}},
+    {"t": 200, "screen_file": "codex-approve-network.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "Do you want to approve network access to \"api.example.com\"?\nReason: the command reaches a host that is not on the list", "since": 100, "source": "native"}},
+    {"t": 1000, "records": {"": {"state": "done", "app": "codex"}}, "screen_file": "codex-model-picker.txt"},
+    {"t": 2000},
+    {"expect": {"phase": "done"}}
+  ]
+}

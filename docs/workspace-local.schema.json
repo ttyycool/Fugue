@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue local presentation preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "fillAvailableTabSpace",
+    "matchProgramBackgrounds",
+    "showRecentPaths"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-workspace-local-v1"
+    },
+    "fillAvailableTabSpace": {
+      "type": "boolean",
+      "default": false
+    },
+    "matchProgramBackgrounds": {
+      "type": "boolean",
+      "default": true
+    },
+    "showRecentPaths": {
+      "type": "boolean",
+      "default": true
+    },
+    "usesTrackpadGestures": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "description": "usesTrackpadGestures is an additive optional v1 field; older records enable gestures by default."
+}

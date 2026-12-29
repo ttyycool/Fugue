@@ -1,0 +1,10 @@
+󰀵 ~/repos/Fugue   fix/session-restore-last-window !?  ✔ agent --yolo
+
+  Cursor Agent
+  v2026.11.22-e9042b2
+  Tip: Use /skills to give Cursor specialized knowledge for tasks.
+
+  → Plan, search, build anything
+
+  Gemini 4 Neon 1M Extra High · MAX                                     Run Everything
+  ~/repos/Fugue · fix/session-restore-last-window

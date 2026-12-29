@@ -1,0 +1,287 @@
+{
+ "about": "Cursor TodoWrite: merge:false replaces, merge:true updates items by id (content optional) and appends new ids at the end; the result lists the whole list and wins; cancelled items are not counted in total; the CallDynamicTool wrapper is the same tool.",
+ "seeded_from": "real Cursor CLI store.db blobs (~/.cursor/chats/*/*/store.db, 2026-11/12): tool-call TodoWrite {merge, todos:[{id, content?, status}]}, CallDynamicTool {namespace:cursor, toolName:TodoWrite, arguments}, tool-result text '- **STATUS**: text (id: x)'; texts anonymised.",
+ "agent": "cursor-agent",
+ "steps": [
+  {
+   "t": 0,
+   "records": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "<user_query>wrap the CLI</user_query>"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "id": "m-t1",
+     "content": [
+      {
+       "type": "reasoning",
+       "text": "Updating the list."
+      },
+      {
+       "type": "tool-call",
+       "toolCallId": "t1",
+       "toolName": "TodoWrite",
+       "args": {
+        "merge": false,
+        "todos": [
+         {
+          "id": "env",
+          "content": "检查环境是否可用",
+          "status": "in_progress"
+         },
+         {
+          "id": "plan",
+          "content": "确定转换方案",
+          "status": "pending"
+         },
+         {
+          "id": "wrap",
+          "content": "编写包装脚本",
+          "status": "pending"
+         },
+         {
+          "id": "install",
+          "content": "配置成可直接调用的命令",
+          "status": "pending"
+         },
+         {
+          "id": "test",
+          "content": "实测验证",
+          "status": "pending"
+         },
+         {
+          "id": "doc",
+          "content": "给出使用说明",
+          "status": "pending"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "id": "r-t1",
+     "content": [
+      {
+       "type": "tool-result",
+       "toolCallId": "t1",
+       "toolName": "TodoWrite",
+       "result": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **IN_PROGRESS**: 检查环境是否可用 (id: env)\n- **PENDING**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **PENDING**: 给出使用说明 (id: doc)",
+       "experimental_content": [
+        {
+         "type": "text",
+         "text": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **IN_PROGRESS**: 检查环境是否可用 (id: env)\n- **PENDING**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **PENDING**: 给出使用说明 (id: doc)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.source": "cursor_todos",
+    "todos.total": 6,
+    "todos.items.0.id": "env",
+    "todos.current": "检查环境是否可用"
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "role": "assistant",
+     "id": "m-t2",
+     "content": [
+      {
+       "type": "reasoning",
+       "text": "Updating the list."
+      },
+      {
+       "type": "tool-call",
+       "toolCallId": "t2",
+       "toolName": "CallDynamicTool",
+       "args": {
+        "namespace": "cursor",
+        "toolName": "TodoWrite",
+        "arguments": {
+         "merge": true,
+         "todos": [
+          {
+           "id": "env",
+           "status": "completed"
+          },
+          {
+           "id": "plan",
+           "status": "in_progress"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.items.0.text": "检查环境是否可用",
+    "todos.current": "确定转换方案"
+   }
+  },
+  {
+   "t": 1100,
+   "records": [
+    {
+     "role": "tool",
+     "id": "r-t2",
+     "content": [
+      {
+       "type": "tool-result",
+       "toolCallId": "t2",
+       "toolName": "CallDynamicTool",
+       "result": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **IN_PROGRESS**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **PENDING**: 给出使用说明 (id: doc)",
+       "experimental_content": [
+        {
+         "type": "text",
+         "text": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **IN_PROGRESS**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **PENDING**: 给出使用说明 (id: doc)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "changed": false
+   }
+  },
+  {
+   "t": 2000,
+   "records": [
+    {
+     "role": "assistant",
+     "id": "m-t3",
+     "content": [
+      {
+       "type": "reasoning",
+       "text": "Updating the list."
+      },
+      {
+       "type": "tool-call",
+       "toolCallId": "t3",
+       "toolName": "TodoWrite",
+       "args": {
+        "merge": true,
+        "todos": [
+         {
+          "id": "plan",
+          "content": "确定转换方案",
+          "status": "completed"
+         },
+         {
+          "id": "probe",
+          "content": "确认输出结构",
+          "status": "in_progress"
+         },
+         {
+          "id": "doc",
+          "status": "cancelled"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.items.len": 7,
+    "todos.items.6.id": "probe",
+    "todos.done": 2,
+    "todos.total": 6,
+    "todos.items.5.status": "cancelled"
+   }
+  },
+  {
+   "t": 2100,
+   "records": [
+    {
+     "role": "tool",
+     "id": "r-t3",
+     "content": [
+      {
+       "type": "tool-result",
+       "toolCallId": "t3",
+       "toolName": "TodoWrite",
+       "result": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **COMPLETED**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **CANCELLED**: 给出使用说明 (id: doc)\n- **IN_PROGRESS**: 确认输出结构 (id: probe)",
+       "experimental_content": [
+        {
+         "type": "text",
+         "text": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **COMPLETED**: 确定转换方案 (id: plan)\n- **PENDING**: 编写包装脚本 (id: wrap)\n- **PENDING**: 配置成可直接调用的命令 (id: install)\n- **PENDING**: 实测验证 (id: test)\n- **CANCELLED**: 给出使用说明 (id: doc)\n- **IN_PROGRESS**: 确认输出结构 (id: probe)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "changed": false,
+    "history.len": 5
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "role": "tool",
+     "id": "r-t4",
+     "content": [
+      {
+       "type": "tool-result",
+       "toolCallId": "t4",
+       "toolName": "TodoWrite",
+       "result": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **COMPLETED**: 确定转换方案 (id: plan)\n- **COMPLETED**: 确认输出结构 (id: probe)\n- **IN_PROGRESS**: 编写包装脚本 (id: wrap)",
+       "experimental_content": [
+        {
+         "type": "text",
+         "text": "Successfully updated TODOs. Make sure to follow and update your TODO list as you make progress. Cancel and add new TODO tasks as needed when the user makes a correction or follow-up request.\n\nHere are the latest contents of your todo list:\n- **COMPLETED**: 检查环境是否可用 (id: env)\n- **COMPLETED**: 确定转换方案 (id: plan)\n- **COMPLETED**: 确认输出结构 (id: probe)\n- **IN_PROGRESS**: 编写包装脚本 (id: wrap)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.items.len": 4,
+    "todos.items.2.id": "probe",
+    "todos.done": 3,
+    "todos.total": 4,
+    "todos.current": "编写包装脚本"
+   }
+  },
+  {
+   "t": 4000,
+   "prompt_start": true
+  },
+  {
+   "expect": {
+    "todos": null
+   }
+  }
+ ]
+}

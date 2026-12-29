@@ -1,0 +1,14 @@
+{
+  "about": "An error report is Error (group failed, unread); a new turn goes back to working and then done.",
+  "seeded_from": "ActivityTests (error reports), design rule 3",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 100, "records": {"": {"state": "error", "app": "claude-code", "msg": "API Error: 529 overloaded"}}},
+    {"expect": {"phase": "error", "group": "failed", "error": "API Error: 529 overloaded", "unread": true, "turn": 1}},
+    {"t": 2000, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"expect": {"phase": "working", "turn": 2, "error": null}},
+    {"t": 3000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "turn": 2}}
+  ]
+}

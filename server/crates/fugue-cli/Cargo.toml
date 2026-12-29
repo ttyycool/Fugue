@@ -1,0 +1,23 @@
+[package]
+name = "fugue-cli"
+version.workspace = true
+edition.workspace = true
+description = "The `fugue` command: controls Fugue terminals through this machine's fugue-server or the Fugue app"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "fugue"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "net", "time"] }
+tokio-tungstenite.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

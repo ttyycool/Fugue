@@ -1,0 +1,40 @@
+{
+  "path": "/Users/developer/repos/Fugue/.cache/reference-keymap-config-source-aliases.lua",
+  "exists": true,
+  "bindings": 4,
+  "removals": 0,
+  "modes": 1,
+  "actions": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:1",
+      "message": "unknown key \"Return\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:3",
+      "message": "unknown key \"del\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:4",
+      "message": "unknown key \"pgup\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:5",
+      "message": "unknown key \"pgdn\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:6",
+      "message": "unknown key \"page up\""
+    },
+    {
+      "severity": "error",
+      "source": "reference-keymap-config-source-aliases.lua:7",
+      "message": "unknown key \"page down\""
+    }
+  ]
+}

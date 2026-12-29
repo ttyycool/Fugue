@@ -1,0 +1,12 @@
+{
+  "about": "Without native reports, a turn the user interrupted (Esc / Ctrl+C) ends idle, not done: no unread dot (D4).",
+  "seeded_from": "DeckLocalTrackAReader ([Request interrupted by user] -> notice), decision D4",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": []}},
+    {"t": 100, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "long task"}}]}},
+    {"expect": {"phase": "working"}},
+    {"t": 900, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "[Request interrupted by user]"}}]}},
+    {"expect": {"phase": "idle", "unread": false}}
+  ]
+}

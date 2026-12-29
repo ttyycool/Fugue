@@ -1,0 +1,20 @@
+{
+  "about": "A Cursor turn read off its live 2026.12.04 screens: working at once; the finished screen settles 0.6 s into done (unseen), and the raw record old clients read follows (state 1, then 2, app cursor-agent); seen marks both.",
+  "seeded_from": "ServerHostedPaneTests.testCursorStatusOnAServerHostedPaneFollowsItsScreen (live 2026.12.04 screens)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-server-working-20261204.txt"},
+    {"expect": {"phase": "working", "working.sub": "turn", "source": "screen", "turn": 1, "since": 100, "cursor_record.state": 1, "cursor_record.app": "cursor-agent", "cursor_record.id": ""}},
+    {"t": 2000, "screen_file": "cursor-server-idle-20261204.txt"},
+    {"expect": {"phase": "working", "cursor_record.state": 1}},
+    {"t": 2500},
+    {"expect": {"phase": "working"}},
+    {"t": 2650},
+    {"expect": {"phase": "done", "unread": true, "since": 2650, "turn": 1, "cursor_record.state": 2, "cursor_record.seen": false}},
+    {"t": 3000, "seen": true},
+    {"expect": {"phase": "done", "unread": false, "cursor_record.seen": true}},
+    {"t": 4000, "screen_file": "cursor-server-working-20261204.txt"},
+    {"expect": {"phase": "working", "turn": 2, "cursor_record.state": 1}}
+  ]
+}

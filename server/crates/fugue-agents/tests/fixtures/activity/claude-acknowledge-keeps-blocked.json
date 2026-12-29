@@ -1,0 +1,10 @@
+{
+  "about": "Acknowledge drops done and error only: a pending question stays blocked.",
+  "seeded_from": "design 1.4 (Acknowledge: done/error → idle)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "blocked", "kind": "question", "app": "claude-code"}}},
+    {"t": 100, "acknowledge": true},
+    {"expect": {"phase": "blocked", "unread": true, "changed": false}}
+  ]
+}

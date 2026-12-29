@@ -1,0 +1,145 @@
+{
+  "format": "fugue-reference-native-chrome-colors-v1",
+  "colorSpace": "srgb",
+  "themes": {
+    "lavender-postcard": {
+      "windowSurface": "#f1eef5",
+      "paneHeader": "#f7f4fb",
+      "terminalBackground": "#f7f4fb",
+      "selectedTab": "#faf8fd",
+      "inactivePaneSurface": "#f0edf4",
+      "compactInactivePaneSurface": "#f3f0f7",
+      "reference": {
+        "application": "reference application",
+        "version": "0.1.0",
+        "build": "1642",
+        "state": "active owned window",
+        "pngColorSpace": "PNG sRGB chunk, rendering intent 0",
+        "source": ".cache/debug-channel/chrome-20261101/reference-window-server.png"
+      },
+      "corroboration": {
+        "build": "1696",
+        "state": "unlocked; active owned hidden-delta window",
+        "windowSurface": "#f1eef5",
+        "paneHeader": "#f7f4fb",
+        "terminalBackground": "#f7f4fb",
+        "selectedTab": "#faf8fd",
+        "paneHeaderEqualsTerminal": true,
+        "compactInactivePane": {
+          "build": "1696",
+          "source": ".cache/reference-motion-EC171E25-7EB9-4F17-AAD9-B9E208DE5BAB/compact-split.png",
+          "state": "Classic Compact, active owned window, inactive left pane",
+          "surface": "#f3f0f7"
+        },
+        "inactivePane": {
+          "build": "1696",
+          "state": "active owned silent-lagoon window; same inactive source body before and after drag",
+          "surface": "#f0edf4",
+          "source": ".cache/reference-motion-34CB0571-3E21-40BA-B492-12341C55A77C/centre-hover.png"
+        },
+        "source": ".cache/reference-motion-C491663C-1967-481C-B0F8-A23DC05342C6/active-reference.png",
+        "controlledInactiveSurfaces": {
+          "build": "1696",
+          "source": ".cache/reference-motion-7CEFC1C1-FEDF-4452-8F01-A8B22F82EE5E/report.json",
+          "fixture": "two direct Python processes with identical color rows; foreground-owned native snapshots",
+          "mode": "light",
+          "densityRestored": true,
+          "schemeRestored": true,
+          "originalWindowsAndSessionsPreserved": true
+        },
+        "controlledFloatingSurface": {
+          "build": "1696",
+          "source": ".cache/reference-motion-2EF1D397-7A09-4DF5-866A-631C04425ED3/report.json",
+          "fixture": "two direct Python color processes split inside one floating group",
+          "densities": [
+            "comfortable",
+            "compact"
+          ],
+          "surfaceAndContentForegroundOpacity": 0.7,
+          "headerEqualsBody": true,
+          "schemeAndDensityRestored": true,
+          "originalWindowsAndSessionsPreserved": true
+        },
+        "horizontalTabs": {
+          "build": "1696",
+          "source": ".cache/reference-motion-1FBEAA5E-CF82-4304-AA98-A63B2EFDE05F/report.json",
+          "states": [
+            "Comfortable",
+            "Compact"
+          ],
+          "scope": "Active Classic Above, three direct-process tabs, last selected, pointer parked in terminal body. Stroke roles are the two observed 2x half-point bands; not a generic material or inactive-window certification."
+        }
+      },
+      "compactInactiveHeaderSurface": "#f2eff6",
+      "floatingInactivePaneSurface": "#f2eef5",
+      "horizontalTabTrack": "#e8e5ed",
+      "horizontalTabDivider": "#c9c6cd",
+      "horizontalTabStrokeOuter": "#fefbff",
+      "horizontalTabStrokeInner": "#fffdff"
+    },
+    "merino-dark": {
+      "windowSurface": "#090d13",
+      "paneHeader": "#0d1117",
+      "terminalBackground": "#0d1117",
+      "selectedTab": "#2d3035",
+      "reference": {
+        "application": "reference application",
+        "version": "0.1.0",
+        "build": "1696",
+        "state": "active independently owned Classic window, Dark selected, pointer moved away from tab",
+        "pngColorSpace": "PNG sRGB chunk, rendering intent 0",
+        "source": ".cache/reference-motion-9BE66BC4-7595-4E6A-B069-0E5B26E55558/dark-active.png",
+        "cleanupSource": ".cache/reference-motion-9BE66BC4-7595-4E6A-B069-0E5B26E55558/report.json",
+        "schemeRestored": "Auto",
+        "originalWindowsAndSessionsPreserved": true
+      },
+      "corroboration": {
+        "build": "1696",
+        "source": ".cache/reference-motion-DDDAB24E-BA4E-4A8E-B2D0-30E676FF11A5/dark-active.png",
+        "windowSurface": "#090d13",
+        "selectedTab": "#2d3035",
+        "limit": "Single-pane screenshot only; later split observation lost focus and was not accepted",
+        "controlledInactiveSurfaces": {
+          "build": "1696",
+          "source": ".cache/reference-motion-7CEFC1C1-FEDF-4452-8F01-A8B22F82EE5E/report.json",
+          "fixture": "two direct Python processes with identical color rows; foreground-owned native snapshots",
+          "mode": "dark",
+          "densityRestored": true,
+          "schemeRestored": true,
+          "originalWindowsAndSessionsPreserved": true
+        },
+        "controlledFloatingSurface": {
+          "build": "1696",
+          "source": ".cache/reference-motion-2EF1D397-7A09-4DF5-866A-631C04425ED3/report.json",
+          "fixture": "two direct Python color processes split inside one floating group",
+          "densities": [
+            "comfortable",
+            "compact"
+          ],
+          "surfaceAndContentForegroundOpacity": 0.7,
+          "headerEqualsBody": true,
+          "schemeAndDensityRestored": true,
+          "originalWindowsAndSessionsPreserved": true
+        },
+        "horizontalTabs": {
+          "build": "1696",
+          "source": ".cache/reference-motion-1FBEAA5E-CF82-4304-AA98-A63B2EFDE05F/report.json",
+          "states": [
+            "Comfortable",
+            "Compact"
+          ],
+          "scope": "Active Classic Above, three direct-process tabs, last selected, pointer parked in terminal body. Stroke roles are the two observed 2x half-point bands; not a generic material or inactive-window certification."
+        }
+      },
+      "inactivePaneSurface": "#090d13",
+      "compactInactivePaneSurface": "#090d13",
+      "compactInactiveHeaderSurface": "#090d13",
+      "floatingInactivePaneSurface": "#090d13",
+      "horizontalTabTrack": "#1e2023",
+      "horizontalTabDivider": "#47484b",
+      "horizontalTabStrokeOuter": "#46494f",
+      "horizontalTabStrokeInner": "#3c3f44"
+    }
+  },
+  "unobservedThemePolicy": "Listed Classic docked and floating active-window defaults are measured. Glass, arbitrary program backgrounds, faint/selection and inactive-window differences are not inferred."
+}

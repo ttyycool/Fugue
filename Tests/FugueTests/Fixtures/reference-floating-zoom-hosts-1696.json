@@ -1,0 +1,107 @@
+{
+  "format": "fugue-reference-floating-zoom-hosts-v1",
+  "referenceBuild": "1696",
+  "scope": "Light, active, Comfortable tinted Glass with pane glass, one two-pane floating group",
+  "limit": "Settled before/zoom/restore observations, not exact curve/all-frame/cadence certification",
+  "sharedBackdropIdentitiesPreserved": true,
+  "nativeGlassIdentityPreserved": true,
+  "samples": [
+    {
+      "name": "beforeFloatingZoom",
+      "sharedBackdropCount": 2,
+      "backdropExtent": [
+        628,
+        448
+      ],
+      "glassExtent": [
+        628,
+        448
+      ],
+      "sourceObserverOffsetSeconds": -0.1529827117919922,
+      "terminalAreas": [
+        {
+          "height": 710,
+          "width": 1264,
+          "x": 8,
+          "y": 82
+        },
+        {
+          "height": 188,
+          "width": 628,
+          "x": 644,
+          "y": 231
+        },
+        {
+          "height": 188,
+          "width": 628,
+          "x": 644,
+          "y": 455
+        }
+      ],
+      "imageSHA256": "f4036acaefde103af30816ecc0b5c3c6cdac7d9c89c950fff246be917679a6f0"
+    },
+    {
+      "name": "floatingZoom",
+      "sharedBackdropCount": 2,
+      "backdropExtent": [
+        1264,
+        746
+      ],
+      "glassExtent": [
+        1264,
+        746
+      ],
+      "sourceObserverOffsetSeconds": 0.016314983367919922,
+      "terminalAreas": [
+        {
+          "height": 710,
+          "width": 1264,
+          "x": 8,
+          "y": 82
+        },
+        {
+          "height": 710,
+          "width": 1264,
+          "x": 8,
+          "y": 82
+        }
+      ],
+      "imageSHA256": "3b0207a27900f176a8ac56c16bba1c18db4e0e88bad2d628906d69d18c87ba8f"
+    },
+    {
+      "name": "afterFloatingRestore",
+      "sharedBackdropCount": 2,
+      "backdropExtent": [
+        628,
+        448
+      ],
+      "glassExtent": [
+        628,
+        448
+      ],
+      "sourceObserverOffsetSeconds": -0.034899234771728516,
+      "terminalAreas": [
+        {
+          "height": 710,
+          "width": 1264,
+          "x": 8,
+          "y": 82
+        },
+        {
+          "height": 188,
+          "width": 628,
+          "x": 644,
+          "y": 231
+        },
+        {
+          "height": 188,
+          "width": 628,
+          "x": 644,
+          "y": 455
+        }
+      ],
+      "imageSHA256": "7c4d8856ef9bc5db63ab9e36842eba31e6a5870c3add1c299c678c380132c7f7"
+    }
+  ],
+  "observerSHA256": "29cb06e45601b05b230e7cd317d6873c9a0b4086e0a4e570e884e29dd3a223d7"
+}

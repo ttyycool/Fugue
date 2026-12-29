@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Key Modes · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html" aria-current="page">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Key Modes</h1>
+<p class="lead">A key mode is a named set of bindings that apply only while the mode is active. Modes let short, unmodified keys such as arrows or letters do something different for a while, as in a resize mode.</p>
+
+<h2 id="binding">Binding a Key in a Mode</h2>
+<p>Put the mode name and a slash before the key:</p>
+<pre><code>fugue.bind("cmd+r", "client.mode.enter", { name = "resize" })
+fugue.bind("resize/left", "pane.resize", { direction = "left" })
+fugue.bind("resize/shift+left", "pane.resize", { direction = "left", amount = 15 })</code></pre>
+<p>Mode names use lowercase letters, digits, <code>_</code> and <code>-</code>. The name <code>root</code> is reserved for bindings outside every mode. Binding a key in a mode declares the mode; you can also declare one with <code>fugue.mode</code>. Key sequences work inside modes too: <code>"resize/g>g"</code>.</p>
+<p>Only action bindings can go in a mode. A Lua function bound in a mode is skipped with a diagnostic.</p>
+
+<h2 id="entering">Entering and Leaving a Mode</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Arguments</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>client.mode.enter</code></td><td><code>name</code>, <code>once?</code></td><td>Activates the mode. With <code>once = true</code>, the mode ends after the first binding in it runs.</td></tr>
+<tr><td><code>client.mode.exit</code></td><td>—</td><td>Leaves the most recently entered mode.</td></tr>
+<tr><td><code>client.mode.exit_all</code></td><td>—</td><td>Leaves every active mode.</td></tr>
+</tbody>
+</table></div>
+<pre><code>fugue.bind("cmd+r", "client.mode.enter", { name = "resize", once = true })</code></pre>
+<p>Modes stack. Entering a mode while another is active puts the new one on top, and keys are checked against the newest mode first. Pressing <kbd>Esc</kbd> leaves the newest mode, unless that mode binds <code>escape</code> itself.</p>
+<p>Modes apply to the terminal, not to text fields. While you type in the command palette or a rename field, mode bindings are suspended. Entering a mode that isn’t declared does nothing, and the binding counts as unavailable.</p>
+<p>While a mode is active and key sequence hints are on, the hint panel shows the mode’s name and its keys. Settings › Shortcuts shows the active modes as “Mode: a → b”.</p>
+
+<h2 id="unbound">Unbound Keys in a Mode</h2>
+<p>By default, a key the mode doesn’t bind falls through. Fugue checks the next mode down the stack, then the normal shortcuts, and finally passes the key to the terminal. To make a mode swallow every key it doesn’t bind, declare it exclusive:</p>
+<pre><code>fugue.mode("resize", { exclusive = true })</code></pre>
+<p>In an exclusive mode, keys without a binding do nothing. <kbd>Esc</kbd> still leaves the mode.</p>
+
+<h2 id="removing">Removing Bindings</h2>
+<pre><code>fugue.unbind("resize/left")                 <span class="c">-- remove, and block left while in the mode</span>
+fugue.unbind("resize/left", "pane.resize")  <span class="c">-- remove just this binding; left falls through</span>
+fugue.unbind{ mode = "resize" }             <span class="c">-- remove the whole mode and all its bindings</span></code></pre>
+<p>Removing a mode key without naming an action also <em>blocks</em> that key: while the mode is active, the key does nothing, even if a lower mode or a normal shortcut would handle it. Settings › Shortcuts lists blocked keys under the mode as “These keys do nothing while the mode is active.”</p>
+
+<h2 id="resize-example">Example: Resize Mode</h2>
+<pre><code>fugue.mode("resize", { exclusive = true })
+fugue.bind("cmd+r", "client.mode.enter", { name = "resize" })
+
+for _, d in ipairs({ "left", "right", "up", "down" }) do
+  fugue.bind("resize/" .. d, "pane.resize", { direction = d })
+  fugue.bind("resize/shift+" .. d, "pane.resize", { direction = d, amount = 15 })
+end
+fugue.bind("resize/=", "pane.balance")
+fugue.bind("resize/enter", "client.mode.exit")</code></pre>
+<p>Press <kbd>⌘R</kbd> to enter the mode. The arrows move the split boundary by 5% (15% with Shift), <kbd>=</kbd> balances the splits, and <kbd>Return</kbd> or <kbd>Esc</kbd> leaves the mode. <kbd>⌘R</kbd> replaces the default Refresh Sessions shortcut here.</p>
+
+<h2 id="debugging">Debugging</h2>
+<p>Settings › Shortcuts has a section for each mode in your configuration file. It shows whether the mode is exclusive, each binding with its source line, and the keys the mode blocks. The configuration messages list shows any skipped mode bindings. <code>fugue.modes()</code> returns the declared modes while the file loads; each entry has <code>name</code>, <code>exclusive</code> and <code>source</code>.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="key-sequences.html"><small>Previous</small>Key Sequences</a>
+<a class="next" href="custom-actions.html"><small>Next</small>Custom Actions</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

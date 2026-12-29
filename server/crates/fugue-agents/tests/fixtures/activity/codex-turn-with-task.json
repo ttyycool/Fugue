@@ -1,0 +1,11 @@
+{
+  "about": "Codex working with a task record: alongside, task kind other; done after.",
+  "seeded_from": "background-badge-cases.json (codex working with a task record)",
+  "agent": "codex",
+  "steps": [
+    {"t": 0, "process": {"program": "codex", "title": "codex", "group": 60}, "records": {"": {"state": "working", "app": "codex"}, "a1": {"state": "working", "app": "codex", "title": "build"}}},
+    {"expect": {"agent": "codex", "phase": "working", "working.sub": "turn", "background.phase": "alongside", "background.other": 1, "background.tasks.0.kind": "other"}},
+    {"t": 800, "records": {"": {"state": "done", "app": "codex"}}},
+    {"expect": {"phase": "done", "background": null, "unread": true}}
+  ]
+}

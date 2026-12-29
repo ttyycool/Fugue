@@ -1,0 +1,10 @@
+  Cursor CLI renders `ctrl+c to stop` on the composer and:
+  ```
+  ⠠⠛ Running  174.01k tokens
+  ```
+  The turn has now finished.
+
+  → Add a follow-up
+
+  Gemini 4 Neon 1M Extra High · MAX · 28.0%                         Run Everything
+  ~/repos/Fugue · fix/session-restore-last-window

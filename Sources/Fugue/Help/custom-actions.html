@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Custom Actions · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html" aria-current="page">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Custom Actions</h1>
+<p class="lead">A custom action is a Lua function with a name and a title. Once you define it in the configuration file, you can bind it to a key, pick it from the command palette or run it with <code>fugue do</code>, the same way as a built-in action.</p>
+
+<h2 id="defining">Defining an Action</h2>
+<pre><code>fugue.action{
+  name  = "side_by_side",
+  title = "Split Right and Balance",
+  category = "Pane",
+  run   = function(ctx, args)
+    fugue.client.queue("pane.split", { direction = "right" })
+    fugue.client.queue("pane.balance")
+  end,
+}
+
+fugue.bind("ctrl+cmd+d", "side_by_side")</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td>Required. Lowercase letters, digits and <code>_</code> only, with no dots; dotted names belong to Fugue’s built-in actions. Defining a name again replaces the earlier action and logs a warning.</td></tr>
+<tr><td><code>title</code></td><td>Required. Shown in the command palette and Settings › Shortcuts.</td></tr>
+<tr><td><code>run</code></td><td>Required. The function to call, as <code>run(ctx, args)</code>.</td></tr>
+<tr><td><code>description</code></td><td>Optional text shown under the title in the command palette, and found by search.</td></tr>
+<tr><td><code>category</code></td><td>Optional. Groups the action in <code>fugue actions</code>. Defaults to <code>"Actions"</code>.</td></tr>
+<tr><td><code>keywords</code></td><td>Optional string of extra words for search.</td></tr>
+<tr><td><code>args</code></td><td>Optional argument declaration. See <a href="#arguments">Arguments</a>.</td></tr>
+<tr><td><code>repeats</code></td><td>Optional boolean. When <code>true</code>, holding the bound key down runs the action repeatedly. Defaults to <code>false</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Custom actions appear in Settings › Shortcuts, where you can record keys for them, and in <code>fugue actions</code> with origin <code>lua</code>. Actions without arguments also appear in the command palette.</p>
+
+<h2 id="arguments">Arguments</h2>
+<p>Declare arguments with a short table that maps each name to a type:</p>
+<pre><code>fugue.action{
+  name  = "go_to",
+  title = "Jump to Tab",
+  args  = { index = "integer", note = "string?" },
+  run   = function(ctx, args)
+    fugue.client.queue("client.tab.goto", { index = args.index })
+  end,
+}
+fugue.bind("ctrl+cmd+1", "go_to", { index = 1 })</code></pre>
+<p>The types are <code>string</code>, <code>integer</code>, <code>number</code>, <code>boolean</code>, <code>object</code>, <code>array</code> and <code>any</code>. A trailing <code>?</code> makes an argument optional. Every other argument is required, and unknown arguments are rejected. For anything more specific, give a full JSON Schema instead: a table with a <code>type</code> field, such as <code>{ type = "object", properties = { … } }</code>.</p>
+<ul>
+<li>When the file loads, Fugue checks each binding’s arguments against the action’s schema. A mismatch is reported as a warning, and the binding still loads.</li>
+<li><code>fugue do</code> checks arguments before it runs the action, and rejects invalid ones.</li>
+<li>Actions that declare arguments can’t be picked from the command palette or recorded in Settings, because neither has a way to enter the arguments. Bind them in the file with their arguments instead.</li>
+</ul>
+
+<h2 id="run">The Run Function</h2>
+<p><code>run(ctx, args)</code> receives two tables. <code>args</code> holds the arguments, or is empty. <code>ctx</code> describes where the call came from:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>ctx.origin</code></td><td><code>"key"</code>, <code>"palette"</code> or <code>"cli"</code>.</td></tr>
+<tr><td><code>ctx.block_id</code></td><td>The UUID of the focused pane, or the target pane for <code>fugue do</code>, when there is one.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="errors">Errors</h3>
+<p>To fail an action, raise an error: <code>error("no such tab", 0)</code>. The message appears in Settings › Shortcuts. From <code>fugue do</code>, the command prints it and exits with status 1. Built-in actions queued before the error are discarded.</p>
+
+<h3 id="returns">Return Values</h3>
+<p>Whatever <code>run</code> returns is sent back to <code>fugue do</code> as <code>result</code>. It must be something JSON can represent: <code>nil</code>, a boolean, a number, a string, or a table of these. Return values are ignored when the action runs from a key or the palette.</p>
+
+<h2 id="running">Running an Action</h2>
+<ul>
+<li>Bind it: <code>fugue.bind("ctrl+cmd+d", "side_by_side")</code>.</li>
+<li>Pick it from the command palette (<kbd>⇧⌘P</kbd>) if it takes no arguments.</li>
+<li>Run it from a shell, with arguments as <code>KEY=VALUE</code> pairs or a JSON object:</li>
+</ul>
+<pre><code>fugue do side_by_side
+fugue do go_to index=3
+fugue do go_to --args '{"index": 3, "note": "logs"}'</code></pre>
+<p>In <code>KEY=VALUE</code> form, <code>true</code>, <code>false</code>, <code>null</code>, numbers and JSON values written with <code>{</code>, <code>[</code> or <code>"</code> are decoded. Anything else is a string.</p>
+
+<h2 id="calling">Calling Other Actions</h2>
+<p><code>fugue.invoke(name[, args])</code> calls another custom action right away and returns its result, or <code>nil</code> and an error message:</p>
+<pre><code>local result, err = fugue.invoke("side_by_side")
+if err then error(err, 0) end</code></pre>
+<p><code>fugue.invoke</code> runs only custom actions, up to 16 calls deep. To run a built-in action, queue it with <code>fugue.client.queue(name[, args])</code>. Queued actions run in order after the outermost action returns. If one can’t run, for example Zoom Pane in a tab with a single pane, Fugue reports “Action unavailable” in Settings › Shortcuts, and <code>fugue do</code> fails with that message. <code>fugue.client.queue</code> works only while an action is running, including one called through <code>fugue.invoke</code> from a key-bound function.</p>
+
+<h2 id="commands">Running Commands</h2>
+<p>The configuration file’s Lua can’t start processes: <code>io.popen</code> and <code>os.execute</code> raise errors, and <code>fugue.exec</code> isn’t available there. A <a href="lua-scripts.html">script</a> run with <code>fugue do</code> can run commands with <code>fugue.exec</code> and invoke your actions with <code>fugue.invoke</code>. To run something in a terminal from an action, queue built-in actions that open tabs and splits.</p>
+
+<h2 id="trying">Trying an Action Before Reloading</h2>
+<p>Fugue can’t run an action from a file that isn’t loaded. Check the draft with <code>Fugue --check-config path/to/draft.lua</code>; the output lists each action it found and any diagnostics. Then move it into <code>init.lua</code>, reload, and run it with <code>fugue do</code>.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="key-modes.html"><small>Previous</small>Key Modes</a>
+<a class="next" href="cli.html"><small>Next</small>The CLI</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

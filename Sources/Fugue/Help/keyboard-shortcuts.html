@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Keyboard Shortcuts · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html" aria-current="page">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Keyboard Shortcuts</h1>
+<p class="lead">Every Fugue command is an action with a name. A shortcut binds a key to an action. You can change shortcuts in the <a href="configuration-file.html">configuration file</a> or record them in Settings › Shortcuts.</p>
+
+<h2 id="binding">Binding a Key</h2>
+<p><code>fugue.bind(key, action[, args])</code> binds a key:</p>
+<pre><code>fugue.bind("cmd+e", "pane.zoom")
+fugue.bind("ctrl+cmd+d", "pane.split", { direction = "left" })
+fugue.bind("ctrl+cmd+1", "client.tab.goto", { index = 1 })</code></pre>
+<p>The third argument is a table of arguments, for the actions that take them. A key can have several bindings, and an action can be bound to several keys. Binding a key that already has a default shortcut makes your binding win; the default stays as a fallback (see <a href="#resolution">How Shortcuts Are Resolved</a>).</p>
+
+<h2 id="finding">Finding Actions</h2>
+<ul>
+<li>The <a href="reference-actions.html">Actions reference</a> lists every built-in action, its name and its default shortcut.</li>
+<li><code>fugue actions</code> prints the actions the running app accepts, including your <a href="custom-actions.html">custom actions</a>.</li>
+<li>Settings › Shortcuts lets you search by name or by key. Type a key such as <code>cmd+k</code> or <code>⌘K</code> to see everything bound to it; the first result is the one the key performs.</li>
+</ul>
+
+<h2 id="keys">Writing Keys</h2>
+<p>A key is written as zero or more modifiers followed by one key, joined with <code>+</code>: <code>cmd+shift+d</code>. Case doesn’t matter, and you can list modifiers in any order.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Modifier</th><th>Also written</th></tr></thead>
+<tbody>
+<tr><td><code>cmd</code></td><td><code>command</code>, <code>super</code>, <code>meta</code>, <code>win</code></td></tr>
+<tr><td><code>ctrl</code></td><td><code>control</code></td></tr>
+<tr><td><code>alt</code></td><td><code>opt</code>, <code>option</code></td></tr>
+<tr><td><code>shift</code></td><td></td></tr>
+</tbody>
+</table></div>
+<p>The key itself can be any of these:</p>
+<ul>
+<li>A single character: <code>d</code>, <code>1</code>, <code>[</code>, <code>/</code>, <code>=</code>. For <code>+</code>, write it last, as in <code>cmd++</code>.</li>
+<li>A named key: <code>enter</code>, <code>escape</code> (or <code>esc</code>), <code>tab</code>, <code>space</code>, <code>backspace</code>, <code>delete</code>, <code>left</code>, <code>right</code>, <code>up</code>, <code>down</code>, <code>home</code>, <code>end</code>, <code>pageup</code>, <code>pagedown</code>, <code>f1</code> to <code>f25</code>.</li>
+<li>A physical key in brackets, such as <code>[KeyA]</code>, <code>[Digit1]</code>, <code>[Backquote]</code> or <code>[Numpad5]</code>. A physical key matches a position on the keyboard whatever the layout. The names follow the web’s <code>KeyboardEvent.code</code> values (<code>KeyA</code>…<code>KeyZ</code>, <code>Digit0</code>…<code>Digit9</code>, <code>Minus</code>, <code>Equal</code>, <code>BracketLeft</code>, <code>Semicolon</code>, <code>Quote</code>, <code>Comma</code>, <code>Period</code>, <code>Slash</code>, <code>Backslash</code>, <code>Numpad0</code>…<code>Numpad9</code>, <code>F1</code>…<code>F20</code>, arrows and so on).</li>
+</ul>
+<p>Write a character as it appears without Shift. To bind the key that types <code>%</code>, write <code>shift+5</code>; for <code>{</code>, write <code>shift+[</code>. Fugue compares the character the key produces with no modifiers, so a binding follows your keyboard layout.</p>
+<p>Fugue writes keys back in the order <code>ctrl</code>, <code>alt</code>, <code>shift</code>, <code>cmd</code>. That is how they appear in <code>fugue.bindings()</code>, in diagnostics and in <strong>Copy Shortcuts as Lua</strong>.</p>
+
+<h2 id="removing">Removing a Shortcut</h2>
+<p><code>fugue.unbind(key)</code> removes every binding of <code>key</code> made earlier in the file, along with Fugue’s default for that key:</p>
+<pre><code>fugue.unbind("cmd+k")                     <span class="c">-- cmd+k now reaches the terminal program</span>
+fugue.unbind("cmd+d", "pane.split.right")  <span class="c">-- remove only this action from cmd+d</span></code></pre>
+<p>With a second argument, only bindings to that action are removed. For a default shortcut, use the name shown in the <a href="reference-actions.html">Actions reference</a>, such as <code>pane.split.right</code>. A key whose default you removed and that has no other binding goes to the program running in the terminal.</p>
+<p><code>fugue.unbind</code> returns the number of bindings it removed from the file; removed defaults aren’t counted. Removals apply only to bindings made <em>before</em> the call. A later <code>fugue.bind</code> for the same key adds a new binding.</p>
+
+<h3 id="recording">Recording in Settings</h3>
+<p>Settings › Shortcuts lists actions by section: Global, Window, App, Session, Tab, Pane, Keys, Find and View. After those come the actions from your configuration file, then one section per key mode. For each action you can:</p>
+<ul>
+<li>Click the shortcut (or <strong>Record Shortcut</strong>) and press a new key.</li>
+<li>Use <strong>Add Shortcut…</strong> to add another one, up to 16 per action.</li>
+<li>Use <strong>Reset to Default</strong> to drop what you recorded for that action.</li>
+</ul>
+<p>If the key is already in use, Fugue asks whether to move it to the new action. <strong>Reset All…</strong> in the <strong>…</strong> menu clears every recorded change. Shortcuts from your configuration file are not affected.</p>
+<p>Settings records only single keys. You can’t record actions that need arguments there, nor sequences or modes; use the configuration file for those. The global <strong>Toggle Visibility</strong> shortcut works even when another app is in front.</p>
+
+<h2 id="resolution">How Shortcuts Are Resolved</h2>
+<p>When you press a key, Fugue checks these in order and stops at the first binding that matches and is available:</p>
+<ol>
+<li>A <a href="key-sequences.html">key sequence</a> already in progress.</li>
+<li>Active <a href="key-modes.html">key modes</a>, newest first.</li>
+<li>Shortcuts recorded in Settings, newest first.</li>
+<li>Bindings from the configuration file. When two lines bind the same key, the later line wins.</li>
+<li>Fugue’s default shortcuts.</li>
+</ol>
+<p>A binding is skipped if its action can’t run right now. For example, Zoom Pane needs a tab with more than one pane; when it is skipped, the next binding for the same key gets a chance. If nothing handles the key, it goes to the program in the focused terminal.</p>
+<p>While a text field has focus (the command palette, a rename field, Find), configuration-file bindings without <code>cmd</code>, <code>ctrl</code> or <code>alt</code> are ignored, so you can type normally. Key modes are also suspended while you type.</p>
+
+<h2 id="functions">Binding a Lua Function</h2>
+<p>Instead of an action name, you can bind a function. Fugue calls it with two tables when the key is pressed:</p>
+<pre><code>local count = 0
+fugue.bind("ctrl+cmd+k", function(ctx, ev)
+  count = count + 1
+  if count % 2 == 0 then
+    return false          <span class="c">-- not handled: ctrl+cmd+k goes to the terminal</span>
+  end
+  fugue.invoke("zoom_focused")
+  return true             <span class="c">-- handled</span>
+end)</code></pre>
+<ul>
+<li><code>ctx.origin</code> is <code>"key"</code>. When a pane has focus, <code>ctx.block_id</code> holds its ID.</li>
+<li><code>ev.keybinding</code> is the key that completed the binding, such as <code>"ctrl+cmd+k"</code>. For a sequence, <code>ev.prefix</code> lists the keys before it.</li>
+<li>Return <code>true</code> to consume the key. Any other return value passes the key on to the terminal.</li>
+<li>If the function raises an error, the key is consumed and the error appears in Settings › Shortcuts.</li>
+</ul>
+<p>A function can call your <a href="custom-actions.html">custom actions</a> with <code>fugue.invoke</code>, and those actions can run built-in actions with <code>fugue.client.queue</code>. Function bindings can’t belong to a key mode.</p>
+
+<h2 id="inspecting">Inspecting Bindings</h2>
+<p>While the file loads, <code>fugue.bindings([filter])</code> returns the bindings made so far in the file (defaults aren’t included). The filter can have <code>key</code>, <code>mode</code> and <code>action</code> fields:</p>
+<pre><code>for _, b in ipairs(fugue.bindings{ action = "pane.zoom" }) do
+  fugue.unbind(b)   <span class="c">-- removes exactly this binding</span>
+end</code></pre>
+<p>Each entry has <code>key</code>, <code>mode</code>, <code>action</code> (or <code>fn</code> for a function), <code>args</code> and <code>source</code> (file and line). Passing an entry to <code>fugue.unbind</code> removes that binding and nothing else.</p>
+
+<h2 id="debugging">Debugging</h2>
+<ul>
+<li>Search Settings › Shortcuts for the key. The first result is the action the key performs, and its source says where the binding came from.</li>
+<li>Expand “configuration messages” in Settings › Shortcuts to see skipped calls and unknown action names, with file and line.</li>
+<li>Run <code>Fugue --check-config</code> on the file (see <a href="configuration-file.html#validation">Validation</a>).</li>
+<li>If a key still does nothing, check whether a <a href="key-modes.html">mode</a> is active. Settings › Shortcuts shows “Mode: …” while one is.</li>
+</ul>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="configuration-file.html"><small>Previous</small>Configuration File</a>
+<a class="next" href="key-sequences.html"><small>Next</small>Key Sequences</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

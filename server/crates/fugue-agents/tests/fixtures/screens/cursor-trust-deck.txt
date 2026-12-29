@@ -1,0 +1,8 @@
+ ⚠ Workspace Trust Required
+ Cursor Agent can execute code and access files in this directory.
+ Do you trust the contents of this directory?
+
+   /Users/me/work/repo
+
+ [a] Trust this workspace
+ [q] Quit

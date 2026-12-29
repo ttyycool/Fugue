@@ -1,0 +1,14 @@
+{
+  "about": "Cursor's approval dropdown is blocked (permission) even with its generating spinner mounted; its AskQuestion bar is blocked (question); the plan approval is blocked (permission).",
+  "seeded_from": "CursorAgentTests.blockedApproval / blockedQuestion / blockedPlan",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-blocked-approval.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "$ rm -rf /tmp/demo", "source": "screen", "cursor_record.state": 3, "cursor_record.kind": 1}},
+    {"t": 200, "screen_file": "cursor-blocked-question.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "question", "blocked.message": "Waiting for your answer", "unread": true, "cursor_record.kind": 2}},
+    {"t": 300, "screen_file": "cursor-blocked-plan.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "permission", "blocked.message": "Approve plan"}}
+  ]
+}

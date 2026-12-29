@@ -1,0 +1,11 @@
+{
+  "about": "A question or permission prompt the agent shows about the prompt is said at once and ends the hold.",
+  "seeded_from": "DeckStore.activityAfterSentPrompt (waiting_for_user releases)",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"t": 1100, "records": {"": {"state": "blocked", "kind": "permission", "app": "claude-code"}}},
+    {"expect": {"phase": "blocked", "prompt_pending": null, "turn": 2}}
+  ]
+}

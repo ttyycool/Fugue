@@ -1,0 +1,9 @@
+{
+  "about": "The agent asks the user while a subagent runs: blocked, with the subagent as background work.",
+  "seeded_from": "background-badge-cases.json (blocked on the user with a subagent running)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "blocked", "kind": "question", "app": "claude-code"}, "a04b8b6ac2e4becff": {"state": "working", "app": "claude-code", "title": "Explore"}}},
+    {"expect": {"phase": "blocked", "blocked.kind": "question", "background": null}}
+  ]
+}

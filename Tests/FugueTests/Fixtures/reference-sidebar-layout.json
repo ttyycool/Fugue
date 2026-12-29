@@ -1,0 +1,237 @@
+{
+  "format": "fugue-reference-sidebar-layout-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "source": ".cache/reference-motion-5AA98694-9C58-49F9-94D4-760AC1F5E81E/report.json",
+  "sidebarWidth": 240,
+  "rowHeight": 32,
+  "rowInset": 9,
+  "cases": [
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "above",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "terminalBodies": [
+        {
+          "height": 710,
+          "width": 628,
+          "x": 8,
+          "y": 82
+        },
+        {
+          "height": 710,
+          "width": 628,
+          "x": 644,
+          "y": 82
+        }
+      ]
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "left",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "terminalBodies": [
+        {
+          "height": 748,
+          "width": 512,
+          "x": 240,
+          "y": 44
+        },
+        {
+          "height": 748,
+          "width": 512,
+          "x": 760,
+          "y": 44
+        }
+      ]
+    },
+    {
+      "paneStyle": "comfortable",
+      "tabStyle": "right",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "terminalBodies": [
+        {
+          "height": 748,
+          "width": 512,
+          "x": 8,
+          "y": 44
+        },
+        {
+          "height": 748,
+          "width": 512,
+          "x": 528,
+          "y": 44
+        }
+      ]
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "left",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "terminalBodies": [
+        {
+          "height": 766,
+          "width": 521,
+          "x": 239,
+          "y": 35
+        },
+        {
+          "height": 766,
+          "width": 521,
+          "x": 760,
+          "y": 35
+        }
+      ]
+    },
+    {
+      "paneStyle": "compact",
+      "tabStyle": "right",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "terminalBodies": [
+        {
+          "height": 766,
+          "width": 521,
+          "x": -1,
+          "y": 35
+        },
+        {
+          "height": 766,
+          "width": 521,
+          "x": 520,
+          "y": 35
+        }
+      ]
+    }
+  ],
+  "surfaces": {
+    "light": {
+      "background": "#f1eef5",
+      "selectedTab": "#faf8fd"
+    },
+    "dark": {
+      "background": "#090d13",
+      "selectedTab": "#2d3035"
+    }
+  },
+  "limits": [
+    "Only the currently owned local workspace group is represented in Fugue; remote/persistent session groups and host controls are excluded.",
+    "Collapse observation before global Next Tab is valid; the later cross-session navigation and screenshots are not owned-session acceptance.",
+    "Sidebar width dragging and larger histories remain unverified."
+  ],
+  "resize": {
+    "minimumWidth": 167,
+    "maximumWidth": 480,
+    "referenceBuild": "1696",
+    "referenceEvidence": [
+      ".cache/reference-motion-945F5084-4942-4E95-8B95-C481D0ACAAD2/report.json",
+      ".cache/reference-motion-EBF777AA-6CC3-4A59-BDE6-5A98625FDB46/report.json",
+      ".cache/reference-motion-CA8ADE9F-413D-4120-9F8B-9FB0D7E8AFFC/report.json",
+      ".cache/reference-motion-60C5192B-7B6F-49E8-99AA-5C9D1CF01183/report.json",
+      ".cache/reference-motion-4E22C43B-151A-4D63-B5FE-95050430B9FE/report.json"
+    ],
+    "behavior": "Absolute window pointer position; left/right; fixed window width; clamped overshoot returns at the absolute boundary.",
+    "limits": "Standard UI font and reference app 1696 only; other text sizes/versions are not certified.",
+    "toolbarCases": [
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 167,
+        "mode": "overflowAll"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 196,
+        "mode": "overflowAll"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 197,
+        "mode": "overflow"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 226,
+        "mode": "overflow"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 227,
+        "mode": "expanded"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "left",
+        "width": 480,
+        "mode": "expanded"
+      },
+      {
+        "paneStyle": "comfortable",
+        "tabStyle": "right",
+        "width": 167,
+        "mode": "expanded"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 167,
+        "mode": "overflowAll"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 184,
+        "mode": "overflowAll"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 185,
+        "mode": "overflow"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 214,
+        "mode": "overflow"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 215,
+        "mode": "expanded"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "left",
+        "width": 480,
+        "mode": "expanded"
+      },
+      {
+        "paneStyle": "compact",
+        "tabStyle": "right",
+        "width": 167,
+        "mode": "expanded"
+      }
+    ]
+  }
+}

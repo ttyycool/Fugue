@@ -1,0 +1,62 @@
+  Folder access
+  /private/tmp/scratch/proj
+
+  Do you trust the contents of this directory? Working with untrusted contents
+  comes with higher risk of prompt injection. Trusting the directory allows
+  project-local config, hooks, and exec policies to load.
+
+❯ 1. Yes, continue
+  2. No, quit
+
+  enter continue  |  esc quit
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+  ▄▄▄▄▄▄▄
+  █ ◆ ◆ █  TRAE CLI (v0.219.0)
+   ▀▀▀▀▀▀
+  /private/tmp
+  permissions: YOLO mode
+
+────────────────────────────────────────────────────────────────────────────────
+❯ Find and fix a bug in @filename
+────────────────────────────────────────────────────────────────────────────────
+  GPT-6.1-Sol high · /private/tmp · Context 100% left
+  ☢ Full Access (shift+tab to cycle) · ? for shortcuts · ← for agents

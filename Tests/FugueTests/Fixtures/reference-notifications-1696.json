@@ -1,0 +1,68 @@
+{
+  "version": "0.1.0 (1696)",
+  "notificationDefaults": {
+    "format": "fugue-notifications-v1",
+    "position": "bottom-right",
+    "showActivityInTabs": true,
+    "showSystemNotifications": true,
+    "badgeDockIcon": true,
+    "playSounds": true,
+    "includeIdleProcesses": true,
+    "showProcessesInActivity": true,
+    "terminalNotifications": true,
+    "policies": {
+      "working": {
+        "tabs": true,
+        "notifications": false,
+        "dockBadge": false,
+        "sound": false
+      },
+      "blocked": {
+        "tabs": true,
+        "notifications": true,
+        "dockBadge": true,
+        "sound": true
+      },
+      "error": {
+        "tabs": true,
+        "notifications": true,
+        "dockBadge": true,
+        "sound": true
+      },
+      "done": {
+        "tabs": true,
+        "notifications": true,
+        "dockBadge": true,
+        "sound": true
+      }
+    }
+  },
+  "nativeCapturePassed": true,
+  "aggregatePassed": false,
+  "changedUserPreferenceKeys": [
+    "Workspace.tabStyle"
+  ],
+  "sourceReport": "/Users/developer/repos/Fugue/.cache/reference-sequence-ref-569ganam/report.json",
+  "pending": [
+    "Native authorization and OS delivery",
+    "Wider status projection and seen/muted histories",
+    "Integrations and Developer implementations"
+  ],
+  "detailSourceReport": "/Users/developer/repos/Fugue/.cache/reference-sequence-ref-583vnsom/report.json",
+  "soundChoices": [
+    "attention",
+    "warning",
+    "error",
+    "success",
+    "ready",
+    "loading",
+    "tap"
+  ],
+  "defaultSounds": {
+    "working": "loading",
+    "blocked": "attention",
+    "error": "error",
+    "done": "success"
+  },
+  "workingDefaultSoundPreferenceEvidence": "/Users/developer/repos/Fugue/.cache/reference-sequence-ref-l5kc06gq/owned-final-preferences.plist"
+}

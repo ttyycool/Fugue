@@ -1,0 +1,12 @@
+{
+  "about": "The turn is over and a shell it started still runs ('1 shell still running'): working dots, background turn_ended; done only when the shell ends.",
+  "seeded_from": "background-badge-cases.json (turn over, one shell still running), decision D5",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "Running tests"}}},
+    {"t": 4000, "records": {"": {"state": "working", "app": "claude-code", "msg": "1 shell still running"}, "bq1": {"state": "working", "app": "claude-code", "title": "sleep 90"}}},
+    {"expect": {"phase": "working", "working.sub": "background_only", "background.phase": "turn_ended", "background.shells": 1, "background.agents": 0, "background.tasks.0.kind": "shell", "turn": 1, "since": 0, "unread": false}},
+    {"t": 90000, "records": {"": {"state": "done", "app": "claude-code"}}},
+    {"expect": {"phase": "done", "unread": true, "turn": 1}}
+  ]
+}

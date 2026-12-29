@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue workspace theme selection",
+  "type": "object",
+  "required": [
+    "format",
+    "light",
+    "dark"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "fugue-theme-selection-v1"
+    },
+    "light": {
+      "anyOf": [
+        {
+          "enum": [
+            "alpine-milk",
+            "buttercream-diner",
+            "coastal-linen",
+            "glacier-mint",
+            "ivory-gallery",
+            "lavender-postcard",
+            "merino-light",
+            "newsprint-fog",
+            "orchard-breeze",
+            "peach-veranda",
+            "porcelain-morning",
+            "silver-point-light",
+            "sunlit-parchment",
+            "terracotta-noon"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^custom-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        }
+      ]
+    },
+    "dark": {
+      "anyOf": [
+        {
+          "enum": [
+            "abyssal-trench",
+            "basalt-shore",
+            "cathode-amber",
+            "charcoal-atelier",
+            "cinder-peak",
+            "cobalt-foundry",
+            "ember-hollow",
+            "heliotrope-haze",
+            "ink-meridian",
+            "juniper-smoke",
+            "merino-dark",
+            "midnight-tundra",
+            "misty-forest",
+            "moss-cathedral",
+            "neon-arcade",
+            "nocturne-rose",
+            "oxblood-library",
+            "petrol-lagoon",
+            "phosphor-archive",
+            "polar-aurora",
+            "roasted-umber",
+            "saffron-nightfall",
+            "silver-point-dark",
+            "sonoran-dusk",
+            "static-noir",
+            "velvet-dusk",
+            "whitby-bay"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^custom-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        }
+      ]
+    },
+    "lightExtendedPalette": {
+      "type": "boolean",
+      "default": true,
+      "description": "Use the selected theme for colors 16\u2013255; false uses xterm defaults while retaining ANSI 0\u201315. Omission preserves earlier Fugue behavior."
+    },
+    "darkExtendedPalette": {
+      "type": "boolean",
+      "default": true,
+      "description": "Use the selected theme for colors 16\u2013255; false uses xterm defaults while retaining ANSI 0\u201315. Omission preserves earlier Fugue behavior."
+    }
+  }
+}

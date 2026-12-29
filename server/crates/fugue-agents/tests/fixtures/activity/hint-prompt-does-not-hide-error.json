@@ -1,0 +1,10 @@
+{
+  "about": "A sent prompt lifts only idle and done: an error report stays an error.",
+  "seeded_from": "design 1.5 (hints never create blocked/error/done; prompt_pending only lifts idle/done)",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "error", "app": "claude-code"}}},
+    {"t": 100, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "error", "prompt_pending.prompt_id": "p1"}}
+  ]
+}

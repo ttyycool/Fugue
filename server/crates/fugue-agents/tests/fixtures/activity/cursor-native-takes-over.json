@@ -1,0 +1,15 @@
+{
+  "about": "A Cursor that reports its own status owns the block: the probe stops deciding, and no raw record is synthesised over its own.",
+  "seeded_from": "ServerHostedPaneTests.testCursorStatusOnAServerHostedPaneYieldsToNativeReportsAndExit; CAM protocolOwnedGroup",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-server-working-20261204.txt"},
+    {"expect": {"phase": "working", "source": "screen"}},
+    {"t": 200, "records": {"": {"state": "blocked", "kind": "permission", "app": "cursor", "msg": "Approve"}}},
+    {"expect": {"phase": "blocked", "source": "native", "blocked.message": "Approve", "cursor_record": null}},
+    {"t": 300, "screen_file": "cursor-server-idle-20261204.txt"},
+    {"t": 1500},
+    {"expect": {"phase": "blocked", "source": "native"}}
+  ]
+}

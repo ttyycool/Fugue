@@ -1,0 +1,11 @@
+{
+  "about": "Cursor crashes mid-turn (exit 1): error 'exited 1' (decision D7), and its synthesised record goes.",
+  "seeded_from": "design 1.3 rule 1 / D7",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-live-working.txt"},
+    {"t": 200, "exit": 1},
+    {"expect": {"phase": "error", "error": "exited 1", "unread": true, "cursor_record": null}}
+  ]
+}

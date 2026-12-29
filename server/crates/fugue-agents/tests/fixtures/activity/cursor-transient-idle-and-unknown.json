@@ -1,0 +1,17 @@
+{
+  "about": "A redraw that shows nothing Cursor-like holds working; an idle flash under 0.6 s followed by working never ends the turn.",
+  "seeded_from": "CursorAgentTests.testActivityStateMachineSettlesTransitionsInterruptsAndProtocolTakeover",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 0, "cursor": {"state": "idle", "cancelled": false}},
+    {"expect": {"phase": "idle"}},
+    {"t": 2000, "cursor": {"state": "working"}},
+    {"t": 2100, "cursor": {"state": "unknown"}},
+    {"expect": {"phase": "working"}},
+    {"t": 3000, "cursor": {"state": "idle", "cancelled": false}},
+    {"t": 3300, "cursor": {"state": "working"}},
+    {"t": 3700},
+    {"expect": {"phase": "working", "since": 2000, "turn": 1}}
+  ]
+}

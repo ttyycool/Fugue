@@ -1,0 +1,44 @@
+{
+  "format": "fugue-shortcuts-v2",
+  "overrides": [
+    {
+      "action": "newTab",
+      "sequence": [
+        {
+          "key": "y",
+          "code": 16,
+          "modifiers": 1,
+          "unshifted": true
+        }
+      ],
+      "removed": [
+        [
+          {
+            "key": "t",
+            "code": 0,
+            "modifiers": 1
+          }
+        ]
+      ],
+      "target": {
+        "name": "client.tab.new"
+      }
+    },
+    {
+      "action": "splitColumns",
+      "sequence": [],
+      "removed": [
+        [
+          {
+            "key": "d",
+            "code": 0,
+            "modifiers": 1
+          }
+        ]
+      ],
+      "target": {
+        "name": "pane.split.right"
+      }
+    }
+  ]
+}

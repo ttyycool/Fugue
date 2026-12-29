@@ -1,0 +1,9 @@
+{
+  "about": "A version-named process with Claude Code's spinner title is Claude even before it reports.",
+  "seeded_from": "DeckTranscriptFallback.detectedKnownAgent (✳/✻ titles)",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "2.1.339", "title": "✳ Fix the tests", "group": 7}},
+    {"expect": {"agent": "claude", "phase": "idle"}}
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue recorded shortcut deltas v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "overrides"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-shortcuts-v2"
+    },
+    "overrides": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "sequence",
+          "removed"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "sequence": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/$defs/stroke"
+            },
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/firstStroke"
+              }
+            ]
+          },
+          "alternates": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "$ref": "#/$defs/binding"
+            },
+            "description": "Additional bindings for the same action, in display order. Omitted in older records. Requires a nonempty primary sequence."
+          },
+          "removed": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {
+                "$ref": "#/$defs/stroke"
+              }
+            }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "args": {
+                "description": "Canonical JSON arguments; native/action resolution validates supported arguments."
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "sequence": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "alternates": {
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "stroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "code",
+        "modifiers"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\u0000]*$",
+          "description": "At most 64 UTF-8 bytes; logical key plus macOS fallback code."
+        },
+        "code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "modifiers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15,
+          "description": "Command=1 Control=2 Option=4 Shift=8"
+        },
+        "unshifted": {
+          "type": "boolean",
+          "description": "True uses unshifted logical matching. Missing/false preserves legacy Cocoa character matching. code: prefixes identify physical keys."
+        }
+      }
+    },
+    "firstStroke": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/stroke"
+        },
+        {
+          "properties": {
+            "modifiers": {
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "binding": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/stroke"
+      },
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/firstStroke"
+        }
+      ]
+    }
+  },
+  "description": "GUI additions and action-name-scoped full-sequence removals sit above file configuration and native defaults. sequence/alternates contain GUI additions only; an empty sequence does not disable future file bindings. Reset removes only GUI deltas. Callback references and file contents are not stored here. Format v1 is read and migrated against known native defaults; v2 writes removed explicitly. The typed store also enforces UTF-8 byte limits and a four MiB payload limit."
+}

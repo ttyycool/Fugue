@@ -1,0 +1,524 @@
+{
+ "about": "Claude Code's task tools merge by task id: TaskCreate's id comes from its result (\"Task #N created successfully\"), TaskUpdate changes status/subject, status deleted removes, a failed update changes nothing, a TaskList result is the whole list.",
+ "seeded_from": "Claude Code 2.1.340 binary strings (TaskCreate {subject, description, activeForm}; result regex ^Task #(\\d+) created successfully|^Updated task #\\d+; TaskUpdate {taskId, status: pending|in_progress|completed|deleted}); no task calls in this Mac's logs.",
+ "agent": "claude",
+ "steps": [
+  {
+   "t": 0,
+   "records": [
+    {
+     "parentUuid": "p-c1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_c1",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_c1",
+        "name": "TaskCreate",
+        "input": {
+         "subject": "Profile the startup path",
+         "description": "Details for: Profile the startup path",
+         "activeForm": "Profiling the startup path"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "c1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-rc1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_c1",
+        "type": "tool_result",
+        "content": "Task #1 created successfully: Profile the startup path"
+       }
+      ]
+     },
+     "uuid": "rc1",
+     "timestamp": "2026-12-09T03:00:01.000Z",
+     "toolUseResult": {
+      "task": {
+       "id": "1",
+       "subject": "Profile the startup path"
+      }
+     }
+    },
+    {
+     "parentUuid": "p-c2",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_c2",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_c2",
+        "name": "TaskCreate",
+        "input": {
+         "subject": "Cache the font atlas",
+         "description": "Details for: Cache the font atlas"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "c2",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-rc2",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_c2",
+        "type": "tool_result",
+        "content": "Task #2 created successfully: Cache the font atlas"
+       }
+      ]
+     },
+     "uuid": "rc2",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    },
+    {
+     "parentUuid": "p-c3",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_c3",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_c3",
+        "name": "TaskCreate",
+        "input": {
+         "subject": "Measure again",
+         "description": "Details for: Measure again"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "c3",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-rc3",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_c3",
+        "type": "tool_result",
+        "content": "Task #3 created successfully: Measure again"
+       }
+      ]
+     },
+     "uuid": "rc3",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.source": "claude_tasks",
+    "todos.total": 3,
+    "todos.items.0.id": "1",
+    "todos.items.1.id": "2",
+    "todos.items.2.id": "3",
+    "todos.items.0.status": "pending"
+   }
+  },
+  {
+   "t": 1000,
+   "records": [
+    {
+     "parentUuid": "p-u1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_u1",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_u1",
+        "name": "TaskUpdate",
+        "input": {
+         "taskId": "1",
+         "status": "in_progress"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "u1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-ru1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_u1",
+        "type": "tool_result",
+        "content": "Updated task #1 status"
+       }
+      ]
+     },
+     "uuid": "ru1",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.current": "Profiling the startup path",
+    "history.0.to": "in_progress"
+   }
+  },
+  {
+   "t": 2000,
+   "records": [
+    {
+     "parentUuid": "p-u2",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_u2",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_u2",
+        "name": "TaskUpdate",
+        "input": {
+         "taskId": "1",
+         "status": "completed"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "u2",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-ru2",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_u2",
+        "type": "tool_result",
+        "content": "Updated task #1 status"
+       }
+      ]
+     },
+     "uuid": "ru2",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    },
+    {
+     "parentUuid": "p-u3",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_u3",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_u3",
+        "name": "TaskUpdate",
+        "input": {
+         "taskId": "9",
+         "status": "completed"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "u3",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-ru3",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_u3",
+        "type": "tool_result",
+        "content": "Task not found",
+        "is_error": true
+       }
+      ]
+     },
+     "uuid": "ru3",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    },
+    {
+     "parentUuid": "p-u4",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_u4",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_u4",
+        "name": "TaskUpdate",
+        "input": {
+         "taskId": "3",
+         "status": "deleted"
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "u4",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-ru4",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_u4",
+        "type": "tool_result",
+        "content": "Updated task #3 deleted"
+       }
+      ]
+     },
+     "uuid": "ru4",
+     "timestamp": "2026-12-09T03:00:01.000Z"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.total": 2,
+    "todos.items.len": 2,
+    "history.len": 3,
+    "history.2.text": "Measure again",
+    "history.2.to": null
+   }
+  },
+  {
+   "t": 3000,
+   "records": [
+    {
+     "parentUuid": "p-l1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "gitBranch": "main",
+     "type": "assistant",
+     "message": {
+      "id": "msg_l1",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_l1",
+        "name": "TaskList",
+        "input": {}
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 80
+      }
+     },
+     "uuid": "l1",
+     "timestamp": "2026-12-09T03:00:00.000Z"
+    },
+    {
+     "parentUuid": "p-rl1",
+     "isSidechain": false,
+     "userType": "external",
+     "cwd": "/work/demo",
+     "sessionId": "5f0c2b1e-7a2d-4c1e-9b7a-1d2e3f4a5b6c",
+     "version": "2.1.340",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_l1",
+        "type": "tool_result",
+        "content": "#1 [completed] Profile the startup path\n#2 [in_progress] Cache the font atlas"
+       }
+      ]
+     },
+     "uuid": "rl1",
+     "timestamp": "2026-12-09T03:00:01.000Z",
+     "toolUseResult": {
+      "tasks": [
+       {
+        "id": "1",
+        "subject": "Profile the startup path",
+        "status": "completed",
+        "owner": null,
+        "blockedBy": []
+       },
+       {
+        "id": "2",
+        "subject": "Cache the font atlas",
+        "status": "in_progress",
+        "owner": null,
+        "blockedBy": []
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "expect": {
+    "todos.done": 1,
+    "todos.items.1.status": "in_progress",
+    "todos.items.0.active_text": "Profiling the startup path",
+    "todos.current": "Cache the font atlas"
+   }
+  }
+ ]
+}

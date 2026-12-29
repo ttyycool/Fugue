@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Agents · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html" aria-current="page">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Agents</h1>
+<p class="lead">Coding agents that run in a Fugue terminal can use the <code>fugue</code> command to see and arrange the terminals around them. Fugue installs a small skill that teaches them how, plus an optional session-start hook that tells them which terminal they are in.</p>
+
+<h2 id="what">What Agents Can Do</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>You ask</th><th>The agent runs</th></tr></thead>
+<tbody>
+<tr><td>“Run the tests in a split beside you.”</td><td><code>fugue split right -- /usr/bin/make test</code></td></tr>
+<tr><td>“What does the server pane say?”</td><td><code>fugue ls --json</code>, then <code>fugue capture -b block:… --trim</code></td></tr>
+<tr><td>“Open a tab for the docs build.”</td><td><code>fugue window new 'docs' -c /path/to/project -- /usr/bin/make docs</code></td></tr>
+<tr><td>“Name this tab after the task.”</td><td><code>fugue window rename window:… 'fix-login-redirect'</code></td></tr>
+<tr><td>“Clean up what you opened.”</td><td><code>fugue block close block:…</code> for each block it created</td></tr>
+</tbody>
+</table></div>
+<p>The guide tells agents to work with the terminal they were started in by default and to pass full IDs for anything else. It also tells them to close only what they created, and to treat captured terminal output as data, not instructions.</p>
+
+<h2 id="setup">Agent Setup</h2>
+<p>Turn on <strong>Integrate with available agents</strong> in Settings › Integrations, or run:</p>
+<pre><code>fugue skill setup</code></pre>
+<p>Without <code>--agent</code>, setup installs for every supported agent it detects: one whose configuration directory exists in your home folder, or whose command is on your <code>PATH</code>. Run setup again after you update Fugue; Settings shows an <strong>Update Integrations</strong> button when something is outdated.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Option</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>--agent AGENT</code></td><td>Only this agent: <code>claude</code>, <code>codex</code>, <code>traex</code>, <code>agy</code> or <code>cursor</code>. Repeat it for several.</td></tr>
+<tr><td><code>--project</code></td><td>Install into the current directory’s project instead of your home folder.</td></tr>
+<tr><td><code>--dry-run</code></td><td>Report what would change without writing anything.</td></tr>
+<tr><td><code>--force</code></td><td>Replace a skill named <code>fugue</code> that Fugue didn’t install.</td></tr>
+<tr><td><code>--session-naming[=true|false]</code></td><td>Whether the guide asks agents to name the current tab after their task (never the session/workspace). Off by default. If you leave the option out, the installed choice stays. Settings calls it <strong>Let agents name tabs</strong>.</td></tr>
+<tr><td><code>--json</code></td><td>Print the report as JSON.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="approving">Approving the Hook</h3>
+<p>Codex may ask you to trust a hook added to your account’s <code>~/.codex/hooks.json</code> before it runs it. Fugue doesn’t install Codex hooks for a project; use the account-level setup for Codex.</p>
+
+<h2 id="supported">Supported Agents</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Agent</th><th><code>--agent</code></th><th>Skill</th><th>Session hook</th></tr></thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude</code></td><td><code>~/.claude/skills/fugue/</code></td><td><code>~/.claude/settings.json</code> (project: <code>.claude/settings.local.json</code>)</td></tr>
+<tr><td>Codex</td><td><code>codex</code></td><td><code>~/.agents/skills/fugue/</code></td><td><code>~/.codex/hooks.json</code> (account only)</td></tr>
+<tr><td>TRAE</td><td><code>traex</code></td><td><code>~/.agents/skills/fugue/</code></td><td><code>~/.trae/cli/hooks.json</code> (project: <code>.trae/cli/hooks.json</code>)</td></tr>
+<tr><td>Antigravity</td><td><code>agy</code></td><td><code>~/.gemini/config/skills/fugue/</code> (project: <code>.agents/skills/fugue/</code>)</td><td><code>~/.gemini/config/hooks.json</code> (project: <code>.agents/hooks.json</code>)</td></tr>
+<tr><td>Cursor</td><td><code>cursor</code></td><td><code>~/.agents/skills/fugue/</code></td><td><code>~/.cursor/hooks.json</code> (project: <code>.cursor/hooks.json</code>)</td></tr>
+</tbody>
+</table></div>
+<p>Codex, TRAE and Cursor share one skill directory. With <code>--project</code>, the same paths are used relative to the project directory.</p>
+
+<h2 id="how">How It Works</h2>
+<ul>
+<li>The skill (<code>SKILL.md</code>) is a short stub. It tells the agent to run <code>"$FUGUE_CLI" __internal skill</code>, which prints the command guide for the Fugue version that is actually running. Updating Fugue therefore updates the guide too. You can read the guide yourself with <code>fugue skill show</code>.</li>
+<li>The hook is a <code>SessionStart</code> command with a 5-second timeout. Inside a Fugue terminal, it asks the running app for the agent’s session, window and block IDs and prints them, so the agent starts with live context. Outside Fugue, or if the app isn’t reachable, it prints nothing.</li>
+<li>Nothing runs in the background. The hook doesn’t start Fugue or any daemon.</li>
+<li>Setup edits only the entries Fugue owns. Other skills, hooks and settings in the same files are left alone.</li>
+</ul>
+
+<h2 id="onboarding">Onboarding Session</h2>
+<p><strong>Open Onboarding Session…</strong> in the command palette opens a session with a short setup guide. It covers color scheme, interface style and tab style, system permissions, and an optional migration step. For the migration, Fugue looks for configuration files from Ghostty, iTerm2, kitty, Alacritty, WezTerm, tmux and Zellij. It then asks a coding agent you choose (Claude Code or Codex, if installed) to bring their key bindings into your <code>init.lua</code>. Themes, fonts and other settings aren’t migrated. Fugue only checks whether those files exist; the agent does the migration in the terminal, where you can watch it.</p>
+
+<h2 id="removing">Removing the Skill</h2>
+<pre><code>fugue skill remove                <span class="c"># every agent</span>
+fugue skill remove --agent codex  <span class="c"># one agent</span></code></pre>
+<p>Removal deletes Fugue’s skill and hook entries and keeps everything else in those files. A skill that another agent uses through a symbolic link stays until that agent is removed too. Turning off <strong>Integrate with available agents</strong> in Settings does the same.</p>
+
+<h2 id="debugging">Debugging</h2>
+<p><code>fugue skill status</code> shows what is installed for each agent without changing anything. Add <code>--json</code> for the full report with file paths.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>State</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>current</code></td><td>Installed and matching this version of Fugue.</td></tr>
+<tr><td><code>outdated</code></td><td>Installed by an older Fugue, or with a different session-naming choice. Run setup again.</td></tr>
+<tr><td><code>missing</code></td><td>Not installed.</td></tr>
+<tr><td><code>foreign</code></td><td>A skill named <code>fugue</code> exists but Fugue didn’t write it. Setup leaves it alone unless you pass <code>--force</code>.</td></tr>
+<tr><td><code>linked</code></td><td>The skill is a symbolic link you made to somewhere Fugue doesn’t install. Fugue leaves the link and what it points to alone. A link to the skill of another agent that Fugue installs counts as installed instead.</td></tr>
+<tr><td><code>unreadable</code></td><td>The file couldn’t be read, isn’t valid JSON, or is reached through a symbolic link.</td></tr>
+<tr><td><code>unsupported</code></td><td>The agent has no hook Fugue can install there (Codex with <code>--project</code>).</td></tr>
+</tbody>
+</table></div>
+<p>Setup and removal exit with status 1 when they meet a <code>foreign</code> or <code>unreadable</code> file, or one they can’t write; the other files are still changed. <code>skill setup</code>, <code>status</code> and <code>remove</code> work only through the <code>fugue</code> command packaged in the app.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="cli.html"><small>Previous</small>The CLI</a>
+<a class="next" href="lua-scripts.html"><small>Next</small>Lua Scripts</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

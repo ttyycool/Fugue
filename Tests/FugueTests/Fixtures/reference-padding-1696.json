@@ -1,0 +1,341 @@
+{
+  "format": "fugue-reference-padding-v1",
+  "referenceBuild": "1696",
+  "sourceReport": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/native-padding-source-report.json",
+  "sourceReportSHA256": "4c7a70920785eec989f3323ce0f375220b591d2abd642de2bc7300e38374478f",
+  "sourceWrapper": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/report.json",
+  "pixelReport": ".cache/reference-padding-source-pixels.json",
+  "pixelReportSHA256": "6e8b8daa6ed2464fa2b0ac4a338b3f492318f04e178db4209a0c98c6e57c5f85",
+  "defaultColor": "extend",
+  "labels": [
+    "Background",
+    "Extend",
+    "Extend Always"
+  ],
+  "tolerance8Bit": 3,
+  "cases": [
+    {
+      "name": "Background-mixed",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "default",
+        "right": "default"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Background-full",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "default",
+        "right": "default"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Background-powerline",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "default",
+        "right": "default"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Background-prompt",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "default",
+        "right": "default"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Background-alternate",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "default",
+        "right": "default"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Extend-mixed",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-full",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-powerline",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-prompt",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-alternate",
+      "expected": {
+        "top": "default",
+        "bottom": "default",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    },
+    {
+      "name": "Extend-Always-mixed",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-Always-full",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-Always-powerline",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-Always-prompt",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": true
+    },
+    {
+      "name": "Extend-Always-alternate",
+      "expected": {
+        "top": "brown",
+        "bottom": "brown",
+        "left": "blue",
+        "right": "green"
+      },
+      "sourceDistances": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "geometryFromStableFirstSample": false
+    }
+  ],
+  "geometryQualification": "AX range 0 refers to retained history after some primary-screen clears and returns an empty rectangle. Those samples reuse the measured first cell offset/size; all 15 area dimensions and TTY grids are identical, and pixel probes lie inside padding, outside the border.",
+  "limits": [
+    "Light classic sampled scenes only; inverse/palette-equality, wider font/scroll and integrated-shell prompt histories remain unverified",
+    "The OSC 133 A/B/C raw-session scene extends full colored rows; this is not a universal claim about every shell prompt",
+    "Selection-overlay behavior for each padding choice is separate from the background-fill matrix"
+  ],
+  "sourceImages": [
+    {
+      "name": "Background-mixed",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Background-mixed.png",
+      "sha256": "5f1646a0317d0ab420dd676c5d4418b06192774990181743fed0020bf0807a20"
+    },
+    {
+      "name": "Background-full",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Background-full.png",
+      "sha256": "13d9ccb01b7db58763203559a3fb9c22c272a341e9250f2563fa90abedb6f264"
+    },
+    {
+      "name": "Background-powerline",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Background-powerline.png",
+      "sha256": "fc2505ee479d575293c44162930f53802e46787d524946410f5a573c7b7144b2"
+    },
+    {
+      "name": "Background-prompt",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Background-prompt.png",
+      "sha256": "88557cd35bcc0bee49021d4800e23419fe6c57f171be92642a5250af26323fb2"
+    },
+    {
+      "name": "Background-alternate",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Background-alternate.png",
+      "sha256": "d94a5e5e2efa9cc2be2a0c0fe8306a0f335af85cc58330000aa2eaee0473a473"
+    },
+    {
+      "name": "Extend-mixed",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-mixed.png",
+      "sha256": "6cb0de7077c0d57913dfaaca3119fa37361550c60814453747b8724fa13e5767"
+    },
+    {
+      "name": "Extend-full",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-full.png",
+      "sha256": "434521193327bac9fbe5ef0bed3035f20d07983f55c7f03d7379b928926f82eb"
+    },
+    {
+      "name": "Extend-powerline",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-powerline.png",
+      "sha256": "850caecc13177cd243e9bf544eee685108210d1f9ac10799e517120dd1def7ef"
+    },
+    {
+      "name": "Extend-prompt",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-prompt.png",
+      "sha256": "39d1c55f780d635fddb628fcd464cd5338667f14c55926a5baf55c9d6f59fd8a"
+    },
+    {
+      "name": "Extend-alternate",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-alternate.png",
+      "sha256": "ef2d34e07b4e1461f4b69bc9dc894a840c653a0dba770c9f818ebca8de669a0a"
+    },
+    {
+      "name": "Extend-Always-mixed",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-Always-mixed.png",
+      "sha256": "91b11c74dc7cf2a31fe710854ed8f310c785a52ccd270fe11a530ba00c696c95"
+    },
+    {
+      "name": "Extend-Always-full",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-Always-full.png",
+      "sha256": "bf499614fd20f616fbc70a0426840643e5f27fc8cd45676e1357814c612fd4d9"
+    },
+    {
+      "name": "Extend-Always-powerline",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-Always-powerline.png",
+      "sha256": "2aa6a91bfb59d5bcca2162d63ab758ab3adedfaa19cd6370d12b710532fa1734"
+    },
+    {
+      "name": "Extend-Always-prompt",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-Always-prompt.png",
+      "sha256": "d90ee038046137defecb863e80283766538f72489f4687cf4324281831972cf9"
+    },
+    {
+      "name": "Extend-Always-alternate",
+      "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-dbkbsumy/Extend-Always-alternate.png",
+      "sha256": "5882e648774b19e621b58d84862a1a08b059fd026ef3ae9c052467c1d57f07fe"
+    }
+  ]
+}

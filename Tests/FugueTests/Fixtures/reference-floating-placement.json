@@ -1,0 +1,184 @@
+{
+  "format": "fugue-reference-floating-placement-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "source": ".cache/reference-motion-2EF1D397-7A09-4DF5-866A-631C04425ED3/report.json",
+  "cases": [
+    {
+      "id": "fresh-comfortable-1280x800",
+      "paneStyle": "comfortable",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "requestedWindow": {
+        "width": 1280,
+        "height": 800
+      },
+      "source": {
+        "x": 644,
+        "y": 46,
+        "width": 628,
+        "height": 746
+      },
+      "floating": {
+        "x": 644,
+        "y": 195,
+        "width": 628,
+        "height": 448
+      }
+    },
+    {
+      "id": "fresh-compact-1280x800",
+      "paneStyle": "compact",
+      "window": {
+        "width": 1280,
+        "height": 800
+      },
+      "requestedWindow": {
+        "width": 1280,
+        "height": 800
+      },
+      "source": {
+        "x": 640,
+        "y": 39,
+        "width": 641,
+        "height": 762
+      },
+      "floating": {
+        "x": 635,
+        "y": 194.5,
+        "width": 641,
+        "height": 451
+      }
+    },
+    {
+      "id": "fresh-comfortable-1000x700",
+      "paneStyle": "comfortable",
+      "window": {
+        "width": 1000,
+        "height": 700
+      },
+      "requestedWindow": {
+        "width": 1000,
+        "height": 700
+      },
+      "source": {
+        "x": 504,
+        "y": 46,
+        "width": 488,
+        "height": 646
+      },
+      "floating": {
+        "x": 504,
+        "y": 175,
+        "width": 488,
+        "height": 388
+      }
+    },
+    {
+      "id": "fresh-compact-1000x700",
+      "paneStyle": "compact",
+      "window": {
+        "width": 1000,
+        "height": 700
+      },
+      "requestedWindow": {
+        "width": 1000,
+        "height": 700
+      },
+      "source": {
+        "x": 500,
+        "y": 39,
+        "width": 501,
+        "height": 662
+      },
+      "floating": {
+        "x": 495,
+        "y": 174.5,
+        "width": 501,
+        "height": 391
+      }
+    },
+    {
+      "id": "fresh-comfortable-760x500",
+      "paneStyle": "comfortable",
+      "window": {
+        "width": 760,
+        "height": 526
+      },
+      "requestedWindow": {
+        "width": 760,
+        "height": 500
+      },
+      "source": {
+        "x": 384,
+        "y": 46,
+        "width": 368,
+        "height": 472
+      },
+      "floating": {
+        "x": 384,
+        "y": 140.5,
+        "width": 368,
+        "height": 283
+      }
+    },
+    {
+      "id": "fresh-compact-760x500",
+      "paneStyle": "compact",
+      "window": {
+        "width": 760,
+        "height": 520
+      },
+      "requestedWindow": {
+        "width": 760,
+        "height": 500
+      },
+      "source": {
+        "x": 380,
+        "y": 39,
+        "width": 381,
+        "height": 482
+      },
+      "floating": {
+        "x": 375,
+        "y": 138.5,
+        "width": 381,
+        "height": 283
+      }
+    }
+  ],
+  "restyledGroupFrames": {
+    "light-comfortable": {
+      "x": 644,
+      "y": 195,
+      "width": 628,
+      "height": 448
+    },
+    "light-compact": {
+      "x": 644,
+      "y": 194.5,
+      "width": 632,
+      "height": 451.0
+    },
+    "dark-comfortable": {
+      "x": 644,
+      "y": 195,
+      "width": 628,
+      "height": 448
+    },
+    "dark-compact": {
+      "x": 644,
+      "y": 194.5,
+      "width": 632,
+      "height": 451.0
+    }
+  },
+  "notes": [
+    "The 760x500 resize requests were clamped by the reference app to actual heights 526 (Comfortable) and 520 (Compact); window-minimum parity is not inferred.",
+    "Fractions use the floating canvas: Comfortable layout bounds; Compact adds five points per edge, leaving at least four window-edge points.",
+    "Final rectangle edges are pixel aligned; the stored initial placement stays unrounded."
+  ]
+}

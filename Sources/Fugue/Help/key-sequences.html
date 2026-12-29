@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Key Sequences · Fugue Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Fugue Help<small>Native terminal for macOS</small></a>
+<nav aria-label="Help pages">
+<div class="nav-group">
+<ul>
+<li><a href="index.html">Installation</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Customize</h2>
+<ul>
+<li><a href="configuration-file.html">Configuration File</a></li>
+<li><a href="keyboard-shortcuts.html">Keyboard Shortcuts</a></li>
+<li><a href="key-sequences.html" aria-current="page">Key Sequences</a></li>
+<li><a href="key-modes.html">Key Modes</a></li>
+<li><a href="custom-actions.html">Custom Actions</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Automate</h2>
+<ul>
+<li><a href="cli.html">The CLI</a></li>
+<li><a href="agents.html">Agents</a></li>
+<li><a href="lua-scripts.html">Lua Scripts</a></li>
+<li><a href="lua-events.html">Lua Events</a></li>
+<li><a href="shell-scripting.html">Shell Scripting</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>Build for Fugue</h2>
+<ul>
+<li><a href="program-status-protocol.html">Program Status Protocol</a></li>
+</ul></div>
+<div class="nav-group">
+<h2>References</h2>
+<ul>
+<li><a href="reference-cli.html">CLI Commands</a></li>
+<li><a href="reference-actions.html">Actions</a></li>
+<li><a href="reference-settings.html">Settings</a></li>
+<li><a href="reference-lua.html">Lua API</a></li>
+<li><a href="reference-events.html">Events</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</nav></aside>
+<main class="content">
+<article>
+<h1>Key Sequences</h1>
+<p class="lead">A key sequence is a shortcut made of several key presses in a row, such as <kbd>⌃B</kbd> then <kbd>C</kbd>. Write the keys joined by <code>&gt;</code>.</p>
+
+<pre><code>fugue.bind("ctrl+b>c", "client.tab.new")
+fugue.bind("ctrl+b>shift+5", "pane.split", { direction = "right" })
+fugue.bind("ctrl+x>ctrl+k>s", "session.switch")</code></pre>
+
+<p>A sequence can have up to 32 keys, and each key follows the rules in <a href="keyboard-shortcuts.html#keys">Writing Keys</a>. After the first key, Fugue waits for the next one:</p>
+<ul>
+<li>You have 3 seconds for each following key. After that the sequence is cancelled.</li>
+<li><kbd>Esc</kbd> cancels a sequence partway through.</li>
+<li>A sequence is also cancelled when you switch windows, switch apps or move focus to another view.</li>
+<li>If the next key doesn’t continue any sequence, the sequence is cancelled and that key is handled as if it had been pressed on its own.</li>
+<li>Holding a key down doesn’t advance a sequence; repeats are ignored while one is pending.</li>
+</ul>
+<p>When <strong>Show key sequence hints</strong> is on (Settings › Terminal › Keyboard), a panel appears at the bottom of the window after a short pause. It shows the keys pressed so far and the keys that can follow, with the action each one runs. A <code>›</code> after a title means that key continues the sequence.</p>
+
+<h2 id="tmux">Example: Tmux Bindings</h2>
+<pre><code>fugue.bind("ctrl+b>c", "client.tab.new")
+fugue.bind("ctrl+b>n", "client.tab.next")
+fugue.bind("ctrl+b>p", "client.tab.previous")
+fugue.bind("ctrl+b>shift+5", "pane.split", { direction = "right" })  <span class="c">-- %</span>
+fugue.bind("ctrl+b>shift+'", "pane.split", { direction = "down" })   <span class="c">-- "</span>
+fugue.bind("ctrl+b>z", "pane.zoom")
+fugue.bind("ctrl+b>x", "pane.close")
+fugue.bind("ctrl+b>left", "pane.focus", { direction = "left" })
+fugue.bind("ctrl+b>right", "pane.focus", { direction = "right" })
+fugue.bind("ctrl+b>up", "pane.focus", { direction = "up" })
+fugue.bind("ctrl+b>down", "pane.focus", { direction = "down" })
+for i = 1, 8 do
+  fugue.bind("ctrl+b>" .. i, "client.tab.goto", { index = i })
+end
+
+<span class="c">-- Press ctrl+b twice to send ctrl+b to the program (for a nested tmux).</span>
+fugue.bind("ctrl+b>ctrl+b", "client.key.forward")</code></pre>
+<p><code>client.key.forward</code> sends the last key of the binding to the terminal program. To send a different key, bind <code>pane.send_key</code> with a <code>key</code> argument, for example <code>fugue.bind("ctrl+x ctrl+k", "pane.send_key", { key = "ctrl+k" })</code>.</p>
+
+<h2 id="conflicts">Binding vs. Sequence Conflict</h2>
+<p>A key can be bound on its own and also start a sequence. Fugue uses the same priority order as for single keys (see <a href="keyboard-shortcuts.html#resolution">How Shortcuts Are Resolved</a>), so the binding that ranks higher wins. Within the file, that is the later line:</p>
+<pre><code>fugue.bind("cmd+k", "pane.zoom")         <span class="c">-- never runs</span>
+fugue.bind("cmd+k>s", "session.switch")  <span class="c">-- cmd+k now starts a sequence</span></code></pre>
+<p>Configuration-file bindings rank above Fugue’s defaults. A sequence that starts with a default shortcut’s key, such as <kbd>⌘K</kbd> (Change Session), hides that default. Swap the lines above and <kbd>⌘K</kbd> zooms at once, so the sequence can’t be reached.</p>
+
+<h2 id="removing">Removing a Sequence</h2>
+<pre><code>fugue.unbind("ctrl+b>c")   <span class="c">-- removes this one sequence</span>
+fugue.unbind("ctrl+b")     <span class="c">-- removes ctrl+b on its own, and no sequences</span></code></pre>
+<p>A removal matches the whole key path exactly, so removing a prefix leaves the sequences that start with it in place.</p>
+
+<h2 id="functions">Binding a Lua Function</h2>
+<p>A function bound to a sequence receives the earlier keys in <code>ev.prefix</code>:</p>
+<pre><code>fugue.bind("ctrl+x>ctrl+s", function(ctx, ev)
+  <span class="c">-- ev.prefix is { "ctrl+x" } and ev.keybinding is "ctrl+s"</span>
+  return true
+end)</code></pre>
+<p>If the function doesn’t return <code>true</code>, only the last key (<kbd>⌃S</kbd> here) goes to the terminal.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="keyboard-shortcuts.html"><small>Previous</small>Keyboard Shortcuts</a>
+<a class="next" href="key-modes.html"><small>Next</small>Key Modes</a>
+</nav>
+</article>
+</main>
+</div>
+</body>
+</html>

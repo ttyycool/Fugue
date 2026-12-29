@@ -1,0 +1,113 @@
+AXWindow | Subrole=AXStandardWindow | Title=Settings - Notifications | Identifier=com_apple_SwiftUI_Settings_window | @602,292 740x572
+  AXGroup | Subrole=AXHostingView | @602,292 740x572
+    AXSplitGroup | @602,292 740x572
+      AXGroup | Subrole=AXHostingView | @610,300 207x556
+        AXScrollArea | @652,362 150x16
+          AXTextArea | Description=Search Settings | PlaceholderValue=Search Settings | @652,362 150x16
+        AXScrollArea | @610,396 207x460
+          AXOutline | Description=Settings categories | @609,395 209x462
+            AXRow | Subrole=AXOutlineRow | @610,396 207x0
+              AXCell | @620,396 187x0
+                AXGroup | Subrole=AXHostingView | @624,396 191x0
+            AXRow | Subrole=AXOutlineRow | @610,396 207x40
+              AXCell | @620,396 187x40
+                AXButton | Description=Server, Running | @624,400 179x32
+            AXRow | Subrole=AXOutlineRow | @610,449 207x0
+              AXCell | @620,449 187x0
+                AXGroup | Subrole=AXHostingView | @624,449 191x0
+            AXRow | Subrole=AXOutlineRow | @610,449 207x32
+              AXCell | @620,449 187x32
+                AXButton | Description=Interface | @624,453 179x24
+            AXRow | Subrole=AXOutlineRow | @610,481 207x32
+              AXCell | @620,481 187x32
+                AXButton | Description=Themes | @624,485 179x24
+            AXRow | Subrole=AXOutlineRow | @610,526 207x0
+              AXCell | @620,526 187x0
+                AXGroup | Subrole=AXHostingView | @624,526 191x0
+            AXRow | Subrole=AXOutlineRow | @610,526 207x32
+              AXCell | @620,526 187x32
+                AXButton | Description=Terminal | @624,530 179x24
+            AXRow | Subrole=AXOutlineRow | @610,558 207x32
+              AXCell | @620,558 187x32
+                AXButton | Description=Shortcuts | @624,562 179x24
+            AXRow | Subrole=AXOutlineRow | @610,590 207x32
+              AXCell | @620,590 187x32
+                AXButton | Description=Integrations | @624,594 179x24
+            AXRow | Subrole=AXOutlineRow | @610,622 207x32
+              AXCell | @620,622 187x32
+                AXButton | Description=Notifications | Value=Selected | @624,626 179x24
+            AXRow | Subrole=AXOutlineRow | @610,654 207x32
+              AXCell | @620,654 187x32
+                AXButton | Description=Remote Hosts | @624,658 179x24
+            AXRow | Subrole=AXOutlineRow | @610,699 207x0
+              AXCell | @620,699 187x0
+                AXGroup | Subrole=AXHostingView | @624,699 191x0
+            AXRow | Subrole=AXOutlineRow | @610,699 207x32
+              AXCell | @620,699 187x32
+                AXButton | Description=Developer | @624,703 179x24
+            AXColumn | Identifier=ListColumn | @620,396 187x460
+      AXSplitter | Value=215 | DISABLED | @817,344 0x520
+      AXGroup | Subrole=AXHostingView | @817,292 525x572
+        AXScrollArea | @817,336 525x528
+          AXHeading | Description=In-App Notifications | @847,356 127x16
+          AXGroup | @837,382 485x82
+            AXStaticText | Value=Notification position | @847,407 122x16
+            AXStaticText | Value=Displayed bottom right | @847,425 120x14
+            AXGroup | Description=Notification position | @1200,391 112x64
+              AXButton | Description=Top left | Value=Not selected | Help=Top left | Identifier=notification-position-top-left | @1205,396 34x27
+              AXButton | Description=Top center | Value=Not selected | Help=Top center | Identifier=notification-position-top-center | @1239,396 34x27
+              AXButton | Description=Top right | Value=Not selected | Help=Top right | Identifier=notification-position-top-right | @1273,396 34x27
+              AXButton | Description=Bottom left | Value=Not selected | Help=Bottom left | Identifier=notification-position-bottom-left | @1205,423 34x27
+              AXButton | Description=Bottom center | Value=Not selected | Help=Bottom center | Identifier=notification-position-bottom-center | @1239,423 34x27
+              AXButton | Description=Bottom right | Value=Selected | Help=Bottom right | Identifier=notification-position-bottom-right | @1273,423 34x27
+          AXHeading | Description=Program Activity | @847,494 105x16
+          AXStaticText | Value=How status from processes and agents is handled | @847,512 261x14
+          AXGroup | @837,536 485x155
+            AXStaticText | Value=Show activity in tabs | @847,547 125x16
+            AXCheckBox | Subrole=AXToggle | Description=Show activity in tabs | Value=1 | @1276,547 36x16
+            AXStaticText | Value=Show system notifications | @847,586 158x16
+            AXCheckBox | Subrole=AXToggle | Description=Show system notifications | Value=1 | @1276,586 36x16
+            AXStaticText | Value=Badge Dock icon | @847,625 102x16
+            AXCheckBox | Subrole=AXToggle | Description=Badge Dock icon | Value=1 | @1276,625 36x16
+            AXStaticText | Value=Play sounds | @847,664 73x16
+            AXCheckBox | Subrole=AXToggle | Description=Play sounds | Value=1 | @1276,664 36x16
+          AXGroup | @837,701 485x179
+            AXButton | Description=Working, Tabs | Help=Opens Working settings | @847,707 465x32
+            AXButton | Description=Blocked, Tabs, Notifications, Dock Badge, Sound | Help=Opens Blocked settings | @847,752 465x32
+            AXButton | Description=Error, Tabs, Notifications, Dock Badge, Sound | Help=Opens Error settings | @847,797 465x32
+            AXButton | Description=Done, Tabs, Notifications, Dock Badge, Sound | Help=Opens Done settings | @847,842 465x32
+          AXGroup | @837,890 485x77
+            AXStaticText | Value=Include idle processes in activity | @847,901 197x16
+            AXCheckBox | Subrole=AXToggle | Description=Include idle processes in activity | Value=1 | @1276,901 36x16
+            AXStaticText | Value=Show each process in tabs | @847,940 162x16
+            AXCheckBox | Subrole=AXToggle | Description=Show each process in tabs | Value=1 | @1276,940 36x16
+          AXHeading | Description=System Notifications | @847,997 131x16
+          AXGroup | @837,1023 485x44
+            AXStaticText | Value=Terminal notifications | @847,1029 130x16
+            AXStaticText | Value=Programs can send notifications with OSC 9 or OSC 777 | @847,1047 294x14
+            AXCheckBox | Subrole=AXToggle | Description=Terminal notifications | Value=1 | @1276,1037 36x16
+          AXGroup | @837,1077 485x116
+            AXStaticText | Value=Tailscale sign-in | @847,1088 97x16
+            AXCheckBox | Subrole=AXToggle | Description=Tailscale sign-in | Value=1 | DISABLED | @1276,1088 36x16
+            AXStaticText | Value=Tailscale device approval | @847,1127 151x16
+            AXCheckBox | Subrole=AXToggle | Description=Tailscale device approval | Value=1 | DISABLED | @1276,1127 36x16
+            AXStaticText | Value=Tailscale failures | @847,1166 100x16
+            AXCheckBox | Subrole=AXToggle | Description=Tailscale failures | Value=1 | DISABLED | @1276,1166 36x16
+          AXScrollBar | Value=0 | @1324,343 19x504
+            AXValueIndicator | Value=0 | @1328,347 11x308
+            AXButton | Subrole=AXIncrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXDecrementArrow | @1325,344 0x0
+            AXButton | Subrole=AXIncrementPage | @1328,655 11x188
+            AXButton | Subrole=AXDecrementPage | @1328,347 11x0
+  AXToolbar | @602,292 740x52
+    AXGroup | @821,292 82x52
+      AXGroup | @824,299 76x38
+        AXButton | Subrole=AXSegment | Description=Back | Help=Go to the previous Settings page | @825,300 37x36
+        AXButton | Subrole=AXSegment | Description=Forward | Help=Go to the next Settings page | DISABLED | @863,300 36x36
+    AXGroup | @903,292 108x52
+      AXStaticText | Description=Settings page | Value=Notifications | @906,307 102x21
+  AXButton | Subrole=AXCloseButton | @620,310 16x16
+  AXButton | Subrole=AXZoomButton | @666,310 16x16
+    AXGroup | @667,311 14x14
+      AXGroup | @667,311 14x14
+  AXButton | Subrole=AXMinimizeButton | DISABLED | @643,310 16x16

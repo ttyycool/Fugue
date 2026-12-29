@@ -1,0 +1,14 @@
+{
+  "about": "Ctrl+C while Cursor works: the idle that follows is a cancel, idle (no unread dot), not done.",
+  "seeded_from": "CursorAgentTests.testActivityStateMachineSettlesTransitionsInterruptsAndProtocolTakeover (noteUserInterrupt)",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "screen_file": "cursor-live-working.txt"},
+    {"expect": {"phase": "working"}},
+    {"t": 600, "interrupt": true},
+    {"t": 700, "screen_file": "cursor-fresh-idle.txt"},
+    {"t": 1400},
+    {"expect": {"phase": "idle", "unread": false, "cursor_record.state": 0}}
+  ]
+}

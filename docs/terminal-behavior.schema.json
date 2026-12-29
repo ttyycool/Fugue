@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue terminal behavior preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "cursor",
+    "applicationLinks"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-behavior-v1"
+    },
+    "cursor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "style",
+        "blinkSpeed",
+        "blinkIntervalMilliseconds",
+        "forceStyle"
+      ],
+      "properties": {
+        "style": {
+          "enum": [
+            "block",
+            "bar",
+            "underline"
+          ],
+          "default": "block"
+        },
+        "blinkSpeed": {
+          "enum": [
+            "off",
+            "slow",
+            "normal",
+            "fast",
+            "custom"
+          ],
+          "default": "normal"
+        },
+        "blinkIntervalMilliseconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000,
+          "default": 500
+        },
+        "forceStyle": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "blinkSpeed": {
+                "const": "slow"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blinkIntervalMilliseconds": {
+                "const": 750
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "blinkSpeed": {
+                "const": "normal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blinkIntervalMilliseconds": {
+                "const": 500
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "blinkSpeed": {
+                "const": "fast"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blinkIntervalMilliseconds": {
+                "const": 250
+              }
+            }
+          }
+        }
+      ]
+    },
+    "applicationLinks": {
+      "enum": [
+        "askFirst",
+        "alwaysOpen",
+        "neverOpen"
+      ],
+      "default": "askFirst"
+    }
+  }
+}

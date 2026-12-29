@@ -1,0 +1,39 @@
+{
+  "format": "fugue-reference-trackpad-v1",
+  "referenceBuild": "1696",
+  "settingsReport": ".cache/reference-theme-ref-elfiwzeg/settings-pages.json",
+  "settingsReportSHA256": "fcad87507e800a30ff2a0d71458385173f398c9f50311f80e3082e31a4e7723f",
+  "defaultEnabled": true,
+  "footer": "Pinch to zoom panes and swipe to toggle the sidebar",
+  "sidebar": {
+    "sourceReport": ".cache/reference-theme-ref-ywazghob/native-input-feedback-source-report.json",
+    "sourceReportSHA256": "4a04d5b5c34185f8104b2b2f3e95b7cee6d4742f07e8c1946b413f63b0a8faa3",
+    "style": "left",
+    "negativePixels": -300,
+    "positivePixels": 300,
+    "beforeRows": 5,
+    "afterNegativeRows": 0,
+    "afterPositiveRows": 5,
+    "movies": [
+      {
+        "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-ywazghob/swipe-negative.mp4",
+        "sha256": "478646d895afad3f3e8080393440a3a20e96f47b17dc6c04dfb546161638c2a2"
+      },
+      {
+        "path": "/Users/developer/repos/Fugue/.cache/reference-theme-ref-ywazghob/swipe-positive.mp4",
+        "sha256": "cf485cff801c6843eb57055265556b67676c479c00ddbe5bb0b925f46a1992ee"
+      }
+    ]
+  },
+  "pinch": {
+    "status": "Source footer confirms intent; targeted synthetic packets did not establish source layout transitions",
+    "packetContract": ".cache/native-gesture-codec-verified.json",
+    "localCandidateThreshold": 0.15
+  },
+  "localSidebarCandidateThresholdPixels": 48,
+  "pending": [
+    "Exact source pinch timing, thresholds and continuous tracking",
+    "Right sidebar and Above gesture histories in the reference app",
+    "Physical trackpad cancellation, inertia and diagonal intent histories"
+  ]
+}

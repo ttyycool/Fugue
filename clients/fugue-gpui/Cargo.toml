@@ -1,0 +1,98 @@
+[package]
+name = "fugue-gpui"
+version = "0.1.0"
+edition = "2021"
+description = "Cross-platform GPU-accelerated GPUI frontend for Fugue (Windows-first, macOS-aligned)"
+
+[[bin]]
+name = "fugue-gpui"
+path = "src/main.rs"
+
+[dependencies]
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","bmp","webp","gif","ico","tiff"] }
+lzfse_rust = "0.2"
+gpui = "0.2.2"
+resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+unicode-segmentation = "1"
+unicode-width = "0.2"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+alacritty_terminal = "0.26"
+fugue-agents = { path = "../../server/crates/fugue-agents" }
+fugue-feishu = { path = "../../server/crates/fugue-feishu" }
+fugue-protocol = { path = "../../server/crates/fugue-protocol" }
+fugue-pty = { path = "../../server/crates/fugue-pty" }
+portable-pty = "0.9"
+
+anyhow = "1"
+base64 = "0.22"
+qrcode = { version = "0.14", default-features = false, features=["svg"] }
+tempfile = "3"
+time = { version = "0.3", features = ["formatting","parsing"] }
+regex = "1"
+bytes = "1"
+dirs = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "io-util", "process", "macros"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-native-roots"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "system-proxy"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+plist = { version = "1.7", default-features = false }
+rqrr = { version = "0.10", default-features = false }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+flate2 = "1"
+windows-registry = "0.5.3"
+webview2-com = "0.38.2"
+windows-core = "0.61.2"
+windows = { version = "0.61.3", features = ["Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_Graphics_Gdi", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_System_SystemServices", "Win32_UI_Shell_Common", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "UI_Notifications", "Data_Xml_Dom", "Win32_Graphics_DirectWrite", "Win32_Graphics_Imaging", "Media_Playback", "Media_Core", "Storage_Streams"] }
+raw-window-handle = "0.6"
+tray-icon = { version = "0.27", default-features = false }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security_Authorization",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_Graphics_Dwm",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_DataExchange",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Time",
+    "Win32_System_LibraryLoader",
+    "Wdk_System_SystemServices",
+    "Win32_Globalization",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_Ime",
+] }
+
+[build-dependencies]
+cc = "1"
+embed-resource = "3"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+
+[features]
+visual-tests = []
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

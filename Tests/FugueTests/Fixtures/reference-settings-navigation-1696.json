@@ -1,0 +1,87 @@
+{
+  "format": "fugue-reference-settings-navigation-v1",
+  "referenceBuild": "1696",
+  "sourceReportSHA256": "fcad87507e800a30ff2a0d71458385173f398c9f50311f80e3082e31a4e7723f",
+  "windowFrame": [
+    740,
+    572
+  ],
+  "sidebarWidth": 215,
+  "toolbarHeight": 52,
+  "implementedPageRoutes": [
+    "interface",
+    "themes",
+    "terminal"
+  ],
+  "sourceLocalCategoriesPending": [
+    "Shortcuts",
+    "Integrations",
+    "Notifications",
+    "Developer"
+  ],
+  "excludedByUser": [
+    "Server/background persistence",
+    "Remote Hosts/multiple machines"
+  ],
+  "pages": [
+    {
+      "name": "Interface",
+      "screenshotSHA256": "dd4075d5590de2ff71b657a36b5b440b05eb24e2544d8d7f839a6e81804e5578",
+      "visibleHeadings": [
+        "Appearance",
+        "Color scheme",
+        "Interface style",
+        "Tabs",
+        "Panes",
+        "Gestures",
+        "Animation",
+        "App Icon"
+      ]
+    },
+    {
+      "name": "Themes",
+      "screenshotSHA256": "eeeeff9c5163b421cde47065d96881373a8131071dfb61acb145a6eaf6d4181a",
+      "visibleHeadings": [
+        "Light Mode, \u2014 Active",
+        "Default",
+        "Built-in",
+        "Dark Mode",
+        "Default",
+        "Built-in",
+        "Import Theme"
+      ]
+    },
+    {
+      "name": "Terminal",
+      "screenshotSHA256": "ada56078424bb31e77097f8989bdde98fd13255beeed6dba6e3a7918453859f6",
+      "visibleHeadings": [
+        "Typography",
+        "Colors",
+        "Cursor",
+        "Keyboard",
+        "Scrolling",
+        "Padding",
+        "Selection",
+        "Links",
+        "Integrated Path Browser",
+        "Titles",
+        "Shell"
+      ]
+    },
+    {
+      "name": "Shortcuts",
+      "screenshotSHA256": "9b5b7472c485d39d358141f6b73d318f7af90b9f1b15de4699cc37855eebced4",
+      "visibleHeadings": [
+        "Window",
+        "App",
+        "Session"
+      ]
+    }
+  ],
+  "remainingLocalOptionGroups": [
+    "Interface: tab fill/icon count/color/icon theme, program-background and gesture toggles, app icon/presentation choices",
+    "Terminal: force theme palette/P3, cursor/keyboard/scroll/padding/selection/link-policy/recent-path/title/startup-command controls",
+    "Editable shortcut recording and runtime routing; remaining local Integrations/Notifications/Developer behavior"
+  ],
+  "limit": "Navigation and existing settings presentation; this fixture does not redefine the full local UI alignment scope"
+}

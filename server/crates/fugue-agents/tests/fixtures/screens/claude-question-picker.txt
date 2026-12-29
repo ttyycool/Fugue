@@ -1,0 +1,17 @@
+❯ set it up
+────────────────────────────────────────────────
+←  ☐ DB  ☐ Features  ✔ Submit  →
+
+Pick a database?
+
+❯ 1. SQLite
+     file based
+  2. Postgres
+     server
+  3. MySQL
+     classic
+  4. Type something.
+────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

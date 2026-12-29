@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue preserved interface material source v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "reference",
+    "styles",
+    "themePalettes"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-interface-materials-v1"
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build",
+        "sourceFiles"
+      ],
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "sourceFiles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "styles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modern",
+        "blendTheme",
+        "system",
+        "useTheme"
+      ],
+      "properties": {
+        "modern": {
+          "$ref": "#/$defs/style"
+        },
+        "blendTheme": {
+          "$ref": "#/$defs/style"
+        },
+        "system": {
+          "$ref": "#/$defs/style"
+        },
+        "useTheme": {
+          "$ref": "#/$defs/style"
+        }
+      }
+    },
+    "themePalettes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roles"
+        ],
+        "properties": {
+          "roles": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/color"
+            }
+          },
+          "terminalBackground": {
+            "$ref": "#/$defs/color"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "green",
+        "blue",
+        "alpha",
+        "colorSpace"
+      ],
+      "properties": {
+        "red": {
+          "type": "number"
+        },
+        "green": {
+          "type": "number"
+        },
+        "blue": {
+          "type": "number"
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "colorSpace": {
+          "enum": [
+            "display-p3",
+            "extendedSRGB",
+            "srgb"
+          ]
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "palette",
+        "light",
+        "dark"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "palette": {
+          "enum": [
+            "macOS",
+            "theme"
+          ]
+        },
+        "light": {
+          "$ref": "#/$defs/scheme"
+        },
+        "dark": {
+          "$ref": "#/$defs/scheme"
+        }
+      }
+    },
+    "scheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active",
+        "inactive"
+      ],
+      "properties": {
+        "active": {
+          "$ref": "#/$defs/state"
+        },
+        "inactive": {
+          "$ref": "#/$defs/state"
+        },
+        "windowInnerShadow": {
+          "type": "object",
+          "description": "Retained source window edge-shadow descriptor; does not remove or flatten unsupported geometry."
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comfortable",
+        "compact"
+      ],
+      "properties": {
+        "comfortable": {
+          "type": "object"
+        },
+        "compact": {
+          "type": "object"
+        }
+      },
+      "description": "Preserves complete version-2 source descriptors, including unimplemented sheet/group, stroke and shadow fields; the importer separately checks all nested color and native-material values. Presentation support does not remove source fields."
+    }
+  }
+}

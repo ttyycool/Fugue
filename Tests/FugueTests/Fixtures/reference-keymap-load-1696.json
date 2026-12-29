@@ -1,0 +1,11 @@
+{
+  "reference": "Reference application",
+  "version": "0.1.0 (1696)",
+  "binarySHA256": "285cab395f77ae2330f9fcd708a273b671faa5641522a41878966589054164fa",
+  "command": "fugue config check <fixture.lua> --json",
+  "bindings": 4,
+  "removals": 1,
+  "modes": 1,
+  "actions": [],
+  "diagnostics": []
+}

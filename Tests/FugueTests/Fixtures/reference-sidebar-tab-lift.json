@@ -1,0 +1,328 @@
+{
+  "format": "fugue-reference-sidebar-lift-v1",
+  "application": "reference application",
+  "build": "1696",
+  "reference": ".cache/reference-motion-910BEFDF-656A-48A6-B26E-78D833D289DE/report.json",
+  "supplementaryReference": ".cache/reference-motion-3B297256-5696-4D05-8566-751F384DD328/report.json",
+  "lastCapsuleIntegerDistance": 66,
+  "firstCardIntegerDistance": 67,
+  "sidebarWidth": 240,
+  "paintedWidth": 222,
+  "rowInset": 9,
+  "visibleCardWidth": 270,
+  "visibleCardHeight": 238,
+  "nativeCardWidth": 293,
+  "nativeCardHeight": 260,
+  "samples": [
+    {
+      "side": "left",
+      "distance": 5,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 5,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 10,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 10,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 20,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 13,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 38,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 18,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 40,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 19,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 60,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 24,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 61,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 24,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 62,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 63,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 64,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 65,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 66,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 26,
+      "card": false
+    },
+    {
+      "side": "left",
+      "distance": 67,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 42,
+      "card": true
+    },
+    {
+      "side": "left",
+      "distance": 68,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 43,
+      "card": true
+    },
+    {
+      "side": "left",
+      "distance": 69,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 44,
+      "card": true
+    },
+    {
+      "side": "left",
+      "distance": 70,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 45,
+      "card": true
+    },
+    {
+      "side": "right",
+      "distance": 5,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 5,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 10,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 10,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 20,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 14,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 38,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 19,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 40,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 20,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 60,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 61,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 62,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 25,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 63,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 26,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 64,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 26,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 65,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 26,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 66,
+      "paintedWidth": 222,
+      "nativeWidth": 244,
+      "nativeHeight": 53,
+      "crossAxisOffset": 27,
+      "card": false
+    },
+    {
+      "side": "right",
+      "distance": 67,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 92,
+      "card": true
+    },
+    {
+      "side": "right",
+      "distance": 68,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 93,
+      "card": true
+    },
+    {
+      "side": "right",
+      "distance": 69,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 94,
+      "card": true
+    },
+    {
+      "side": "right",
+      "distance": 70,
+      "paintedWidth": 222,
+      "nativeWidth": 293,
+      "nativeHeight": 260,
+      "crossAxisOffset": 95,
+      "card": true
+    }
+  ],
+  "fractionalAndOutwardDirectionAccepted": false,
+  "extremeWidthReference": ".cache/reference-motion-F5B61144-A0C5-481D-896C-2E939F18F0C1/report.json",
+  "widthCases": [
+    {
+      "sidebarWidth": 167,
+      "paintedWidth": 149,
+      "cardWidth": 288,
+      "cardHeight": 238
+    },
+    {
+      "sidebarWidth": 240,
+      "paintedWidth": 222,
+      "cardWidth": 270,
+      "cardHeight": 238
+    },
+    {
+      "sidebarWidth": 480,
+      "paintedWidth": 462,
+      "cardWidth": 210,
+      "cardHeight": 238
+    }
+  ]
+}

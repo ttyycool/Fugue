@@ -1,0 +1,97 @@
+{
+  "format": "fugue-reference-tab-lift-v1",
+  "application": "reference application",
+  "build": "1696",
+  "reference": ".cache/reference-motion-8344191C-730F-4AD8-B91E-DED9642E9963/report.json",
+  "lastCapsuleIntegerDistance": 38,
+  "firstCardIntegerDistance": 39,
+  "grips": [
+    "center",
+    "top"
+  ],
+  "crossAxisSamples": [
+    {
+      "distance": 5,
+      "offset": 3
+    },
+    {
+      "distance": 10,
+      "offset": 5
+    },
+    {
+      "distance": 20,
+      "offset": 8
+    },
+    {
+      "distance": 30,
+      "offset": 11
+    },
+    {
+      "distance": 38,
+      "offset": 13
+    }
+  ],
+  "cardCases": [
+    {
+      "sourceWidth": 1000,
+      "sourceHeight": 700,
+      "canvasWidth": 984,
+      "canvasHeight": 646,
+      "cardWidth": 258,
+      "cardHeight": 203
+    },
+    {
+      "sourceWidth": 1280,
+      "sourceHeight": 800,
+      "canvasWidth": 1264,
+      "canvasHeight": 746,
+      "cardWidth": 328,
+      "cardHeight": 228
+    },
+    {
+      "sourceWidth": 1440,
+      "sourceHeight": 800,
+      "canvasWidth": 1424,
+      "canvasHeight": 746,
+      "cardWidth": 368,
+      "cardHeight": 228
+    }
+  ],
+  "snapshotIsStaticWhileHeld": true,
+  "fractionalThresholdAndSidebarReferenceAccepted": false,
+  "nominalWindowRevealDuration": 0.28,
+  "windowOpacitySamples": [
+    {
+      "fraction": 0.08928571428571429,
+      "alpha": 0.2446531057357788
+    },
+    {
+      "fraction": 0.17857142857142858,
+      "alpha": 0.4457452595233917
+    },
+    {
+      "fraction": 0.26785714285714285,
+      "alpha": 0.6075471639633179
+    },
+    {
+      "fraction": 0.35714285714285715,
+      "alpha": 0.7343294620513916
+    },
+    {
+      "fraction": 0.44642857142857145,
+      "alpha": 0.830362856388092
+    },
+    {
+      "fraction": 0.5357142857142857,
+      "alpha": 0.8999180197715759
+    },
+    {
+      "fraction": 0.625,
+      "alpha": 0.947265625
+    },
+    {
+      "fraction": 0.7142857142857143,
+      "alpha": 0.9766764044761658
+    }
+  ]
+}

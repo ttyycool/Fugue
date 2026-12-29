@@ -1,0 +1,16 @@
+  正在执行第一条命令。
+  $ sleep 4; echo one 0ms
+ ┌─ follow-ups ────────────────────────────────────────────────────────────────────┐
+ │ ○ 顺便修一下卡片                                                                  │
+ │ enter steer · ↑ select/edit · esc cancel                                        │
+ └─────────────────────────────────────────────────────────────────────────────────┘
+
+ ⠠⠛ Running  174.01k tokens
+    Tip: Use /mcp to connect Cursor to your tools and data sources.
+
+  → 帮我看看测试
+    还有第二行草稿
+
+  2 tasks
+  Gemini 4 Neon 1M Extra High · MAX · 25.7%                             Run Everything
+  ~/repos/Fugue · fix/session-restore-last-window

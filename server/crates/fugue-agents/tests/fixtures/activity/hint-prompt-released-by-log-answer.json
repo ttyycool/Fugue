@@ -1,0 +1,12 @@
+{
+  "about": "A prompt held as working ends when the log shows it answered (a fast turn no reading saw): without native reports the closed turn is then done.",
+  "seeded_from": "DeckSentPromptActivity (log shows an answer after the prompt releases the hold)",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "claude_log": {"attach": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "before"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "msg_1", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}]}},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck", "text": "  quick question "}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt"}},
+    {"t": 1800, "claude_log": {"append": [{"type": "user", "isSidechain": false, "message": {"role": "user", "content": "quick question"}}, {"type": "assistant", "isSidechain": false, "message": {"id": "m9", "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}}]}},
+    {"expect": {"phase": "done", "prompt_pending": null, "source": "log", "since": 1800}}
+  ]
+}

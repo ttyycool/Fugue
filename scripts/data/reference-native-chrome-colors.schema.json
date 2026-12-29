@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Measured native Classic color roles",
+  "type": "object",
+  "required": [
+    "format",
+    "colorSpace",
+    "themes"
+  ],
+  "properties": {
+    "format": {
+      "const": "fugue-reference-native-chrome-colors-v1"
+    },
+    "colorSpace": {
+      "const": "srgb"
+    },
+    "themes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "lavender-postcard",
+          "merino-dark"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/roles"
+      }
+    },
+    "unobservedThemePolicy": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "roles": {
+      "type": "object",
+      "required": [
+        "windowSurface",
+        "paneHeader",
+        "terminalBackground",
+        "selectedTab"
+      ],
+      "properties": {
+        "windowSurface": {
+          "$ref": "#/$defs/color"
+        },
+        "paneHeader": {
+          "$ref": "#/$defs/color"
+        },
+        "terminalBackground": {
+          "$ref": "#/$defs/color"
+        },
+        "selectedTab": {
+          "$ref": "#/$defs/color",
+          "description": "Measured selected-tab capsule surface, independent of the general CSS raised surface."
+        },
+        "inactivePaneSurface": {
+          "$ref": "#/$defs/color"
+        },
+        "compactInactivePaneSurface": {
+          "$ref": "#/$defs/color"
+        },
+        "compactInactiveHeaderSurface": {
+          "$ref": "#/$defs/color"
+        },
+        "reference": {
+          "type": "object"
+        },
+        "corroboration": {
+          "type": "object"
+        },
+        "floatingInactivePaneSurface": {
+          "$ref": "#/$defs/color",
+          "description": "Measured final inactive floating body/header surface, shared by Comfortable and Compact. Missing observations fall back to compact inactive body."
+        },
+        "horizontalTabTrack": {
+          "$ref": "#/$defs/color",
+          "description": "Optional measured Classic Above tab paint role; generator retains a CSS fallback for unobserved themes."
+        },
+        "horizontalTabDivider": {
+          "$ref": "#/$defs/color",
+          "description": "Optional measured Classic Above tab paint role; generator retains a CSS fallback for unobserved themes."
+        },
+        "horizontalTabStrokeOuter": {
+          "$ref": "#/$defs/color",
+          "description": "Optional measured Classic Above tab paint role; generator retains a CSS fallback for unobserved themes."
+        },
+        "horizontalTabStrokeInner": {
+          "$ref": "#/$defs/color",
+          "description": "Optional measured Classic Above tab paint role; generator retains a CSS fallback for unobserved themes."
+        }
+      },
+      "additionalProperties": false,
+      "description": "The generator checks header/body against the selected VT background. selectedTab is independent of CSS raised. Optional inactivePaneSurface/compactInactivePaneSurface supply native default inactive surfaces; compactInactiveHeaderSurface can differ from the body. Missing body observations use CSS sidebar, missing header observation uses the compact body surface. These are composited surfaces; content-opacity paint is handled separately. Optional floatingInactivePaneSurface supplies the separate final floating body/header surface; it falls back to compact body. Floating content-opacity paint is independent of density."
+    }
+  }
+}

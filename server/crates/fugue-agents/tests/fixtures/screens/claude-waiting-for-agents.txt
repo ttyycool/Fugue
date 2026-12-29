@@ -1,0 +1,8 @@
+  Two subagents are working on it in the background.
+
+✻ Waiting for 2 background agents to finish
+
+─────────────────────────────────────────────────────────────
+❯
+─────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 shell · 2 agents · ↓ to manage

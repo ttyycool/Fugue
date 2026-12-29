@@ -1,0 +1,14 @@
+{
+  "about": "A usage-limit menu is a session dialog of kind choice, with its heading as the message; seen marks it; a different dialog after it is a new attention.",
+  "seeded_from": "DeckClaudeSessionDialogTests.usageLimit / modelSwitch",
+  "agent": "claude",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code"}}},
+    {"t": 500, "screen_file": "claude-usage-limit.txt"},
+    {"expect": {"phase": "blocked", "blocked.kind": "session_dialog", "blocked.detail": "choice", "blocked.message": "You've hit your Fable limit · resets 4am (Asia/Singapore)", "unread": true}},
+    {"t": 600, "seen": true},
+    {"expect": {"phase": "blocked", "unread": false}},
+    {"t": 700, "screen_file": "claude-model-switch.txt"},
+    {"expect": {"phase": "blocked", "blocked.message": "Opus 5.5 is not available right now", "unread": true}}
+  ]
+}

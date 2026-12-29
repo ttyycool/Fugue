@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fugue terminal typography v1",
+  "type": "object",
+  "required": [
+    "format",
+    "postScriptName",
+    "characterSpacing",
+    "characterSpacingUnit",
+    "lineHeightAdjustment",
+    "fontSmoothing"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "fugue-terminal-typography-v1"
+    },
+    "postScriptName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Canonical PostScript name of a font installed on this Mac; runtime validation also resolves the font."
+    },
+    "characterSpacing": {
+      "type": "number",
+      "minimum": -50,
+      "maximum": 200
+    },
+    "characterSpacingUnit": {
+      "enum": [
+        "pixels",
+        "percent"
+      ]
+    },
+    "lineHeightAdjustment": {
+      "type": "number",
+      "minimum": -50,
+      "maximum": 200
+    },
+    "fontSmoothing": {
+      "type": "boolean"
+    },
+    "fallbackPostScriptNames": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "Optional ordered installed fallback faces; omitted in earlier v1 payloads and interpreted as an empty list."
+    },
+    "ligatures": {
+      "type": "boolean",
+      "default": true,
+      "description": "Optional v1 extension; controls ligatures and contextual alternates. Older payloads default to enabled."
+    },
+    "boldItalic": {
+      "enum": ["always", "ifFontHasThem", "boldOnly", "italicOnly", "neither"],
+      "default": "always",
+      "description": "Optional v1 extension (Build 1758 Bold and italic). Always fakes faces the font lacks; ifFontHasThem uses only real faces; boldOnly/italicOnly draw the other style plainly; neither draws both plainly."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "characterSpacingUnit": {
+            "const": "pixels"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "characterSpacing": {
+            "minimum": -5,
+            "maximum": 20
+          }
+        }
+      }
+    }
+  ]
+}

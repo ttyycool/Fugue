@@ -1,0 +1,199 @@
+{
+  "format": "fugue-reference-controlled-render-colors-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "source": ".cache/reference-motion-7CEFC1C1-FEDF-4452-8F01-A8B22F82EE5E/report.json",
+  "fixture": "two identical direct Python processes, 24 H glyphs per row, same theme, active foreground window",
+  "minimumContrastRatio": 4.5,
+  "cases": {
+    "light-comfortable": {
+      "foregroundOpacity": 0.6,
+      "inactiveSurface": "#f0edf4",
+      "inactiveHeaderSurface": "#f0edf4",
+      "rows": [
+        {
+          "input": "default",
+          "active": "#40374f",
+          "inactive": "#868091"
+        },
+        {
+          "input": "#40374f",
+          "active": "#40374f",
+          "inactive": "#868091"
+        },
+        {
+          "input": "#6f677c",
+          "active": "#6f677c",
+          "inactive": "#a39dac"
+        },
+        {
+          "input": "#ff0000",
+          "active": "#e30000",
+          "inactive": "#e85f62"
+        },
+        {
+          "input": "#00ff00",
+          "active": "#008300",
+          "inactive": "#60ad62"
+        },
+        {
+          "input": "#0000ff",
+          "active": "#0000ff",
+          "inactive": "#605ffb"
+        },
+        {
+          "input": "#000000",
+          "active": "#000000",
+          "inactive": "#605f62"
+        },
+        {
+          "input": "#ffffff",
+          "active": "#707070",
+          "inactive": "#a3a2a5"
+        }
+      ]
+    },
+    "light-compact": {
+      "foregroundOpacity": 0.7,
+      "inactiveSurface": "#f3f0f7",
+      "inactiveHeaderSurface": "#f2eff6",
+      "rows": [
+        {
+          "input": "default",
+          "active": "#40374f",
+          "inactive": "#756e81"
+        },
+        {
+          "input": "#40374f",
+          "active": "#40374f",
+          "inactive": "#756e81"
+        },
+        {
+          "input": "#6f677c",
+          "active": "#6f677c",
+          "inactive": "#968fa0"
+        },
+        {
+          "input": "#ff0000",
+          "active": "#e30000",
+          "inactive": "#e74749"
+        },
+        {
+          "input": "#00ff00",
+          "active": "#008300",
+          "inactive": "#48a349"
+        },
+        {
+          "input": "#0000ff",
+          "active": "#0000ff",
+          "inactive": "#4847fc"
+        },
+        {
+          "input": "#000000",
+          "active": "#000000",
+          "inactive": "#484749"
+        },
+        {
+          "input": "#ffffff",
+          "active": "#707070",
+          "inactive": "#979698"
+        }
+      ]
+    },
+    "dark-comfortable": {
+      "foregroundOpacity": 0.7,
+      "inactiveSurface": "#090d13",
+      "inactiveHeaderSurface": "#090d13",
+      "rows": [
+        {
+          "input": "default",
+          "active": "#e6edf3",
+          "inactive": "#a4aab0"
+        },
+        {
+          "input": "#40374f",
+          "active": "#7f7989",
+          "inactive": "#5c5966"
+        },
+        {
+          "input": "#6f677c",
+          "active": "#80798b",
+          "inactive": "#5d5967"
+        },
+        {
+          "input": "#ff0000",
+          "active": "#ff0000",
+          "inactive": "#b60406"
+        },
+        {
+          "input": "#00ff00",
+          "active": "#00ff00",
+          "inactive": "#03b706"
+        },
+        {
+          "input": "#0000ff",
+          "active": "#6868ff",
+          "inactive": "#4c4db9"
+        },
+        {
+          "input": "#000000",
+          "active": "#7c7c7c",
+          "inactive": "#5a5b5d"
+        },
+        {
+          "input": "#ffffff",
+          "active": "#ffffff",
+          "inactive": "#b6b7b9"
+        }
+      ]
+    },
+    "dark-compact": {
+      "foregroundOpacity": 0.7,
+      "inactiveSurface": "#090d13",
+      "inactiveHeaderSurface": "#090d13",
+      "rows": [
+        {
+          "input": "default",
+          "active": "#e6edf3",
+          "inactive": "#a4aab0"
+        },
+        {
+          "input": "#40374f",
+          "active": "#7f7989",
+          "inactive": "#5c5966"
+        },
+        {
+          "input": "#6f677c",
+          "active": "#80798b",
+          "inactive": "#5d5967"
+        },
+        {
+          "input": "#ff0000",
+          "active": "#ff0000",
+          "inactive": "#b60406"
+        },
+        {
+          "input": "#00ff00",
+          "active": "#00ff00",
+          "inactive": "#03b706"
+        },
+        {
+          "input": "#0000ff",
+          "active": "#6868ff",
+          "inactive": "#4c4db9"
+        },
+        {
+          "input": "#000000",
+          "active": "#7c7c7c",
+          "inactive": "#5a5b5d"
+        },
+        {
+          "input": "#ffffff",
+          "active": "#ffffff",
+          "inactive": "#b6b7b9"
+        }
+      ]
+    }
+  }
+}

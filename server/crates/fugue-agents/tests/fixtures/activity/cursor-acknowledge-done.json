@@ -1,0 +1,16 @@
+{
+  "about": "Typing into a Cursor tab after its turn: the done becomes idle and its raw record goes (Fugue's acknowledge).",
+  "seeded_from": "CursorAgentTests (noteAcknowledged); ActivityTests acknowledge",
+  "agent": "cursor",
+  "steps": [
+    {"t": 0, "process": {"program": "cursor-agent", "title": "Cursor Agent", "group": 10}},
+    {"t": 100, "cursor": {"state": "working"}},
+    {"t": 200, "cursor": {"state": "idle", "cancelled": false}},
+    {"t": 900},
+    {"expect": {"phase": "done"}},
+    {"t": 1000, "acknowledge": true},
+    {"expect": {"phase": "idle", "cursor_record": null}},
+    {"t": 1100, "cursor": {"state": "idle", "cancelled": false}},
+    {"expect": {"phase": "idle"}}
+  ]
+}

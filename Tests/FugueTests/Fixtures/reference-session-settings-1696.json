@@ -1,0 +1,36 @@
+{
+  "source": {
+    "application": "reference application",
+    "version": "0.1.0",
+    "build": "1696",
+    "executableSHA256": "285cab395f77ae2330f9fcd708a273b671faa5641522a41878966589054164fa",
+    "report": ".cache/reference-theme-ref-n9d1l_75/native-session-settings-source-report.json",
+    "reportSHA256": "781fdb21b52324d4cf90adf149ce89f21f35041bded3a6aa409f4a778773e6d0",
+    "settingsReport": ".cache/reference-theme-ref-elfiwzeg/settings-pages.json",
+    "settingsReportSHA256": "fcad87507e800a30ff2a0d71458385173f398c9f50311f80e3082e31a4e7723f"
+  },
+  "defaults": {
+    "format": "fugue-terminal-session-v1",
+    "preferGeneratedTitles": true,
+    "startupCommand": ""
+  },
+  "observedArgumentCommand": "tool \"space arg\" 'single arg' \"\" '$HOME' \"a\\q\"",
+  "observedArguments": [
+    "tool",
+    "space arg",
+    "single arg",
+    "",
+    "$HOME",
+    "aq"
+  ],
+  "acceptedScope": [
+    "literal startup argv",
+    "split startup argv and directory",
+    "noninteractive program and shell-script OSC title"
+  ],
+  "pending": [
+    "interactive shell generated-title toggle: native input and toggle probe did not complete",
+    "immediate new-tab source cwd readiness"
+  ],
+  "argumentNormalization": "Replace executable and probe-script prefix with tool; retain the five user arguments exactly."
+}

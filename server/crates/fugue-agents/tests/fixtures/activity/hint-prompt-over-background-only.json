@@ -1,0 +1,12 @@
+{
+  "about": "A prompt sent while only background work runs shows as pending until the agent takes it, then its own turn.",
+  "seeded_from": "design 1.3 rule 4e with D5",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "working", "app": "claude-code", "msg": "1 shell still running"}}},
+    {"t": 1000, "prompt_sent": {"id": "p1", "client": "deck"}},
+    {"expect": {"phase": "working", "working.sub": "pending_prompt", "since": 0}},
+    {"t": 1100, "records": {"": {"state": "working", "app": "claude-code", "msg": "Thinking"}}},
+    {"expect": {"phase": "working", "working.sub": "turn", "prompt_pending": null}}
+  ]
+}

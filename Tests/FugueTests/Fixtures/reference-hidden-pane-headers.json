@@ -1,0 +1,92 @@
+{
+  "format": "fugue-reference-hidden-pane-headers-v1",
+  "application": "reference application",
+  "version": "0.1.0",
+  "build": "1696",
+  "source": ".cache/reference-motion-C95210ED-3C6C-41D5-9B91-9EA217E80DE3/report.json",
+  "docked": {
+    "comfortable": {
+      "bodies": [
+        {
+          "x": 8,
+          "y": 46,
+          "width": 628,
+          "height": 746
+        },
+        {
+          "x": 644,
+          "y": 46,
+          "width": 628,
+          "height": 746
+        }
+      ],
+      "hoverRevealsHeader": false
+    },
+    "compact": {
+      "bodies": [
+        {
+          "x": -1,
+          "y": 39,
+          "width": 641,
+          "height": 762
+        },
+        {
+          "x": 640,
+          "y": 39,
+          "width": 641,
+          "height": 762
+        }
+      ],
+      "hoverRevealsHeader": false
+    }
+  },
+  "floating": {
+    "headersVisible": true,
+    "headerHeight": 36,
+    "headerContentOffset": 0,
+    "gutter": 0,
+    "outerCornerRadius": 10,
+    "singleCompactBody": {
+      "x": 635,
+      "y": 230.5,
+      "width": 641,
+      "height": 415
+    },
+    "compactSplitBodies": [
+      {
+        "x": 635,
+        "y": 230.5,
+        "width": 641,
+        "height": 189.5
+      },
+      {
+        "x": 635,
+        "y": 456,
+        "width": 641,
+        "height": 189.5
+      }
+    ],
+    "compactGroupFrame": {
+      "x": 635,
+      "y": 194.5,
+      "width": 641,
+      "height": 451
+    },
+    "outerCornerRadiusEvidence": "Ten-point candidate calibration from inspected native PNGs; exact the reference app source radius is not exposed."
+  },
+  "limits": [
+    "Floating group frame records this window only; general initial positioning remains unproven.",
+    "Zoom/restoration samples are not settled-geometry references.",
+    "Inactive floating paint differs from docked paint and is not accepted by this fixture."
+  ],
+  "restoration": {
+    "headerRestored": true,
+    "paneStyleRestored": true,
+    "backendRemoved": true,
+    "closeStatus": 0,
+    "originalAXWindowsPreserved": true,
+    "originalSessionsPreserved": true,
+    "ownedAXWindowAbsent": true,
+    "ownedSessionAbsent": true
+  }
+}

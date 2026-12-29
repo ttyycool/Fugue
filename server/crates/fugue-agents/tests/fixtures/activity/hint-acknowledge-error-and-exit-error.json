@@ -1,0 +1,13 @@
+{
+  "about": "Acknowledge (typing in the terminal) turns an error into idle too, and a native error reported again later (a new report) is a new error.",
+  "seeded_from": "ActivityTests (acknowledge), decision D1",
+  "agent": "hint",
+  "steps": [
+    {"t": 0, "process": {"program": "claude", "title": "✳ Claude Code", "group": 100}, "records": {"": {"state": "error", "app": "claude-code", "msg": "boom"}}},
+    {"expect": {"phase": "error", "error": "boom", "unread": true}},
+    {"t": 100, "acknowledge": true},
+    {"expect": {"phase": "idle", "seen": true}},
+    {"t": 200, "records": {"": {"state": "error", "app": "claude-code", "msg": "boom", "since": 200}}},
+    {"expect": {"phase": "error", "unread": true}}
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": "fugue-reference-theme-chroma-picker-v1",
+  "referenceBuild": "1696",
+  "referenceExecutableSHA256": "285cab395f77ae2330f9fcd708a273b671faa5641522a41878966589054164fa",
+  "sourceReportSHA256": "710f6f3c9b48bc1327c2979aafa968dcab659345bf5a548f9c2fd7fde60d2e88",
+  "scope": "New Light Theme Cursor swatch, default Merino Light seed; physical native controls in isolated source copy",
+  "limits": "Opaque sRGB edits and measured control dimensions; no exact P3, material, font/edge or all-frame control motion claim",
+  "initialHex": "#0969DA",
+  "maximumChroma": 0.37,
+  "planeSize": 184,
+  "sliderSize": [
+    184,
+    34
+  ],
+  "sliderThumbInset": 8,
+  "channelTolerance": 1,
+  "escapeClosesPopover": true,
+  "escapeKeepsEditor": false,
+  "samples": [
+    {
+      "name": "chroma-max",
+      "control": "chroma",
+      "expectedHex": "#007AFF",
+      "screenshotSHA256": "0f7e4f9334accc934abb5215236106329a7394da66fdf87218cea73c702c1c3c",
+      "fraction": 1
+    },
+    {
+      "name": "chroma-mid",
+      "control": "chroma",
+      "expectedHex": "#126AD7",
+      "screenshotSHA256": "befb3e24049e02ab1082720986cfd1a533ef89fbc63c5c987ae3370c4581e389",
+      "fraction": 0.5
+    },
+    {
+      "name": "hue-max",
+      "control": "hue",
+      "expectedHex": "#BD2D6A",
+      "screenshotSHA256": "42b1159903e809195ee68878d492548e5fbb4c216fb0a769379dfe6b0bcb7d61",
+      "fraction": 1
+    },
+    {
+      "name": "lightness-mid",
+      "control": "lightness",
+      "expectedHex": "#AF1C5F",
+      "screenshotSHA256": "f74c97c00d9b45988d94941dd0836d29623f3214b8ea1d1f8e8b929b678b122a",
+      "fraction": 0.5
+    },
+    {
+      "name": "plane-top",
+      "control": "plane",
+      "expectedHex": "#FFCB00",
+      "screenshotSHA256": "1bbb77e8e10e556cd612f2ed56cead916ef4f3b0b942de3a4194cfb8ae8d17e7",
+      "planeUnitPoint": [
+        0,
+        -0.9130434782608695
+      ]
+    },
+    {
+      "name": "plane-right",
+      "control": "plane",
+      "expectedHex": "#FF0088",
+      "screenshotSHA256": "9eb7735a7dc93032f2c104be7aa6b07ed281e94f5be61df4334a40865ebe8ff9",
+      "planeUnitPoint": [
+        0.9130434782608695,
+        0
+      ]
+    },
+    {
+      "name": "plane-center",
+      "control": "plane",
+      "expectedHex": "#636363",
+      "screenshotSHA256": "14c4a6e2f6a16798e8baa5112ed60827242024cedf31ebfd2c61bacd38673384",
+      "planeUnitPoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "initialScreenshotSHA256": "36e3db21184fc5b6a42cd517c006456b274d0bb2c877c55ad46dd7bfa3b74957",
+  "initialHexSelection": {
+    "range": {
+      "length": 0,
+      "location": 0
+    },
+    "value": "#0969DA",
+    "sourceReportSHA256": "b0f6767194562a60ffe119647fc75b4f3da0c776e2712fada43cf374be6aa19a"
+  },
+  "settledPlaneReference": {
+    "sourceReportSHA256": "4ca8f770110f4e8ccbce0b7a4379eb3994b2266b796771a0785e3f4ea10dc6d3",
+    "snapshotSHA256": "05e859198c8f53c72ba66369d44b825cd10927e36071af0e8ed001e7563543c3",
+    "minimumSettlingSeconds": 1.5,
+    "observedSourceDelay": 1.5821552916895598,
+    "stableSourceDelays": [
+      0.9198821249883622,
+      1.5821552916895598
+    ],
+    "openingObservedDelay": 0.8099084165878594,
+    "openingCircleSize": [
+      370,
+      370
+    ],
+    "stableCircleSize": [
+      368,
+      368
+    ],
+    "limit": "Static plane only; prior opening snapshot and entry animation remain separate evidence"
+  }
+}

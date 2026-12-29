@@ -1,0 +1,133 @@
+Change Session…
+Rename Session
+Rename Tab
+Add Remote Host…
+New Session
+New Tab
+Go to Directory…
+New Window
+Show Previous Tab
+Show Next Tab
+Move Tab to New Window
+Close Tab
+Previous Session
+Next Session
+Refresh Sessions
+Collapse Other Sessions
+Close Session
+Close Window
+Enter Full Screen
+[AXGroup] Pane
+Split Pane Left
+Split Pane Right
+Split Pane Up
+Split Pane Down
+Split Pane Best Fit
+Zoom Pane
+Focus Pane Left
+Focus Pane Right
+Focus Pane Up
+Focus Pane Down
+Focus Previous Pane
+Focus Next Pane
+Find…
+Jump to Previous Prompt
+Jump to Next Prompt
+Insert Path…
+Copy Pane ID
+Clear Terminal
+Reset Terminal
+Check for Updates…
+Change Update Channel
+Change Theme
+Migrate theme from Ghostty config
+Import Theme File…
+Change Interface Style
+Tint with theme
+Change Terminal Font
+Change Terminal Font Size
+Increase Font Size
+Decrease Font Size
+Change Terminal Padding Color
+Selection Foreground
+Selection Background
+Set copy on selection
+Disable Rounded Selection Corners
+Enable Terminal Font Smoothing
+Disable Terminal Font Ligatures
+Change Bold and Italic Style
+Enable Display P3 Color Space
+Change Cursor Style
+Change Option Key Behavior
+Enable Force Cursor Style
+Change Cursor Blink Interval
+Comfortable Pane Style
+Compact Pane Style
+Disable Autobalance Splits
+Enable Focus Follows Mouse
+Show Border on Active Pane
+Tabs Above
+Tabs on Left Side
+Tabs on Right Side
+Disable Text Contrast Correction
+Hide Pane Headers
+Change Tab Icon Count
+Change Tab Icon Color
+Change Shell Icon Theme
+Disable Preserve Width When Resizing Sidebar
+Change Sidebar Swipe Gesture
+Disable Trackpad Gestures
+Change Animation Style
+Change App Icon
+Change App Icon Visibility
+Disable Show Window on Launch
+Disable Match Program Backgrounds
+Change Inactive Pane Fade
+Disable Fade Panes for Inactive Windows
+Change Light Theme
+Change Dark Theme
+Disable Extended Light Theme Palette
+Disable Extended Dark Theme Palette
+Change Terminal Font Style
+Change Character Spacing
+Change Line Height
+Change Horizontal Padding
+Change Vertical Padding
+Enable Force Theme Palette for Text
+Hide Key Sequence Hints
+Enable Smooth Scrolling
+Disable Smooth Terminal Resizing
+Disable Animation on Copy
+Change Links That Open Apps
+Hide Recently Used Paths
+Disable Prefer Generated Titles
+Change Notification Position
+Hide Activity in Tabs
+Hide System Notifications
+Disable Dock Icon Badge
+Disable Activity Sounds
+Exclude Idle Processes from Activity
+Hide Each Process in Tabs
+Change Working Status
+Change Blocked Status
+Change Error Status
+Change Done Status
+Disable Terminal Notifications
+Hide Sidebar
+Show Activity
+Show Activity by Session
+Focus Tab Filter
+Auto Color Scheme
+Light Color Scheme
+Dark Color Scheme
+Pair Device with QR Code…
+Settings…
+Open Onboarding Session…
+Grant System Permissions…
+Copy Version Info
+Copy Debug Info
+Install Fugue for Agents
+Restart Server…
+Copy Config File Path
+Reload Config
+Change Shortcut…

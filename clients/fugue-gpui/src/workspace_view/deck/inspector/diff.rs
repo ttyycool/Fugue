@@ -379,7 +379,6 @@ impl Agents {
                         } else {
                             format!("Cite @{name}:L{number}")
                         };
-                        let theme = self.theme;
                         line_view = line_view.child(
                             div()
                                 .id(("cite-diff-line", n))
@@ -395,9 +394,7 @@ impl Agents {
                                 .opacity(0.)
                                 .group_hover("diff-line", |s| s.opacity(1.))
                                 .child(bubble(c.blue))
-                                .tooltip(move |_, cx| {
-                                    update_notice::detail(hint.clone(), theme, cx)
-                                })
+                                .deck_help(hint.clone())
                                 .on_click(cx.listener(move |v, _, _, cx| {
                                     v.inspector.diff_text.clear();
                                     v.cite(&path, Some(number), cx);
@@ -592,16 +589,10 @@ impl Agents {
                                 .size(px(22.))
                                 .rounded(px(7.))
                                 .hover(move |s| s.bg(p.hover))
-                                .tooltip(move |_, cx| {
-                                    update_notice::detail(
-                                        if zh {
-                                            "引用此文件到输入框"
-                                        } else {
-                                            "Cite file"
-                                        },
-                                        theme,
-                                        cx,
-                                    )
+                                .deck_help(if zh {
+                                    "引用此文件到输入框"
+                                } else {
+                                    "Cite file"
                                 })
                                 .flex()
                                 .items_center()
@@ -618,16 +609,10 @@ impl Agents {
                                 .size(px(22.))
                                 .rounded(px(7.))
                                 .hover(move |s| s.bg(p.hover))
-                                .tooltip(move |_, cx| {
-                                    update_notice::detail(
-                                        if zh {
-                                            "预览完整文件"
-                                        } else {
-                                            "Preview file"
-                                        },
-                                        theme,
-                                        cx,
-                                    )
+                                .deck_help(if zh {
+                                    "预览完整文件"
+                                } else {
+                                    "Preview file"
                                 })
                                 .flex()
                                 .items_center()
@@ -644,13 +629,7 @@ impl Agents {
                                 .size(px(22.))
                                 .rounded(px(7.))
                                 .hover(move |s| s.bg(p.hover))
-                                .tooltip(move |_, cx| {
-                                    update_notice::detail(
-                                        if zh { "复制路径" } else { "Copy path" },
-                                        theme,
-                                        cx,
-                                    )
-                                })
+                                .deck_help(if zh { "复制路径" } else { "Copy path" })
                                 .flex()
                                 .items_center()
                                 .justify_center()

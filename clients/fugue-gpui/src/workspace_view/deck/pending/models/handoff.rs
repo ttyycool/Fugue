@@ -739,7 +739,6 @@ impl Agents {
                         }
                     }))
             });
-        let theme = self.theme;
         let help = if zh {
             format!("取消切换，继续使用当前 {} 会话", src.short())
         } else {
@@ -758,7 +757,7 @@ impl Agents {
             .when(!disabled, |s| {
                 s.cursor_pointer()
                     .hover(move |s| s.bg(p.ink.opacity(0.13)))
-                    .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(help.clone(), theme, cx))
+                    .deck_help(help.clone())
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.cancel_handoff(Some(id), cx);
                     }))

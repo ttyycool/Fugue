@@ -53,6 +53,7 @@ struct TerminalTarget {
     address: Option<String>,
 }
 pub(super) struct Menu {
+    pub(super) press: MenuPress,
     terminal: Option<TerminalTarget>,
     source: pane_header::Target,
     position: Point<Pixels>,
@@ -102,7 +103,7 @@ impl Menu {
             .collect()
     }
     pub(super) fn type_select(&mut self, search: &mut settings_picker::Tracking, text: &str, w: &Window) {
-        self.last_pointer = w.mouse_position();
+        self.take_keyboard(w.mouse_position());
         let labels: Vec<_> = self.rows.iter()
             .map(|row| if row.enabled { row.title.as_str() } else { "" })
             .collect();
@@ -110,6 +111,11 @@ impl Menu {
             self.selected = Some(i);
             self.reveal(w);
         }
+    }
+
+    fn take_keyboard(&mut self, position: Point<Pixels>) {
+        self.press = MenuPress::Idle;
+        self.last_pointer = position;
     }
 
     fn reveal(&self, window: &Window) {
@@ -141,13 +147,14 @@ impl FugueWorkspace {
         }
     }
 
-    pub(super) fn open_pane_menu(
+    pub(super) fn pane_context_down(
         &mut self,
         pane: Uuid,
-        position: Point<Pixels>,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let position = event.position;
         if !self.accepts_pane_header() {
             return;
         }
@@ -210,6 +217,7 @@ impl FugueWorkspace {
         let opened = Instant::now();
         self.overlay = ActiveOverlay::PaneMenu(Menu {
             opened,
+            press: MenuPress::workspace_context(event.button, window, cx),
             terminal: None,
             scroll: Default::default(),
             source,
@@ -243,7 +251,8 @@ impl FugueWorkspace {
                 // Don't move a command under a pointer or an active keyboard selection.
                 let ActiveOverlay::PaneMenu(menu) = &v.overlay else { return };
                 if menu.opened != opened || menu.terminal.is_some() || !menu.current(v)
-                    || menu.selected.is_some() || menu.position != menu.last_pointer {
+                    || menu.selected.is_some() || menu.position != menu.last_pointer
+                    || menu.press == MenuPress::Primary {
                     return;
                 }
                 let ActiveOverlay::PaneMenu(menu) = &mut v.overlay else { return };
@@ -374,6 +383,7 @@ impl FugueWorkspace {
         self.remember_menu_find();
         self.overlay = ActiveOverlay::PaneMenu(Menu {
             opened: Instant::now(),
+            press: MenuPress::workspace_context(MouseButton::Right, window, cx),
             terminal: Some(TerminalTarget { address }),
             scroll: Default::default(),
             source,
@@ -392,7 +402,7 @@ impl FugueWorkspace {
         let ActiveOverlay::PaneMenu(menu) = &mut self.overlay else {
             return;
         };
-        menu.last_pointer = window.mouse_position();
+        menu.take_keyboard(window.mouse_position());
         match key.key.as_str() {
             "up" | "down" | "home" | "end" => {
                 if matches!(key.key.as_str(), "home" | "end") {
@@ -411,6 +421,22 @@ impl FugueWorkspace {
         }
         cx.notify();
     }
+    fn release_pane_menu_item(
+        &mut self,
+        index: usize,
+        e: &MouseUpEvent,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ActiveOverlay::PaneMenu(menu) = &mut self.overlay else { return };
+        if menu.press.release(e.button, e.position, menu.position) {
+            // The final move can be coalesced. Use the hit row from up,
+            // then revalidate its enabled state, pane and link target.
+            self.apply_menu_item(index, w, cx);
+            cx.stop_propagation();
+        }
+    }
+
     fn apply_menu_item(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let ActiveOverlay::PaneMenu(menu) = &self.overlay else {
             return;
@@ -643,23 +669,19 @@ impl FugueWorkspace {
                                                 }
                                             },
                                         ))
-                                        .on_mouse_up(
-                                            MouseButton::Right,
-                                            cx.listener(move |v, e: &MouseUpEvent, w, cx| {
-                                                if let ActiveOverlay::PaneMenu(m) = &v.overlay {
-                                                    let delta = e.position - m.position;
-                                                    if m.selected == Some(i)
-                                                        && f32::from(delta.x).hypot(f32::from(delta.y))
-                                                            > 4.
-                                                    {
-                                                        v.apply_menu_item(i, w, cx);
-                                                        cx.stop_propagation();
-                                                    }
-                                                }
-                                            }),
-                                        )
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.apply_menu_item(i, window, cx)
+                                        .on_mouse_down(MouseButton::Left, cx.listener(|v, _, _w, cx| {
+                                            if let ActiveOverlay::PaneMenu(m) = &mut v.overlay {
+                                                m.press = MenuPress::Primary;
+                                                #[cfg(windows)]
+                                                v.watch_control_press(_w, cx);
+                                            }
+                                            cx.stop_propagation();
+                                        }))
+                                        .on_mouse_up(MouseButton::Left, cx.listener(move |v, e, w, cx| {
+                                            v.release_pane_menu_item(i, e, w, cx);
+                                        }))
+                                        .on_mouse_up(MouseButton::Right, cx.listener(move |v, e, w, cx| {
+                                            v.release_pane_menu_item(i, e, w, cx);
                                         }))
                                     }),
                             )
@@ -682,9 +704,10 @@ fn topic_actions_follow_agent_and_binding_independently() {
     }
 }
 
-#[test]
-fn menu_keyboard_wraps_only_enabled_rows() {
-    let mut menu = Menu {
+#[cfg(test)]
+fn sample_menu() -> Menu {
+    Menu {
+        press: MenuPress::Idle,
         terminal: None,
         opened: Instant::now(),
         source: Default::default(),
@@ -702,7 +725,42 @@ fn menu_keyboard_wraps_only_enabled_rows() {
                 item: Item::Command(AppCommand::RenamePane),
             })
             .collect(),
-    };
+    }
+}
+
+#[test]
+fn pane_menu_keyboard_cancels_both_context_buttons_and_row_presses() {
+    let mut menu = sample_menu();
+    let end = gpui::point(px(42.), px(60.));
+    for (press, button) in [
+        (MenuPress::Context(MouseButton::Left, None), MouseButton::Left),
+        (MenuPress::Context(MouseButton::Right, None), MouseButton::Right),
+        (MenuPress::Primary, MouseButton::Left),
+    ] {
+        menu.press = press;
+        menu.take_keyboard(end);
+        assert_eq!(menu.last_pointer, end);
+        assert!(!menu.press.release(button, end, menu.position));
+    }
+}
+
+#[test]
+fn pane_menu_unclaimed_release_cannot_activate_a_later_command() {
+    let mut menu = sample_menu();
+    let end = gpui::point(px(42.), px(60.));
+    for button in [MouseButton::Left, MouseButton::Right] {
+        menu.press = MenuPress::Context(button, None);
+        menu.press.finish(button);
+        assert!(!menu.press.release(button, end, menu.position));
+        menu.press = MenuPress::Context(button, None);
+        assert!(!menu.press.release(button, menu.position, menu.position));
+        assert!(!menu.press.release(button, end, menu.position));
+    }
+}
+
+#[test]
+fn menu_keyboard_wraps_only_enabled_rows() {
+    let mut menu = sample_menu();
     for (back, index) in [(true, 2), (true, 0), (false, 2), (false, 0)] {
         menu.step(back);
         assert_eq!(menu.selected, Some(index));

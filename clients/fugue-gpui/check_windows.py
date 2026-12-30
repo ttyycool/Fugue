@@ -16,7 +16,11 @@ from io import BytesIO
 from PIL import Image, ImageCms, ImageChops
 
 ROOT = Path(__file__).resolve().parent
-BASELINES = ROOT.parents[1] / "Tests" / "Regression" / "baselines"
+REGRESSION = ROOT.parents[1] / "Tests" / "Regression"
+SCENARIOS = REGRESSION / "scenarios.py"
+# A source-only checkout can use the reference PNGs from another checkout.
+# Keep executable scenario code pinned to this checkout.
+BASELINES = Path(os.environ.get("FUGUE_MAC_BASELINES") or REGRESSION / "baselines").resolve()
 SETTINGS_SIZE = (740, 572)
 DIAGNOSTICS = tuple("diagnostics-" + page for page in (
     "stopped", "running", "update", "update-confirm", "restart", "stop", "logs",
@@ -37,14 +41,16 @@ SESSION_HEADERS = ("idle", "hover", "plus-held", "plus-cross", "fold-held", "fol
                    "mixed-start", "mixed-left", "mixed-right", "mixed-return",
                    "right", "remote-dark", "new", "drop-revoked", "drop-first", "drop-expanded",
                    "drop-moved", "drop-swap", "drop-last", "drop-new", "drop-above", "drop-window", "drop-middle")
-TOOLBARS = ("hover", "tip", "tip-warm", "tip-dismissed", "hold", "buttons", "hidden", "restore", "panes", "disabled",
+TOOLBARS = ("hover", "tip", "tip-warm", "tip-dismissed",
+            "pressed", "press-outside", "press-return", "press-cancel", "hold", "context-drag", "context-cancel", "buttons", "hidden", "restore", "panes", "disabled",
             "standard-227", "standard-226", "standard-197", "standard-196", "standard-167",
             "compact-215", "compact-214", "compact-185", "compact-184", "right", "above", "scheme", "active",
             "styles-tabs", "styles-tabs-right", "styles-sidebar", "styles-panes", "styles-panes-compact",
             "caption-light", "caption-dark", "caption-large", "caption-above",
             "header-right", "header-right-off", "header-compact-off", "header-left-off",
             "right-hidden", "compact-right-hidden", "right-palette", "compact-right-palette")
-TAB_MENUS = ("above", "close-pane", "dark", "destinations", "filter", "first", "ime", "moved", "muted",
+TAB_MENUS = ("caption", "control-drag", "key-takeover",
+             "above", "close-pane", "dark", "destinations", "filter", "first", "ime", "moved", "muted",
              "rename", "right", "selected", "split", "groups", "group-choice", "new-session", "return")
 TAB_PREVIEWS = ("fade-gap", "fade-resumed", "balanced", "overflow", "plan-empty", "plan-first", "plan-left", "report-left",
                 "report-idle", "report-legacy", "report-server", "report-done", "report-error", "report-clear",
@@ -641,6 +647,7 @@ STATES = (
     "fullscreen-leave", "fullscreen-settings",
     "tile-menu", "tile-highlight", "tile-chinese", "tile-left", "tile-drag", "tile-quarter", "tile-recovered",
     "tile-keyboard-over-pointer", "tile-pointer-return", "tile-item-outside", "tile-item-return",
+    "tile-item-cross", "tile-item-released",
     "tile-keyboard-column", "tile-keyboard-wrap", "tile-keyboard-back",
     "tile-return", "tile-settings", "tile-item-held", "tile-keyboard-stay", "tile-closing", "tile-dismissed",
     "tile-middle-click",
@@ -1088,6 +1095,12 @@ def feishu_registration(directory, *, forms_only=False):
                 raise AssertionError("Platform selection changed before Return")
         elif checkmark(center)[1] < 190 or checkmark(center-26)[0] < 180:
             raise AssertionError("Platform checkmark did not follow the selected row")
+    def picker_frame(state):
+        with Image.open(directory / f"settings-{state}.png") as shot:
+            return shot.convert("RGB").resize(SETTINGS_SIZE)
+
+    import runpy
+    runpy.run_path(str(SCENARIOS))["windows_service_picker"](picker_frame)
     service_input_fields(directory, manual_only=forms_only)
     if forms_only:
         return
@@ -1118,7 +1131,7 @@ def service_input_fields(directory, *, manual_only=False):
     """Only the dragged substring should have a selection background."""
     for state, selected, prefix in (
         ("integrations-manual-selection", (525, 393, 567, 411), (506, 393, 521, 411)),
-        ("schedules-selection", (279, 139, 314, 157), (229, 139, 273, 157)),
+        ("schedules-selection", (289, 135, 324, 153), (239, 135, 283, 153)),
     ):
         if manual_only and state == "schedules-selection":
             continue
@@ -1153,6 +1166,10 @@ def task_sheet_fields(directory):
     def selected(r, g, b):
         return 165 < g < 224 and b - g > 20 and b - r > 12
 
+    import runpy
+    scenarios = runpy.run_path(str(SCENARIOS))
+    scenarios["windows_schedule_editor"](frame)
+    scenarios["windows_agent_picker"](frame)
     for state in ("editor", "selection", "group", "prompt", "prompt-ime",
                   "prompt-long", "script", "validation", "reminder", "new-zh"):
         im = frame(state)
@@ -1185,14 +1202,14 @@ def task_sheet_fields(directory):
         raise AssertionError("Missing selection on the cron validation error")
     if count(frame("trigger-agent"), (195, 20, 477, 435), accent) < 1800:
         raise AssertionError("Unrecognized launcher lost its selected menu row")
-    for name, y in (("once", 312), ("once-zh", 312), ("macro", 382),
-                    ("fallback", 382), ("interval-dark", 347)):
+    for name, y in (("once", 342), ("once-zh", 342), ("macro", 412),
+                    ("fallback", 412), ("interval-dark", 377)):
         def preview_ink(r, g, b):
             return g > 80 if name == "interval-dark" else g < 165
 
-        if count(frame("trigger-" + name), (220, y, 523, y + 15), preview_ink) < 280:
+        if count(frame("trigger-" + name), (230, y, 533, y + 15), preview_ink) < 280:
             raise AssertionError(f"Missing rendered title below the {name} template")
-    if count(frame("trigger-title-error"), (218, 379, 647, 416), red) < 300:
+    if count(frame("trigger-title-error"), (228, 409, 637, 446), red) < 300:
         raise AssertionError("Template validation must also replace the inline preview")
 
 
@@ -1258,9 +1275,10 @@ def schedule_inspection(directory):
     def blue(r, g, b):
         return b - r > 65 and b - g > 25
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_schedule_refresh"](frame)
     scenarios["windows_schedule_history_button"](frame, standalone=False)
+    scenarios["windows_schedule_history_scroll"](frame)
     for state in ("ledger", "ledger-zh"):
         im = frame(state)
         if count(im, (245, 108, 714, 492), red) < 60 or count(im, (244, 110, 720, 215), green) < 10:
@@ -1660,7 +1678,7 @@ def window_tiles(directory):
             return frame.convert("RGB").crop((0, 0, round(260*scale), round(280*scale))).resize((260, 280))
 
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_fullscreen_retraction"](directory)
     scenarios["windows_tile_recovery"](corner)
     scenarios["windows_tile_press"](corner)
@@ -1712,7 +1730,7 @@ def window_tiles(directory):
                         ("tile-keyboard-column", (78, 116)), ("tile-keyboard-wrap", (220, 239)),
                         ("tile-keyboard-back", (78, 82)),
                         ("tile-chinese", (81, 116)), ("tile-return", (220, 212))):
-        expected = (47, 129, 247) if name == "tile-chinese" else (122, 91, 191)
+        expected = {"tile-chinese": (10, 132, 255), "tile-item-held": (0, 94, 196)}.get(name, (0, 122, 255))
         actual = corner(name).getpixel(point)
         if max(abs(a-b) for a, b in zip(actual, expected)) > 10:
             raise AssertionError(f"Missing active selection in {name}: {actual}")
@@ -1811,51 +1829,51 @@ def check_agents_window(directory):
 
 def check_agent_pictures(directory):
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_inspector_pictures"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_inspector_pictures"](directory)
 
 
 def check_agent_links(directory):
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_inspector_links"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_inspector_links"](directory)
 
 
 def check_agent_web(directory):
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_inspector_web"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_inspector_web"](directory)
 
 
 def check_agent_diff(directory):
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_inspector_diff"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_inspector_diff"](directory)
 
 
 def check_agent_folders(directory):
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_agent_folder_sheet"](directory)
 
 
 def check_live_handoff(directory):
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_live_agent_switch"](directory)
 
 
 def check_agent_editors(directory):
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_agent_editor_selection"](directory)
 
 
 def check_model_submission(directory):
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_agent_model_submission"](directory)
 
 
 def check_agents_models(directory):
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_agent_model_picker"](directory)
 
 
@@ -2088,7 +2106,7 @@ def check_agents_composer(directory):
     if idle.getpixel((786, 716))[1] > 246 or idle.getpixel((786, 721))[1] < 251:
         raise AssertionError("Wrong resting editor height")
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_agents_composition_menu"](frame)
     scenarios["windows_agents_prompt_history"](frame)
     for y in (730, 751):
@@ -2303,7 +2321,7 @@ def relay_form(directory):
 def relay_directory(directory):
     """Inspect both endpoints of the disclosure and the actual route picker."""
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_relay_machine_replacement"](directory)
     cases["windows_host_import_menu"](directory)
     cases["windows_host_token_eye"](directory)
@@ -2394,7 +2412,7 @@ def relay_directory(directory):
 def remote_connections(directory):
     """Both servers are disposable. Ignore their ephemeral ports when checking the rows."""
     import runpy
-    cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cases = runpy.run_path(str(SCENARIOS))
     cases["windows_host_connection_errors"](directory)
     cases["windows_host_menu_tracking"](directory)
     for name in (s for s in STATES if s.startswith("settings-host-")):
@@ -3130,7 +3148,7 @@ def check_settings_text(directory, *, standalone=False, services_only=False):
     import runpy
     metrics = list(settings_text_metrics(
         directory, standalone=standalone, services_only=services_only))
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_server_card_labels"](metrics)
+    runpy.run_path(str(SCENARIOS))["windows_server_card_labels"](metrics)
     for page, label, dw, dh, dy, ratio, width in metrics:
         if (abs(dw) > max(4, width * .055) or abs(dh) > 2 or abs(dy) > 1.5
                 or abs(ratio - 1) > .22):
@@ -3463,7 +3481,7 @@ def server_network_controls(directory):
         raise AssertionError("Copy feedback should expire without hiding the token")
 
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_server_token_refresh"](frame)
     scenarios["windows_schedule_history_button"](lambda suffix: frame("-" + suffix), standalone=True)
 
@@ -3830,7 +3848,7 @@ def session_targets(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Session host checks passed":
         raise RuntimeError("Session host checks did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_session_targets"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_session_targets"](directory)
 
 
 def session_switcher(directory):
@@ -3860,7 +3878,7 @@ def session_switcher(directory):
     with Image.open(BASELINES / "session-switcher.png") as mac:
         reference = srgb_reference(mac).resize((1280, 800))
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_session_title"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_session_title"](directory)
     popup = frame("switcher")
     rect = bounds(reference, False)
     if bounds(frame("title-popup"), False) != rect:
@@ -4515,7 +4533,7 @@ def shortcut_configuration(directory):
         raise AssertionError("New shortcut not displayed")
     if count(frame("remove"), (675, 254, 709, 275), orange) < 55:
         raise AssertionError("Missing cancel button on a recorded shortcut")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_shortcut_conflict"](
+    runpy.run_path(str(SCENARIOS))["windows_shortcut_conflict"](
         frame("remove"), frame("delete-hint"), frame("prefix-conflict"))
     arguments = frame("name")
     if count(arguments, (242, 328, 540, 352), orange) < 150 or count(arguments, (245, 366, 477, 394), ink) < 240:
@@ -4523,7 +4541,7 @@ def shortcut_configuration(directory):
     for state in ("sequence", "mode", "through", "prefix", "exclusive", "collapsed"):
         if count(frame(state), (535, 700, 747, 785), ink) < 40:
             raise AssertionError(f"{state} shortcut hint missing")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_sequence_hint_press"](
+    runpy.run_path(str(SCENARIOS))["windows_sequence_hint_press"](
         frame("mode"), frame("mode-held"), frame("mode-out"))
     for rect in ((432, 695, 551, 729), (432, 730, 550, 762), (731, 730, 850, 762)):
         if count(frame("expanded"), rect, ink) < 60 or count(frame("collapsed"), rect, ink) > 30:
@@ -4569,7 +4587,7 @@ def shortcut_configuration(directory):
             raise AssertionError(f"Shortcut menu highlight missed the {name} anchor")
         if count(image, (x, y-6, x+width, y-2), accent) > 15:
             raise AssertionError(f"Shortcut menu highlight overflowed in {name}")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_shortcut_menu_drag"](
+    runpy.run_path(str(SCENARIOS))["windows_shortcut_menu_drag"](
         frame("binding-add"), frame("binding-drag"), frame("options"), frame("options-drag"))
     reset_menu = frame("binding-reset")
     if count(reset_menu, (460, 357, 718, 409), ink) < 330 or count(
@@ -4614,7 +4632,7 @@ def activity_popover(directory):
                 return im.convert("RGB")
             return im.convert("RGB").resize((1280, 800))
 
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_activity_reporting_pane"](frame)
+    runpy.run_path(str(SCENARIOS))["windows_activity_reporting_pane"](frame)
 
     def accent(image, x, start=50):
         def selected(pixel):
@@ -4762,7 +4780,7 @@ def activity_lists(directory):
     if frame("header-exit").crop(arrow).getchannel("G").getextrema()[0] < 210:
         raise AssertionError("Activity disclosure stayed visible after window exit")
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_activity_close_tracking"](directory)
     scenarios["windows_activity_idle_filter"](frame)
     scenarios["windows_activity_suffixes"](frame)
@@ -4917,104 +4935,104 @@ def agents_sidebar(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents sidebar passed":
         raise AssertionError("Agents sidebar exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_sidebar"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_sidebar"](directory)
 
 
 def agents_footer(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents footer passed":
         raise AssertionError("Agents footer exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_footer"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_footer"](directory)
 
 
 def agents_host_groups(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents host groups passed":
         raise AssertionError("Agents host exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_host_groups"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_host_groups"](directory)
 
 
 def agents_draft_sessions(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents draft sessions passed":
         raise AssertionError("Agents draft exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_draft_sessions"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_draft_sessions"](directory)
 
 
 def agents_activity_rows(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents activity rows passed":
         raise AssertionError("Agents activity exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_activity_rows"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_activity_rows"](directory)
 
 
 def agents_visible_panes(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents visible panes passed":
         raise AssertionError("Agents visibility exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_visible_panes"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_visible_panes"](directory)
 
 
 def agents_selection(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents selection passed":
         raise AssertionError("Agents selection exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_selection"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_selection"](directory)
 
 
 def agents_navigation(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents navigation passed":
         raise AssertionError("Agents navigation exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_navigation"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_navigation"](directory)
 
 
 def agents_preferences(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents preferences passed":
         raise AssertionError("Agents preferences exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_preferences"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_preferences"](directory)
 
 
 def agents_motion(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents motion passed":
         raise AssertionError("Agents motion exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_motion"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_motion"](directory)
 
 
 def agents_reading(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents reading passed":
         raise AssertionError("Agents reading exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_reading"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_reading"](directory)
 
 
 def agents_tabs(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Agents tabs passed":
         raise AssertionError("Agents tab drag exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_tabs"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_tabs"](directory)
 
 
 def agents_drop(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Composer drop passed":
         raise AssertionError("Agents drop exercise did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agents_drop"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agents_drop"](directory)
 
 
 def terminal_drop(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Terminal drop passed":
         raise AssertionError("Native transfer did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_terminal_drop"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_terminal_drop"](directory)
 
 
 def terminal_context(directory):
     """Compare rendered menu groups, key equivalents and paste sheets with the exercised inputs."""
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_link_notice"](directory)
     scenarios["windows_paste_wrapped_selection"](directory)
     def frame(name):
@@ -5025,6 +5043,7 @@ def terminal_context(directory):
         red, green, blue = image.getpixel((x, y))
         return blue - green > 58 and blue - red > 38
 
+    scenarios["windows_pane_context_tracking"](frame)
     # The pointer stays on the second terminal row while Ctrl and Shift change.
     # Compare both lines of the inline tip against the unobscured terminal.
     hover = frame("link-hover")
@@ -5105,7 +5124,7 @@ def terminal_context(directory):
 def terminal_selection(directory):
     """Check actual ink, including the copy band clipped to the selected rows."""
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_split_copy_feedback"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_split_copy_feedback"](directory)
 
     def state(name):
         with Image.open(directory / f"selection-{name}.png") as shot:
@@ -5380,7 +5399,7 @@ def theme_imports(directory):
                 raise AssertionError(f"Missing import error text for {step}")
 
 
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_theme_alert_button"](settings)
     scenarios["windows_theme_picker_focus"](settings)
     ready, loading = settings["file-ready"], settings["file-loading"]
@@ -5464,7 +5483,7 @@ def onboarding_pages(directory):
             return image.convert("RGB")
 
     light, dark = frame("appearance"), frame("appearance-dark")
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_guide_back_button"](
         frame("integrations"), frame("back-held"), frame("back-corner"))
     scenarios["windows_theme_scrollbar"](
@@ -5782,7 +5801,7 @@ def tab_input(directory):
             frames[name] = srgb_reference(shot).resize((1280, 800), Image.Resampling.LANCZOS)
 
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_tab_context_click"](frames)
+    runpy.run_path(str(SCENARIOS))["windows_tab_context_click"](frames)
 
     def ink(name, x, y, dark=False):
         area = frames[name].crop((x-14, y-6, x+14, y+6)).getchannel("G")
@@ -5904,7 +5923,7 @@ def strip_scroll(directory):
     if changed("top-close-before", "top-close-restored", (837, 9, 900, 37)) > 2:
         raise AssertionError("Tab did not return to its initial state after hover")
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_strip_magnification"](frames)
+    runpy.run_path(str(SCENARIOS))["windows_strip_magnification"](frames)
     if changed("top-wheel", "top-caption-wheel", (545, 9, 1100, 37)) > 20:
         raise AssertionError("Caption wheel and tab wheel have different offsets")
     if changed("side-held", "side-released", (18, 57, 175, 370)) < 200:
@@ -6009,7 +6028,7 @@ def session_headers(directory):
     if ink("lifted", 20, 132) < 95 or ink("lifted", 183, 98, 42) > 10:
         raise AssertionError("Dragged session should lift together with its rows, without controls")
 
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_sidebar_insertion_marks"](frames)
+    runpy.run_path(str(SCENARIOS))["windows_sidebar_insertion_marks"](frames)
     if ink("drop-moved", 20, 84) < 100 or ink("drop-moved", 20, 116) < 100:
         raise AssertionError("Lost a tab after cross-session insertion")
     if ink("drop-swap", 22, 111, 16, 10) < 95 or ink("drop-swap", 22, 99, 16, 8) > 15:
@@ -6397,7 +6416,7 @@ def toolbar_interactions(directory):
             frames[key] = native.resize((1280, 800), Image.Resampling.LANCZOS)
 
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_customize_view"](frames)
+    runpy.run_path(str(SCENARIOS))["windows_customize_view"](frames)
     toolbar_captions(frames)
     for key, center in (("tip", 216), ("tip-warm", 186)):
         ink = frames[key].crop((center-50, 51, center+50, 67)).getchannel("G")
@@ -6455,6 +6474,8 @@ def toolbar_interactions(directory):
 
 
 def tab_menus(directory):
+    import runpy
+
     frames = {}
     for key in TAB_MENUS:
         with Image.open(directory / f"tab-menu-{key}.png") as shot:
@@ -6466,6 +6487,7 @@ def tab_menus(directory):
     def highlight(key, x, y):
         return pixels(key, (x, y-7, x+35, y+7), lambda r,g,b: b-g > 58) > 335
 
+    runpy.run_path(str(SCENARIOS))["windows_tab_context_tracking"](frames)
     for key, x, y in (("selected", 269, 165), ("first", 234, 192), ("destinations", 264, 249),
                       ("right", 904, 313), ("dark", 1140, 313)):
         if not highlight(key, x, y):
@@ -6542,7 +6564,7 @@ def tab_previews(directory):
     """Check the card, actual progress bar, pane selection and program artwork."""
     import runpy
     desktop_tab_preview(directory)
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_preview_pane_hit"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_preview_pane_hit"](directory)
     frames = {}
     for key in TAB_PREVIEWS:
         with Image.open(directory / f"tab-preview-{key}.png") as shot:
@@ -6688,6 +6710,9 @@ def tab_previews(directory):
 
 def tab_lift(directory):
     """Check both working indicators, the card footprint and the return to the strip."""
+    import runpy
+    runpy.run_path(str(SCENARIOS))["windows_lift_command"](directory)
+
     def frame(key):
         with Image.open(directory / f"lift-{key}.png") as shot:
             return srgb_reference(shot).getchannel("G").resize((1280, 800), Image.Resampling.LANCZOS)
@@ -6698,6 +6723,20 @@ def tab_lift(directory):
         if sorted(ink)[1] - min(ink) < 45:
             raise AssertionError(f"Indistinct working indicator at {left}, {y} with levels {ink}")
         return ink.index(min(ink))
+
+    # The document's native window controls stay anchored while the lifted
+    # tab moves. Check all three layouts without requiring a separate launch.
+    for strip, center in (("top", 23), ("side", 25), ("split", 19)):
+        with Image.open(directory / f"lift-{strip}-card.png") as shot:
+            lights = srgb_reference(shot).resize((1280, 800), Image.Resampling.BOX)
+        for index, fill in enumerate(LIGHT_FILLS):
+            x, y = center + 23 * index, center
+            disc = lights.crop((x - 9, y - 9, x + 9, y + 9))
+            points = [(i + .5, j + .5) for i in range(18) for j in range(18)
+                      if max(abs(a - b) for a, b in zip(disc.getpixel((i, j)), fill)) <= 12]
+            if not 90 <= len(points) <= 165 or any(
+                    abs(sum(axis) / len(points) - 9) > 1 for axis in zip(*points)):
+                raise AssertionError(f"Misplaced or missing {strip} window control {index}")
 
     animated = True
     if os.name == "nt":
@@ -6711,7 +6750,11 @@ def tab_lift(directory):
             if peak(img, x, 23) != (i % 3 if animated else 0):
                 raise AssertionError(f"Wrong working indicator phase in {key} at {x}")
     hover = frame("hover")
-    if hover.getpixel((408, 23)) < 210 or hover.getpixel((413, 22)) > 165:
+    # At 1x the pixel at x=413 falls on the antialiased edge. Require
+    # the cross centre and all four arms, with both outer dots gone.
+    arms = ((408, 19), (415, 19), (408, 26), (415, 26), (412, 23))
+    if (any(hover.crop((x-1, y-1, x+2, y+2)).getextrema()[0] > 165 for x, y in arms)
+            or any(hover.getpixel((x, 23)) < 210 for x in (408, 419))):
         raise AssertionError("Hover should replace the three dots with the close button")
     if peak(frame("close-cancelled"), 408, 23) != (2 if animated else 0):
         raise AssertionError("Working dots did not return after releasing Close outside its row")
@@ -6888,7 +6931,7 @@ def tab_attention(directory, *, compare_unseen=True):
 
     states = {key: frame("attention-" + key) for key in ATTENTION}
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_tab_report_captions"](states)
+    runpy.run_path(str(SCENARIOS))["windows_tab_report_captions"](states)
     for key, img in states.items():
         if key in ("top", "lead", "scroll", "resized", "no-icons", "seen", "selected", "top-hover", "top-close"):
             coords = [(376, 16), (539, 16), (703, 16)]
@@ -7277,7 +7320,7 @@ def terminal_cursor(directory):
         enabled = ct.c_int(1)
         ct.windll.user32.SystemParametersInfoW(0x1042, 0, ct.byref(enabled), 0)
         animated = bool(enabled.value)
-    cursor_cases = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    cursor_cases = runpy.run_path(str(SCENARIOS))
     cursor_cases["windows_cursor_trail"](directory, animated)
     cursor_cases["windows_cursor_ime_cancel"](directory)
     terminal_inline_images(directory)
@@ -7318,7 +7361,7 @@ def terminal_cursor(directory):
     # The same capture run records strip animation frames only with motion enabled.
     enabled = (directory / "strip-motion-close.png").exists()
     if enabled:
-        scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+        scenarios = runpy.run_path(str(SCENARIOS))
         scenarios["windows_sidebar_tab_insertion"](directory)
         scenarios["windows_retiring_tab_mark"](directory)
     for direction in ("left", "right"):
@@ -7332,7 +7375,7 @@ def directory_keys(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Directory keys passed":
         raise RuntimeError("Directory navigation did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_directory_keys"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_directory_keys"](directory)
 
 
 def pane_topics(directory):
@@ -7340,7 +7383,7 @@ def pane_topics(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Pane topics passed":
         raise RuntimeError("Pane topic checks did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_pane_topics"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_pane_topics"](directory)
 
 
 def menu_scroll(directory):
@@ -7348,7 +7391,7 @@ def menu_scroll(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Menu scroll passed":
         raise RuntimeError("Long menu checks did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_menu_scroll"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_menu_scroll"](directory)
 
 
 def zoom_focus(directory):
@@ -7356,13 +7399,13 @@ def zoom_focus(directory):
     import runpy
     if (directory / "passed.txt").read_text(encoding="utf8") != "Zoom focus passed":
         raise RuntimeError("Zoomed session input checks did not finish")
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_zoom_focus"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_zoom_focus"](directory)
 
 
 def terminal_focus(directory):
     """Check DECSCUSR, theme text contrast and the two-cell inactive outline."""
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_sole_tab_zoom"](directory)
     scenarios["windows_terminal_reshown"](directory)
     scenarios["windows_refused_terminal_input"](directory)
@@ -8509,7 +8552,7 @@ def sidebar_resize(directory):
 def sidebar_hosts(directory):
     """Offline rows, keyboard selection, retry colors and the two empty lists."""
     import runpy
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_workspace_host_error"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_workspace_host_error"](directory)
     frames = {}
     for step in OFFLINE_STEPS:
         with Image.open(directory / f"offline-{step}.png") as shot:
@@ -8758,7 +8801,7 @@ def sidebar_footer(directory):
 def pane_motion(directory):
     """Inspect actual button coverage and layout at the ends of the spring."""
     import runpy
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_pane_exit_header"](directory)
     scenarios["windows_pane_header_reversal"](directory)
 
@@ -8837,7 +8880,7 @@ def pane_drag(directory):
         if max(abs(a - b) for a, b in zip(actual, expected)) > tolerance:
             raise AssertionError(f"Pane pixel {point} is {actual}, expected {expected}")
 
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_pane_drag_interruption"](frame)
+    runpy.run_path(str(SCENARIOS))["windows_pane_drag_interruption"](frame)
     idle = frame("header-idle")
     hidden = ("header-idle", "header-left-window", "drag-cancel")
     for state in (*hidden, "header-band", "header-handle", "header-reveal", "header-action", "header-return",
@@ -9298,7 +9341,7 @@ def appearance_cards(directory):
         raise AssertionError("Bright app icon did not show its press")
     if changes("themes", "card-theme-held", (495, 133, 596, 193)) < 120:
         raise AssertionError("Theme preview did not show its press")
-    scenarios = runpy.run_path(str(BASELINES.parent / "scenarios.py"))
+    scenarios = runpy.run_path(str(SCENARIOS))
     scenarios["windows_theme_card_menu"](frame("card-context"), frame("card-context-selected"))
     scenarios["windows_theme_scrollbar"](frame("card-theme-grip"), frame("card-theme-end"), compact=False)
 
@@ -10041,7 +10084,7 @@ def lifecycle(executable, directory):
                 raise AssertionError(f"Unexpected early exit at {mode}")
             if mode == "hidden":
                 import runpy
-                runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_visibility_group"](result.stdout)
+                runpy.run_path(str(SCENARIOS))["windows_visibility_group"](result.stdout)
         data = json.loads(profile.read_text(encoding="utf-8"))
         if not data["show_window_on_launch"] or data["keep_running_after_last_window_closed"]:
             raise AssertionError("Startup preference changes did not persist")
@@ -10067,7 +10110,7 @@ def check_agent_restore(directory):
     import runpy
     if (directory / 'passed.txt').read_text() != 'Agent restore passed':
         raise AssertionError('Agent restore fixture did not finish')
-    runpy.run_path(str(BASELINES.parent / "scenarios.py"))["windows_agent_startup_title"](directory)
+    runpy.run_path(str(SCENARIOS))["windows_agent_startup_title"](directory)
 
     def read(suffix):
         with Image.open(directory / f'restore-{suffix}.png') as shot:
@@ -10410,6 +10453,10 @@ def main():
     group.add_argument("--reconnect", action="store_true", help="Drop the local pipe with a live PTY and a pending host draft")
     group.add_argument("--diagnostics", action="store_true", help="Check the Diagnostics utility against an isolated local server")
     group.add_argument("--topic-routing", action="store_true", help="Check the terminal's Feishu topic routing card and management sheet")
+    group.add_argument("--command-notice", action="store_true",
+                       help="Check terminal command captions, notice transitions and retry on a private RPC stream")
+    group.add_argument("--agent-commands", action="store_true",
+                       help="Check the Agent Commands settings page and sheets with an isolated registry")
     group.add_argument("--server-settings", action="store_true",
                        help="Check the standalone four-page server window using isolated data")
     group.add_argument("--service-forms", action="store_true",
@@ -10454,7 +10501,7 @@ def main():
     group.add_argument("--agents-navigation", action="store_true",
                        help="Check thread numbers, cycling, collapsed sections and model shortcuts")
     group.add_argument("--agents-preferences", action="store_true",
-                       help="Check Agents local server settings, reuse, focus and conversation search")
+                       help="Check Agents send shortcut, server pages, settings reuse, focus and search")
     group.add_argument("--agents-motion", action="store_true",
                        help="Check Agents sidebar and palette transitions, input during dismissal and motion off")
     group.add_argument("--agents-reading", action="store_true",
@@ -10655,6 +10702,24 @@ def main():
         env["FUGUE_TEST_CLI"] = str(server / env.get("CARGO_TARGET_DIR", "target") / "debug/fugue.exe")
     if not Path(env["FUGUE_TEST_SERVER"]).is_file():
         raise FileNotFoundError("FUGUE_TEST_SERVER must point to the Windows server executable")
+    if args.command_notice:
+        import runpy
+        env["FUGUE_GPUI_CAPTURE"] = "command-notice"
+        subprocess.run([cargo, "run", "--locked", "--features", "visual-tests", "--", "--light"],
+                       cwd=ROOT, env=env, check=True)
+        if not (directory / "passed.txt").is_file():
+            raise RuntimeError("Terminal command notice check did not finish")
+        runpy.run_path(str(SCENARIOS))["windows_command_notice"](directory)
+        return
+    if args.agent_commands:
+        import runpy
+        env["FUGUE_GPUI_CAPTURE"] = "agent-commands"
+        subprocess.run([cargo, "run", "--locked", "--features", "visual-tests", "--",
+                        "--server-settings", "--page", "agentCommands", "--light"], cwd=ROOT, env=env, check=True)
+        if not (directory / "passed.txt").is_file():
+            raise RuntimeError("Agent Commands settings did not finish")
+        runpy.run_path(str(SCENARIOS))["windows_agent_commands"](directory)
+        return
     if args.server_settings:
         env["FUGUE_GPUI_CAPTURE"] = "server-settings"
         subprocess.run([cargo, "run", "--locked", "--features", "visual-tests", "--",
@@ -10935,6 +11000,8 @@ def main():
                      ("restart-zh", "restored"), ("hosted", "handoff"), ("handoff", "crash")):
             if not ImageChops.difference(frame(a), frame(b)).getbbox():
                 raise AssertionError(f"No visual change between {a} and {b}")
+        import runpy
+        runpy.run_path(str(SCENARIOS))["windows_requested_session"](frame)
         # All three states must keep the last terminal frame readable. Only
         # the lower-right notice may change once the child has stopped.
         before = frame("dismissed")

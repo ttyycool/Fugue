@@ -26,6 +26,18 @@ impl Entry {
     }
 }
 
+const SEND_SHORTCUT: Entry = Entry {
+    id: "deck-send-shortcut",
+    target: "composer-send-shortcut",
+    title: "Send Message",
+    page: SettingsTab::AgentsGeneral,
+    destination: SettingsTab::AgentsGeneral,
+    section: Some("Composer"),
+    detail: "Choose Enter or Ctrl+Enter to send a message. With Ctrl+Enter selected, Enter inserts a new line.",
+    keywords: "general composer input send message enter return ctrl control command cmd shift newline 通用 输入框 发送 消息 回车 换行 快捷键",
+    shortcut: None,
+};
+
 const CATALOG: &str = include_str!("../../../../Sources/Fugue/SettingsNavigation.swift");
 static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| catalog(CATALOG));
 static SERVER_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| catalog(
@@ -39,8 +51,6 @@ fn catalog(source: &'static str) -> Vec<Entry> {
         .map_or("", |v| v.0)
         .split(".init(")
         .skip(1)
-        // The Mac app's registered agent commands have no page here yet.
-        .filter(|body| !body.contains("agentCommands: true"))
         .filter_map(|body| {
             // The shared initializer uses string literals, a page enum and optional flags.
             let field = |key: &str| {
@@ -56,7 +66,7 @@ fn catalog(source: &'static str) -> Vec<Entry> {
                 "interface" => SettingsTab::Interface,
                 "themes" => SettingsTab::Themes,
                 "terminal" => SettingsTab::Terminal,
-                "integrations" => SettingsTab::Integrations,
+                "integrations" | "agentCommands" => SettingsTab::Integrations,
                 "shortcuts" => SettingsTab::Shortcuts,
                 "schedules" => SettingsTab::Schedules,
                 "remoteHosts" => SettingsTab::RemoteHosts,
@@ -64,7 +74,9 @@ fn catalog(source: &'static str) -> Vec<Entry> {
                 "developer" => SettingsTab::Developer,
                 _ => return None,
             };
-            let destination = if body.contains("paneBehavior: true") {
+            let destination = if body.contains("agentCommands: true") || body.contains("page: .agentCommands,") {
+                SettingsTab::AgentCommands
+            } else if body.contains("paneBehavior: true") {
                 SettingsTab::PaneBehavior
             } else if body.contains("advancedFont: true") {
                 SettingsTab::AdvancedFont
@@ -106,7 +118,11 @@ fn matches_query(query: &str, language: Language) -> Vec<Entry> {
 fn lookup(query: &str, language: Language, server_only: bool) -> Vec<Entry> {
     lookup_with_bindings(query, language, server_only, &Bindings::default())
 }
+#[cfg(test)]
 fn lookup_with_bindings(query: &str, language: Language, server_only: bool, bindings: &Bindings) -> Vec<Entry> {
+    lookup_catalog(query, language, server_only, false, bindings)
+}
+fn lookup_catalog(query: &str, language: Language, server_only: bool, agents: bool, bindings: &Bindings) -> Vec<Entry> {
     let lower = query.to_lowercase();
     let words = lower.split_whitespace().collect::<Vec<_>>();
     if words.is_empty() {
@@ -123,7 +139,7 @@ fn lookup_with_bindings(query: &str, language: Language, server_only: bool, bind
     };
     let (mut first, mut others) = (vec![], vec![]);
     let entries = if server_only { &SERVER_ENTRIES } else { &ENTRIES };
-    for &item in entries.iter() {
+    for &item in agents.then_some(&SEND_SHORTCUT).into_iter().chain(entries.iter()) {
         if matches(&[item.title]) {
             first.push(item);
         } else if matches(&[
@@ -171,6 +187,8 @@ enum SearchButton {
 #[derive(Default)]
 pub(super) struct Search {
     pub(super) server_only: bool,
+    // Present only in the Agents settings window, which also hosts the server pages.
+    pub(super) agents: Option<SendShortcut>,
     pub(super) query: String,
     pub(super) line: settings_line::Line,
     pub(super) focused: bool,
@@ -196,7 +214,7 @@ impl Search {
     fn rebuild(&mut self, language: Language) {
         self.cancel_press();
         self.catalog_language = Some(language);
-        self.results = lookup_with_bindings(&self.query, language, self.server_only, &self.catalog_bindings);
+        self.results = lookup_catalog(&self.query, language, self.server_only, self.agents.is_some(), &self.catalog_bindings);
         self.selection = None;
     }
 
@@ -233,7 +251,11 @@ impl Search {
             tabs.push((SettingsTab::Search, false));
         }
         let groups: [&[SettingsTab]; 3] = if self.server_only {
-            [&[SettingsTab::Server], &[SettingsTab::Integrations, SettingsTab::Schedules, SettingsTab::RemoteHosts], &[]]
+            [
+                if self.agents.is_some() { &[SettingsTab::AgentsGeneral] } else { &[] },
+                &[SettingsTab::Server],
+                &[SettingsTab::Integrations, SettingsTab::Schedules, SettingsTab::RemoteHosts],
+            ]
         } else { [
             &SettingsTab::ALL[..2],
             &SettingsTab::ALL[2..8],
@@ -366,7 +388,9 @@ impl FugueWorkspace {
             // SettingsHistory.endSearch only removes the current results page.
             // Clearing the field on a detail page preserves both history stacks.
             if self.settings_page == Search {
-                self.settings_page = self.settings_back.pop().unwrap_or(if self.search.server_only {SettingsTab::Server} else {SettingsTab::Interface});
+                self.settings_page = self.settings_back.pop().unwrap_or(if self.search.agents.is_some() {
+                    SettingsTab::AgentsGeneral
+                } else if self.search.server_only { SettingsTab::Server } else { SettingsTab::Interface });
                 self.search.reset_scroll();
             }
         }
@@ -518,7 +542,7 @@ impl FugueWorkspace {
         let scroll = match self.settings_page {
             SettingsTab::Terminal | SettingsTab::AdvancedFont => self.font_ui.scroll.clone(),
             SettingsTab::Shortcuts => self.settings_editor.scroll.clone(),
-            SettingsTab::Server | SettingsTab::Integrations | SettingsTab::Schedules | SettingsTab::RemoteHosts => {
+            SettingsTab::Server | SettingsTab::Integrations | SettingsTab::AgentCommands | SettingsTab::Schedules | SettingsTab::RemoteHosts => {
                 self.services.scroll.clone()
             }
             _ => self.search.scroll.clone(),
@@ -942,6 +966,17 @@ mod tests {
     }
 
     #[test]
+    fn agent_commands_are_searchable_without_an_extra_sidebar_item() {
+        for (query, language) in [("Agent Commands", Language::English), ("Agent 命令", Language::SimplifiedChinese)] {
+            for standalone in [false,true] {
+                let items=lookup(query,language,standalone);
+                let entry=items.iter().find(|e|e.id=="agent-commands").unwrap();
+                assert_eq!(entry.destination,SettingsTab::AgentCommands);
+                assert_eq!(entry.page,SettingsTab::Integrations);
+            }
+        }
+    }
+    #[test]
     fn topic_routing_belongs_to_terminal_integrations_only() {
         for (query, language) in [("Topic Routing", Language::English), ("话题去向", Language::SimplifiedChinese)] {
             let items = matches_query(query, language);
@@ -949,6 +984,22 @@ mod tests {
             assert!(entry.destination == SettingsTab::Integrations);
             assert_eq!(entry.target, "feishu-topic-routing");
             assert!(lookup(query, language, true).iter().all(|e| e.id != entry.id));
+        }
+    }
+
+    #[test]
+    fn agents_general_is_local_and_searchable_in_both_languages() {
+        let mut search = Search { server_only: true, agents: Some(SendShortcut::Enter), ..Default::default() };
+        assert_eq!(search.sidebar().len(), 5);
+        assert_eq!(search.sidebar()[0], (SettingsTab::AgentsGeneral, false));
+        for query in ["composer enter", "回车 发送", "ctrl newline"] {
+            search.query = query.into();
+            search.rebuild(Language::English);
+            assert_eq!(search.results[0].target, "composer-send-shortcut");
+            assert_eq!(search.sidebar()[1], (SettingsTab::AgentsGeneral, true));
+            for server in [true, false] {
+                assert!(!lookup(query, Language::English, server).iter().any(|r| r.id == "deck-send-shortcut"));
+            }
         }
     }
 
@@ -1031,7 +1082,7 @@ mod tests {
 
     #[test]
     fn catalog_and_rank_follow_settings_navigation() {
-        assert_eq!(ENTRIES.len(), 101);
+        assert_eq!(ENTRIES.len(), 102);
         assert_eq!(
             ENTRIES.len(),
             ENTRIES

@@ -185,7 +185,6 @@ impl Agents {
             .to_owned();
         let dir = listing["rel_path"].as_str().unwrap_or_default();
         let parent = dir.rsplit_once('/').map_or("", |s| s.0).to_owned();
-        let theme = self.theme;
         let mut trail = div()
             .id("agents-crumbs")
             .flex_1()
@@ -240,16 +239,10 @@ impl Agents {
                 s.child(
                     tool("agents-up", p)
                         .size(px(24.))
-                        .tooltip(move |_, cx| {
-                            update_notice::detail(
-                                if zh {
-                                    "返回上一级"
-                                } else {
-                                    "Go to parent folder"
-                                },
-                                theme,
-                                cx,
-                            )
+                        .deck_help(if zh {
+                            "返回上一级"
+                        } else {
+                            "Go to parent folder"
                         })
                         .child(crate::chrome::chevron("left", 10.5))
                         .on_click(cx.listener(move |v, _, _, cx| {
@@ -427,16 +420,10 @@ impl Agents {
                                                     .text_color(p.muted)
                                                     .text_size(px(10.5))
                                                     .font_weight(FontWeight::MEDIUM)
-                                                    .tooltip(move |_, cx| {
-                                                        update_notice::detail(
-                                                            if zh {
-                                                                "引用此文件到输入框"
-                                                            } else {
-                                                                "Cite file"
-                                                            },
-                                                            theme,
-                                                            cx,
-                                                        )
+                                                    .deck_help(if zh {
+                                                        "引用此文件到输入框"
+                                                    } else {
+                                                        "Cite file"
                                                     })
                                                     .child("@")
                                                     .on_click(cx.listener(move |v, _, _, cx| {

@@ -470,7 +470,6 @@ impl Agents {
             Mode::from_screen(&self.screen.text)
         };
         let zh = self.language.is_chinese();
-        let theme = self.theme;
         let control = &self.pending.permission;
         let anchor = if picker { control.picker_anchor.clone() } else { control.anchor.clone() };
         let busy = control.switching.as_ref();
@@ -526,7 +525,7 @@ impl Agents {
                 |_, _, _| (),
                 move |b, _, _, _| anchor.set(Some(b)),
             ).absolute().inset_0())
-            .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(tip.clone(), theme, cx))
+            .deck_help(tip.clone())
             .when_some(action, |s, (shown, target)| {
                 s.on_click(cx.listener(move |v, _, w, cx| {
                     v.open_permissions(shown, target.clone(), picker, w, cx);

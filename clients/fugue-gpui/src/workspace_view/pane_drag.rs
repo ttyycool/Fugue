@@ -115,12 +115,13 @@ impl Chip {
 
     fn capture(
         pane: &TerminalPane,
+        language: Language,
         colors: (Hsla, Hsla),
         dark: bool,
         measure: impl Fn(&str) -> f32,
     ) -> Self {
-        let title = pane.display_title();
-        let path = pane.title_directory();
+        // Like PaneHeaderView.dragLabel, freeze both visible runs at lift.
+        let (title, path) = pane.header_caption(language);
         let path = (!path.is_empty()).then(|| format!(" {path}"));
         let text_width = measure(&title) + path.as_deref().map_or(0., measure);
         Self {
@@ -521,6 +522,7 @@ impl FugueWorkspace {
             let session = self.active_session().unwrap();
             press.chip = Some(Chip::capture(
                 &session.panes[&press.pane],
+                self.prefs.language,
                 press.colors,
                 self.theme().dark,
                 |text| tab_preview::width(w, text, 13.),
@@ -884,7 +886,7 @@ mod tests {
         let to = point(px(44.), px(64.));
         let (pane, _wire) = TerminalPane::fixture_focus();
         let back = Return {
-            chip: Chip::capture(&pane, (gpui::black(), gpui::white()), false, |_| 50.),
+            chip: Chip::capture(&pane, Language::English, (gpui::black(), gpui::white()), false, |_| 50.),
             start: Instant::now(),
             from,
             to,
@@ -899,13 +901,33 @@ mod tests {
         let (pane, _wire) = TerminalPane::fixture_focus();
         *pane.program_name.lock().unwrap() = "codex".into();
         *pane.label.lock().unwrap() = Some("Build".into());
-        let chip = Chip::capture(&pane, (gpui::black(), gpui::white()), true, |_| 40.);
+        let chip = Chip::capture(&pane, Language::English, (gpui::black(), gpui::white()), true, |_| 40.);
         *pane.program_name.lock().unwrap() = "powershell".into();
         *pane.label.lock().unwrap() = Some("Review".into());
         assert_eq!(chip.program, crate::program::program("codex"));
         assert!(!crate::program::shell(chip.program));
         assert_eq!(chip.title.as_ref(), "Build");
         assert!(chip.dark);
+    }
+
+    #[test]
+    fn drag_chip_keeps_the_localized_command_header_when_the_run_changes() {
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        *pane.label.lock().unwrap() = Some("Review".into());
+        pane.sample_run(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_studio".into(),
+            name: "Studio".into(),
+            state: "failed".into(),
+            ..Default::default()
+        }));
+        let lang = Language::SimplifiedChinese;
+        let (title, detail) = pane.header_caption(lang);
+        let chip = Chip::capture(&pane, lang, (gpui::black(), gpui::white()), false, |_| 40.);
+        pane.sample_run(None);
+        assert_eq!(chip.title.as_ref(), "Studio");
+        assert_eq!(chip.title.as_ref(), title);
+        assert_eq!(chip.path, Some(format!(" {detail}").into()));
+        assert_ne!(pane.header_caption(lang).1, detail);
     }
 
     #[test]

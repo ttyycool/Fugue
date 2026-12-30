@@ -3,6 +3,8 @@
 pub(in crate::workspace_view::deck) mod handoff;
 pub(super) mod live;
 mod orchestrator;
+mod registered;
+pub(super) mod quota;
 pub(super) mod permissions;
 use super::*;
 use crate::chrome::toolbar::sized_glyph;
@@ -16,6 +18,7 @@ const LIMIT: usize = 8;
 #[derive(Debug, Clone)]
 pub(super) struct Model {
     agent: Preset,
+    command: Option<registered::Command>,
     id: String,
     label: String,
     detail: String,
@@ -95,6 +98,9 @@ fn text(v: &Value) -> &str {
 }
 impl Model {
     fn key(&self) -> String {
+        if let Some(id) = self.command_id() {
+            return format!("command:{id}::{}", self.id);
+        }
         format!("{}::{}", self.agent.id, self.id)
     }
     fn effort(&self, value: &str) -> Option<&String> {
@@ -140,6 +146,7 @@ impl Model {
         }
         Self {
             agent,
+            command: None,
             id: id.into(),
             label: if label.is_empty() { id } else { label }.to_owned(),
             detail: text(&data["description"]).into(),
@@ -199,6 +206,10 @@ pub(super) struct Options {
     pub(super) permissions: permissions::Launch,
     models: Vec<Model>,
     roles: orchestrator::Roles,
+    commands: registered::Directory,
+    custom_provider: bool,
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    sample_quota: Option<Arc<fugue_protocol::AgentQuotaSnapshot>>,
     picked: Option<String>,
     effort: Option<String>,
     speed: Option<String>,
@@ -206,8 +217,15 @@ pub(super) struct Options {
     failed: bool,
 }
 impl Options {
+    pub(super) fn command_name(&self) -> Option<String> {
+        self.commands.name.clone()
+    }
     fn selected(&self, agent: Preset) -> Option<&Model> {
-        let mut models = self.models.iter().filter(|m| m.agent == agent);
+        let mut models = self.models.iter().filter(|m| m.agent == agent
+            && m.command_id() == self.commands.picked.as_deref());
+        if self.on_command() {
+            return models.find(|m| self.picked.as_ref() == Some(&m.key()));
+        }
         models
             .clone()
             .find(|m| self.picked.as_deref() == Some(m.key().as_str()))
@@ -218,6 +236,9 @@ impl Options {
         let Some(model) = self.models.get(index) else {
             return;
         };
+        let same_agent = same_agent && self.commands.picked.as_deref() == model.command_id();
+        self.commands.picked = model.command_id().map(str::to_owned);
+        self.commands.name = model.command.as_ref().map(|c| c.name.clone());
         let initial = self.picked.is_none() || !same_agent;
         self.picked = Some(model.key());
         self.effort = self
@@ -236,8 +257,16 @@ impl Options {
         };
     }
     pub(super) fn replace(&mut self, models: Vec<Model>, agent: Preset) {
+        // During a live command its provider's regular rows are absent even
+        // from global search and favorites, including a staged handoff.
+        let mut models = models;
+        if self.commands.running.is_some() {
+            models.retain(|m| m.agent != agent);
+        }
         self.roles.reconcile(&models);
-        self.models = models;
+        let previous = std::mem::replace(&mut self.models, models);
+        self.models.extend(previous.into_iter().filter(|m| m.command.is_some()));
+        if self.on_command() { return; }
         let i = self
             .selected(agent)
             .and_then(|m| self.models.iter().position(|r| std::ptr::eq(m, r)));
@@ -251,6 +280,7 @@ impl Options {
     }
     pub(super) fn apply(&self, agent: Preset, params: &mut Value) {
         self.permissions.apply(agent, params);
+        if let Some(id) = &self.commands.picked { params["command_id"] = json!(id); }
         let Some(model) = self.selected(agent) else {
             return;
         };
@@ -308,6 +338,9 @@ pub(in crate::workspace_view::deck) struct Picker {
     pub field: Draft,
     blink: settings_line::CaretTimer,
     provider: Option<Preset>,
+    command: Option<String>,
+    manual: bool,
+    spare: Draft,
     more: bool,
     order: Favorites,
     starred: Favorites,
@@ -323,10 +356,12 @@ pub(in crate::workspace_view::deck) struct Picker {
 impl Picker {
     fn new(tab: &Tab, restore_focus: bool, anchor: Option<gpui::Bounds<Pixels>>) -> Self {
         let mut pick = Self::for_provider(tab.selected, favorites());
+        pick.command = tab.options.commands.picked.clone();
         pick.anchor = anchor;
         pick.restore_focus = restore_focus;
         if let Catalog::Ready(list) = &tab.catalog {
-            if let Some(i) = list.iter().position(|p| *p == tab.selected) {
+            if let Some(i) = tab.options.command_index().map(|i| list.len() + i)
+                .or_else(|| list.iter().position(|p| *p == tab.selected)) {
                 pick.rail.set_offset(gpui::point(
                     px(0.),
                     -px((67. + 37. * i as f32 - 160.).max(0.)),
@@ -343,6 +378,9 @@ impl Picker {
             field,
             blink: Default::default(),
             provider: Some(provider),
+            command: None,
+            manual: false,
+            spare: Draft::filter(),
             more: false,
             order: starred.clone(),
             starred,
@@ -357,9 +395,11 @@ impl Picker {
         }
     }
     fn browse(&mut self, provider: Option<Preset>) {
-        if self.provider == provider {
+        if self.command.take().is_none() && self.provider == provider {
             return;
         }
+        self.focus_manual(false);
+        self.spare = Draft::filter();
         self.provider = provider;
         self.order.clone_from(&self.starred);
         self.more = false;
@@ -391,16 +431,17 @@ impl Picker {
         }
     }
     fn rows(&self, models: &[Model]) -> (Vec<usize>, usize) {
-        let q = self.field.text.trim().to_lowercase();
+        let q = self.search_field().text.trim().to_lowercase();
         let mut rows: Vec<usize> = models
             .iter()
             .enumerate()
             .filter_map(|(i, m)| {
                 let include = if q.is_empty() {
-                    self.provider
+                    m.command_id() == self.command.as_deref() && self.provider
                         .map_or_else(|| self.starred.contains(&m.key()), |a| a == m.agent)
                 } else {
-                    [&m.id, &m.label, &m.detail, m.agent.short()]
+                    m.command.as_ref().is_some_and(|c| c.name.to_lowercase().contains(&q))
+                        || [&m.id, &m.label, &m.detail, m.agent.short()]
                         .iter()
                         .any(|s| s.to_lowercase().contains(&q))
                 };
@@ -475,14 +516,18 @@ impl Agents {
             return;
         }
         self.discover_running(cx);
+        if let Some(client) = self.model_tab().and_then(Tab::target) {
+            client.refresh_quota();
+        }
         let Some(t) = self
             .model_tab()
-            .filter(|t| !t.busy() && matches!(&t.catalog,Catalog::Ready(a) if !a.is_empty()))
+            .filter(|t| !t.busy() && t.has_providers())
         else {
             return;
         };
         // A second click during dismissal reverses the same panel at its
         // current scale, preserving the filter, scroll offset and anchor.
+        let key = t.row.key;
         let restore = self.composer.focused;
         let view = if self.pending.picker.as_ref().is_some_and(|p| p.progress() > 0.) {
             let mut closing = self.pending.picker.take().unwrap();
@@ -501,6 +546,7 @@ impl Agents {
         self.inspector.blur();
         self.inspector.cover_web();
         self.pending.picker = Some(view);
+        self.refresh_commands(key, cx);
         cx.notify();
     }
     fn choose_row(&mut self, visible: usize, expected: Option<&str>, cx: &mut Context<Self>) {
@@ -513,7 +559,12 @@ impl Agents {
         let Some(m) = view.row_at(&tab.options.models, visible, expected) else {
             return;
         };
+        self.choose_model(m.clone(), cx);
+    }
+    fn choose_model(&mut self, chosen: Model, cx: &mut Context<Self>) {
+        let Some(tab) = self.model_tab() else { return };
         let key = tab.row.key;
+        let m = &chosen;
         if !self.can_pick(m)
             || tab.options.picked.as_ref() == Some(&m.key())
                 && self
@@ -524,7 +575,6 @@ impl Agents {
         {
             return;
         }
-        let chosen = m.clone();
         if self.stage_handoff(key, &chosen, cx) {
             return;
         }
@@ -540,6 +590,7 @@ impl Agents {
             return;
         };
         let agent = t.options.models[index].agent;
+        if matches!(t.status, Status::Rejected(_)) { t.status = Status::Ready; }
         t.options.choose(index, t.selected == agent);
         t.selected = agent;
         t.row.icon = agent.icon();
@@ -607,6 +658,8 @@ impl Agents {
         }
         if key == "escape" {
             self.hide_models(cx);
+        } else if view.manual && key == "enter" {
+            if !e.is_held { self.use_manual(false, cx); }
         } else if ctrl && key == "k" {
             self.composer.focused = view.restore_focus;
             self.pending.picker = None;
@@ -637,7 +690,7 @@ impl Agents {
         if list.is_empty() || tab.options.pending.is_some() {
             return;
         }
-        if tab.options.models.is_empty() {
+        if tab.options.models.is_empty() && !tab.options.on_command() {
             tab.options.replace(
                 list.iter().copied().map(Model::fallback).collect(),
                 tab.selected,
@@ -647,6 +700,11 @@ impl Agents {
             tab.options.failed = true;
             cx.notify();
             return;
+        };
+        let block_id = if running {
+            tab.row.pane.upgrade().and_then(|p| p.block_id.clone())
+        } else {
+            None
         };
         let agents = list.clone();
         let ticket = Uuid::new_v4();
@@ -663,20 +721,23 @@ impl Agents {
             let raw = client
                 .call_rpc_async(
                     "agent.catalog",
-                    json!({"models":true,"agents":ids,"refresh":refresh}),
+                    json!({"models":true,"agents":ids,"refresh":refresh,"block_id":block_id}),
                 )
                 .await
                 .ok()?;
             let models = catalog(&raw);
             let permissions = permissions::Launch::read(&raw);
+            let custom_provider = array(&raw["agents"]).iter().any(|a| {
+                a["id"] == "codex" && !matches!(text(&a["model_provider"]), "" | "openai")
+            });
             if running {
                 let installed = installed(&raw)?;
-                (!installed.is_empty()).then_some((installed, models, permissions))
+                (!installed.is_empty()).then_some((installed, models, permissions, custom_provider))
             } else {
                 agents
                     .iter()
                     .all(|a| models.iter().any(|m| m.agent == *a))
-                    .then_some((agents, models, permissions))
+                    .then_some((agents, models, permissions, custom_provider))
             }
         });
         cx.spawn(async move |weak, cx| {
@@ -690,9 +751,10 @@ impl Agents {
                 }
                 t.options.pending = None;
                 t.options.failed = models.is_none();
-                if let Some((mut agents, mut models, permissions)) = models {
+                if let Some((mut agents, mut models, permissions, custom_provider)) = models {
+                    t.options.custom_provider = custom_provider;
                     t.options.permissions.refresh(permissions);
-                    if !agents.contains(&t.selected) {
+                    if !t.options.on_command() && !agents.contains(&t.selected) {
                         agents.push(t.selected);
                         models.push(Model::fallback(t.selected));
                     }
@@ -712,7 +774,7 @@ impl Agents {
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
         let t = self.model_tab()?;
-        if !matches!(&t.catalog,Catalog::Ready(a) if !a.is_empty()) {
+        if !t.has_providers() {
             return None;
         }
         let anchor = self.pending.anchor.clone();
@@ -728,7 +790,6 @@ impl Agents {
                 )
             });
         let zh = self.language.is_chinese();
-        let theme = self.theme;
         let open = self.pending.picker.as_ref().is_some_and(|view| view.close.is_none());
         let handoff = self.handoff_tab().is_some()
             && (!self.thread.transcript_read || !self.thread.messages.is_empty());
@@ -737,7 +798,16 @@ impl Agents {
             if zh { "切换 Agent 与模型 · 推理深度与权限" }
             else { "Change agent, model, reasoning effort and permissions" }
         });
-        let tip = format!("{label} · {help} (Ctrl+Shift+M)");
+        let command = t.options.commands.name.clone();
+        let prefix = command.as_ref().map_or(String::new(), |n| format!("{n} · "));
+        let tip = format!("{prefix}{label} · {help} (Ctrl+Shift+M)");
+        let (label, effort, tip) = if current.is_some_and(Model::orchestrator)
+            && (live.is_none() || t.options.picked.is_some())
+        {
+            t.options.roles.trigger(&t.options.models)
+        } else {
+            (label, effort, tip)
+        };
         let button = div()
             .id("deck-model-trigger")
             .min_w(px(31.))
@@ -758,8 +828,10 @@ impl Agents {
             })
             .when(!handoff && open, |s| s.bg(p.selected))
             .when(!handoff && !open, |s| s.hover(move |s| s.bg(p.hover)))
-            .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(tip.clone(), theme, cx))
+            .deck_help(tip.clone())
             .child(inline_icon(t.selected.icon(), self.theme.dark))
+            .when_some(command, |s, n| s.child(div().max_w(px(130.)).min_w_0().truncate()
+                .text_size(px(12.5)).text_color(p.muted).child(n)))
             .child(
                 div()
                     .max_w(px(184.))
@@ -773,7 +845,7 @@ impl Agents {
                 s.child(div().flex_shrink_0().text_size(px(11.5))
                     .font_weight(FontWeight::MEDIUM).text_color(p.muted).child(name(e)))
             })
-            .when(!compact && t.options.speed.is_some(), |s| s.child(bolt(p.amber())))
+            .when(t.options.speed.is_some(), |s| s.child(bolt(p.amber())))
             .when(waiting, |s| {
                 s.child(div().flex_shrink_0().size(px(5.)).rounded_full().bg(p.accent()))
             })
@@ -802,10 +874,10 @@ impl Agents {
         &self,
         p: Palette,
         view: &Picker,
+        t: &Tab,
         providers: &[Preset],
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let theme = self.theme;
         let favorites = if self.language.is_chinese() { "已收藏模型" } else { "Favorite models" };
         let mut rail = div()
             .id("model-providers")
@@ -821,8 +893,11 @@ impl Agents {
             .chain(providers.iter().copied().map(Some))
             .enumerate()
         {
-            let on = provider == view.provider;
-            let tip = provider.map_or(favorites, Preset::short);
+            if provider.is_some_and(|a| t.options.commands.running.is_some()
+                && self.pending.running.get(&t.row.key).is_some_and(|l| l.tab.selected == a)) { continue; }
+            let on = view.command.is_none() && provider == view.provider;
+            let quota = provider.and_then(|a| self.account_quota(t, a));
+            let name = provider.map_or(favorites, Preset::short);
             let icon = if let Some(a) = provider {
                 crate::program::tile(a.icon(), self.theme.dark, false, true)
                     .size(px(22.))
@@ -837,7 +912,10 @@ impl Agents {
                 .w(px(42.))
                 .h(px(32.))
                 .when(n < providers.len(), |s| s.mb(px(5.)))
-                .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(tip, theme, cx))
+                .map(|item| match &quota {
+                    Some(q) => item.quota_help(format!("{name}\n{}", q.help())),
+                    None => item.deck_help(name),
+                })
                 .flex()
                 .items_center()
                 .justify_center()
@@ -853,6 +931,7 @@ impl Agents {
                         .when(!on, |s| s.group_hover("provider", move |s| s.bg(p.hover)))
                         .child(icon),
                 )
+                .children(quota.and_then(|q| q.warning(p)))
                 .when(on, |s| {
                     s.child(
                         div()
@@ -877,7 +956,7 @@ impl Agents {
                 );
             }
         }
-        rail.into_any_element()
+        rail.children(self.command_rail(view, t, p, cx)).into_any_element()
     }
 
     fn model_list(
@@ -889,14 +968,17 @@ impl Agents {
     ) -> gpui::AnyElement {
         let zh = self.language.is_chinese();
         let o = &t.options;
-        let d = &view.field;
+        let d = view.search_field();
+        let command = view.command.clone();
+        let loading = o.loading(view);
+        let failed = o.failed_for(view);
         let mut theme = self.theme;
         theme.foreground = p.ink;
         theme.secondary = p.tertiary();
         theme.accent_solid = p.accent();
         let target = cx.entity();
         let focus = self.focus.clone();
-        let editing = view.close.is_none() && !self.permission_menu_open();
+        let editing = !view.manual && view.close.is_none() && !self.permission_menu_open();
         let search = div()
             .relative()
             .flex_1()
@@ -933,6 +1015,7 @@ impl Agents {
                 cx.listener(|v, e: &MouseDownEvent, w, cx| {
                     v.focus.focus(w);
                     if let Some(m) = &mut v.pending.picker {
+                        m.focus_manual(false);
                         m.field.line.down(&m.field.text, e);
                         cx.notify();
                     }
@@ -956,7 +1039,7 @@ impl Agents {
                 s.child(
                     div()
                         .id("models-clear")
-                        .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(clear, theme, cx))
+                        .deck_help(clear)
                         .child(sized_glyph("clear-filter", p.tertiary(), false, 13.))
                         .on_click(cx.listener(|v, _, _, cx| {
                             if let Some(m) = &mut v.pending.picker {
@@ -970,32 +1053,43 @@ impl Agents {
             .child(
                 div()
                     .id("models-reload")
-                    .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(refresh, theme, cx))
+                    .deck_help(refresh)
                     .rounded(px(4.))
                     .p(px(2.))
                     .hover(move |s| s.bg(p.hover))
-                    .when(o.pending.is_some(), |s| {
+                    .when(loading, |s| {
                         s.child(empty::progress_wheel(view.since, p.tertiary(), self.motion, 12.))
                     })
-                    .when(o.pending.is_none(), |s| {
+                    .when(!loading, |s| {
                         s.child(crate::chrome::pane_symbol(
                             "refresh",
-                            if o.failed { p.accent() } else { p.muted },
+                            if failed { p.accent() } else { p.muted },
                         ))
                     })
-                    .on_click(cx.listener(move |v, _, _, cx| v.refresh_models(key, true, cx))),
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        if let Some(id) = &command { v.browse_command(id.clone(), true, cx); }
+                        else { v.refresh_models(key, true, cx); }
+                    })),
             );
-        let (rows, more) = view.rows(&o.models);
         let searching = !d.text.trim().is_empty();
+        let (rows, more) = if !searching && o.show_placeholder(view) {
+            (Vec::new(), 0)
+        } else {
+            view.rows(&o.models)
+        };
+        let footer = view.provider.filter(|_| !searching && view.command.is_none())
+            .and_then(|a| self.account_quota(t, a).map(|q| q.footer(p)));
         let mut list = div()
             .id("models-list")
             .w_full()
-            .h(px(LIST_HEIGHT))
+            .h(px(LIST_HEIGHT - footer.as_ref().map_or(0., |(h, _)| *h)))
             .px(px(6.))
             .py(px(5.))
             .overflow_y_scroll()
             .track_scroll(&view.scroll);
-        if rows.is_empty() && more == 0 {
+        if !searching && o.show_placeholder(view) {
+            list = list.child(self.command_placeholder(p, view, t, cx));
+        } else if rows.is_empty() && more == 0 {
             let favorites = !searching && view.provider.is_none();
             let hint = match (favorites, zh) {
                 (true, true) => "暂无收藏模型，点击星标加入常用",
@@ -1031,7 +1125,7 @@ impl Agents {
             let selected = o.picked.as_ref() == Some(&key);
             let favorite = view.starred.contains(&key);
             let tag = if searching || view.provider.is_none() {
-                model.agent.short()
+                model.command.as_ref().map_or(model.agent.short(), |c| c.name.as_str())
             } else if model.is_default && !selected {
                 if zh {
                     "默认"
@@ -1047,7 +1141,7 @@ impl Agents {
             let main = div()
                 .id(gpui::SharedString::from(format!("pick-model-{key}")))
                 .when(!self.can_pick(model), |s| {
-                    s.opacity(0.52).tooltip(move |_, cx| crate::workspace_view::update_notice::detail(locked, theme, cx))
+                    s.opacity(0.52).deck_help(locked)
                 })
                 .flex_1()
                 .min_w_0()
@@ -1073,7 +1167,7 @@ impl Agents {
                             .truncate()
                             .text_size(px(9.8))
                             .text_color(p.tertiary())
-                            .child(tag),
+                            .child(tag.to_owned()),
                     )
                 })
                 .on_click(cx.listener(move |v, _, _, cx| v.choose_row(n, Some(&expected), cx)));
@@ -1090,7 +1184,7 @@ impl Agents {
                 .flex()
                 .items_center()
                 .justify_center()
-                .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(help, theme, cx))
+                .deck_help(help)
                 .child(
                     div()
                         .when(!favorite, |s| {
@@ -1110,7 +1204,7 @@ impl Agents {
                 .when(selected, |s| s.bg(p.selected))
                 .when(!selected, |s| s.group_hover("model-row", move |s| s.bg(p.hover)))
                 .child(main)
-                .child(favorite_button)
+                .when(model.command.is_none(), |s| s.child(favorite_button))
                 .child(div().w(px(26.)).flex_shrink_0().when(n < 9, |s| {
                     s.child(
                         div()
@@ -1177,6 +1271,7 @@ impl Agents {
             .border_color(p.ink.opacity(0.08))
             .child(head)
             .child(list)
+            .children(footer.map(|(_, element)| element))
             .into_any_element()
     }
 
@@ -1187,7 +1282,6 @@ impl Agents {
         cx: &mut Context<Self>,
     ) -> (gpui::AnyElement, gpui::AnyElement) {
         let zh = self.language.is_chinese();
-        let theme = self.theme;
         let hosted = self.handoff_tab().is_none() && self.thread.snapshot.hosted.is_some();
         let locked = if zh {
             "当前 Agent 无法在运行时切换此模型"
@@ -1270,7 +1364,7 @@ impl Agents {
             body = body.child(
                 div()
                     .id(gpui::SharedString::from(row_id))
-                    .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(help.clone(), theme, cx))
+                    .deck_help(help.clone())
                     .when(!switchable, |s| s.opacity(0.52))
                     .h(px(29.))
                     .mb(px(2.))
@@ -1378,7 +1472,7 @@ impl Agents {
                 bar = bar.child(
                     div()
                         .id(gpui::SharedString::from(segment))
-                        .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(help.clone(), theme, cx))
+                        .deck_help(help.clone())
                         .h(px(23.))
                         .px(px(8.))
                         .flex()
@@ -1482,8 +1576,8 @@ impl Agents {
             None
         };
         view.blink.schedule(next, cx);
-        if view.last_query != view.field.text {
-            view.last_query = view.field.text.clone();
+        if view.last_query != view.search_field().text {
+            view.last_query = view.search_field().text.clone();
             view.scroll.set_offset(Default::default());
         }
         let viewport = w.viewport_size();
@@ -1500,7 +1594,7 @@ impl Agents {
         let Catalog::Ready(providers) = &t.catalog else {
             return None;
         };
-        let rail = self.model_rail(p, view, providers, cx);
+        let rail = self.model_rail(p, view, t, providers, cx);
         let list = self.model_list(p, view, t, cx);
         let (right, foot) = self.model_options(p, t, cx);
         let shrink = (1. - progress) * 0.02;

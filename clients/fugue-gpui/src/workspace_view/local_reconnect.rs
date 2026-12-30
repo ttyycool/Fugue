@@ -130,7 +130,7 @@ impl Connection {
 pub(super) fn observe(
     view: &FugueWorkspace,
     cx: &mut Context<FugueWorkspace>,
-    connect: impl Fn() -> anyhow::Result<Arc<FugueClient>> + Send + Sync + 'static,
+    connect: impl Fn(bool) -> anyhow::Result<Arc<FugueClient>> + Send + Sync + 'static,
     start: impl Fn(&str, &str) -> anyhow::Result<()> + Send + Sync + 'static,
 ) {
     let group = Rc::downgrade(&view.mirrors);
@@ -193,15 +193,19 @@ pub(super) fn observe(
                     }
                     retry = Instant::now();
                 }
-                if !manual && comeback.is_none() && Instant::now() < retry {
+                // A new terminal is an explicit request, unlike a status refresh.
+                // Let an ongoing Stop or Restart finish before acting on it.
+                let requested = windows.iter().any(|w| w.read(cx).needs_local_server())
+                    && !diagnostics::managing_service(cx);
+                if !requested && !manual && comeback.is_none() && Instant::now() < retry {
                     return Some(None);
                 }
-                Some(Some((current.filter(|_| alive), has_lost)))
+                Some(Some((current.filter(|_| alive), has_lost, requested)))
             }) else {
                 break;
             };
             let Some(step) = step else { break };
-            let Some((existing, has_lost)) = step else {
+            let Some((existing, has_lost, requested)) = step else {
                 continue;
             };
             let connect = connect.clone();
@@ -210,7 +214,7 @@ pub(super) fn observe(
                 .spawn(async move {
                     // Only a missing pipe warrants a launch. A failed RPC
                     // after opening the pipe must never start a second daemon.
-                    match existing.map(Ok).unwrap_or_else(|| connect()) {
+                    match existing.map(Ok).unwrap_or_else(|| connect(requested)) {
                         Ok(client) => (Connection::read(client, has_lost), false),
                         Err(error) => {
                             let missing = error
@@ -221,6 +225,11 @@ pub(super) fn observe(
                     }
                 })
                 .await;
+            if requested {
+                // The explicit attempt already covered startup. Never let
+                // recovery race it or retry a failed launch on every poll.
+                comeback = None;
+            }
             if let Some(plan) = &mut comeback {
                 let now = Instant::now();
                 let Ok(wanted) = cx.update(|cx| {
@@ -277,9 +286,14 @@ pub(super) fn observe(
                             return;
                         }
                         for window in windows {
-                            if window.read(cx).services.connecting() {
+                            if window.read(cx).services.connecting() || requested {
                                 window.update(cx, |v, cx| {
-                                    v.services.connection_failed(error);
+                                    if requested {
+                                        v.local_start_failed();
+                                    }
+                                    if v.services.connecting() {
+                                        v.services.connection_failed(error);
+                                    }
                                     cx.notify();
                                 });
                             }
@@ -312,6 +326,7 @@ pub(super) fn observe(
                             v.services.reconnected(v.settings_page);
                             if index == 0 {
                                 v.reconnect_registry();
+                                v.resume_startup(cx);
                                 v.restore_planned(&surviving, cx);
                                 for session in v.sessions.iter().filter(|s| lost(s)) {
                                     if let Some(snap) = session.server_session_id.as_ref()

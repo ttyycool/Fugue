@@ -12,6 +12,11 @@ pub(super) struct Title {
     // An agent may have no conversation title, and the same executable
     // can run a noninteractive subcommand. Preserve the server's answer.
     server_agent: Option<&'static str>,
+    pub(super) own_account: bool,
+    pub(super) command: Option<Arc<fugue_protocol::AgentCommandRun>>,
+    command_initial: Option<gpui::SharedString>,
+    pub(super) command_dismissed: bool,
+    pub(super) command_retrying: bool,
     pub(super) restore: restore_agent::Restore,
     shell: bool,
     pub(super) group: i32,
@@ -46,6 +51,18 @@ impl Title {
             title.report(reported);
         }
         title
+    }
+
+    pub(super) fn set_command(&mut self, run: Option<&fugue_protocol::AgentCommandRun>) -> bool {
+        if self.command.as_deref() == run { return false; }
+        self.command_initial = run.map(|r| crate::program::command_letter(&r.name));
+        self.command = run.cloned().map(Arc::new);
+        self.command_dismissed = false;
+        self.command_retrying = false;
+        true
+    }
+    pub(super) fn set_own_account(&mut self, own: bool) -> bool {
+        std::mem::replace(&mut self.own_account, own) != own
     }
 
     pub(super) fn set_agent(&mut self, managed:bool, name:Option<&str>)->bool{
@@ -226,7 +243,7 @@ fn local_agent_title(program: &str, raw: &str, cwd: &str, abbreviated: &str) -> 
     Some(title)
 }
 
-fn display_program(program: &str) -> String {
+pub(super) fn display_program(program: &str) -> String {
     let base = program
         .trim()
         .rsplit(['\\', '/'])
@@ -289,6 +306,16 @@ impl TerminalPane {
         detect::canonical_agent(agent.as_ref(), &process).and_then(deck_name)
     }
 
+    pub(crate) fn command_initial(&self) -> Option<gpui::SharedString> {
+        self.title.lock().unwrap().command_initial.clone()
+    }
+    pub(crate) fn agent_command(&self) -> Option<(String, String)> {
+        self.title.lock().unwrap().command.as_ref().map(|r| (r.id.clone(), r.name.clone()))
+    }
+    pub(crate) fn own_account(&self) -> bool {
+        self.title.lock().unwrap().own_account
+    }
+
     pub fn reported_title(&self) -> String {
         self.title.lock().unwrap().reported.clone()
     }
@@ -335,6 +362,14 @@ impl TerminalPane {
         display_program(&self.program_name.lock().unwrap())
     }
     pub fn title_directory(&self) -> String {
+        if self.shows_title_directory() {
+            self.short_cwd()
+        } else {
+            String::new()
+        }
+    }
+
+    pub(crate) fn shows_title_directory(&self) -> bool {
         let ordinary_report = {
             let state = self.title.lock().unwrap();
             state.restore.title().is_none() && state.visible().is_some_and(|text| {
@@ -345,10 +380,7 @@ impl TerminalPane {
                     && !agent_titles::has_claude_dingbat_prefix(text)
             })
         };
-        if ordinary_report && !coding_agent(&self.program_name.lock().unwrap()) {
-            return String::new();
-        }
-        self.short_cwd()
+        !ordinary_report || coding_agent(&self.program_name.lock().unwrap())
     }
     // One watcher per PTY, shared by mirrored windows. Hold no PTY handles
     // during sleeps or network calls, and never block the GPUI render thread.
@@ -471,7 +503,7 @@ impl TerminalPane {
                         name.to_owned(),
                         block.foreground_group,
                         block.cwd,
-                        Some((block.title, title, client.supports_agent_meta(), block.agent)),
+                        Some((block.title, title, client.supports_agent_meta(), block.agent, block.own_account, block.agent_command)),
                     )
                 };
                 let mut changed = false;
@@ -493,9 +525,11 @@ impl TerminalPane {
                 changed |= switched;
                 {
                     let mut t = title.lock().unwrap();
-                    if let Some((raw, agent, managed, identity)) = server {
+                    if let Some((raw, agent, managed, identity, own_account, command)) = server {
                         if t.streaming { break; }
                         changed |= t.set_agent(managed, identity.as_deref());
+                        changed |= t.set_own_account(own_account);
+                        changed |= t.set_command(command.as_ref());
                         changed |= t.server_update(&name, switched, group, &raw, agent);
                     } else {
                         let old = t.visible().map(str::to_owned);
@@ -518,6 +552,16 @@ impl TerminalPane {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn account_changes_in_the_same_shell_invalidate_the_badge() {
+        let mut title = Title::initial("pwsh.exe", String::new());
+        assert!(!title.set_own_account(false));
+        assert!(title.set_own_account(true));
+        assert!(!title.set_own_account(true));
+        assert!(title.set_own_account(false));
+        assert!(!title.own_account);
+    }
+
     #[test]
     fn shell_titles_and_program_titles_have_distinct_owners() {
         let mut t = Title::initial("pwsh.exe", "Shell title".into());

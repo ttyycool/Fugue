@@ -1,5 +1,7 @@
 //! Opt-in debug fixture. Capture only this GPUI window, without desktop input.
 use super::*;
+#[path="visual_command_notice.rs"]
+mod command_notice_roundtrip;
 #[path="visual_updates.rs"]
 mod updates_roundtrip;
 #[path="visual_session_start.rs"]
@@ -353,6 +355,35 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     PostMessageW, SendMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
 };
 
+impl FugueWorkspace {
+    fn open_pane_menu(
+        &mut self,
+        pane: Uuid,
+        position: Point<Pixels>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let event = MouseDownEvent { button: MouseButton::Right, position, ..Default::default() };
+        self.pane_context_down(pane, &event, w, cx);
+    }
+
+    fn open_tab_menu(
+        &mut self,
+        owner: uuid::Uuid,
+        tab: uuid::Uuid,
+        position: gpui::Point<gpui::Pixels>,
+        w: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let event = gpui::MouseDownEvent {
+            button: gpui::MouseButton::Right,
+            position,
+            ..Default::default()
+        };
+        self.tab_context_down(owner, tab, &event, w, cx);
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct LightTarget {
     hwnd: isize,
@@ -383,8 +414,27 @@ impl LightTarget {
     pub(super) fn right_click(self, x: f32, y: f32) {
         use windows_sys::Win32::UI::WindowsAndMessaging::{WM_RBUTTONDOWN, WM_RBUTTONUP};
         self.send(WM_MOUSEMOVE, x, y, false);
-        self.send(WM_RBUTTONDOWN, x, y, true);
+        // MK_RBUTTON only. MK_LBUTTON would turn this into a chord.
+        unsafe {
+            assert_ne!(PostMessageW(self.hwnd as _, WM_RBUTTONDOWN, 2, self.position(x, y)), 0);
+        }
         self.send(WM_RBUTTONUP, x, y, false);
+    }
+
+    async fn ensure_active(self, cx: &mut gpui::AsyncWindowContext) {
+        // Posted client messages bypass the activation that comes with
+        // a physical click. Let the focus observer run before testing hover.
+        if !cx.update(|w, _| w.is_window_active()).unwrap() {
+            cx.update(|w, _| w.activate_window()).unwrap();
+            unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow(self.hwnd as _); }
+            for _ in 0..30 {
+                cx.background_executor().timer(Duration::from_millis(40)).await;
+                if cx.update(|w, _| w.is_window_active()).unwrap() {
+                    return;
+                }
+            }
+            panic!("test window inactive before pointer input");
+        }
     }
 
     pub(super) fn left_down(self, x: f32, y: f32) {
@@ -496,13 +546,23 @@ impl LightTarget {
         }
     }
 
+    fn control_down(self, x: f32, y: f32) {
+        self.control_press(x, y, false);
+    }
+
     fn control_click(self, x: f32, y: f32) {
+        self.control_press(x, y, true);
+    }
+
+    fn control_press(self, x: f32, y: f32, release: bool) {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_LCONTROL};
         let pos = self.position(x, y);
         self.with_modifier([VK_CONTROL, VK_LCONTROL], || unsafe {
             SendMessageW(self.hwnd as _, WM_MOUSEMOVE, tile_roundtrip::TEST_MOVE, pos);
             SendMessageW(self.hwnd as _, WM_LBUTTONDOWN, 1, pos);
-            SendMessageW(self.hwnd as _, WM_LBUTTONUP, 0, pos);
+            if release {
+                SendMessageW(self.hwnd as _, WM_LBUTTONUP, 0, pos);
+            }
         });
     }
 
@@ -3378,6 +3438,8 @@ async fn context_states(
         Input::KeyboardAndMouse::{VK_CONTROL, VK_LCONTROL, VK_SHIFT, VK_LSHIFT},
         WindowsAndMessaging::{WM_KEYDOWN, WM_KEYUP},
     };
+    target.ensure_active(cx).await;
+    let pointer = tile_roundtrip::FixturePointer::new(target);
     target.send(WM_MOUSEMOVE, 140., y(1.), false);
     wait!(110);
     target.with_modifier([VK_CONTROL, VK_LCONTROL], || unsafe {
@@ -3385,7 +3447,8 @@ async fn context_states(
     });
     wait!(790);
     shot!("terminal-link-hover");
-    view.update_in(cx, |v, _, _| {
+    view.update_in(cx, |v, w, _| {
+        assert!(w.is_window_active() && w.is_window_hovered(), "lost terminal hover before Ctrl-link hint");
         assert_eq!(v.tips.visible_control(), Some(ChromeControl::TerminalLink(id)));
         assert_eq!(v.tips.visible_title().as_deref(), Some("https://example.test/Fugue"));
         assert!(v.terminal_focus.owns(&terminal));
@@ -3399,6 +3462,7 @@ async fn context_states(
         SendMessageW(target.hwnd as _, WM_KEYUP, VK_SHIFT as _, 1);
     });
     unsafe { SendMessageW(target.hwnd as _, WM_KEYUP, VK_CONTROL as _, 1); }
+    drop(pointer);
     // Exercise approval without ever launching an external handler. Keep
     // the terminal and pointer fixed so the two placements can be compared.
     let (position, policy) = view.update_in(cx, |v, _, cx| {
@@ -3450,6 +3514,25 @@ async fn context_states(
     assert!(items[8].1, "the terminal menu can close the final pane");
     keys(cx, "down");
     shot!("terminal-menu-skip");
+    {
+        let _guard = tile_roundtrip::FixturePointer::new(target);
+        // A release on disabled Copy or on the separator ends the press.
+        // Neither a late up nor a foreign button may select Split Right.
+        for outside in [277., 320.] {
+            target.left_down(390., 336.);
+            target.send(WM_MOUSEMOVE, 390., outside, true);
+            target.left_up(390., outside);
+            wait!(95);
+            view.update_in(cx, |v, _, _| {
+                let ActiveOverlay::PaneMenu(menu) = &v.overlay else { panic!("disabled menu action") };
+                assert!(menu.press == MenuPress::Idle);
+                assert_eq!(menu.selected_title(), None);
+            }).unwrap();
+            target.left_up(390., 336.);
+            wait!(95);
+            assert_eq!(rows(cx)[2].0, "Split Right");
+        }
+    }
     keys(cx, "escape");
     wait!(110);
     target.click(32., y(0.));
@@ -3468,6 +3551,30 @@ async fn context_states(
     })
     .unwrap();
     assert_eq!(terminal.selected_text().as_deref(), Some("alpha"));
+    {
+        let _guard = tile_roundtrip::FixturePointer::new(target);
+        // Keyboard takeover while a link menu is held must not copy on up.
+        target.send(WM_RBUTTONDOWN, 94., y(1.), false);
+        wait!(175);
+        keys(cx, "home down");
+        target.send(WM_RBUTTONUP, 156., y(1.) + 42., false);
+        shot!("terminal-menu-key-takeover");
+        view.update_in(cx, |v, _, _| {
+            assert!(matches!(&v.overlay, ActiveOverlay::PaneMenu(m) if m.selected_title() == Some("Copy Link")));
+            assert_eq!(v.fixture_copy.as_deref(), Some("alpha"));
+        }).unwrap();
+        // Press Copy, slide to Copy Link and release over Copy. The final
+        // motion is coalesced, so the actual release point is decisive.
+        target.left_down(156., y(1.) + 17.);
+        target.send(WM_MOUSEMOVE, 156., y(1.) + 42., true);
+        shot!("terminal-menu-primary-drag");
+        target.left_up(156., y(1.) + 17.);
+        wait!(165);
+        view.update_in(cx, |v, _, _| {
+            assert!(matches!(v.overlay, ActiveOverlay::None));
+            assert_eq!(v.fixture_copy.as_deref(), Some("alpha"));
+        }).unwrap();
+    }
     target.send(WM_RBUTTONDOWN, 94., y(1.), false);
     wait!(160);
     unsafe {
@@ -3742,6 +3849,30 @@ async fn context_states(
         .update_in(cx, |v, _, _| v.focused_pane().unwrap())
         .unwrap();
     assert_ne!(second.id, id);
+    {
+        let _guard = tile_roundtrip::FixturePointer::new(target);
+        // Keep the right pane focused while tracking the left header menu.
+        // Only release on Rename should transfer focus and open the editor.
+        target.control_down(54., 64.);
+        wait!(180);
+        target.send(WM_MOUSEMOVE, 172., 106., true);
+        shot!("terminal-menu-header-control");
+        view.update_in(cx, |v, _, _| {
+            assert!(matches!(&v.overlay, ActiveOverlay::PaneMenu(m) if m.selected_title() == Some("Relay to Agent…")));
+            assert_eq!(v.focused_pane().unwrap().id, second.id);
+        }).unwrap();
+        target.left_up(172., 81.);
+        wait!(210);
+        view.update_in(cx, |v, _, _| {
+            assert!(matches!(v.overlay, ActiveOverlay::Value { page: ValuePage::Pane(target), .. } if target == id));
+            assert_eq!(v.focused_pane().unwrap().id, id);
+        }).unwrap();
+        keys(cx, "escape");
+        wait!(195);
+        view.update_in(cx, |v, w, cx| v.execute_command(AppCommand::FocusPane(Direction::Right), w, cx)).unwrap();
+        wait!(145);
+        view.update_in(cx, |v, _, _| assert_eq!(v.focused_pane().unwrap().id, second.id)).unwrap();
+    }
     right(310., 260.);
     shot!("terminal-menu-split");
     view.update_in(cx, |v, _, _| assert_eq!(v.focused_pane().unwrap().id, id))
@@ -6737,7 +6868,7 @@ async fn settings_navigation_states(
         (1, "settings-nav-localized-empty", false),
     ] {
         view.update_in(cx, |v, _, cx| {
-            v.set_choice(interface_ui::Picker::Language, choice);
+            v.set_choice(interface_ui::Picker::Language, choice, cx);
             cx.notify();
         }).unwrap();
         check!(name, SettingsTab::Search, [Interface, Themes, Interface], [Terminal]);
@@ -7682,6 +7813,12 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
             view.update_in(cx, |_, _, cx| cx.quit()).unwrap();
             return;
         }
+        if capture_mode == "command-notice" {
+            command_notice_roundtrip::verify(&view, cx).await;
+            std::fs::write(FuguePreferences::config_path().with_file_name("passed.txt"), "Terminal command notice passed").unwrap();
+            view.update_in(cx, |_, _, cx| cx.quit()).unwrap();
+            return;
+        }
         if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-drop") {
             native_drop::verify_composer(&view, cx).await;
             std::fs::write(FuguePreferences::config_path().with_file_name("passed.txt"), "Composer drop passed").unwrap();
@@ -8585,6 +8722,42 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
             }
             if std::env::var("FUGUE_GPUI_CAPTURE").as_deref()==Ok("web")
                 && !matches!(name,"main-light"|"maximized"|"restored"|"settings-interface"|"settings-integrations"|"settings-developer"){continue;}
+            if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("picker-focus")
+                && !matches!(name, "main-light" | "maximized" | "restored" | "settings-interface"
+                    | "settings-schedules-defaults-mode" | "settings-schedules-pickers"
+                    | "settings-developer")
+            {
+                continue;
+            }
+            if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("service-pickers")
+                && !matches!(name, "main-light" | "maximized" | "restored" | "settings-interface"
+                    | "settings-integrations" | "settings-schedules"
+                    | "settings-integrations-manual" | "settings-integrations-manual-ime"
+                    | "settings-integrations-manual-selection" | "settings-integrations-qr"
+                    | "settings-integrations-qr-zh" | "settings-schedules-pickers"
+                    | "settings-schedules-trigger-agent" | "settings-developer")
+                && !name.starts_with("settings-schedules-defaults-")
+            {
+                continue;
+            }
+            if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("schedule-editor")
+                && !matches!(name, "main-light" | "maximized" | "restored" | "settings-interface"
+                    | "settings-integrations-manual-selection" | "settings-integrations-manual-ime"
+                    | "settings-schedules-editor" | "settings-schedules-selection" | "settings-schedules-pickers"
+                    | "settings-schedules-group" | "settings-schedules-reminder" | "settings-schedules-script"
+                    | "settings-schedules-validation" | "settings-schedules-new-zh" | "settings-developer")
+                && !name.starts_with("settings-schedules-trigger-")
+                && !name.starts_with("settings-schedules-prompt")
+            {
+                continue;
+            }
+            if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("schedule-history")
+                && !matches!(name, "main-light" | "maximized" | "restored" | "settings-interface"
+                    | "settings-schedules-runs-range" | "settings-schedules-delete-dismiss"
+                    | "settings-developer")
+            {
+                continue;
+            }
             if std::env::var("FUGUE_GPUI_CAPTURE").as_deref()==Ok("task-sheet")
                 && !name.starts_with("settings-schedules") && !matches!(name,"main-light"|"maximized"|"restored"|"settings-interface"|"settings-developer"){continue;}
             if std::env::var("FUGUE_GPUI_CAPTURE").as_deref()==Ok("services")
@@ -9236,6 +9409,18 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
                 }
                 eprintln!("Schedule dialog {name} passed");
             }
+            // Otherwise a real WM_MOUSEMOVE can hover another row between
+            // the synthetic click and capture, or wake an underlying tooltip.
+            let picker_pointer = if matches!(name, "settings-schedules-defaults-mode"
+                | "settings-schedules-defaults-menu" | "settings-schedules-pickers"
+                | "settings-schedules-trigger-agent")
+            {
+                let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
+                let target = settings.update(cx, |_, w, _| LightTarget::new(w)).unwrap();
+                Some(tile_roundtrip::FixturePointer::new(target))
+            } else {
+                None
+            };
             if matches!(name,"settings-schedules-defaults-mode"|"settings-schedules-defaults-menu") {
                 cx.background_executor().timer(Duration::from_millis(400)).await;
                 let (target,p)=view.update_in(cx,|v,_,cx|{
@@ -9327,7 +9512,7 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
                         use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_LBUTTONUP};
                         let hwnd = own_handle(win);
                         let scale = win.scale_factor();
-                        for (msg, p, flags) in [(WM_LBUTTONDOWN,from,1),(WM_MOUSEMOVE,to,1),(WM_LBUTTONUP,to,0)] {
+                        for (msg, p, flags) in [(WM_LBUTTONDOWN,from,1),(WM_MOUSEMOVE,from,1),(WM_LBUTTONUP,to,0)] {
                             let pos = (((f32::from(p.y)*scale).round() as isize)<<16) | (f32::from(p.x)*scale).round() as isize;
                             unsafe { assert_ne!(PostMessageW(hwnd as _, msg, flags, pos), 0); }
                         }
@@ -9380,7 +9565,7 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
                     use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_LBUTTONUP};
                     let hwnd = own_handle(win);
                     let scale = win.scale_factor();
-                    for (msg, p, flags) in [(WM_LBUTTONDOWN,from,1),(WM_MOUSEMOVE,to,1),(WM_LBUTTONUP,to,0)] {
+                    for (msg, p, flags) in [(WM_LBUTTONDOWN,from,1),(WM_MOUSEMOVE,if schedule {from} else {to},1),(WM_LBUTTONUP,to,0)] {
                         let pos = (((f32::from(p.y)*scale).round() as isize)<<16) | (f32::from(p.x)*scale).round() as isize;
                         unsafe { assert_ne!(PostMessageW(hwnd as _, msg, flags, pos), 0); }
                     }
@@ -9730,6 +9915,7 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
                 } else { own_handle(window) }
             }).unwrap();
             cx.background_executor().spawn(async move { capture(handle, name) }).await;
+            drop(picker_pointer);
             if name == "settings-themes-conflict" {
                 let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
                 gpui::AnyWindowHandle::from(settings).update(cx, |_, w, cx| {
@@ -9866,7 +10052,157 @@ pub(super) fn run(window: &Window, cx: &mut Context<FugueWorkspace>) {
                         cx.background_executor().spawn(async move { capture(hwnd, name) }).await;
                     }
                 }
-                eprintln!("Platform picker: keyboard, Escape, outside dismissal and pointer selection kept both draft fields");
+                let executor = cx.background_executor().clone();
+                let wait = |ms| executor.timer(Duration::from_millis(ms));
+                let hwnd = target.hwnd;
+                let shot = |state| {
+                    let name = format!("settings-platform-{state}");
+                    executor.spawn(async move { capture(hwnd, &name) })
+                };
+                let check = |cx: &mut gpui::AsyncWindowContext, row| {
+                    view.update_in(cx, |v, _, _| {
+                        v.check_platform(true, "feishu");
+                        v.check_task_picker("BotPlatform", 0, row);
+                    }).unwrap();
+                };
+                target.left_down(684., 366.);
+                wait(180).await;
+                check(cx, 0);
+                shot("held").await;
+                target.send(WM_MOUSEMOVE, 593., 393., true);
+                wait(150).await;
+                check(cx, 1);
+                shot("drag").await;
+                target.send(WM_MOUSEMOVE, 396., 393., true);
+                wait(145).await;
+                check(cx, 1);
+                shot("outside").await;
+                target.left_up(396., 393.);
+                wait(160).await;
+                view.update_in(cx, |v, _, _| v.check_platform(false, "feishu")).unwrap();
+                shot("cancel").await;
+                target.click(684., 366.);
+                wait(150).await;
+                target.left_down(593., 393.);
+                wait(150).await;
+                check(cx, 1);
+                shot("row-held").await;
+                target.left_up(593., 367.);
+                wait(150).await;
+                view.update_in(cx, |v, _, _| v.check_platform(false, "feishu")).unwrap();
+                target.left_down(684., 366.);
+                wait(160).await;
+                target.left_up(593., 393.);
+                wait(165).await;
+                view.update_in(cx, |v, _, _| v.check_platform(false, "lark")).unwrap();
+                eprintln!("Platform picker: hover, held drag, outside cancellation and final release verified");
+            }
+            if name == "settings-schedules-defaults-menu" {
+                let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
+                let target = settings.update(cx, |_, w, _| LightTarget::new(w)).unwrap();
+                let _pointer = tile_roundtrip::FixturePointer::new(target);
+                gpui::AnyWindowHandle::from(settings).update(cx, |_, w, cx| {
+                    w.dispatch_keystroke(gpui::Keystroke::parse("end").unwrap(), cx);
+                }).unwrap();
+                cx.background_executor().timer(Duration::from_millis(185)).await;
+                let p = view.update_in(cx, |v, _, _| v.group_menu_point(21)).unwrap();
+                target.click(p.x.into(), p.y.into());
+                cx.background_executor().timer(Duration::from_millis(180)).await;
+                view.update_in(cx, |v, _, _| v.check_picked_group("oc_weekly_19")).unwrap();
+                eprintln!("Scrolled picker chose the right group among duplicate labels");
+            }
+            if name == "settings-schedules-pickers" {
+                let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
+                let target = settings.update(cx, |_, w, _| LightTarget::new(w)).unwrap();
+                let _pointer = tile_roundtrip::FixturePointer::new(target);
+                let p = view.update_in(cx, |v, _, _| {
+                    v.check_task_picker("Agent", 0, 0);
+                    v.task_picker_point()
+                }).unwrap();
+                target.send(WM_MOUSEMOVE, p.x.into(), f32::from(p.y) + 26., false);
+                cx.background_executor().timer(Duration::from_millis(135)).await;
+                view.update_in(cx, |v, _, _| v.check_task_picker("Agent", 0, 1)).unwrap();
+                let hwnd = target.hwnd;
+                cx.background_executor().spawn(async move { capture(hwnd, "settings-schedules-picker-hover") }).await;
+                target.left_down(p.x.into(), p.y.into());
+                cx.background_executor().timer(Duration::from_millis(150)).await;
+                for key in ["c", "u"] {
+                    gpui::AnyWindowHandle::from(settings).update(cx, |_, w, cx| {
+                        w.dispatch_keystroke(gpui::Keystroke::parse(key).unwrap(), cx);
+                    }).unwrap();
+                }
+                target.left_up(p.x.into(), f32::from(p.y) + 26.);
+                cx.background_executor().timer(Duration::from_millis(165)).await;
+                view.update_in(cx, |v, _, _| v.check_task_picker("Agent", 0, 4)).unwrap();
+                let hwnd = target.hwnd;
+                cx.background_executor().spawn(async move { capture(hwnd, "settings-schedules-picker-prefix") }).await;
+                eprintln!("Agent picker: typing cu took over from a held mouse without committing");
+            }
+            if name == "settings-schedules-selection" {
+                let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
+                let target = settings.update(cx, |_, w, _| LightTarget::new(w)).unwrap();
+                let _pointer = tile_roundtrip::FixturePointer::new(target);
+                let executor = cx.background_executor().clone();
+                let wait = |ms| executor.timer(Duration::from_millis(ms));
+                let hwnd = target.hwnd;
+                let shot = |state| {
+                    let name = format!("settings-schedules-editor-{state}");
+                    executor.spawn(async move { capture(hwnd, &name) })
+                };
+                let (x, y, offset) = view.update_in(cx, |v, _, _| v.task_scroll_probe(false)).unwrap();
+                assert_eq!(offset, 0.);
+                target.left_down(x, y);
+                wait(155).await;
+                view.update_in(cx, |v, _, _| assert_eq!(v.task_scroll_probe(true).2, 0.)).unwrap();
+                shot("held").await;
+                target.left_up(x - 70., y + 390.);
+                wait(155).await;
+                view.update_in(cx, |v, _, _| assert_eq!(v.task_scroll_probe(false).2, 1.)).unwrap();
+                shot("bottom").await;
+                settings.update(cx, |v, w, cx| {
+                    assert_eq!(v.selected_text_range(false, w, cx).unwrap().range, 8..14);
+                }).unwrap();
+                gpui::AnyWindowHandle::from(settings).update(cx, |_, w, cx| {
+                    w.dispatch_keystroke(gpui::Keystroke::parse("tab").unwrap(), cx);
+                }).unwrap();
+                wait(290).await;
+                view.update_in(cx, |v, _, _| assert!(v.task_scroll_probe(false).2 < 0.05)).unwrap();
+                shot("returned").await;
+                eprintln!("Task editor thumb preserved selection, Tab revealed the execution card");
+            }
+            if name == "settings-schedules-runs-range" {
+                let settings = view.update_in(cx, |v, _, _| v.settings_window.unwrap()).unwrap();
+                let target = settings.update(cx, |_, w, _| LightTarget::new(w)).unwrap();
+                let _pointer = tile_roundtrip::FixturePointer::new(target);
+                let executor = cx.background_executor().clone();
+                let wait = |ms| executor.timer(Duration::from_millis(ms));
+                let hwnd = target.hwnd;
+                let shot = |state| {
+                    let name = format!("settings-schedules-history-scroll-{state}");
+                    executor.spawn(async move { capture(hwnd, &name) })
+                };
+                let (x, y, offset) = view.update_in(cx, |v, _, _| v.history_scroll_probe(false)).unwrap();
+                assert_eq!(offset, 0.);
+                target.left_down(x, y);
+                wait(160).await;
+                view.update_in(cx, |v, _, _| assert_eq!(v.history_scroll_probe(true).2, 0.)).unwrap();
+                shot("held").await;
+                // Release over the cards, without sending the last motion first.
+                target.left_up(x - 80., y + 300.);
+                wait(160).await;
+                view.update_in(cx, |v, _, _| assert_eq!(v.history_scroll_probe(false).2, 1.)).unwrap();
+                shot("bottom").await;
+                wait(850).await;
+                shot("idle").await;
+                // Dispatch outside the SettingsWindow entity borrow. The key
+                // handler itself updates that entity when it scrolls the sheet.
+                gpui::AnyWindowHandle::from(settings).update(cx, |_, w, cx| {
+                    w.dispatch_keystroke(gpui::Keystroke::parse("home").unwrap(), cx);
+                }).unwrap();
+                wait(150).await;
+                view.update_in(cx, |v, _, _| assert_eq!(v.history_scroll_probe(false).2, 0.)).unwrap();
+                shot("home").await;
+                eprintln!("Run history thumb tracked off-center press, release, fade and Home with selection");
             }
             if name == "settings-schedules-runs-empty" {
                 history_close_tracking(&view, cx).await;

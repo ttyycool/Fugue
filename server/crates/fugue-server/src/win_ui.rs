@@ -2811,13 +2811,40 @@ unsafe fn replace_hidden_tray(hwnd: HWND) -> bool {
     SendMessageW(hwnd, WM_COMMAND, IDM_EXIT_KEEP as usize, 1) == 0
 }
 
+// Double-clicking the helper and opening it at login start the service.
+// A client asking for the tray icon or the settings window only must
+// leave a deliberately stopped service alone.
+fn start_on_open<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
+    let mut manual = true;
+    for arg in args {
+        match arg {
+            "--auto-start" => return true,
+            "--minimized" | "--tray" | "--show-settings" | "--page" => manual = false,
+            _ => {}
+        }
+    }
+    manual
+}
+
+#[test]
+fn tray_launch_distinguishes_manual_start_from_a_client_request() {
+    assert!(start_on_open([]));
+    assert!(start_on_open(["--ui"]));
+    assert!(start_on_open(["--minimized", "--auto-start"]));
+    assert!(!start_on_open(["--minimized", "--replace-tray=112"]));
+    assert!(!start_on_open(["--tray"]));
+    assert!(!start_on_open(["--show-settings"]));
+    assert!(!start_on_open(["--ui", "--page", "general"]));
+}
+
 pub fn run() {
     enable_per_monitor_dpi();
 
     let class_name = to_wide("FugueServerUIWindowClass");
     let title = to_wide("Fugue Server");
     let start_minimized = std::env::args().any(|a| a == "--minimized" || a == "--tray");
-    let auto_start_srv = std::env::args().any(|a| a == "--auto-start");
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let auto_start_srv = start_on_open(args.iter().map(String::as_str));
     let initial_page = std::env::args().skip_while(|a| a != "--page").nth(1);
     let open_settings = || launch_companion(&settings_arguments(initial_page.as_deref()));
     // The config moves out of %LOCALAPPDATA%\Fugue before this window reads or writes it.

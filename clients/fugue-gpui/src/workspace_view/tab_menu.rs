@@ -1,7 +1,7 @@
 //! Same target rules as WorkspaceContextMenu.makeTabMenu. A context click
 //! must not select a background tab or redirect its commands to the foreground.
 use super::*;
-mod aim;
+pub(super) mod aim;
 mod groups;
 pub(super) mod toolbar;
 use groups::Groups;
@@ -11,7 +11,7 @@ const ROW: f32 = 25.;
 const DIVIDER: f32 = 9.;
 const PAD: f32 = 5.;
 const GAP: f32 = 6.;
-const HOVER: Duration = Duration::from_millis(160);
+pub(super) const HOVER: Duration = Duration::from_millis(160);
 
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
 enum Action {
@@ -104,7 +104,7 @@ struct Nested {
 pub(super) struct Menu {
     nested: Nested,
     target: Option<Target>,
-    tracking_hold: bool,
+    pub(super) press: MenuPress,
     anchor: Point<Pixels>,
     last: Point<Pixels>,
     root: Vec<Row>,
@@ -213,13 +213,17 @@ impl Menu {
             Level::Root
         }
     }
+    fn release(&mut self, button: MouseButton, position: Point<Pixels>) -> bool {
+        self.press.release(button, position, self.anchor)
+    }
+
     // Hover keeps the old child visible briefly to allow diagonal travel.
     // If a key arrives in that interval, follow the highlighted row instead
     // of sending the key to a branch the pointer has already left.
     fn keyboard_level(&mut self, position: Point<Pixels>) -> Level {
         self.last = position;
         self.travel = None;
-        self.tracking_hold = false;
+        self.press = MenuPress::Idle;
         if self.expanded && self.selected != Some(self.parent()) {
             self.expand(false, false);
         } else if self.nested.parent.is_some() && self.sub != self.nested.parent {
@@ -402,7 +406,7 @@ impl FugueWorkspace {
         &mut self,
         id: Option<Uuid>,
         title: &str,
-        position: Point<Pixels>,
+        event: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -426,14 +430,14 @@ impl FugueWorkspace {
         self.footer.dismiss();
         self.host_sections.hover = None;
         self.focus_handle.focus(w);
-        self.toolbar_menu(root, position, position, false);
+        self.context_menu(root, event, w, cx);
         cx.notify();
     }
 
     pub(super) fn open_offline_menu(
         &mut self,
         id: Uuid,
-        position: Point<Pixels>,
+        event: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -458,13 +462,13 @@ impl FugueWorkspace {
         self.filter_focused = false;
         self.footer.dismiss();
         self.focus_handle.focus(w);
-        self.toolbar_menu(root, position, position, false);
+        self.context_menu(root, event, w, cx);
         cx.notify();
     }
     pub(super) fn open_session_menu(
         &mut self,
         id: Uuid,
-        position: Point<Pixels>,
+        event: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -531,15 +535,15 @@ impl FugueWorkspace {
         root.push(close);
         self.filter_focused = false;
         self.focus_handle.focus(w);
-        self.toolbar_menu(root, position, position, false);
+        self.context_menu(root, event, w, cx);
         cx.notify();
     }
     // Capture a context press before the tab's drag, filtered selection
     // and Close handlers. Keep the row's owner even for an inactive session.
     pub(super) fn tab_context_down(
         &mut self,
-        owner: Uuid,
-        tab: Uuid,
+        sid: Uuid,
+        id: Uuid,
         event: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
@@ -548,17 +552,7 @@ impl FugueWorkspace {
             return;
         }
         cx.stop_propagation();
-        self.open_tab_menu(owner, tab, event.position, w, cx);
-    }
-
-    pub(super) fn open_tab_menu(
-        &mut self,
-        sid: Uuid,
-        id: Uuid,
-        position: Point<Pixels>,
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+        let position = event.position;
         if self.close_prompt.is_some()
             || self.paste_prompt.is_some()
             || cx.has_active_drag()
@@ -716,7 +710,7 @@ impl FugueWorkspace {
         self.focus_handle.focus(w);
         self.remember_menu_find();
         self.overlay = ActiveOverlay::TabMenu(Menu {
-            tracking_hold: false,
+            press: MenuPress::workspace_context(event.button, w, cx),
             nested: Default::default(),
             target: Some(target),
             anchor: position,
@@ -853,6 +847,23 @@ impl FugueWorkspace {
         }
         cx.notify();
     }
+    fn release_menu_row(
+        &mut self,
+        level: Level,
+        i: usize,
+        e: &MouseUpEvent,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ActiveOverlay::TabMenu(m) = &mut self.overlay else { return };
+        if m.release(e.button, e.position) {
+            // Hit testing the release also covers a final coalesced move
+            // and a row reached during diagonal submenu travel.
+            self.apply_tab_menu(level, i, w, cx);
+            cx.stop_propagation();
+        }
+    }
+
     fn apply_tab_menu(&mut self, level: Level, i: usize, w: &mut Window, cx: &mut Context<Self>) {
         let ActiveOverlay::TabMenu(m) = &mut self.overlay else {
             return;
@@ -1164,35 +1175,19 @@ impl FugueWorkspace {
                                             cx.notify();
                                         }
                                     }))
-                                    .on_mouse_up(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, w, cx| {
-                                            if let ActiveOverlay::TabMenu(m) = &mut v.overlay {
-                                                if m.tracking_hold && m.tracking_row(level, i) {
-                                                    m.tracking_hold = false;
-                                                    v.apply_tab_menu(level, i, w, cx);
-                                                    cx.stop_propagation();
-                                                }
-                                            }
-                                        }),
-                                    )
-                                    .on_mouse_up(
-                                        MouseButton::Right,
-                                        cx.listener(move |v, e: &MouseUpEvent, w, cx| {
-                                            if let ActiveOverlay::TabMenu(m) = &v.overlay {
-                                                let d = e.position - m.anchor;
-                                                if m.tracking_row(level, i)
-                                                    && f32::from(d.x).hypot(f32::from(d.y)) > 4.
-                                                {
-                                                    v.apply_tab_menu(level, i, w, cx);
-                                                    cx.stop_propagation()
-                                                }
-                                            }
-                                        }),
-                                    )
-                                    .on_click(cx.listener(move |v, _, w, cx| {
-                                        v.apply_tab_menu(level, i, w, cx);
-                                        cx.stop_propagation()
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|v, _, _w, cx| {
+                                        if let ActiveOverlay::TabMenu(m) = &mut v.overlay {
+                                            m.press = MenuPress::Primary;
+                                            #[cfg(windows)]
+                                            v.watch_control_press(_w, cx);
+                                        }
+                                        cx.stop_propagation();
+                                    }))
+                                    .on_mouse_up(MouseButton::Left, cx.listener(move |v, e, w, cx| {
+                                        v.release_menu_row(level, i, e, w, cx);
+                                    }))
+                                    .on_mouse_up(MouseButton::Right, cx.listener(move |v, e, w, cx| {
+                                        v.release_menu_row(level, i, e, w, cx);
                                     }))
                                 }),
                         )
@@ -1201,14 +1196,6 @@ impl FugueWorkspace {
         let mut layer = div().absolute().id("tab-menu-layer").inset_0();
         if live {
             layer = layer
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener(|v, _, _, _| {
-                        if let ActiveOverlay::TabMenu(m) = &mut v.overlay {
-                            m.tracking_hold = false;
-                        }
-                    }),
-                )
                 .occlude()
                 .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                     if let ActiveOverlay::TabMenu(m) = &mut v.overlay {
@@ -1268,6 +1255,7 @@ pub(super) fn icon(key: &'static str, ink: Hsla) -> Option<gpui::AnyElement> {
         "edit" => "M2 14L3 10L12 1L15 4L6 13ZM10 3L13 6",
         "disconnect" => "M2 2L14 14M5 8H3L5 5M7 3L9 1L8 6H13L11 9M9 11L6 15L7 10",
         "trash" => "M2 4H14M6 4V2H10V4M4 4L5 14H11L12 4M7 7V11M9 7V11",
+        "download" => "M8 1C17.3 1 17.3 15 8 15C-1.3 15 -1.3 1 8 1ZM8 4V11M5 8L8 11L11 8",
         "folder" => "M1 4Q1 2 3 2H6L8 4H14Q15 4 15 6V12Q15 14 13 14H3Q1 14 1 12ZM1 6H15",
         "pin" => "M5 2L14 11M6 3L4 7L2 8L8 14L9 12L13 10M5 11L1 15",
         "unpin" => "M6 2L14 10M4 6L2 8L8 14L10 12M5 11L1 15M1 1L15 15",
@@ -1388,7 +1376,7 @@ mod tests {
     }
     fn sample_menu(now: Instant) -> Menu {
         Menu {
-            tracking_hold: false,
+            press: MenuPress::Idle,
             nested: Default::default(),
             target: Some(Target {
                 session: Uuid::nil(),
@@ -1411,6 +1399,49 @@ mod tests {
             scroll: Default::default(),
         }
     }
+    #[test]
+    fn context_release_requires_the_opening_button_and_travel_once() {
+        let mut m = sample_menu(Instant::now());
+        let p = |x| gpui::point(px(x), px(0.));
+        for (button, other) in [(MouseButton::Left, MouseButton::Right),
+                                (MouseButton::Right, MouseButton::Left)] {
+            m.press = MenuPress::Context(button, None);
+            assert!(!m.release(button, p(4.)));
+            assert!(!m.release(button, p(45.)));
+            m.press = MenuPress::Context(button, None);
+            assert!(!m.release(other, p(45.)));
+            assert!(m.release(button, p(45.)));
+            assert!(!m.release(button, p(45.)));
+            m.press = MenuPress::Context(button, None);
+            m.keyboard_level(p(40.));
+            assert!(!m.release(button, p(45.)));
+        }
+        m.press = MenuPress::Primary;
+        assert!(!m.release(MouseButton::Middle, p(0.)));
+        assert!(m.release(MouseButton::Left, p(0.)));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn interrupted_context_rejects_queued_up_and_spares_new_input() {
+        let mut m = sample_menu(Instant::now());
+        let end = gpui::point(px(48.), px(12.));
+        for button in [MouseButton::Left, MouseButton::Right] {
+            let mut live = None;
+            let _cancel = crate::chrome::capture_buttons(1, button, &mut live);
+            m.press = MenuPress::Context(button, live);
+            let mut next = None;
+            let _next = crate::chrome::capture_buttons(2, button, &mut next);
+            assert!(!m.release(button, end));
+            assert!(m.press.interrupted());
+            m.keyboard_level(end);
+            assert!(!m.press.interrupted());
+            assert!(!m.release(button, end));
+            m.press = MenuPress::Context(button, next);
+            assert!(m.release(button, end));
+        }
+    }
+
     #[test]
     fn diagonal_travel_protects_both_directions_then_commits_the_last_row() {
         let now = Instant::now();
@@ -1508,9 +1539,9 @@ mod tests {
         m.hover(Level::Root, 2, now + HOVER);
         assert!(m.tick(now + HOVER * 2));
         m.hover(Level::Root, 1, now + HOVER * 2);
-        m.tracking_hold = true;
+        m.press = MenuPress::Primary;
         assert!(m.keyboard_level(Default::default()) == Level::Root);
-        assert!(!m.tracking_hold && !m.expanded && m.switch.is_none());
+        assert!(m.press == MenuPress::Idle && !m.expanded && m.switch.is_none());
         assert_eq!(m.selected, Some(1));
         m.expand(true, false);
         m.hover(Level::Root, 1, now + HOVER * 2);

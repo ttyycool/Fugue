@@ -659,7 +659,6 @@ impl Agents {
         } else {
             layer = layer.child(icon(Icon::Photo, white.opacity(0.5), 28.));
         }
-        let theme = self.theme;
         let mut toolbar = div()
             .absolute()
             .top(px(14.))
@@ -690,9 +689,7 @@ impl Agents {
                     .bg(white.opacity(0.14))
                     .hover(move |s| s.bg(white.opacity(0.24)))
                     .child(tool.glyph(actual, white))
-                    .tooltip(move |_, cx| {
-                        super::super::super::update_notice::detail(help, theme, cx)
-                    })
+                    .deck_help(help)
                     .on_click(cx.listener(move |v, _, _, cx| {
                         cx.stop_propagation();
                         v.photo_action(id, tool, cx);

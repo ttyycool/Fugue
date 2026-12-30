@@ -226,6 +226,7 @@ impl State {
     pub(super) fn animate(&mut self, win: &Window, motion: Motion, page: SettingsTab, font_picker: bool) {
         self.active = win.is_window_active();
         if !self.active || self.menu.is_some_and(|(kind, _, _)| match kind {
+            Picker::SendShortcut(_) => page != SettingsTab::AgentsGeneral,
             Picker::Sound(status) => page != SettingsTab::Activity(status),
             _ => page != SettingsTab::Interface,
         }) {
@@ -283,6 +284,7 @@ const LANGUAGES: [Language; 3] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Picker {
+    SendShortcut(SendShortcut),
     Sound(Status),
     IconVisibility,
     IconColor,
@@ -303,6 +305,7 @@ fn update_detail(mode: UpdateAutomation) -> &'static str {
 impl Picker {
     fn labels(self) -> &'static [&'static str] {
         match self {
+            Self::SendShortcut(_) => &SendShortcut::LABELS,
             Self::Sound(_) => &Tone::LABELS,
             Self::Updates => &UpdateAutomation::LABELS,
             Self::Shell => &["Default", "Use theme", "Use theme accent"],
@@ -321,6 +324,7 @@ impl Picker {
     }
     fn active(self, p: &FuguePreferences) -> usize {
         match self {
+            Self::SendShortcut(mode) => Some(mode as usize),
             Self::Sound(status) => Some(p.notifications.policy(status).tone as usize),
             Self::Shell => ICONS.iter().position(|v| *v == p.shell_icon),
             Self::IconColor => COLORS.iter().position(|v| *v == p.tab_icon_color),
@@ -338,6 +342,7 @@ impl Picker {
             return;
         }
         match self {
+            Self::SendShortcut(_) => return, // Stored by Agents, never in Terminal preferences.
             Self::Sound(status) => {
                 let policy = &mut p.notifications.policies[status as usize];
                 if policy.sound_picker_visible() {
@@ -595,6 +600,10 @@ impl FugueWorkspace {
             .when(matches!(kind,Picker::IconColor | Picker::Shell), |d| d.top(px(-1.)))
             .child(gpui::canvas(|_,_,_|(), move |bounds,_,_,_| {
                 measured.set(Some(bounds.center().y));
+                #[cfg(all(windows, feature = "visual-tests"))]
+                if matches!(kind, Picker::SendShortcut(_)) {
+                    agents_settings::PICKER_CENTER.set(Some(bounds.center()));
+                }
             }).absolute().inset_0())
             .child(self.tr(kind.labels()[active]))
             .child(settings_picker::indicator(t))
@@ -611,7 +620,12 @@ impl FugueWorkspace {
                 )
             })
     }
-    pub(super) fn set_choice(&mut self, kind: Picker, i: usize) {
+    pub(super) fn set_choice(&mut self, kind: Picker, i: usize, cx: &mut Context<Self>) {
+        if matches!(kind, Picker::SendShortcut(_)) {
+            self.interface.menu = None;
+            self.change_send_shortcut(i, cx);
+            return;
+        }
         if matches!(kind, Picker::Sound(s) if self.settings_page != SettingsTab::Activity(s)) {
             self.interface.menu = None;
             return;
@@ -632,7 +646,7 @@ impl FugueWorkspace {
         let labels = kind.labels().iter().map(|s| self.tr(s)).collect::<Vec<_>>();
         match self.interface.tracking.key(key, i, &labels, std::time::Instant::now()) {
             Action::Select(row) => self.interface.menu = Some((kind, row, y)),
-            Action::Accept => self.set_choice(kind, i),
+            Action::Accept => self.set_choice(kind, i, cx),
             Action::Cancel => self.interface.menu = None,
         }
         cx.notify();

@@ -273,7 +273,6 @@ pub(crate) fn start(args: LaunchArgs, cx: &mut App) {
         return;
     }
     terminal_notice::init(dev, cx);
-    ui_requests::init(dev, cx);
     activity_badge::init(cx);
     #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
     let lifecycle = std::env::var_os("FUGUE_GPUI_LIFECYCLE").is_some() && dev;
@@ -297,6 +296,7 @@ pub(crate) fn start(args: LaunchArgs, cx: &mut App) {
         })
     };
     let show = show_at_start(&prefs, &args, icon.is_some());
+    ui_requests::init(dev || local_pty_forced(), !show, cx);
     cx.set_global(Desktop {
         #[cfg(windows)]
         _reconnect: reconnect_events::Subscriptions::listen(),

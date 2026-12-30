@@ -132,7 +132,7 @@ pub(super) fn plan_icon(ink: Hsla) -> impl IntoElement {
 }
 
 impl Agents {
-    pub(super) fn plan_control(&self, p: Palette, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+    pub(super) fn plan_control(&self, p: Palette, compact: bool, cx: &Context<Self>) -> Option<gpui::AnyElement> {
         if self.pending_tab().is_some() || self.handoff_tab().is_some() {
             return None;
         }
@@ -140,7 +140,6 @@ impl Agents {
         let thread = self.thread.snapshot.hosted.clone()?;
         let on = self.composer.plans.enabled(owner.host, &thread);
         let ink = if on { p.accent() } else { p.muted };
-        let theme = self.theme;
         let tip = match (self.language.is_chinese(), on) {
             (true, true) => "Plan 协作规划模式已开启（只规划不直接改动）",
             (true, false) => "开启 Plan 协作规划模式",
@@ -163,8 +162,8 @@ impl Agents {
                 .text_size(px(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .child(plan_icon(ink))
-                .child("Plan")
-                .tooltip(move |_, cx| super::super::update_notice::detail(tip, theme, cx))
+                .when(!compact, |s| s.child("Plan"))
+                .deck_help(tip)
                 .on_click(cx.listener(move |v, _, _, cx| {
                     if v.selection == Some(owner)
                         && v.thread.snapshot.hosted.as_ref() == Some(&thread)
@@ -183,7 +182,6 @@ impl Agents {
     pub(super) fn usage_meter(&self, p: Palette, compact: bool) -> Option<gpui::AnyElement> {
         let u = self.thread.snapshot.usage?;
         let f = u.fraction().unwrap_or(0.25);
-        let theme = self.theme;
         let ink = if f > 0.85 {
             p.amber()
         } else {
@@ -225,7 +223,7 @@ impl Agents {
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(p.tertiary())
                 .when(!compact, |s| s.child(u.label()))
-                .tooltip(move |_, cx| super::super::update_notice::detail(tip.clone(), theme, cx))
+                .deck_help(tip.clone())
                 .into_any_element(),
         )
     }

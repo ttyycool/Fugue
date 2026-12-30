@@ -204,7 +204,7 @@ impl Live {
             return;
         };
         let Some(i) = o.models.iter().position(|m| {
-            m.agent == self.tab.selected
+            m.agent == self.tab.selected && m.command_id() == o.commands.picked.as_deref()
                 && (m.id.eq_ignore_ascii_case(&read.model)
                     || m.label.eq_ignore_ascii_case(&read.model))
         }) else {
@@ -346,10 +346,16 @@ impl Agents {
             .or_else(|| Some(&self.pending.running.get(&self.selection?)?.tab))
     }
     pub(super) fn can_pick(&self, m: &Model) -> bool {
+        if m.command.is_some() && !self.model_tab().is_some_and(|t| t.options.can_browse_model(m)) {
+            return false;
+        }
         let Some(live) = self.selection.and_then(|k| self.pending.running.get(&k)) else {
             return true;
         };
         if self.pending.switches.inflight.contains(&live.tab.row.key) {
+            return false;
+        }
+        if live.tab.selected == m.agent && live.tab.options.commands.running.as_deref() != m.command_id() {
             return false;
         }
         if live.tab.selected != m.agent {
@@ -425,6 +431,7 @@ impl Agents {
         let Some(key) = self.selection else {
             return;
         };
+        let command = pane.agent_command();
         let current = pane
             .agent()
             .and_then(|agent| Some((preset_for(&agent)?, agent)));
@@ -432,6 +439,7 @@ impl Agents {
             current
                 .as_ref()
                 .is_none_or(|(_, agent)| live.agent != *agent)
+                || live.tab.options.commands.running.as_ref() != command.as_ref().map(|r| &r.0)
                 || !live.tab.row.pane.ptr_eq(&Arc::downgrade(pane))
         }) {
             self.dismiss_permissions();
@@ -456,6 +464,13 @@ impl Agents {
                 .unwrap_or_default();
             let mut options = Options::default();
             options.replace(vec![Model::fallback(selected)], selected);
+            if let Some((id, name)) = command {
+                options.models.clear();
+                options.commands.running = Some(id.clone());
+                options.commands.picked = Some(id);
+                options.commands.name = Some(name);
+                options.picked = None;
+            }
             let tab = Tab {
                 initial_draft: false,
                 custom_title: None,
@@ -496,7 +511,8 @@ impl Agents {
                     .options
                     .models
                     .iter()
-                    .find(|m| m.agent == selected && m.id.eq_ignore_ascii_case(id))
+                    .find(|m| m.agent == selected && m.command_id() == live.tab.options.commands.running.as_deref()
+                        && m.id.eq_ignore_ascii_case(id))
                     .map_or_else(|| id.clone(), |m| m.label.clone());
                 Reading {
                     model,

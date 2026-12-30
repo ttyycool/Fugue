@@ -1,5 +1,6 @@
-//! Claude's /btw answer exists on the live terminal grid only. Match the
-//! whole panel before sending any navigation key to it.
+//! Select the terminal owner's side-question API when available. Older
+//! Claude panels require a full grid match before sending any navigation key.
+pub(crate) mod server;
 use super::{commands, Agent, Failure, TerminalPane};
 use crate::terminal::transcript::Screen;
 use std::time::Duration;
@@ -9,6 +10,10 @@ pub(crate) fn question<'a>(program: &str, prompt: &'a str) -> Option<&'a str> {
     if commands::cli(program) != "claude" {
         return None;
     }
+    asked(prompt)
+}
+
+pub(crate) fn asked(prompt: &str) -> Option<&str> {
     let rest = prompt.trim().strip_prefix("/btw")?;
     (rest.starts_with(char::is_whitespace) && !rest.trim().is_empty()).then(|| rest.trim())
 }
@@ -160,6 +165,13 @@ impl TerminalPane {
     // A panel consumes c/f/x as shortcuts. Return a new input epoch only
     // after the same CLI shows an empty input box again.
     pub(super) fn close_before_prompt(&self, agent: &Agent, epoch: u64) -> Result<u64, Failure> {
+        if let Some(route) = self.side_route(agent) {
+            if self.input_epoch() != epoch || self.agent().as_ref() != Some(agent) {
+                return Err(Failure::Changed);
+            }
+            route.leave()?;
+            return Ok(epoch);
+        }
         if commands::cli(&agent.program) != "claude" {
             return Ok(epoch);
         }

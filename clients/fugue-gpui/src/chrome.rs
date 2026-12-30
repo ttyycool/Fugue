@@ -338,6 +338,33 @@ impl AppMenuItemSpec {
     }
 }
 
+// AppKit owns the green-button menu and the title strip revealed in
+// full screen. Follow light/dark appearance without inheriting the
+// foreground, selection or inactive surface of a terminal color scheme.
+#[derive(Clone, Copy)]
+struct WindowPalette {
+    surface: Hsla,
+    ink: Hsla,
+    secondary: Hsla,
+    accent: Hsla,
+    pressed: Hsla,
+    border: Hsla,
+}
+
+impl WindowPalette {
+    fn new(dark: bool) -> Self {
+        let color = |day, night| Hsla::from(rgb(if dark { night } else { day }));
+        Self {
+            surface: color(0xf5f5f7, 0x2b2b2e),
+            ink: color(0x1d1d1f, 0xf5f5f7),
+            secondary: color(0x636366, 0xbebec2),
+            accent: color(0x007aff, 0x0a84ff),
+            pressed: color(0x005ec4, 0x0068cf),
+            border: gpui::hsla(0., 0., if dark { 1. } else { 0. }, 0.14),
+        }
+    }
+}
+
 const LIGHT_DIAMETER: f32 = 14.;
 const LIGHT_GAP: f32 = 9.;
 
@@ -1256,9 +1283,9 @@ fn dot_opacity(i: usize, phase: f32) -> f32 {
 
 // WorkingDotsView uses 36 linear keyframes per 900 ms. Keep the clock
 // shared across windows, including when a tab reappears after hover.
+const DOT_STEP: u128 = 25_000_000;
 fn working_opacity(index: usize, nanos: u128) -> f32 {
-    const STEP: u128 = 25_000_000;
-    let position = (nanos % (36 * STEP)) as f32 / STEP as f32;
+    let position = (nanos % (36 * DOT_STEP)) as f32 / DOT_STEP as f32;
     let i = position.floor();
     let a = dot_opacity(index, i / 36.);
     a + (dot_opacity(index, (i + 1.) / 36.) - a) * (position - i)
@@ -1269,23 +1296,88 @@ thread_local! {
     pub(crate) static DOT_SAMPLE: std::cell::Cell<Option<u128>> = const { std::cell::Cell::new(None) };
 }
 
+// DeckWorkingDotsNSView keeps animating behind another window. Sample
+// once per sidebar paint, including pinned copies. Clipped rows never
+// request a frame and all visible rows share one background wake-up.
+#[derive(Clone, Default)]
+pub(crate) struct DeckDots {
+    sample: std::rc::Rc<std::cell::OnceCell<u128>>,
+    pending: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+impl DeckDots {
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    pub(crate) fn last_sample(&self) -> Option<u128> {
+        self.sample.get().copied()
+    }
+
+    pub(crate) fn begin_frame(&mut self) {
+        self.sample = Default::default();
+    }
+
+    pub(crate) fn render(&self, ink: Hsla, paused: bool) -> impl IntoElement {
+        dots(ink, paused, Some(self.clone()))
+    }
+
+    fn time(&self, window: &Window, cx: &mut gpui::App) -> u128 {
+        *self.sample.get_or_init(|| {
+            #[cfg(windows)]
+            if !crate::app_icon::native::hwnd(window)
+                .is_some_and(crate::workspace_view::terminal_window_visible)
+            {
+                return 0;
+            }
+            let now = dot_time();
+            if window.is_window_active() {
+                window.request_animation_frame();
+            } else if !self.pending.replace(true) {
+                // Wake at the next of the 36 keyframes in the 900 ms cycle.
+                let delay = std::time::Duration::from_nanos((DOT_STEP - now % DOT_STEP) as u64);
+                let pending = self.pending.clone();
+                let view = window.current_view();
+                window.spawn(cx, async move |cx| {
+                    cx.background_executor().timer(delay).await;
+                    pending.set(false);
+                    let _ = cx.update(|w, cx| {
+                        if !w.is_window_active() {
+                            cx.notify(view);
+                        }
+                    });
+                }).detach();
+            }
+            now
+        })
+    }
+}
+
+fn dot_time() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+}
+
 pub fn working_dots(ink: Hsla, paused: bool) -> impl IntoElement {
+    dots(ink, paused, None)
+}
+
+fn dots(ink: Hsla, paused: bool, deck: Option<DeckDots>) -> impl IntoElement {
     gpui::canvas(
         |_, _, _| (),
-        move |bounds, _, window, _| {
+        move |bounds, _, window, cx| {
             if !window.content_mask().bounds.intersects(&bounds) {
                 return;
             }
-            let sample = (paused || !window.is_window_active() || crate::config::reduce_motion())
+            let sample = (paused || (deck.is_none() && !window.is_window_active()) || crate::config::reduce_motion())
                 .then_some(0);
             #[cfg(all(windows, feature = "visual-tests"))]
             let sample = sample.or_else(|| DOT_SAMPLE.get());
-            let time = sample.unwrap_or_else(|| {
-                window.request_animation_frame();
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_nanos()
+            let time = sample.unwrap_or_else(|| match &deck {
+                Some(clock) => clock.time(window, cx),
+                None => {
+                    window.request_animation_frame();
+                    dot_time()
+                }
             });
             for index in 0..3 {
                 let mut color = ink;

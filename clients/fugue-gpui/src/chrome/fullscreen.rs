@@ -142,6 +142,7 @@ impl TrafficLights {
             self.foreign_drag.set(None);
         }
         let host = if fullscreen {
+            let colors = WindowPalette::new(theme.dark);
             let motion = if crate::config::reduce_motion() {
                 Motion::Off
             } else {
@@ -178,9 +179,9 @@ impl TrafficLights {
                 .flex()
                 .items_start()
                 .occlude()
-                .bg(theme.raised_surface)
+                .bg(colors.surface)
                 .border_b_1()
-                .border_color(theme.fg_alpha(0.14))
+                .border_color(colors.border)
                 .pl(px(7.))
                 .pt(px(7.))
         } else {

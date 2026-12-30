@@ -99,6 +99,58 @@ pub(super) async fn verify(
     wait!(760);
     assert_eq!(inspect!(|v: &FugueWorkspace| v.tips.visible()), None);
     shot!("tip-dismissed");
+    let cancel = || target.send(windows_sys::Win32::UI::WindowsAndMessaging::WM_CANCELMODE, 0., 0., false);
+    // Use the palette for the longer visual sequence. It has no hold
+    // deadline, but shares its press tracking with the New Tab button.
+    down(186., 25.);
+    shot!("pressed");
+    target.send(WM_MOUSEMOVE, 340., 84., true);
+    shot!("press-outside");
+    target.send(WM_MOUSEMOVE, 186., 25., true);
+    shot!("press-return");
+    cancel();
+    up(186., 25.);
+    wait!(175);
+    assert!(inspect!(|v: &FugueWorkspace| matches!(v.overlay, ActiveOverlay::None)));
+    mv(186., 25.);
+    shot!("press-cancel");
+    down(216., 25.);
+    wait!(80);
+    cancel();
+    wait!(390);
+    assert!(!menu!(), "cancelled press opened a delayed menu");
+    up(216., 25.);
+    wait!(150);
+    assert_eq!(count!(), initial);
+    down(216., 25.);
+    wait!(80);
+    keys!("escape");
+    wait!(355);
+    up(216., 25.);
+    wait!(130);
+    assert!(!menu!() && count!() == initial);
+    // Cancel after the original press has transferred to the menu.
+    // Queue up before the async cancellation has had time to repaint.
+    down(216., 25.);
+    wait!(480);
+    assert!(menu!());
+    target.send(WM_MOUSEMOVE, 250., 56., true);
+    wait!(120);
+    cancel();
+    up(250., 56.);
+    wait!(225);
+    assert!(!menu!() && count!() == initial, "cancelled hold selected a row");
+    down(216., 25.);
+    wait!(485);
+    assert!(menu!());
+    keys!("home");
+    cancel();
+    up(250., 56.);
+    wait!(180);
+    assert!(menu!() && count!() == initial, "keyboard menu lost ownership");
+    keys!("escape");
+    wait!(145);
+    eprintln!("Toolbar press returned, cancelled before/after dwell and preserved keyboard takeover");
     down(216., 25.);
     wait!(90);
     assert_eq!(count!(), initial);
@@ -123,8 +175,17 @@ pub(super) async fn verify(
     assert_eq!(count!(), initial);
     keys!("end", "escape");
     assert!(!menu!());
-    target.click(216., 25.);
+    down(216., 25.);
+    wait!(80);
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
+        let pos = target.position(216., 25.);
+        assert_ne!(PostMessageW(hwnd as _, WM_RBUTTONDOWN, 3, pos), 0);
+        assert_ne!(PostMessageW(hwnd as _, WM_RBUTTONUP, 1, pos), 0);
+    }
+    up(216., 25.);
     wait!(380);
+    assert!(!menu!());
     assert_eq!(count!(), initial + 1);
     down(216., 25.);
     wait!(470);
@@ -134,6 +195,20 @@ pub(super) async fn verify(
     wait!(380);
     assert!(!menu!());
     assert_eq!(count!(), initial + 2);
+    // Cancel a context drag directly over the checked Activity command.
+    // Its delayed release must not toggle the preference.
+    mv(186., 25.);
+    target.send(WM_RBUTTONDOWN, 186., 25., false);
+    wait!(175);
+    assert!(menu!());
+    mv(266., 42.);
+    shot!("context-drag");
+    cancel();
+    target.send(WM_RBUTTONUP, 266., 42., false);
+    wait!(180);
+    assert!(inspect!(|v: &FugueWorkspace| matches!(v.overlay, ActiveOverlay::None)
+        && v.prefs.hidden_tab_buttons.is_empty()));
+    shot!("context-cancel");
     right(186., 25.);
     wait!(150);
     assert!(menu!());
@@ -406,6 +481,17 @@ pub(super) async fn verify(
     }).unwrap();
     shot!("header-right");
     let split_x = width - 240. - 114.;
+    target.ensure_active(cx).await;
+    // Interrupt a Control-click before release, with no further motion.
+    target.control_down(150., 25.);
+    wait!(170);
+    assert!(inspect!(|v: &FugueWorkspace| matches!(v.overlay, ActiveOverlay::PaneMenu(_))));
+    cancel();
+    wait!(180);
+    assert!(inspect!(|v: &FugueWorkspace| matches!(v.overlay, ActiveOverlay::None)));
+    up(200., 42.);
+    wait!(120);
+    assert!(inspect!(|v: &FugueWorkspace| matches!(v.overlay, ActiveOverlay::None)));
     // Test the title, native window caption and split control separately.
     // The last press would otherwise split the pane on mouse up.
     let mut expected = None;
@@ -418,9 +504,10 @@ pub(super) async fn verify(
             target.right_click(x, 25.);
         }
         wait!(160);
-        view.update_in(cx, |v, _, _| {
+        view.update_in(cx, |v, w, _| {
+            assert!(w.is_window_active(), "window lost activation during header context click");
             let ActiveOverlay::PaneMenu(menu) = &v.overlay else {
-                panic!("header context click at {x} did not open a pane menu");
+                panic!("header context click at {x} (control={control}) did not open a pane menu");
             };
             let labels = menu.header_labels();
             assert_eq!(labels[0], "Rename Pane…");

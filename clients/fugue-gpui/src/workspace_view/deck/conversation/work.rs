@@ -948,16 +948,15 @@ impl Agents {
                         subject
                             .id(gpui::ElementId::Name(format!("deck-subject-{k:?}").into()))
                             .cursor_pointer()
-                            .on_mouse_down(
-                                MouseButton::Right,
-                                cx.listener(move |v, e: &MouseDownEvent, _, cx| {
+                            .capture_any_mouse_down(cx.listener(move |v, e: &MouseDownEvent, _, cx| {
+                                if links::context_click(e) {
                                     cx.stop_propagation();
-                                    v.open_link_menu(menu.clone(), e.position, cx)
-                                }),
-                            )
+                                    v.open_link_menu(menu.clone(), e, cx);
+                                }
+                            }))
                             .on_click(cx.listener(move |v, _, w, cx| {
                                 cx.stop_propagation();
-                                v.follow_link(link.clone(), w.modifiers().control, cx)
+                                v.follow_link(link.clone(), w.modifiers().platform, cx)
                             })),
                     );
                 } else if !tool.detail.is_empty() || !tool.file_changes.is_empty() {

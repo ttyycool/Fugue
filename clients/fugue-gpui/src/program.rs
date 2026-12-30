@@ -6,6 +6,9 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
+mod mark;
+pub(crate) use mark::{command_letter, Mark};
+
 const SIDE: u32 = 60;
 #[derive(Deserialize)]
 struct Glyph {
@@ -111,7 +114,11 @@ pub(crate) fn shell(id: usize) -> bool {
     id == INDEX.shell
 }
 pub(crate) fn for_pane(pane: &crate::terminal::TerminalPane) -> usize {
-    let id = program(&pane.program_name.lock().unwrap());
+    let name = pane.program_name.lock().unwrap().clone();
+    let id = program(&name);
+    if let Some(agent) = pane.command_program(&name) {
+        return program(agent);
+    }
     if !shell(id) {
         return id;
     }
@@ -143,6 +150,7 @@ struct Key {
     column: u32,
     angle: i32,
     tint: Option<u32>,
+    cut: Option<Mark>,
 }
 static CACHE: LazyLock<Mutex<HashMap<Key, Arc<RenderImage>>>> = LazyLock::new(Default::default);
 fn sprite(key: Key) -> Arc<RenderImage> {
@@ -182,6 +190,9 @@ fn sprite(key: Key) -> Arc<RenderImage> {
             }
         }
     }
+    if let Some(mark) = key.cut {
+        mark.cut(&mut pixels);
+    }
     let image = Arc::new(RenderImage::new([image::Frame::new(pixels)]));
     if cache.len() >= 1024 {
         cache.clear();
@@ -197,6 +208,7 @@ pub(crate) fn header(id: usize, ink: Hsla) -> gpui::Img {
         column: 4,
         angle: 0,
         tint: Some(crate::theme::hex(ink)),
+        cut: None,
     }))
 }
 pub(crate) fn tile(id: usize, dark: bool, tilt: bool, colored: bool) -> gpui::Img {
@@ -211,6 +223,7 @@ fn tile_key(id: usize, dark: bool, angle: i32, side: u32) -> Key {
         column: 2 * dark as u32 + u32::from(angle == -5),
         angle: if angle == -5 { 0 } else { angle },
         tint: None,
+        cut: None,
     }
 }
 
@@ -223,6 +236,17 @@ pub(crate) fn rotated_tile(
     colored: bool,
     offset: f32,
 ) -> impl gpui::IntoElement {
+    masked_tile(id, dark, angle, colored, offset, None)
+}
+
+pub(crate) fn masked_tile(
+    id: usize,
+    dark: bool,
+    angle: i32,
+    colored: bool,
+    offset: f32,
+    cut: Option<Mark>,
+) -> impl gpui::IntoElement {
     use gpui::Styled;
     gpui::canvas(
         |_, _, _| (),
@@ -230,6 +254,7 @@ pub(crate) fn rotated_tile(
             let side = (f32::from(bounds.size.width) * window.scale_factor()).round() as u32;
             if side > 0 {
                 let mut key = tile_key(id, dark, angle, side.min(SIDE));
+                key.cut = cut;
                 key.shift = (offset * window.scale_factor() * 16.).round() as i16;
                 let tile = sprite(key);
                 let _ = window.paint_image(bounds, Default::default(), tile, 0, !colored);
@@ -291,4 +316,15 @@ mod tests {
             );
         }
     }
+}
+
+/// Shared by the command list and the Agents rail (SettingsCommandMark.swift).
+pub(crate) fn command_tile(
+    id: usize, dark: bool, name: &str, side: f32, ink: Hsla, paper: Hsla,
+) -> gpui::Div {
+    use gpui::{div, px, prelude::*};
+    let mark = Mark::plain(side);
+    div().relative().size(px(side)).flex_shrink_0()
+        .child(masked_tile(id, dark, 0, true, 0., Some(mark)))
+        .child(mark.draw(command_letter(name), side, ink, paper))
 }

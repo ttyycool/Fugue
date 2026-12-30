@@ -615,6 +615,12 @@ impl Agents {
     ) -> gpui::AnyElement {
         div()
             .id(if new { "agents-new" } else { "agents-commands" })
+            .deck_help(match (new, self.language.is_chinese()) {
+                (true, true) => "新建 Tab (Ctrl+T)",
+                (false, true) => "命令面板 (Ctrl+K)",
+                (true, false) => "New Tab (Ctrl+T)",
+                (false, false) => "Command Palette (Ctrl+K)",
+            })
             .absolute()
             .top(px(12.))
             .left(px(width - if new { 39. } else { 69.25 }))

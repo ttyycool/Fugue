@@ -93,15 +93,16 @@ struct Layout {
     leading_rows: Vec<(usize, ShapedLine)>,
     wrapped: Option<gpui::TextLayout>,
 }
-/// The active editor owns one wake-up. Schedule the actual edge of its
-/// current blink phase, even when another field used to own the timer.
+/// Keep one pending redraw per owner, replacing it if the deadline changes.
 #[derive(Default)]
-pub(super) struct CaretTimer {
+pub(super) struct DeadlineTimer {
     deadline: Rc<Cell<Option<Instant>>>,
     task: Option<gpui::Task<()>>,
 }
 
-impl CaretTimer {
+pub(super) type CaretTimer = DeadlineTimer;
+
+impl DeadlineTimer {
     #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
     pub(super) fn armed(&self) -> bool {
         self.deadline.get().is_some()

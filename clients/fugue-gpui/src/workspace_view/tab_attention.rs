@@ -306,6 +306,8 @@ struct Track {
 pub(super) struct Timeline {
     tracks: RefCell<HashMap<Uuid, Track>>,
     next: Cell<Option<Instant>>,
+    sampled_at: Option<Instant>,
+    timer: settings_line::DeadlineTimer,
 }
 impl Timeline {
     pub(super) fn icons<R>(&self, id: Uuid, render: impl FnOnce(&mut super::tab_icons::Stack) -> R) -> R {
@@ -316,6 +318,19 @@ impl Timeline {
         self.tracks
             .get_mut()
             .retain(|_, t| std::mem::take(&mut t.visited));
+    }
+    pub(super) fn begin_deck(&mut self, now: Instant) {
+        self.begin();
+        self.sampled_at = Some(now);
+    }
+    pub(super) fn schedule_deck<T: 'static>(&mut self, w: &mut Window, cx: &mut Context<T>) {
+        // Request frames during motion, then sleep until the next hop or caption.
+        if self.due() {
+            self.timer.stop();
+            w.request_animation_frame();
+        } else {
+            self.timer.schedule(self.next.get(), cx);
+        }
     }
     pub(super) fn due(&self) -> bool {
         if self.next.get().is_some_and(|t| Instant::now() >= t) {
@@ -398,7 +413,7 @@ impl Timeline {
         &self, id: Uuid, status: Status, selected: bool, enabled: bool, asks: bool,
         fallback: impl FnOnce() -> String, deck: bool,
     ) -> Frame {
-        let now = Instant::now();
+        let now = self.sampled_at.unwrap_or_else(Instant::now);
         let timeline = self;
         let mut tracks = self.tracks.borrow_mut();
         let track = tracks.entry(id).or_default();
@@ -414,9 +429,9 @@ impl Timeline {
         track.visited = true;
         track.initialized = true;
         track.phase = status.phase;
-        // TabPill's one-shot spring finishes even if the report clears.
+        // The one-shot spring finishes even if the report clears.
         // Muting suppresses the repeating hop and caption separately.
-        if !enabled || (deck && !status.phase.is_some_and(Phase::is_attention)) {
+        if !enabled {
             track.changed = None;
         }
         if let Some(at) = track.changed {
@@ -581,9 +596,12 @@ pub(super) fn lift_caption(
 }
 
 pub(super) fn activity_label(text: String, size: f32, medium: bool, ink: Hsla) -> gpui::Div {
+    activity_title(text, String::new(), size, medium, ink)
+}
+pub(super) fn activity_title(text: String, detail: String, size: f32, medium: bool, ink: Hsla) -> gpui::Div {
     let weight = if medium { FontWeight::MEDIUM } else { FontWeight::NORMAL };
     div().min_w_0().flex_1().h_full().overflow_hidden().child(
-        caption_body(text, String::new(), 0., None, true, size, weight, Default::default(), 0., ink, f32::INFINITY)
+        caption_body(text, detail, 1., None, true, size, weight, Default::default(), 0., ink, f32::INFINITY)
     )
 }
 pub(super) fn draft_caption(title: String, hint: &str, ink: Hsla, tint: Hsla) -> gpui::Div {
@@ -1003,6 +1021,43 @@ mod tests {
         assert!(seen.dot.is_none());
         assert_eq!(seen.lift, 0.);
     }
+    #[test]
+    fn deck_and_pinned_copy_follow_the_same_spring_even_if_a_report_clears() {
+        let mut clock = Timeline::default();
+        let id = Uuid::new_v4();
+        let t = Instant::now();
+        let draw = |clock: &Timeline, phase| {
+            clock.deck_frame(id, Some(phase), true, false, None, true, true)
+        };
+        clock.begin_deck(t);
+        draw(&clock, Phase::Working);
+        clock.begin_deck(t);
+        assert_eq!(draw(&clock, Phase::Done).lift, 0.);
+        assert_eq!(clock.next.get(), Some(t));
+        clock.begin_deck(t + Duration::from_millis(160));
+        let peak = draw(&clock, Phase::Done);
+        assert!(peak.lift > 3.5);
+        assert_eq!(draw(&clock, Phase::Done).lift, peak.lift);
+        assert_eq!(draw(&clock, Phase::Working).lift, peak.lift);
+        clock.begin_deck(t + Duration::from_secs(1));
+        assert_eq!(draw(&clock, Phase::Working).lift, 0.);
+        assert_eq!(clock.next.get(), None);
+    }
+
+    #[test]
+    fn deck_sleeps_until_the_shared_hop_and_cancels_it_on_selection() {
+        let mut clock = Timeline::default();
+        let id = Uuid::new_v4();
+        let t = Instant::now();
+        clock.begin_deck(t);
+        clock.deck_frame(id, Some(Phase::Error), true, false, None, true, true);
+        let next = clock.next.get().unwrap();
+        assert!(next > t && next <= t + Duration::from_millis(3701));
+        clock.begin_deck(t);
+        clock.deck_frame(id, Some(Phase::Error), true, true, None, true, true);
+        assert_eq!(clock.next.get(), None);
+    }
+
     #[test]
     fn deck_report_spring_returns_without_moving_the_label() {
         assert_eq!(deck_spring(0.),0.);

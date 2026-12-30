@@ -16,7 +16,7 @@ pub(super) fn server(id: Uuid, a: &BlockActivity, muted: bool) -> (Option<Phase>
             group: a.group.or_else(|| a.phase.group()),
             since_ms: a.since_ms,
             muted,
-            unseen: !muted && a.is_unread(),
+            unseen: a.is_unread(),
             waiting: a
                 .blocked
                 .as_ref()
@@ -69,7 +69,9 @@ pub(super) fn legacy(records: Option<&Reports>, muted: bool) -> (Option<Phase>, 
                 d.since_ms = d.since_ms.max(r.updated_at_ms);
             }
         }
-        d.unseen |= !muted && Some(p) == foreground && p.is_attention() && !r.seen;
+        // DeckBlockSnapshot.attentionReportsSeen includes every report,
+        // even when a newer working record supplies the visible phase.
+        d.unseen |= p.is_attention() && !r.seen;
     }
     (foreground, d)
 }
@@ -154,11 +156,15 @@ mod tests {
             (d.group, d.since_ms, d.waiting.as_deref()),
             (Some(Group::Blocked), 88, Some("Please review"))
         );
-        assert!(d.unseen && !legacy(Some(&r), true).1.unseen);
+        assert!(d.unseen && legacy(Some(&r), true).1.unseen);
         r.retain(|_, s| s.state != 3);
         assert_eq!(legacy(Some(&r), false).0, Some(Phase::Error));
         r.remove("error");
-        assert_eq!(legacy(Some(&r), false).0, Some(Phase::Working));
+        let (phase, mixed) = legacy(Some(&r), false);
+        assert_eq!(phase, Some(Phase::Working));
+        assert!(mixed.unseen);
+        r.get_mut("done").unwrap().seen = true;
+        assert!(!legacy(Some(&r), false).1.unseen);
         r.remove("work");
         assert_eq!(legacy(Some(&r), false).0, Some(Phase::Done));
     }

@@ -360,10 +360,14 @@ pub(super) async fn verify(
     );
     assert_eq!(frames(t)[1], original);
     t.send(WM_MOUSEMOVE, 98., 82., true);
+    shot(cx, t, "tile-item-cross").await;
+    assert!(!highlighted(cx), "A direct drag offered another layout");
     t.send(WM_LBUTTONUP, 98., 82., false);
     wait(cx, 150).await;
     check(cx, true);
+    assert!(highlighted(cx), "A cancelled drag did not restore pointer hover");
     assert_eq!(frames(t)[1], original);
+    shot(cx, t, "tile-item-released").await;
     t.send(WM_MOUSEMOVE, 400., 220., false);
     wait(cx, 65).await;
     key(cx, "home");

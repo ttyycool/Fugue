@@ -47,10 +47,34 @@ impl Pose {
     }
 }
 
+// Keep a value snapshot for each layer. A fading pane or a released
+// tear-off no longer has to exist in the source window's session.
+#[derive(Clone)]
+pub(super) struct Icon {
+    id: Uuid,
+    program: usize,
+    mark: Option<SharedString>,
+}
+
+pub(super) fn tab_icons(tab: &TabModel, session: &SessionModel, count: usize) -> Vec<Icon> {
+    tab.icon_panes(count)
+        .into_iter()
+        .filter_map(|id| {
+            let pane = session.panes.get(&id)?;
+            Some(Icon {
+                id,
+                program: crate::program::for_pane(pane),
+                mark: pane.command_initial(),
+            })
+        })
+        .collect()
+}
+
 // The closing row reuses the last painted layers, including partially
 // faded programs and panes already on their way out. No live pane handles.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Tile {
+    mark: Option<SharedString>,
     program: usize,
     pose: Pose,
     colored: bool,
@@ -63,6 +87,7 @@ fn fade(seconds: f32) -> f32 {
 
 struct Layer {
     id: Uuid,
+    mark: Option<SharedString>,
     front: bool,
     from: Pose,
     to: Pose,
@@ -123,6 +148,7 @@ impl Stack {
             layer.artwork(now).filter_map(move |(program, weight)| {
                 let alpha = weight * pose.alpha;
                 (alpha > 0.001).then_some(Tile {
+                    mark: layer.mark.clone(),
                     program,
                     pose: Pose { alpha, ..pose },
                     colored,
@@ -140,7 +166,7 @@ impl Stack {
     fn advance(
         &mut self,
         slot: BadgeSlot,
-        panes: &[(Uuid, usize)],
+        panes: &[Icon],
         motion: Motion,
         now: Instant,
     ) -> (BadgeSlot, f32, bool) {
@@ -161,13 +187,13 @@ impl Stack {
                 .iter()
                 .filter(|l| l.to.alpha > 0.)
                 .map(|l| l.id)
-                .eq(panes.iter().map(|p| p.0));
+                .eq(panes.iter().map(|p| p.id));
         if changed {
             let old = self.slot.unwrap_or(slot);
             self.start_width += (old.width - self.start_width) * t;
             self.start_spacing += (old.spacing - self.start_spacing) * t;
             let mut prev = std::mem::take(&mut self.layers);
-            for (index, &(id, program)) in panes.iter().enumerate() {
+            for (index, &Icon { id, program, ref mark }) in panes.iter().enumerate() {
                 let (x, scale, tilt) = slot.layer(index);
                 let to = Pose {
                     x,
@@ -185,6 +211,7 @@ impl Stack {
                 } else {
                     Layer {
                         id,
+                        mark: mark.clone(),
                         front,
                         from: to.hidden(),
                         to,
@@ -209,8 +236,9 @@ impl Stack {
         }
         self.slot = Some(slot);
         let mut running = self.started.is_some();
-        for (l, &(_, program)) in self.layers.iter_mut().zip(panes) {
-            l.update_program(program, now, animate);
+        for (l, icon) in self.layers.iter_mut().zip(panes) {
+            l.mark = icon.mark.clone();
+            l.update_program(icon.program, now, animate);
             running |= !l.outgoing.is_empty();
         }
         let mut size = slot;
@@ -234,7 +262,7 @@ impl FugueWorkspace {
     }
 
     pub(super) fn closing_badges(&self, label: &tab_motion::Label) -> gpui::Div {
-        self.paint_badges(label.badge, 1., label.icons.iter().copied(), Default::default())
+        self.paint_badges(label.badge, 1., label.icons.iter().cloned(), Default::default())
     }
 
     pub(super) fn lift_badges(
@@ -259,16 +287,7 @@ impl FugueWorkspace {
         lean: session_header::Tilt,
     ) -> (BadgeSlot, gpui::Div, Vec<Tile>) {
         let initial = self.badge_slot(Some(tab), sidebar);
-        let panes = tab
-            .icon_panes(initial.count)
-            .into_iter()
-            .filter_map(|id| {
-                session
-                    .panes
-                    .get(&id)
-                    .map(|pane| (id, crate::program::for_pane(pane)))
-            })
-            .collect::<Vec<_>>();
+        let panes = tab_icons(tab, session, initial.count);
         self.draw_badges(tab.id, initial, &panes, sidebar, selected, window, expansion, lean)
     }
 
@@ -289,7 +308,7 @@ impl FugueWorkspace {
         &self,
         tab_id: Uuid,
         initial: BadgeSlot,
-        panes: &[(Uuid, usize)],
+        panes: &[Icon],
         sidebar: bool,
         selected: bool,
         window: Option<&Window>,
@@ -350,7 +369,7 @@ impl FugueWorkspace {
                 return (slot, self.paint_badges(slot, scale, tiles, lean), Vec::new());
             }
             let mut painted = Vec::with_capacity(stack.layers.len());
-            let base = self.paint_badges(slot, scale, tiles.inspect(|tile| painted.push(*tile)), lean);
+            let base = self.paint_badges(slot, scale, tiles.inspect(|tile| painted.push(tile.clone())), lean);
             (slot, base, painted)
         };
         // A detached drag preview must not advance the source tab's timeline.
@@ -379,7 +398,7 @@ impl FugueWorkspace {
             let angle = (pose.tilt + lean.degrees()).round() as i32;
             let rise = lean.rise(left - 1. + side * 0.5 - slot.width * 0.5);
             let image = self
-                .tab_art(tile.program, angle, tile.colored, tile.offset, side)
+                .tab_art(tile.program, angle, tile.colored, tile.offset, side, slot.prominent, tile.mark)
                 .left(px(left - 1.))
                 .top(px((height - side) * 0.5 + rise))
                 .size(px(side))
@@ -389,15 +408,30 @@ impl FugueWorkspace {
         base
     }
 
-    pub(super) fn tab_art(
+    // ActivityTabRow and FloatingTaskbar use a single, always-coloured
+    // ProgramIconStack, independent of the strip's icon-count preference.
+    pub(super) fn single_program_tile(
+        &self, program: usize, mark: Option<SharedString>, scale: f32,
+    ) -> gpui::Div {
+        let side = 20. * scale;
+        div().relative().size(px(side)).flex_shrink_0().child(
+            self.tab_art(program, 0, true, 0., side, false, mark)
+                .left(px(-scale)).top_0().size_full(),
+        )
+    }
+
+    fn tab_art(
         &self,
         program: usize,
         angle: i32,
         colored: bool,
         offset: f32,
         side: f32,
+        prominent: bool,
+        letter: Option<SharedString>,
     ) -> gpui::Div {
         let t = self.selected_theme().colors;
+        let cut = letter.as_ref().map(|_| crate::program::Mark::tab(prominent));
         let mut layer = div().absolute();
         if crate::program::shell(program) && self.prefs.shell_icon != ShellIcon::Standard && colored
         {
@@ -406,20 +440,23 @@ impl FugueWorkspace {
                 _ => (hex(t.accent_solid), hex(t.accent_on_solid)),
             };
             let center = 12. + 24. * offset / side.max(1.);
+            let (defs, mask) = cut.map(|m| (m.svg_mask(), r##"mask="url(#command)""##)).unwrap_or_default();
             let svg = format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24">
-                  <g transform="translate({center} 12) rotate({angle})">
+                  {defs}<g {mask}><g transform="translate({center} 12) rotate({angle})">
                     <rect x="-10.5" y="-8.5" width="21" height="17" rx="4" fill="#{bg:06x}" stroke="#98999e"/>
                     <path d="M-5 -3 L-2 0 L-5 3 M0 3 H5" fill="none" stroke="#{fg:06x}" stroke-width="1.3" stroke-linecap="round"/>
-                  </g></svg>"##
+                  </g></g></svg>"##
             );
             layer = layer.child(server_ui::svg_image(svg.into_bytes()).size_full());
         } else {
-            layer = layer.child(crate::program::rotated_tile(
-                program, t.dark, angle, colored, offset,
+            layer = layer.child(crate::program::masked_tile(
+                program, t.dark, angle, colored, offset, cut,
             ));
         }
-        layer
+        layer.when_some(cut.zip(letter), |layer, (mark, letter)| {
+            layer.child(mark.draw(letter, side, t.foreground, t.background))
+        })
     }
 }
 
@@ -434,7 +471,7 @@ mod tests {
     ) -> (BadgeSlot, f32, bool) {
         let panes = ids
             .iter()
-            .map(|&(id, prog)| (Uuid::from_u128(id), prog))
+            .map(|&(id, program)| Icon { id: Uuid::from_u128(id), program, mark: None })
             .collect::<Vec<_>>();
         stack.advance(BadgeSlot::new(ids.len(), true), &panes, motion, now)
     }
@@ -463,6 +500,38 @@ mod tests {
         assert_eq!(sidebar.icon_index(39.5), Some(3));
         assert_eq!(sidebar.icon_index(45.5), Some(4));
         assert_eq!(sidebar.icon_index(49.), None);
+    }
+
+    #[test]
+    fn command_mark_follows_the_pane_through_removal_and_release() {
+        use crate::config::TabIconColor;
+        let mut stack = Stack::default();
+        let now = Instant::now();
+        let mid = now + Duration::from_millis(45);
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        let session = SessionModel::local_with_pane("Desktop".into(), pane.clone()).unwrap();
+        let tab = &session.tabs[0];
+        let slot = BadgeSlot::new(1, true);
+        let motion = Motion::Snappy;
+        stack.advance(slot, &tab_icons(tab, &session, 1), motion, now);
+        pane.sample_run(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_studio".into(), name: "Studio".into(), state: "running".into(),
+            ..Default::default()
+        }));
+        let released = tab_icons(tab, &session, 1);
+        stack.advance(slot, &released, motion, now);
+        pane.sample_run(None);
+        stack.advance(BadgeSlot::new(0, true), &[], motion, now);
+        let fading = stack.tiles(mid, stack.progress(mid, motion), 0., TabIconColor::Always, true)
+            .next().unwrap();
+        assert_eq!(fading.mark, Some("S".into()));
+        assert!(fading.pose.alpha > 0. && fading.pose.alpha < 1.);
+        let mut card = Stack::default();
+        card.advance(slot, &released, Motion::Off, mid);
+        let mark = |s: &Stack| s.tiles(mid, 1., 0., TabIconColor::Always, true).next().unwrap().mark;
+        assert_eq!(mark(&card), Some("S".into()));
+        card.advance(slot, &tab_icons(tab, &session, 1), Motion::Off, mid);
+        assert_eq!(mark(&card), None);
     }
 
     #[test]

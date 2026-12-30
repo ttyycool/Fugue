@@ -34,6 +34,7 @@ pub(super) async fn verify(
             let active = std::mem::replace(&mut v.active_session, v.sessions[0].id);
             let prefs = v.prefs.clone();
             v.prefs.tab_style = TabStyle::Above;
+            v.prefs.language = Language::English;
             v.prefs.motion = Motion::Natural;
             v.prefs.sidebar_width = 240.;
             v.prefs.sidebar_visible = true;
@@ -200,6 +201,16 @@ pub(super) async fn verify(
         wait(460).await;
         if right {
             shot!("split-card");
+            // A busy sibling still drives the strip, but not the lifted pane.
+            *pane.activity.lock().unwrap() = Some(BlockActivity::idle(0));
+            *split.activity.lock().unwrap() = other.activity.lock().unwrap().clone();
+            view.update_in(cx, |v, _, _| {
+                let s = &v.sessions[0];
+                assert!(v.tab_status(s, &s.tabs[0]).working());
+                assert!(!v.lift_caption(s, &s.tabs[0]).working);
+            }).unwrap();
+            *pane.activity.lock().unwrap() = other.activity.lock().unwrap().clone();
+            *split.activity.lock().unwrap() = None;
             pane.fixture_output(b"\r\n\x1b[48;2;200;30;210m   Updated output     \x1b[0m\r\n");
             split.fixture_output(b"\r\n\x1b[48;2;20;180;200m    New output      \x1b[0m\r\n");
             shot!("split-output");
@@ -212,6 +223,39 @@ pub(super) async fn verify(
             shot!("side-card");
         } else {
             shot!("top-card");
+        }
+        // The lifted pane is still observed after mouse-down. Keep the
+        // terminal snapshot fixed while the command and its detail change.
+        if !right {
+            let mut run = fugue_protocol::AgentCommandRun {
+                id: "cmd_studio".into(),
+                name: "Studio".into(),
+                agent: Some("codex".into()),
+                state: "running".into(),
+                ..Default::default()
+            };
+            for failed in [false, true] {
+                if failed {
+                    run.state = "failed".into();
+                }
+                pane.sample_run(Some(&run));
+                view.update_in(cx, |v, _, _| {
+                    let s = &v.sessions[0];
+                    let words = v.lift_caption(s, &s.tabs[0]);
+                    assert_eq!(words.title, "Studio");
+                    assert_eq!(words.detail, if failed { "Not started" } else { "Review" });
+                    assert_eq!(words.reveal_detail, sidebar);
+                }).unwrap();
+                match (sidebar, failed) {
+                    (false, false) => shot!("top-command"),
+                    (false, true) => shot!("top-failure"),
+                    (true, false) => shot!("side-command"),
+                    (true, true) => shot!("side-failure"),
+                }
+            }
+            pane.sample_run(None);
+            view.update_in(cx, |_, _, cx| cx.notify()).unwrap();
+            wait(140).await;
         }
         let mut held_panel = None;
         // Move the same grip through both client edges. Print only our
@@ -417,6 +461,37 @@ pub(super) async fn verify(
         })
         .unwrap();
     }
+    // PaneDragChip freezes the header at lift, unlike a live tab card.
+    view.update_in(cx, |v, _, cx| {
+        v.prefs.tab_style = TabStyle::Above;
+        v.prefs.pane_style = PaneStyle::Comfortable;
+        pane.sample_run(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_studio".into(),
+            name: "Studio".into(),
+            state: "running".into(),
+            ..Default::default()
+        }));
+        *pane.label.lock().unwrap() = Some("Review".into());
+        cx.notify();
+    }).unwrap();
+    wait(520).await;
+    target.send(WM_MOUSEMOVE, 56., 64., false);
+    wait(95).await;
+    target.send(WM_LBUTTONDOWN, 56., 64., true);
+    wait(80).await;
+    target.send(WM_MOUSEMOVE, 740., 340., true);
+    shot!("pane-command");
+    view.update_in(cx, |v, _, _| assert_eq!(v.pane_drag.dragging(), Some(pane.id))).unwrap();
+    pane.sample_run(None);
+    *pane.label.lock().unwrap() = Some("Updated".into());
+    shot!("pane-updated");
+    cx.update(|w, cx| w.dispatch_keystroke(gpui::Keystroke::parse("escape").unwrap(), cx)).unwrap();
+    target.send(WM_LBUTTONUP, 740., 340., false);
+    wait(280).await;
+    view.update_in(cx, |v, _, _| {
+        assert!(!v.pane_drag.pressed());
+        assert_eq!(v.sessions[0].tabs[0].layout.pane_ids(), [pane.id, split.id]);
+    }).unwrap();
     DOT_SAMPLE.set(None);
     pane.expect_input(&mut first, &[]);
     other.expect_input(&mut second, &[]);

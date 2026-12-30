@@ -134,9 +134,26 @@ pub(super) async fn verify(
         .iter()
         .map(|id| first.panes[id].clone())
         .collect::<Vec<_>>();
+    let active = first.id;
+    let mut sessions = vec![first, second];
+    if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-sidebar") {
+        // Shell-only sessions must retain their server slots when the Agents
+        // menu moves either of the two visible sessions.
+        for (i, label) in [(0, "Shell top"), (2, "Shell middle"), (4, "Shell bottom")] {
+            let snap: SessionSnapshot = serde_json::from_value(
+                client.call_rpc("session.create", json!({
+                    "label": label, "cwd": a.cwd, "command": ["cmd.exe", "/d", "/q"],
+                    "cols": 96, "rows": 28,
+                })).unwrap()
+            ).unwrap();
+            sessions.insert(i, SessionModel::from_server_snapshot(&snap, client.clone()).unwrap());
+        }
+        let order: Vec<_> = sessions.iter().map(|s| s.server_session_id.as_ref().unwrap()).collect();
+        client.call_rpc("session.reorder", json!({"session_ids": order})).unwrap();
+    }
     view.update_in(cx, |v, w, cx| {
-        v.active_session = first.id;
-        v.sessions = vec![first, second];
+        v.active_session = active;
+        v.sessions = sessions;
         v.local_server = Some(client.clone());
         v.prefs.follow_system = false;
         v.prefs.dark_mode = false;
@@ -611,7 +628,8 @@ pub(super) async fn verify(
         assert!((motion!().1 - before_alpha).abs() < 0.001 && !motion!().2);
         assert_eq!(
             handle.update(cx, |v, _, _| v.command_state()).unwrap(),
-            Some((16, 0))
+            // Six live threads, seven global commands and the terminal drawer.
+            Some((14, 0))
         );
         shot!("motion-reverse");
         settle!();
@@ -666,7 +684,9 @@ pub(super) async fn verify(
                         );
                         assert_eq!(owner.settings_page, $page);
                         assert!(owner.search.server_only && owner.sessions.is_empty());
-                        assert_eq!(owner.search.sidebar().len(), 4);
+                        if !owner.search.active() {
+                            assert_eq!(owner.search.sidebar().len(), 5);
+                        }
                         assert!(owner.local_server.is_none());
                         assert_eq!(
                             owner.settings_window.unwrap().window_id(),
@@ -710,7 +730,8 @@ pub(super) async fn verify(
         key!("ctrl-k");
         assert_eq!(
             handle.update(cx, |v, _, _| v.command_state()).unwrap(),
-            Some((16, 0))
+            // Six live threads, seven global commands and the terminal drawer.
+            Some((14, 0))
         );
         shot!("prefs-list");
         handle
@@ -729,6 +750,33 @@ pub(super) async fn verify(
         assert_eq!(state!().3, Some(docs));
         shot!("prefs-current");
         assert!(prefs!().is_none());
+        macro_rules! tip {
+            () => {
+                handle.update(cx, |v, _, _| (v.tips.visible_title(), v.tips.visible_key())).unwrap()
+            };
+        }
+        // Enter a real toolbar hit area, hold still through the initial
+        // delay and move directly to a different command without a gap.
+        t.send(WM_MOUSEMOVE, 106., 25., false);
+        wait!(190);
+        assert_eq!(tip!(), (None, None));
+        wait!(710);
+        assert_eq!(tip!(), (Some("Hide Sidebar".into()), Some("Ctrl+B".into())));
+        shot!("prefs-tip");
+        let sidebar = handle.update(cx, |v, _, _| v.toolbar_width()).unwrap();
+        t.send(WM_MOUSEMOVE, sidebar - 54., 25., false);
+        wait!(155);
+        assert_eq!(tip!(), (Some("Command Palette".into()), Some("Ctrl+K".into())));
+        shot!("prefs-tip-switch");
+        t.send(WM_MOUSEMOVE, 1368., 500., false);
+        wait!(180);
+        assert_eq!(tip!(), (None, None));
+        t.send(WM_MOUSEMOVE, 106., 25., false);
+        wait!(215);
+        assert_eq!(tip!().1.as_deref(), Some("Ctrl+B"));
+        key!("escape");
+        assert_eq!(tip!(), (None, None));
+        t.send(WM_MOUSEMOVE, 110., 520., false);
         key!("ctrl-,");
         let settings = prefs!().unwrap();
         settings
@@ -738,6 +786,50 @@ pub(super) async fn verify(
                     v.prefs.dark_mode = false;
                     v.prefs.follow_system = false;
                     assert!(v.settings_back.is_empty());
+                    cx.notify();
+                });
+            })
+            .unwrap();
+        settings_shot!(settings, "general", SettingsTab::AgentsGeneral);
+        let (target, center) = settings
+            .update(cx, |_, w, _| (LightTarget::new(w), agents_settings::PICKER_CENTER.get().unwrap()))
+            .unwrap();
+        target.click(center.x.into(), center.y.into());
+        settings_shot!(settings, "choices", SettingsTab::AgentsGeneral);
+        macro_rules! prefs_key {
+            ($key:literal) => {{
+                gpui::AnyWindowHandle::from(settings)
+                    .update(cx, |_, w, cx| {
+                        w.dispatch_keystroke(gpui::Keystroke::parse($key).unwrap(), cx);
+                    })
+                    .unwrap();
+                wait!(140);
+            }};
+        }
+        prefs_key!("down");
+        prefs_key!("enter");
+        settings_shot!(settings, "ctrl-enter", SettingsTab::AgentsGeneral);
+        assert_eq!(
+            handle.update(cx, |v, _, _| v.send_shortcut).unwrap(),
+            SendShortcut::CommandEnter
+        );
+        assert_eq!(SendShortcut::load(), SendShortcut::CommandEnter);
+        settings
+            .update(cx, |s, _, cx| {
+                s.standalone.as_ref().unwrap().update(cx, |v, cx| {
+                    v.focus_search(true);
+                    v.insert_search("composer enter");
+                    cx.notify();
+                });
+            })
+            .unwrap();
+        settings_shot!(settings, "search", SettingsTab::Search);
+        prefs_key!("enter");
+        settings
+            .update(cx, |s, _, cx| {
+                s.standalone.as_ref().unwrap().update(cx, |v, cx| {
+                    assert_eq!(v.settings_page, SettingsTab::AgentsGeneral);
+                    server_window::jump(v, server_window::Jump::Server);
                     cx.notify();
                 });
             })
@@ -760,6 +852,45 @@ pub(super) async fn verify(
         close_prefs!(settings);
         assert_eq!(state!().3, Some(docs));
         shot!("prefs-return");
+        key!("ctrl-l");
+        handle
+            .update(cx, |v, w, cx| v.replace_text_in_range(None, "first", w, cx))
+            .unwrap();
+        key!("enter");
+        assert_eq!(
+            handle.update(cx, |v, _, _| v.draft_state().unwrap().0).unwrap(),
+            "first\n"
+        );
+        let test_client = client.clone();
+        cx.background_executor().spawn(async move {
+            test_client.fetch_info().unwrap();
+            assert_eq!(test_client.side_question_support(), (true, true));
+        }).await;
+        handle.update(cx, |v, _, cx| v.sample_side_chat(true, cx)).unwrap();
+        shot!("prefs-side-wait");
+        handle.update(cx, |v, _, cx| v.sample_side_chat(false, cx)).unwrap();
+        shot!("prefs-side-ready");
+        let center = handle.update(cx, |v, _, _| v.follow_center()).unwrap();
+        t.click(center.x.into(), center.y.into());
+        wait!(185);
+        handle.update(cx, |v, w, cx| {
+            v.replace_text_in_range(None, "Check the sidebar too", w, cx);
+        }).unwrap();
+        key!("enter");
+        shot!("prefs-side-draft");
+        assert!(handle.update(cx, |v, _, _| v.check_follow(false)).unwrap());
+        // A fixture ID has no corresponding chat on the isolated server.
+        // Its real /btw handler refuses the follow-up without sending input.
+        key!("ctrl-enter");
+        for _ in 0..60 {
+            wait!(90);
+            if handle.update(cx, |v, _, _| v.check_follow(true)).unwrap() { break; }
+        }
+        assert!(handle.update(cx, |v, _, _| v.check_follow(true)).unwrap());
+        shot!("prefs-side-gone");
+        key!("ctrl-l");
+        key!("ctrl-a");
+        key!("backspace");
         view.update_in(cx, |v, _, cx| {
             v.prefs.dark_mode = true;
             v.prefs.language = Language::SimplifiedChinese;
@@ -770,6 +901,26 @@ pub(super) async fn verify(
         key!("ctrl-k");
         shot!("prefs-night");
         key!("escape");
+        // Wait for the exiting palette to stop occluding the toolbar. The
+        // tip's cold delay starts with the first unoccluded hit test.
+        for _ in 0..24 {
+            if !handle.update(cx, |v, _, _| v.motion_state().3).unwrap() { break; }
+            wait!(50);
+        }
+        assert_eq!(handle.update(cx, |v, _, _| v.motion_state().1).unwrap(), 0.);
+        t.send(WM_MOUSEMOVE, 110., 520., false);
+        wait!(100);
+        let x = handle.update(cx, |v, _, _| v.toolbar_width()).unwrap() - 24.;
+        t.send(WM_MOUSEMOVE, x, 25., false);
+        for _ in 0..32 {
+            wait!(60);
+            if tip!().1.is_some() { break; }
+        }
+        assert_eq!(tip!().1.as_deref(), Some("Ctrl+T"), "{:?}",
+            handle.update(cx, |v, w, _| (w.is_window_active(), w.is_window_hovered(),
+                w.mouse_position(), v.tips.button_held(), v.motion_state())).unwrap());
+        shot!("prefs-tip-night");
+        t.send(WM_MOUSEMOVE, 110., 520., false);
         key!("ctrl-,");
         let second = prefs!().unwrap();
         assert_ne!(settings.window_id(), second.window_id());
@@ -784,7 +935,11 @@ pub(super) async fn verify(
                 });
             })
             .unwrap();
-        settings_shot!(second, "reopened", SettingsTab::Server);
+        settings_shot!(second, "reopened", SettingsTab::AgentsGeneral);
+        assert_eq!(
+            second.update(cx, |s, _, cx| s.standalone.as_ref().unwrap().read(cx).search.agents).unwrap(),
+            Some(SendShortcut::CommandEnter)
+        );
         close_prefs!(second);
         assert_eq!(state!().3, Some(docs));
         assert_eq!(order(&a.session_id), before);
@@ -1263,6 +1418,16 @@ pub(super) async fn verify(
             })
             .unwrap();
         shot!("rows-dots");
+        t.right_click(93., 98.);
+        wait!(150);
+        key!("home");
+        key!("enter");
+        wait!(230);
+        assert!(handle.update(cx, |v, _, _| v.sidebar_actions().2).unwrap());
+        shot!("rows-rename");
+        key!("escape");
+        wait!(200);
+        assert_eq!(rows!(), initial);
         t.send(WM_MOUSEMOVE, 94., 254., false);
         shot!("rows-hover");
         t.send(WM_MOUSEMOVE, 235., 246., false);
@@ -1360,6 +1525,112 @@ pub(super) async fn verify(
         key!("ctrl-.");
         wait!(360);
         assert!(!activity!().0);
+        view.update_in(cx, |v, _, cx| {
+            v.prefs.dark_mode = false;
+            v.prefs.language = Language::English;
+            cx.notify();
+        })
+        .unwrap();
+        t.send(WM_MOUSEMOVE, 360., 420., false);
+        *release.activity.lock().unwrap() = Some(report(Phase::Working, now));
+        wait!(520);
+        let main = view.update_in(cx, |_, w, _| LightTarget::new(w)).unwrap();
+        tile_roundtrip::activate(main, cx).await;
+        // A visible inactive window should advance without input or new
+        // reports. Disable the fixed capture phase while observing it.
+        handle.update(cx, |_, _, cx| {
+            crate::chrome::DOT_SAMPLE.set(None);
+            cx.notify();
+        }).unwrap();
+        wait!(240);
+        let initial_time = handle.update(cx, |v, w, _| {
+            assert!(!w.is_window_active());
+            v.sidebar_dot_sample().unwrap()
+        }).unwrap();
+        wait!(360);
+        handle.update(cx, |v, w, cx| {
+            assert!(!w.is_window_active());
+            assert!(initial_time > 0 && v.sidebar_dot_sample().unwrap() > initial_time);
+            crate::chrome::DOT_SAMPLE.set(Some(0));
+            cx.notify();
+        }).unwrap();
+        shot!("rows-back-first");
+        handle.update(cx, |_, _, cx| {
+            crate::chrome::DOT_SAMPLE.set(Some(300_000_000));
+            cx.notify();
+        }).unwrap();
+        shot!("rows-back-next");
+        macro_rules! step {
+            ($millis:expr) => {
+                handle.update(cx, |v, _, cx| v.step_sidebar_clock(Some($millis), cx)).unwrap()
+            };
+        }
+        step!(0);
+        *release.activity.lock().unwrap() = Some(report(Phase::Done, now + 1));
+        wait!(520);
+        handle.update(cx, |v, w, _| {
+            assert!(!w.is_window_active());
+            assert_eq!(v.activity_report(release.id), (Some(Phase::Done), true));
+        }).unwrap();
+        assert!(!release.activity.lock().unwrap().as_ref().unwrap().seen);
+        tile_roundtrip::activate(t, cx).await;
+        shot!("rows-arrive");
+        step!(160);
+        shot!("rows-rise");
+        step!(900);
+        shot!("rows-settle");
+        assert!(!release.activity.lock().unwrap().as_ref().unwrap().seen);
+        t.click(93., last);
+        wait!(460);
+        assert_eq!(state!().3, Some(release.id));
+        assert!(release.activity.lock().unwrap().as_ref().unwrap().seen);
+        shot!("rows-read");
+
+        // Make the muted window the only unread source. Mute excludes it
+        // from the inbox, but the normal row, eye and caption are live.
+        for pane in [&panes[0], &panes[1], &plan] {
+            *pane.activity.lock().unwrap() = Some(BlockActivity::idle(now));
+        }
+        *docs.activity.lock().unwrap() = Some(report(Phase::Error, now + 2));
+        wait!(490);
+        assert_eq!(handle.update(cx, |v, _, _| v.activity_report(docs.id)).unwrap(),
+                   (Some(Phase::Error), true));
+        shot!("rows-muted-error");
+        *docs.activity.lock().unwrap() = Some(report(Phase::Blocked, now + 3));
+        wait!(490);
+        step!(310);
+        shot!("rows-muted-wait");
+        key!("ctrl-.");
+        wait!(470);
+        assert_eq!(activity!(), (true, 1, 1));
+        assert_eq!(rows!()[0].0, release.id);
+        assert!(!docs.activity.lock().unwrap().as_ref().unwrap().seen);
+        shot!("rows-muted-list");
+        key!("ctrl-.");
+        wait!(450);
+        t.click(93., original[1].1[1]);
+        wait!(480);
+        assert_eq!(state!().3, Some(docs.id));
+        assert!(docs.activity.lock().unwrap().as_ref().unwrap().seen);
+        shot!("rows-muted-read");
+
+        // A legacy completion from another task survives a foreground
+        // Working record until the conversation has actually been shown.
+        *build.reports.lock().unwrap() = Some(crate::remote::Reports::from([
+            ("".into(), record("", 1, now, "Compiling")),
+            ("done".into(), record("done", 2, now - 2_000, "Finished")),
+        ]));
+        *build.activity.lock().unwrap() = None;
+        wait!(480);
+        assert_eq!(handle.update(cx, |v, _, _| v.activity_report(build.id)).unwrap(),
+                   (Some(Phase::Working), true));
+        shot!("rows-mixed");
+        t.click(93., original[0].1[0]);
+        wait!(480);
+        assert!(build.reports.lock().unwrap().as_ref().unwrap()["done"].seen);
+        assert_eq!(handle.update(cx, |v, _, _| v.activity_report(build.id)).unwrap(),
+                   (Some(Phase::Working), false));
+        shot!("rows-mixed-read");
         assert_eq!(order(&a.session_id), before);
         assert_eq!(order(&b.session_id), other);
         return;
@@ -1652,8 +1923,92 @@ pub(super) async fn verify(
         assert_eq!(both[1].0, Some(remote_id));
         assert!(!both[0].2 && both[1].2, "{both:?}");
         assert_eq!(state!().0[0].0, original[0].0 + 24.);
+        macro_rules! step {
+            ($millis:expr) => {
+                handle.update(cx, |v, _, cx| v.step_sidebar_clock($millis, cx)).unwrap()
+            };
+        }
+        t.send(WM_MOUSEMOVE, 380., local, false);
+        shot!("hosts-idle");
+        macro_rules! session_drag {
+            () => {
+                handle.update(cx, |v, _, _| v.session_drag_probe()).unwrap()
+            };
+        }
+        let session_order = || {
+            client.fetch_state().unwrap().sessions.into_iter()
+                .map(|s| s.session_id)
+                .filter(|id| *id == a.session_id || *id == b.session_id)
+                .collect::<Vec<_>>()
+        };
+        let initial_order = session_order();
+        let selected = state!().3;
+        let headings = state!().0;
+        let first = headings[0].0;
+        down!(first);
+        drag!(93., first + 3.);
+        assert_eq!(session_drag!(), None);
+        drag!(93., first + 24.);
+        assert_eq!(session_drag!(), Some((0, 0)));
+        shot!("groups-lift");
+        drag!(93., first + 110.);
+        assert_eq!(session_drag!(), Some((0, 1)));
+        shot!("groups-pass");
+        assert_eq!(session_order(), initial_order);
+        key!("escape");
+        assert_eq!(session_drag!(), None);
+        drag!(93., first + 120.);
+        up!(93., first + 120.);
+        assert_eq!(session_order(), initial_order);
+        assert_eq!(state!().0, headings);
+        t.send(WM_MOUSEMOVE, 380., local, false);
+        shot!("groups-cancel");
+        down!(first);
+        drag!(93., first + 115.);
+        assert_eq!(session_drag!(), Some((0, 1)));
+        up!(93., first + 115.);
+        assert_eq!(session_order(), [b.session_id.clone(), a.session_id.clone()]);
+        assert_eq!(state!().0[0].1.len(), 2);
+        assert_eq!(state!().0[1].1.len(), 3);
+        assert_eq!(state!().3, selected);
+        t.send(WM_MOUSEMOVE, 380., local, false);
+        shot!("groups-swapped");
+        let lower = state!().0[1].0;
+        down!(lower);
+        drag!(93., first);
+        assert_eq!(session_drag!(), Some((1, 0)));
+        up!(93., first);
+        assert_eq!(session_order(), [a.session_id.clone(), b.session_id.clone()]);
+        assert_eq!(state!().0, headings);
+        assert_eq!(state!().3, selected);
+        // A short press after dragging still belongs to the collapse button.
+        wait!(310);
+        t.click(93., first);
+        wait!(460);
+        assert!(state!().0[1].0 < headings[1].0);
+        wait!(150);
+        t.click(93., first);
+        wait!(450);
+        assert_eq!(state!().0, headings);
         t.send(WM_MOUSEMOVE, 75., local, false);
         shot!("hosts-offline");
+        assert_eq!(step!(Some(0)), 1.);
+        t.click(75., local);
+        wait!(130);
+        let half = step!(Some(60));
+        assert!((0.45..0.55).contains(&half), "{half}");
+        shot!("hosts-closing");
+        t.click(75., local);
+        wait!(130);
+        assert!(hosts!()[0].3);
+        assert_eq!(step!(Some(0)), half);
+        shot!("hosts-reversed");
+        let opening = step!(Some(60));
+        assert!(opening > half && opening < 1.);
+        shot!("hosts-opening");
+        assert_eq!(step!(Some(400)), 1.);
+        step!(None);
+        wait!(150);
         t.click(75., local);
         wait!(420);
         assert!(!hosts!()[0].3 && hosts!()[1].1 < remote);
@@ -1800,7 +2155,66 @@ pub(super) async fn verify(
         assert!(footer!().2.is_empty());
         assert_eq!(footer!().3, 6);
         t.click(25., y);
-        wait!(170);
+        wait!(450);
+        macro_rules! field {
+            () => {
+                handle.update(cx, |v, w, _| v.filter_sample(w)).unwrap()
+            };
+        }
+        let empty = field!();
+        assert!((empty.1 - 40.).abs() < 1. && (empty.2 - 178.).abs() < 1., "{empty:?}");
+        shot!("filter-empty");
+        replace!("Review");
+        let short = field!();
+        assert_eq!(short.0, 6..6);
+        assert_eq!(short.1, empty.1);
+        assert!((short.2 - 196.).abs() < 1., "{short:?}");
+        // Select from the trailing whitespace back to the first glyph.
+        t.send(WM_MOUSEMOVE, 154., y, false);
+        t.send(WM_LBUTTONDOWN, 154., y, true);
+        wait!(60);
+        drag!(41., y);
+        up!(41., y);
+        assert_eq!(field!().0, 0..6);
+        shot!("filter-selected");
+        let main = view.update_in(cx, |_, w, _| LightTarget::new(w)).unwrap();
+        tile_roundtrip::activate(main, cx).await;
+        let inactive = field!();
+        assert!(!inactive.3 && inactive.0 == (0..6));
+        shot!("filter-inactive");
+        tile_roundtrip::activate(t, cx).await;
+        assert_eq!(field!().0, inactive.0);
+        handle.update(cx, |v, w, cx| {
+            v.replace_and_mark_text_in_range(None, "shen", Some(4..4), w, cx);
+            assert_eq!(v.marked_text_range(w, cx), Some(0..4));
+        }).unwrap();
+        wait!(150);
+        assert!(field!().4);
+        assert_eq!(footer!().2, "Review");
+        assert_eq!(footer!().3, 2);
+        shot!("filter-marked");
+        tile_roundtrip::activate(main, cx).await;
+        assert!(!field!().4);
+        tile_roundtrip::activate(t, cx).await;
+        assert_eq!(field!().0, 0..6);
+        assert_eq!(footer!().3, 2);
+        replace!("folder/with/a/very/long/prefix/项目/Release-build-0312");
+        t.send(WM_MOUSEMOVE, 333., 540., false);
+        wait!(150);
+        let long = field!();
+        assert!(long.0.is_empty());
+        shot!("filter-long");
+        tile_roundtrip::activate(main, cx).await;
+        assert_eq!(field!().0, long.0);
+        shot!("filter-long-inactive");
+        tile_roundtrip::activate(t, cx).await;
+        assert_eq!(field!().0, long.0);
+        t.click(210., y);
+        wait!(210);
+        assert_eq!(field!().0, 0..0);
+        assert!(footer!().2.is_empty());
+        assert_eq!(footer!().3, 6);
+        shot!("filter-cleared");
         replace!("Meridian");
         assert_eq!(footer!().3, 4);
         t.send(WM_MOUSEMOVE, 333., 540., false);
@@ -1848,15 +2262,79 @@ pub(super) async fn verify(
         })
         .unwrap();
         wait!(180);
+        macro_rules! chooser {
+            () => {
+                handle.update(cx, |v, _, _| v.chooser_sample()).unwrap()
+            };
+        }
+        macro_rules! phase {
+            ($value:expr, $close:expr) => {{
+                handle.update(cx, |v, _, cx| v.step_chooser($value, $close, cx)).unwrap();
+                wait!(120);
+            }};
+        }
         t.click(204., y);
-        wait!(220);
+        wait!(210);
         assert_eq!(footer!().4, Some(3));
+        phase!(0.5, false);
+        assert!((chooser!().2 - 0.5).abs() < 0.03);
+        shot!("hosts-opening");
+        phase!(1., false);
         key!("home");
         key!("down");
+        assert_eq!(chooser!().1, Some(1));
         shot!("hosts");
+        // The live sidebar can refresh while the popover is open.
+        view.update_in(cx, |v, _, cx| {
+            v.remote_hosts.swap(0, 1);
+            v.remote_hosts[0].record.label = "Archive East".into();
+            cx.notify();
+        }).unwrap();
+        wait!(520);
+        assert_eq!(chooser!().1, Some(2));
+        shot!("hosts-reordered");
+        view.update_in(cx, |v, _, cx| {
+            v.remote_hosts.swap(0, 1);
+            v.remote_hosts[1].record.label = "Archive".into();
+            cx.notify();
+        }).unwrap();
+        wait!(510);
+        assert_eq!(chooser!().1, Some(1));
+        t.send(WM_MOUSEMOVE, 168., y - 86., false);
+        wait!(140);
+        assert_eq!(chooser!().1, Some(2));
+        shot!("hosts-offline");
+        t.send(WM_MOUSEMOVE, 168., y - 174., false);
+        wait!(140);
+        assert_eq!(chooser!().1, None);
+        shot!("hosts-unhovered");
+        phase!(0.5, true);
+        assert!(!chooser!().0 && (chooser!().2 - 0.5).abs() < 0.03);
+        assert_eq!(footer!().4, None);
+        shot!("hosts-closing");
+        // A second click while fading must reach the underlying button.
+        t.click(204., y);
+        wait!(250);
+        assert_eq!(footer!().4, Some(3));
         key!("escape");
+        wait!(230);
         assert_eq!(footer!().4, None);
         assert_eq!(footer!().5, None);
+        t.click(25., y);
+        wait!(430);
+        replace!("Review");
+        t.click(240., y);
+        wait!(350);
+        assert_eq!(footer!().4, Some(3));
+        shot!("hosts-filtered");
+        tile_roundtrip::activate(main, cx).await;
+        wait!(220);
+        assert_eq!(footer!().4, None);
+        tile_roundtrip::activate(t, cx).await;
+        assert_eq!(footer!().2, "Review");
+        t.click(210., y);
+        wait!(270);
+        assert!(footer!().2.is_empty());
         view.update_in(cx, |v, _, cx| {
             v.prefs.dark_mode = true;
             v.prefs.language = Language::SimplifiedChinese;
@@ -1905,9 +2383,14 @@ pub(super) async fn verify(
                 wait!(80);
             }};
         }
+        macro_rules! menu_state {
+            () => {
+                handle.update(cx, |v, _, _| v.sidebar_menu_probe()).unwrap()
+            };
+        }
         macro_rules! choose {
             ($s:literal) => {{
-                let list = actions!().0;
+                let list = menu_state!().0;
                 let idx = list
                     .iter()
                     .position(|s| s == $s)
@@ -1929,11 +2412,120 @@ pub(super) async fn verify(
                 wait!(110);
             }};
         }
+        macro_rules! field {
+            () => {
+                handle.update(cx, |v, w, _| v.rename_sample(w)).unwrap()
+            };
+        }
         let selected = state!().3;
+        let server_order = || client.fetch_state().unwrap().sessions.into_iter()
+            .map(|s| s.session_id).collect::<Vec<_>>();
+        let initial = server_order();
+        assert_eq!(initial.len(), 5);
+        assert_eq!(initial[1], a.session_id);
+        assert_eq!(initial[3], b.session_id);
+        let mut exchanged = initial.clone();
+        exchanged.swap(1, 3);
+        let upper = original[0].0;
+        open!(upper);
+        assert!(!menu_state!().0.contains(&"Move Session Up".to_string()));
+        assert!(menu_state!().0.contains(&"Move Session Down".to_string()));
+        shot!("moves-top");
+        key!("home");
+        key!("down");
+        key!("down");
+        assert_eq!(menu_state!().1.as_deref(), Some("Move Session Down"));
+        shot!("moves-skip");
+        key!("enter");
+        wait!(320);
+        assert_eq!(server_order(), exchanged);
+        assert_eq!(state!().0[0].1.len(), 2);
+        assert_eq!(state!().0[1].1.len(), 3);
+        assert_eq!(state!().3, selected);
+        t.send(WM_MOUSEMOVE, 370., upper, false);
+        shot!("moves-swapped");
+        open!(state!().0[1].0);
+        assert!(menu_state!().0.contains(&"Move Session Up".to_string()));
+        assert!(!menu_state!().0.contains(&"Move Session Down".to_string()));
+        shot!("moves-bottom");
+        choose!("Move Session Up");
+        assert_eq!(server_order(), initial);
+        assert_eq!(state!().0, original);
+        assert_eq!(state!().3, selected);
+        assert!(view.update_in(cx, |v, _, _| v.active_session == active).unwrap());
+        t.send(WM_MOUSEMOVE, 370., upper, false);
+        shot!("moves-restored");
+
+        // A server refresh while the menu is open invalidates the old move.
+        open!(upper);
+        key!("home");
+        key!("down");
+        key!("down");
+        for order in [&exchanged, &initial] {
+            client.call_rpc("session.reorder", json!({"session_ids": order})).unwrap();
+            view.update_in(cx, |v, _, cx| {
+                v.server_order(None, order);
+                cx.notify();
+            }).unwrap();
+            for _ in 0..18 {
+                wait!(70);
+                if menu_state!().0.contains(&"Move Session Up".to_string()) == (order == &exchanged) {
+                    break;
+                }
+            }
+            assert_eq!(menu_state!().0.contains(&"Move Session Up".to_string()), order == &exchanged);
+            assert!(menu_state!().1.is_none());
+        }
+        key!("escape");
+        // Control is released before the mouse. Hovering another tab's
+        // menu must not switch conversation or initiate tab reordering.
+        t.control_down(93., start);
+        wait!(180);
+        drag!(216., start + 185.);
+        shot!("control-pin");
+        assert_eq!(menu_state!().1.as_deref(), Some("Pin Tab"));
+        assert!(!state!().1 && state!().3 == selected);
+        key!("c");
+        key!("o");
+        key!("p");
+        assert_eq!(menu_state!().1.as_deref(), Some("Copy Working Directory"));
+        t.left_up(216., start + 185.);
+        shot!("keyboard-copy");
+        assert!(actions!().3.is_empty());
+        assert_eq!(menu_state!().1.as_deref(), Some("Copy Working Directory"));
+        key!("escape");
+        wait!(135);
+        // A right drag can land directly on Copy without an intervening move.
+        t.send(WM_MOUSEMOVE, 93., start, false);
+        t.send(windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONDOWN, 93., start, false);
+        wait!(180);
+        t.send(windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONUP, 206., start + 210., false);
+        wait!(190);
+        assert!(actions!().0.is_empty());
+        let copy = handle.update(cx, |v, _, _| v.take_preview_copy()).unwrap().unwrap();
+        assert_eq!(std::path::Path::new(&copy.text().unwrap()), std::path::Path::new(&a.cwd));
         open!(start);
         assert_eq!(state!().3, selected);
         assert!(actions!().0.contains(&"Close Pane".to_string()));
         shot!("split-menu");
+        t.send(WM_MOUSEMOVE, 155., start + 126., false);
+        wait!(355);
+        assert!(actions!().1 && menu_state!().1.is_none());
+        // The diagonal crosses Focus in Terminal on its way to the child.
+        t.send(WM_MOUSEMOVE, 278., start + 159., false);
+        wait!(70);
+        assert!(actions!().1 && menu_state!().1.is_none());
+        t.send(WM_MOUSEMOVE, 374., start + 126., false);
+        shot!("hover-child");
+        assert!(actions!().1 && menu_state!().1.as_ref() == menu_state!().0.first());
+        t.send(WM_MOUSEMOVE, 155., start + 126., false);
+        wait!(90);
+        assert!(actions!().1 && menu_state!().1.is_none());
+        key!("right");
+        assert_eq!(menu_state!().1.as_ref(), menu_state!().0.first());
+        shot!("moves-child");
+        key!("left");
+        assert!(!actions!().1);
         key!("home");
         for _ in 0..4 {
             key!("down");
@@ -1943,7 +2535,13 @@ pub(super) async fn verify(
         shot!("destinations");
         key!("escape");
         assert!(!actions!().1);
-        choose!("Pin Tab");
+        // Commit directly as an IME would, then slide from Rename to Pin.
+        handle.update(cx, |v, w, cx| v.replace_text_in_range(None, "Pin", w, cx)).unwrap();
+        assert_eq!(menu_state!().1.as_deref(), Some("Pin Tab"));
+        t.left_down(210., start + 17.);
+        drag!(210., start + 185.);
+        t.left_up(210., start + 185.);
+        wait!(240);
         assert_eq!(actions!().3, vec![ids[1]]);
         assert_eq!(state!().3, selected);
         assert!((state!().0[0].0 - original[0].0 - 68.).abs() < 1.);
@@ -1956,6 +2554,15 @@ pub(super) async fn verify(
         drag!(134., pin + 40.);
         assert!(!state!().1);
         up!(134., pin + 40.);
+        open!(pin);
+        choose!("Rename Tab…");
+        let pinned_field = field!();
+        assert_eq!(pinned_field.0, "Review");
+        assert_eq!(pinned_field.1, 0..6);
+        assert!((pinned_field.2 - 47.).abs() < 1. && (pinned_field.3 - pin).abs() < 1.);
+        shot!("rename-pinned");
+        key!("escape");
+        assert!(!actions!().2 && state!().3 == Some(ids[1]));
         open!(pin);
         choose!("Mute Tab");
         assert!(snapshot(&client, &a.session_id).windows[1].muted);
@@ -1979,6 +2586,37 @@ pub(super) async fn verify(
         assert!(!actions!().0.contains(&"Close Pane".to_string()));
         t.click(153., last + 18.);
         wait!(210);
+        let title = field!();
+        assert_eq!(title.1, 0..7);
+        assert!((title.2 - 47.).abs() < 1. && (title.3 - last).abs() < 1.);
+        key!("backspace");
+        assert!(field!().0.is_empty());
+        shot!("rename-empty");
+        handle.update(cx, |v, w, cx| {
+            v.replace_and_mark_text_in_range(None, "fa", Some(2..2), w, cx);
+            assert_eq!(v.marked_text_range(w, cx), Some(0..2));
+        }).unwrap();
+        key!("enter");
+        assert!(actions!().2);
+        shot!("rename-ime");
+        handle.update(cx, |v, w, cx| {
+            v.replace_text_in_range(None, "发布", w, cx);
+            assert_eq!(v.marked_text_range(w, cx), None);
+        }).unwrap();
+        wait!(150);
+        let typed = field!();
+        assert_eq!(typed.0, "发布");
+        assert_eq!(typed.1, 2..2);
+        let main = view.update_in(cx, |_, w, _| LightTarget::new(w)).unwrap();
+        tile_roundtrip::activate(main, cx).await;
+        assert!(!field!().4);
+        tile_roundtrip::activate(t, cx).await;
+        assert!(field!().4);
+        assert_eq!(field!().1, typed.1);
+        assert_eq!(snapshot(&client, &a.session_id).windows[2].label, "Release");
+        // The previous IME commit leaves a collapsed caret at the end.
+        key!("ctrl-a");
+        assert_eq!(field!().1, 0..2);
         replace!("  Release · 发布  ");
         shot!("rename");
         key!("enter");
@@ -1991,6 +2629,11 @@ pub(super) async fn verify(
         open!(head);
         shot!("session-menu");
         choose!("Rename Session…");
+        let group = field!();
+        assert_eq!(group.1, 0..6);
+        assert!((group.2 - 22.).abs() < 1. && (group.3 - head + 2.).abs() < 1.);
+        key!("backspace");
+        shot!("session-empty");
         replace!("Orbit");
         shot!("session-edit");
         key!("escape");
@@ -2009,6 +2652,9 @@ pub(super) async fn verify(
         assert_eq!(actions!().0, ["Rename Tab…", "Close Tab"]);
         shot!("draft-menu");
         choose!("Rename Tab…");
+        key!("backspace");
+        assert!(field!().0.is_empty());
+        shot!("draft-empty");
         replace!("Design sync");
         key!("enter");
         shot!("draft-name");
@@ -2023,6 +2669,36 @@ pub(super) async fn verify(
             [before[0].clone(), before[2].clone(), before[1].clone()]
         );
         shot!("reordered");
+
+        // The filter keeps its query, but all new text and Escape now belong
+        // to the rename editor. Clearing the filter restores the full list.
+        let fy = handle.update(cx, |_, w, _| f32::from(w.viewport_size().height) - 25.).unwrap();
+        t.send(WM_MOUSEMOVE, 25., fy, false);
+        wait!(430);
+        t.click(74., fy);
+        wait!(150);
+        assert!(footer!().1);
+        handle.update(cx, |v, w, cx| {
+            v.replace_text_in_range(None, "Release", w, cx);
+        }).unwrap();
+        wait!(220);
+        assert_eq!(footer!().3, 1);
+        let filtered = state!().0[0].1[0];
+        open!(filtered);
+        choose!("Rename Tab…");
+        replace!("临时名称");
+        assert_eq!(field!().0, "临时名称");
+        assert_eq!(footer!().2, "Release");
+        assert!(!footer!().1);
+        shot!("rename-filtered");
+        key!("escape");
+        assert!(!actions!().2);
+        assert_eq!(footer!().2, "Release");
+        assert_eq!(snapshot(&client, &a.session_id).windows[1].label, "Release · 发布");
+        t.click(74., fy);
+        wait!(160);
+        key!("escape");
+        assert_eq!(footer!().3, 6);
         eprintln!("Agents sidebar passed: split, submenu, pin, selection, drag guard, mute, copy, unpin, tab and session rename, Escape, draft, reorder");
         return;
     }

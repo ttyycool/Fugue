@@ -665,7 +665,6 @@ impl Agents {
         cx.notify();
     }
     pub(super) fn add_button(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = self.theme;
         let menu = self.composer.attachments.menu;
         let tip = match (self.language.is_chinese(), self.offers_commands()) {
             (true, true) => "引用文件、改动或使用命令（也可直接输入 @ 或 /）",
@@ -683,7 +682,7 @@ impl Agents {
             .justify_center()
             .when(menu, |s| s.bg(p.selected))
             .when(!menu, |s| s.hover(move |s| s.bg(p.hover)))
-            .tooltip(move |_, cx| crate::workspace_view::update_notice::detail(tip, theme, cx))
+            .deck_help(tip)
             .child(symbol("+", p.muted))
             .on_click(cx.listener(|v, _, w, cx| {
                 v.composer.attachments = if v.composer.attachments.menu {

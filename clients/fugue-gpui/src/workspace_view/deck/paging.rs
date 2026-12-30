@@ -577,9 +577,7 @@ impl Agents {
                 .child(arrow(true, p.ink, scale))
                 .when(r.detached, |b| {
                     b.cursor_pointer()
-                        .tooltip(move |_, cx| {
-                            super::super::update_notice::detail(tip.to_owned(), theme, cx)
-                        })
+                        .deck_help(tip.to_owned())
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|v, _, _, cx| {
                             cx.stop_propagation();

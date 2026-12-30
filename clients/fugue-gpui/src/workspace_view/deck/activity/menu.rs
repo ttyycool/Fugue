@@ -121,8 +121,195 @@ pub(super) struct Menu {
     expanded: bool,
     directory: Option<String>,
     web: Option<String>,
-    scroll: ScrollHandle,
+    scroll: [ScrollHandle; 2],
+    press: MenuPress,
+    search: settings_picker::Tracking,
+    fade: [menu_motion::Fade; 2],
+    pending: Option<(Instant, bool)>,
+    travel: Option<(Instant, Point<Pixels>, Option<usize>)>,
 }
+
+impl Menu {
+    fn new(pos: Point<Pixels>, press: MenuPress, root: Vec<Item>, child: Vec<Item>) -> Self {
+        let mut fade = [menu_motion::Fade::default(); 2];
+        fade[0].transition(Instant::now());
+        Self {
+            target: None,
+            source: None,
+            pos,
+            last: pos,
+            root,
+            child,
+            selected: None,
+            sub: None,
+            expanded: false,
+            directory: None,
+            web: None,
+            scroll: Default::default(),
+            press,
+            search: Default::default(),
+            fade,
+            pending: None,
+            travel: None,
+        }
+    }
+
+    fn parent(&self) -> Option<usize> {
+        self.root
+            .iter()
+            .position(|r| r.enabled && r.action == Destinations)
+    }
+
+    fn expand(&mut self, open: bool, now: Instant) {
+        self.pending = None;
+        self.travel = None;
+        if self.expanded != open {
+            self.fade[1].transition(now);
+            self.expanded = open;
+        }
+        self.sub = None;
+    }
+
+    fn keyboard(&mut self, pos: Point<Pixels>) {
+        self.press = MenuPress::Idle;
+        self.last = pos;
+        self.pending = None;
+        self.travel = None;
+        if self.expanded && self.selected != self.parent() {
+            self.expand(false, Instant::now());
+        }
+    }
+
+    fn reveal(&self, viewport: Pixels) {
+        let child = self.expanded;
+        let (items, index) = if child {
+            (&self.child, self.sub)
+        } else {
+            (&self.root, self.selected)
+        };
+        if let Some(i) = index {
+            tab_menu::reveal_row(&self.scroll[child as usize], offset(items, i), viewport);
+        }
+    }
+
+    fn type_select(&mut self, text: &str, now: Instant) {
+        let (items, index) = if self.expanded {
+            (&self.child, &mut self.sub)
+        } else {
+            (&self.root, &mut self.selected)
+        };
+        let labels: Vec<_> = items
+            .iter()
+            .map(|r| if r.enabled { r.title.as_str() } else { "" })
+            .collect();
+        if let Some(i) = self.search.select_prefix(text, *index, &labels, now) {
+            *index = Some(i);
+        }
+    }
+
+    fn hover(&mut self, row: Option<usize>, now: Instant) {
+        self.selected = row;
+        self.sub = None;
+        let open = row.is_some() && row == self.parent();
+        if open == self.expanded {
+            self.pending = None;
+        } else if self.pending.is_none_or(|(_, pending)| pending != open) {
+            self.pending = Some((now + tab_menu::HOVER, open));
+        }
+    }
+
+    fn point_at(
+        &mut self,
+        child: bool,
+        row: Option<usize>,
+        pos: Point<Pixels>,
+        edge: Option<tab_menu::aim::Edge>,
+        now: Instant,
+    ) {
+        if pos == self.last {
+            return;
+        }
+        let last = std::mem::replace(&mut self.last, pos);
+        self.search = Default::default();
+        let travel = self.travel.take();
+        if child && self.expanded {
+            self.selected = self.parent();
+            self.sub = row.filter(|&i| self.child[i].enabled);
+            self.pending = None;
+            return;
+        }
+        if self.expanded && self.selected == self.parent() && row != self.selected {
+            let (start, origin, _) = travel.unwrap_or((now, last, None));
+            if now < start + tab_menu::aim::GRACE
+                && edge.is_some_and(|e| e.towards(origin, last, pos))
+            {
+                self.travel = Some((start, origin, row));
+                self.pending = None;
+                return;
+            }
+        }
+        self.hover(row.filter(|&i| self.root[i].enabled), now);
+    }
+
+    fn advance(&mut self, now: Instant, live: bool, animate: bool) -> bool {
+        if live {
+            if let Some((start, _, row)) = self.travel.filter(|t| now >= t.0 + tab_menu::aim::GRACE)
+            {
+                self.travel = None;
+                self.hover(row.filter(|&i| self.root[i].enabled), start);
+            }
+            if let Some((deadline, open)) = self.pending.filter(|p| now >= p.0) {
+                self.expand(open, deadline);
+            }
+        }
+        let root = self.fade[0].tick(now, live, animate);
+        let child = self.fade[1].tick(now, live && self.expanded, animate);
+        root || child || (live && (self.pending.is_some() || self.travel.is_some()))
+    }
+}
+
+impl Sidebar {
+    pub(in crate::workspace_view::deck) fn menu_open(&self) -> bool {
+        self.menu.is_some()
+    }
+
+    pub(in crate::workspace_view::deck) fn reset_menu(&mut self) {
+        self.menu = None;
+        self.retiring_menu = None;
+    }
+
+    fn retire(&mut self, mut menu: Menu) {
+        if self.animate && self.foreground {
+            let now = Instant::now();
+            for fade in &mut menu.fade {
+                fade.transition(now);
+            }
+            self.retiring_menu = Some(menu);
+        }
+    }
+
+    fn dismiss_menu(&mut self) {
+        if let Some(menu) = self.menu.take() {
+            self.retire(menu);
+        }
+    }
+
+    pub(super) fn tick_menu(&mut self, now: Instant, w: &mut Window) {
+        if let Some(m) = &mut self.menu {
+            self.retiring_menu = None;
+            if m.advance(now, true, self.animate) {
+                w.request_animation_frame();
+            }
+        } else if let Some(m) = &mut self.retiring_menu {
+            if m.advance(now, false, self.animate) {
+                w.request_animation_frame();
+            } else {
+                self.retiring_menu = None;
+            }
+        }
+    }
+}
+
 fn next(rows: &[Item], at: Option<usize>, back: bool) -> Option<usize> {
     let n = rows.len();
     let start = at.unwrap_or(if back { 0 } else { n.saturating_sub(1) });
@@ -146,7 +333,7 @@ fn text(zh: bool, cn: &'static str, en: &'static str) -> &'static str {
 fn tab_items(
     zh: bool,
     pinned: bool,
-    muted: bool,
+    muted: Option<bool>,
     web: bool,
     dir: bool,
     local: bool,
@@ -155,14 +342,18 @@ fn tab_items(
     down: bool,
 ) -> Vec<Item> {
     let t = |cn, en| text(zh, cn, en);
-    let mut rows = vec![
-        Item::new(Action::Rename, t("重命名标签页…", "Rename Tab…"), ""),
-        if muted {
+    let mut rows = vec![Item::new(
+        Action::Rename,
+        t("重命名标签页…", "Rename Tab…"),
+        "",
+    )];
+    if let Some(muted) = muted {
+        rows.push(if muted {
             Item::new(Mute(false), t("取消静音标签页", "Unmute Tab"), "unmute")
         } else {
             Item::new(Mute(true), t("静音标签页", "Mute Tab"), "mute")
-        },
-    ];
+        });
+    }
     if web {
         rows.push(Item::new(
             Web,
@@ -209,7 +400,44 @@ fn tab_items(
     rows.push(if split { close } else { close.group() });
     rows
 }
+// A context-menu step and a drag operate on the same real sessions.
+// A collapsed session still occupies a slot. Draft-only sections, pinned
+// copies, shell-only sessions and sessions on other hosts do not.
+#[derive(Default)]
+struct SessionMoves {
+    order: Vec<Uuid>,
+    source: Option<usize>,
+}
+impl SessionMoves {
+    fn listed(ids: impl IntoIterator<Item = Uuid>, selected: Uuid) -> Self {
+        let mut seen = HashSet::new();
+        let order: Vec<_> = ids.into_iter().filter(|id| seen.insert(*id)).collect();
+        let source = order.iter().position(|id| *id == selected);
+        Self { order, source }
+    }
+    fn step(&self, delta: isize) -> Option<(usize, usize)> {
+        let source = self.source?;
+        let dest = source.checked_add_signed(delta)?;
+        (dest < self.order.len() && delta.unsigned_abs() == 1).then_some((source, dest))
+    }
+}
 impl Agents {
+    fn session_moves(&self, row: &Row) -> SessionMoves {
+        if self.side.filtering() || self.side.active {
+            return SessionMoves::default();
+        }
+        SessionMoves::listed(
+            self.rows
+                .iter()
+                .filter(|r| {
+                    r.key.host == row.key.host
+                        && r.window.window_id() == row.window.window_id()
+                        && !self.pending.contains(r.key)
+                })
+                .map(|r| r.session),
+            row.session,
+        )
+    }
     pub(super) fn pinned_rows(&self) -> Vec<usize> {
         if self.side.active || self.side.filtering() || self.side.pinned.is_empty() {
             return vec![];
@@ -229,7 +457,7 @@ impl Agents {
         }
     }
     pub(in crate::workspace_view::deck) fn clear_rename(&mut self) {
-        self.header.edit = None;
+        self.drop_rename_input();
         self.side.rename = None;
     }
     pub(in crate::workspace_view::deck) fn side_renaming(&self) -> bool {
@@ -269,6 +497,28 @@ impl Agents {
         {
             self.side.menu = None;
         }
+        // An external reorder can leave the same target under an open menu.
+        // Recompute both bounds and clear any highlight that is now disabled.
+        if let Some(row) = self
+            .side
+            .menu
+            .as_ref()
+            .and_then(|m| m.target)
+            .filter(|t| t.group)
+            .and_then(|t| self.rows.iter().find(|r| t.matches(r)))
+        {
+            let moves = self.session_moves(row);
+            if let Some(m) = self.side.menu.as_mut() {
+                for (i, item) in m.root.iter_mut().enumerate() {
+                    if let ShiftSession(delta) = item.action {
+                        item.enabled = moves.step(delta).is_some();
+                        if !item.enabled && m.selected == Some(i) {
+                            m.selected = None;
+                        }
+                    }
+                }
+            }
+        }
         if self.side.rename.is_some_and(|r| !live(r)) {
             self.clear_rename();
         }
@@ -276,33 +526,27 @@ impl Agents {
     pub(in crate::workspace_view::deck) fn renaming_session(&self) -> bool {
         self.side.rename.is_some_and(|edit| edit.group)
     }
-    pub(super) fn side_editor(
+    pub(super) fn tab_name_editor(
         &self,
-        height: f32,
+        icon: gpui::Div,
         p: Palette,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let editing = self
-            .side
-            .rename
-            .filter(|edit| !edit.group)
-            .and_then(|edit| self.rows.iter().find(|r| edit.matches(r)));
         div()
             .w_full()
-            .h(px(height))
+            .h(px(NORMAL))
             .flex()
             .items_center()
             .gap(px(7.))
-            .pl(px(12.))
-            .pr(px(10.))
-            .when_some(editing, |s, row| {
-                s.pl(px(11.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(p.accent())
-                    .bg(p.card())
-                    .child(self.conversation_tile(row, false, p))
-            })
+            // SwiftUI draws the stroke inside the capsule. Account for
+            // GPUI's border in the insets to keep icon and text stationary.
+            .pl(px(10.))
+            .pr(px(9.))
+            .rounded_full()
+            .border_1()
+            .border_color(p.accent())
+            .bg(p.raised())
+            .child(icon)
             .child(self.rename_editor(None, p, cx))
             .into_any_element()
     }
@@ -343,7 +587,7 @@ impl Agents {
         key: Key,
         copy: bool,
         group: bool,
-        pos: Point<Pixels>,
+        e: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -384,14 +628,15 @@ impl Agents {
                 return;
             };
             if group {
+                let moves = self.session_moves(row);
                 vec![
                     Item::new(NewTab, t("在会话中新建标签页", "New Tab in Session"), ""),
                     Item::new(RenameSession, t("重命名会话…", "Rename Session…"), "").group(),
                     Item::new(ShiftSession(-1), t("上移会话", "Move Session Up"), "↑")
                         .group()
-                        .enabled(!self.side.filtering() && owner.can_shift_session(s.id, -1)),
+                        .enabled(moves.step(-1).is_some()),
                     Item::new(ShiftSession(1), t("下移会话", "Move Session Down"), "↓")
-                        .enabled(!self.side.filtering() && owner.can_shift_session(s.id, 1)),
+                        .enabled(moves.step(1).is_some()),
                     Item::new(CloseSession, t("关闭会话", "Close Session"), "").group(),
                 ]
             } else {
@@ -430,7 +675,12 @@ impl Agents {
                 tab_items(
                     zh,
                     self.side.pinned.contains(&key),
-                    tab.muted,
+                    s.client
+                        .as_ref()
+                        .map_or(tab.server_window_id.is_none(), |client| {
+                            client.supports_agent_meta()
+                        })
+                        .then_some(tab.muted),
                     web.is_some(),
                     directory.is_some(),
                     local,
@@ -443,20 +693,11 @@ impl Agents {
         self.cancel_sidebar_tab(cx);
         self.clear_rename();
         self.focus.focus(w);
-        self.side.menu = Some(Menu {
-            target: Some(target),
-            source: None,
-            pos,
-            last: pos,
-            root,
-            child,
-            selected: None,
-            sub: None,
-            expanded: false,
-            directory,
-            web,
-            scroll: ScrollHandle::new(),
-        });
+        let mut menu = Menu::new(e.position, MenuPress::Context(e.button, None), root, child);
+        menu.target = Some(target);
+        menu.directory = directory;
+        menu.web = web;
+        self.side.menu = Some(menu);
         cx.notify();
     }
 
@@ -489,7 +730,13 @@ impl Agents {
             };
             let id = s.id;
             if let ShiftSession(delta) = action {
-                owner.apply_session_menu(id, session_header::Command::Move(delta), w, cx);
+                let moves = self.session_moves(row);
+                let Some((source, dest)) = moves.step(delta) else {
+                    return;
+                };
+                if !owner.reorder_deck_session(row.key.host, &moves.order, source, dest) {
+                    return;
+                }
             } else if action == CloseSession {
                 owner.request_close(CloseScope::Session(id), w, cx);
             } else {
@@ -513,7 +760,9 @@ impl Agents {
                             owner.status_toast = Some((e.to_string(), Instant::now()));
                         }
                     }
-                    Shift(dir) => owner.shift_tab(id, row.tab, dir),
+                    Shift(dir) if !self.side.active && !self.side.filtering() => {
+                        owner.shift_tab(id, row.tab, dir)
+                    }
                     Move(dest) if dest.is_some() || s.tabs.len() > 1 => {
                         owner.move_to(row.tab, dest, cx)
                     }
@@ -542,15 +791,22 @@ impl Agents {
         cx.notify();
         if action == Destinations {
             m.selected = Some(i);
-            m.expanded = true;
+            m.expand(true, Instant::now());
             m.sub = next(&m.child, None, false);
+            m.reveal(w.viewport_size().height);
             return;
         }
-        let menu = self.side.menu.take().unwrap();
-        if self.run_group_action(&menu, action, cx) {
+        let mut menu = self.side.menu.take().unwrap();
+        let handled = self.run_group_action(&menu, action, cx);
+        let target = menu.target;
+        let group = menu.source.is_some();
+        let directory = menu.directory.take();
+        let web = menu.web.take();
+        self.side.retire(menu);
+        if handled {
             return;
         }
-        let Some(target) = menu.target else {
+        let Some(target) = target else {
             return;
         };
         let Some(row) = self.rows.iter().find(|r| target.matches(r)).cloned() else {
@@ -558,7 +814,7 @@ impl Agents {
         };
         match action {
             Rename | RenameSession => {
-                if action == RenameSession && menu.source.is_some() {
+                if action == RenameSession && group {
                     if self.side.active {
                         self.toggle_activity(cx);
                     }
@@ -582,7 +838,7 @@ impl Agents {
             }
             Focus => row.reveal(cx),
             Copy => {
-                if let Some(path) = menu.directory {
+                if let Some(path) = directory {
                     self.copy_preview(
                         gpui::ClipboardItem::new_string(path),
                         inspector::Copied::Directory,
@@ -591,7 +847,7 @@ impl Agents {
                 }
             }
             Web => {
-                if let Some(url) = menu.web {
+                if let Some(url) = web {
                     self.copy_preview(
                         gpui::ClipboardItem::new_string(url),
                         inspector::Copied::Link,
@@ -600,7 +856,7 @@ impl Agents {
                 }
             }
             Reveal if row.key.host.is_none() => {
-                if let Some(path) = menu.directory.filter(|p| Path::new(p).is_absolute()) {
+                if let Some(path) = directory.filter(|p| Path::new(p).is_absolute()) {
                     cx.reveal_path(Path::new(&path));
                 }
             }
@@ -609,6 +865,65 @@ impl Agents {
             _ => self.workspace_action(&row, action, cx),
         }
     }
+    pub(in crate::workspace_view::deck) fn context_menu_release(
+        &self,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        // Installed before the menu opens, so even a release before first
+        // paint or outside the window finishes the originating gesture.
+        let finish = cx.listener(|v, e: &MouseUpEvent, _, _| {
+            if let Some(m) = &mut v.side.menu {
+                m.press.finish(e.button);
+            }
+            if let Some(m) = &mut v.link_menu {
+                m.finish_press(e.button);
+            }
+        });
+        gpui::canvas(
+            |_, _, _| (),
+            move |_, _, w, _| {
+                w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
+                    if phase.bubble() {
+                        finish(e, w, cx);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+
+    fn release_side(
+        &mut self,
+        child: bool,
+        i: usize,
+        e: &MouseUpEvent,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(m) = &mut self.side.menu else { return };
+        if (!child || m.expanded) && m.press.release(e.button, e.position, m.pos) {
+            self.choose_side(child, i, w, cx);
+            cx.stop_propagation();
+        }
+    }
+
+    pub(in crate::workspace_view::deck) fn sidebar_menu_text(
+        &mut self,
+        text: &str,
+        w: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(m) = &mut self.side.menu else {
+            return false;
+        };
+        m.keyboard(w.mouse_position());
+        m.type_select(text, Instant::now());
+        m.reveal(w.viewport_size().height);
+        cx.notify();
+        true
+    }
+
     pub(in crate::workspace_view::deck) fn sidebar_menu_key(
         &mut self,
         e: &KeyDownEvent,
@@ -618,13 +933,24 @@ impl Agents {
         let Some(m) = self.side.menu.as_mut() else {
             return false;
         };
+        cx.stop_propagation();
         let key = e.keystroke.key.as_str();
+        let text = e.keystroke.key_char.as_deref().unwrap_or(key);
+        let mods = e.keystroke.modifiers;
+        if !mods.control
+            && !mods.platform
+            && !mods.alt
+            && key != "space"
+            && text.chars().count() == 1
+            && !text.chars().any(char::is_control)
+        {
+            return self.sidebar_menu_text(text, w, cx);
+        }
+        m.keyboard(w.mouse_position());
+        m.search = Default::default();
         match key {
-            "escape" | "left" if m.expanded => {
-                m.expanded = false;
-                m.sub = None;
-            }
-            "escape" => self.side.menu = None,
+            "escape" | "left" if m.expanded => m.expand(false, Instant::now()),
+            "escape" => self.side.dismiss_menu(),
             "up" | "down" | "home" | "end" => {
                 let (list, idx) = if m.expanded {
                     (&m.child, &mut m.sub)
@@ -640,11 +966,11 @@ impl Agents {
                     },
                     matches!(key, "up" | "end"),
                 );
-                if m.expanded {
-                    if let Some(i) = *idx {
-                        m.scroll.scroll_to_item(i);
-                    }
-                }
+                m.reveal(w.viewport_size().height);
+            }
+            "right" if m.expanded && m.sub.is_none() => {
+                m.sub = next(&m.child, None, false);
+                m.reveal(w.viewport_size().height);
             }
             "enter" | "space" | "right" => {
                 let child = m.expanded;
@@ -656,7 +982,6 @@ impl Agents {
             }
             _ => {}
         }
-        cx.stop_propagation();
         cx.notify();
         true
     }
@@ -666,7 +991,12 @@ impl Agents {
         w: &Window,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
-        let m = self.side.menu.as_ref()?;
+        let live = self.side.menu.is_some();
+        let m = self
+            .side
+            .menu
+            .as_ref()
+            .or(self.side.retiring_menu.as_ref())?;
         let t = self.theme;
         let viewport = w.viewport_size();
         let width = if m.source.is_some() {
@@ -695,38 +1025,58 @@ impl Agents {
             max_x,
             max_y,
         );
-        let mut layer = div()
-            .id("agent-side-actions")
-            .absolute()
-            .inset_0()
-            .occlude();
-        for button in [MouseButton::Left, MouseButton::Right, MouseButton::Middle] {
-            layer = layer.on_mouse_down(
-                button,
-                cx.listener(|v, _, _, cx| {
-                    v.side.menu = None;
-                    cx.stop_propagation();
-                    cx.notify();
-                }),
-            );
+        let mut layer = div().id("agent-side-actions").absolute().inset_0();
+        if live {
+            layer = layer
+                .occlude()
+                .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
+                    if let Some(m) = &mut v.side.menu {
+                        if m.last != e.position {
+                            m.point_at(false, None, e.position, None, Instant::now());
+                            cx.notify();
+                        }
+                    }
+                }));
+            for button in [MouseButton::Left, MouseButton::Right, MouseButton::Middle] {
+                layer = layer.on_mouse_down(
+                    button,
+                    cx.listener(|v, _, _, cx| {
+                        v.side.dismiss_menu();
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                );
+            }
         }
+        let dx = if x + width * 2. + 6. <= max_x {
+            x + width - 2.
+        } else {
+            (x - width + 2.).max(6.)
+        };
+        let dy = (y + offset(&m.root, m.parent().unwrap_or(0)) - 5.
+            + f32::from(m.scroll[0].offset().y))
+        .min(max_y - height(&m.child) - 6.)
+        .max(6.);
+        let edge = m.expanded.then(|| {
+            tab_menu::aim::Edge::new(
+                (x, width),
+                (dx, dy, width),
+                height(&m.child).min(max_y - 12.),
+            )
+        });
         for child in [false, true] {
             let (items, selected, left, top) = if child {
-                if !m.expanded {
+                if !m.expanded && m.fade[1].alpha == 0. {
                     break;
                 }
-                let i = m.selected?;
-                let dx = if x + width * 2. + 6. <= max_x {
-                    x + width - 2.
-                } else {
-                    (x - width + 2.).max(6.)
-                };
-                let dy = (y + offset(&m.root, i) - 5.)
-                    .min(max_y - height(&m.child) - 6.)
-                    .max(6.);
                 (&m.child, m.sub, dx, dy)
             } else {
                 (&m.root, m.selected, x, y)
+            };
+            let interactive = live && (!child || m.expanded);
+            let frame = menu_motion::Frame {
+                live: interactive,
+                alpha: [m.fade[0].alpha, m.fade[1].alpha, 0.],
             };
             let mut panel = div()
                 .id(if child {
@@ -745,12 +1095,22 @@ impl Agents {
                 .border_color(t.border_alpha(0.55))
                 .p(px(4.))
                 .text_size(px(13.))
-                .when(child, |s| {
-                    s.max_h(px(max_y - 12.))
-                        .overflow_y_scroll()
-                        .track_scroll(&m.scroll)
-                })
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+                .opacity(frame.alpha[child as usize])
+                .max_h(px(max_y - 12.))
+                .map(|panel| frame.panel(panel, &m.scroll[child as usize]))
+                .when(interactive, |s| {
+                    s.occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
+                            if let Some(m) = &mut v.side.menu {
+                                if m.last != e.position {
+                                    m.point_at(child, None, e.position, edge, Instant::now());
+                                    cx.notify();
+                                }
+                                cx.stop_propagation();
+                            }
+                        }))
+                });
             for (i, item) in items.iter().enumerate() {
                 let active = item.enabled && selected == Some(i);
                 let ink = if active {
@@ -800,25 +1160,39 @@ impl Agents {
                     .when(item.action == Destinations, |s| {
                         s.children(tab_menu::icon("chevron", ink))
                     })
-                    .on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
-                        if let Some(m) = v.side.menu.as_mut() {
-                            if m.last != e.position {
-                                m.last = e.position;
-                                if child {
-                                    m.sub = Some(i);
-                                } else {
-                                    m.selected = Some(i);
-                                    m.expanded = m.root[i].action == Destinations;
-                                    m.sub = None;
+                    .when(interactive, |s| {
+                        s.on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
+                            if let Some(m) = &mut v.side.menu {
+                                if m.last != e.position {
+                                    m.point_at(child, Some(i), e.position, edge, Instant::now());
+                                    cx.notify();
                                 }
-                                cx.notify();
+                                cx.stop_propagation();
                             }
-                        }
-                    }))
-                    .on_click(cx.listener(move |v, _, w, cx| {
-                        v.choose_side(child, i, w, cx);
-                        cx.stop_propagation();
-                    }));
+                        }))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|v, _, _, cx| {
+                                if let Some(m) = &mut v.side.menu {
+                                    m.press = MenuPress::Primary;
+                                    m.search = Default::default();
+                                }
+                                cx.stop_propagation();
+                            }),
+                        )
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            cx.listener(move |v, e, w, cx| {
+                                v.release_side(child, i, e, w, cx);
+                            }),
+                        )
+                        .on_mouse_up(
+                            MouseButton::Right,
+                            cx.listener(move |v, e, w, cx| {
+                                v.release_side(child, i, e, w, cx);
+                            }),
+                        )
+                    });
                 panel = panel.child(
                     div()
                         .flex_shrink_0()
@@ -849,6 +1223,23 @@ fn height(rows: &[Item]) -> f32 {
 
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
 impl Agents {
+    pub(in crate::workspace_view) fn sidebar_menu_probe(&self) -> (Vec<String>, Option<String>) {
+        let Some(m) = &self.side.menu else {
+            return Default::default();
+        };
+        let (rows, selected) = if m.expanded {
+            (&m.child, m.sub)
+        } else {
+            (&m.root, m.selected)
+        };
+        (
+            rows.iter()
+                .filter(|r| r.enabled)
+                .map(|r| r.title.clone())
+                .collect(),
+            selected.and_then(|i| rows.get(i)).map(|r| r.title.clone()),
+        )
+    }
     pub(in crate::workspace_view) fn filtered_moves_disabled(&self) -> bool {
         self.side.menu.as_ref().is_some_and(|m| {
             let moves: Vec<_> = m
@@ -1013,7 +1404,7 @@ impl Agents {
         target: Option<EditTarget>,
         root: Vec<Item>,
         child: Vec<Item>,
-        pos: Point<Pixels>,
+        e: Option<&MouseDownEvent>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1035,25 +1426,19 @@ impl Agents {
         self.dismiss_footer();
         self.clear_rename();
         self.focus.focus(w);
-        self.side.menu = Some(Menu {
-            target,
-            source: Some((owner, targets)),
-            pos,
-            last: pos,
-            root,
-            child,
-            selected: None,
-            sub: None,
-            expanded: false,
-            directory: None,
-            web: None,
-            scroll: ScrollHandle::new(),
-        });
+        let (pos, press) = match e {
+            Some(event) => (event.position, MenuPress::Context(event.button, None)),
+            None => (w.mouse_position(), MenuPress::Idle),
+        };
+        let mut menu = Menu::new(pos, press, root, child);
+        menu.target = target;
+        menu.source = Some((owner, targets));
+        self.side.menu = Some(menu);
         cx.notify();
     }
     pub(super) fn open_background_actions(
         &mut self,
-        pos: Point<Pixels>,
+        e: &MouseDownEvent,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1088,7 +1473,7 @@ impl Agents {
             row.map(|r| EditTarget::new(r, false, true)),
             root,
             child,
-            pos,
+            Some(e),
             w,
             cx,
         );
@@ -1096,8 +1481,7 @@ impl Agents {
     pub(super) fn open_host_actions(
         &mut self,
         id: Option<Uuid>,
-        include_new: bool,
-        pos: Point<Pixels>,
+        event: Option<&MouseDownEvent>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1115,11 +1499,11 @@ impl Agents {
         let root = host_items(
             self.language.is_chinese(),
             host,
-            include_new,
+            event.is_some(),
             !shared || available,
             peer,
         );
-        self.show_group_actions(None, root, vec![], pos, w, cx);
+        self.show_group_actions(None, root, vec![], event, w, cx);
     }
     fn run_group_action(&mut self, menu: &Menu, action: Action, cx: &mut Context<Self>) -> bool {
         let Some((owner, targets)) = &menu.source else {
@@ -1161,7 +1545,12 @@ impl Agents {
                 return;
             };
             match action {
-                Reconnect(_) if !matches!(host.status, RemoteHostStatus::Connecting) => {
+                Reconnect(_)
+                    if !matches!(
+                        host.status,
+                        RemoteHostStatus::Connecting | RemoteHostStatus::Reconnecting(_)
+                    ) =>
+                {
                     v.spawn_remote_connect(host.record.clone(), false)
                 }
                 EditHost(_) if !v.destination_blocked() => {
@@ -1191,6 +1580,99 @@ impl Agents {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn sample() -> Menu {
+        Menu::new(
+            Point::default(),
+            MenuPress::Context(MouseButton::Left, None),
+            vec![
+                Item::new(Destinations, "Move Tab to", ""),
+                Item::new(ClosePane, "Close Pane", ""),
+            ],
+            vec![
+                Item::new(NewTab, "Work", "").enabled(false),
+                Item::new(NewTab, "Work two", ""),
+                Item::new(NewTab, "工作", ""),
+            ],
+        )
+    }
+
+    #[test]
+    fn sidebar_hover_delay_survives_motion_off_and_cancels_when_leaving() {
+        let mut m = sample();
+        let now = Instant::now();
+        m.hover(Some(0), now);
+        assert!(m.advance(now + tab_menu::HOVER / 2, true, false));
+        assert!(!m.expanded);
+        m.hover(Some(1), now + tab_menu::HOVER / 2);
+        assert!(!m.advance(now + tab_menu::HOVER, true, false));
+        assert!(!m.expanded);
+        m.hover(Some(0), now + tab_menu::HOVER);
+        assert!(!m.advance(now + tab_menu::HOVER * 2, true, false));
+        assert!(m.expanded && m.fade[1].alpha == 1.);
+        m.expand(false, now + tab_menu::HOVER * 2);
+        m.advance(now + tab_menu::HOVER * 2, true, false);
+        assert_eq!(m.fade[1].alpha, 0.);
+    }
+
+    #[test]
+    fn sidebar_travel_tracks_the_parent_until_arrival_or_timeout() {
+        let p = |x, y| gpui::point(px(x), px(y));
+        let now = Instant::now();
+        for (left, start, via) in [(321., 140., 274.), (-135., 268., 140.)] {
+            let mut m = sample();
+            m.selected = Some(0);
+            m.last = p(start, 90.);
+            m.expand(true, now);
+            let edge = tab_menu::aim::Edge::new((93., 230.), (left, 80., 230.), 124.);
+            m.point_at(false, Some(1), p(via, 113.), Some(edge), now);
+            assert!(m.travel.is_some() && m.selected == Some(0));
+            m.point_at(true, Some(1), p(left + 110., 125.), Some(edge), now);
+            assert!(m.travel.is_none() && m.sub == Some(1));
+            m.last = p(start, 90.);
+            m.point_at(false, Some(1), p(via, 113.), Some(edge), now);
+            m.advance(now + tab_menu::aim::GRACE, true, true);
+            assert_eq!(m.selected, Some(1));
+            assert!(!m.expanded);
+        }
+    }
+
+    #[test]
+    fn keyboard_takes_over_both_levels_and_skips_unavailable_destinations() {
+        let mut m = sample();
+        let now = Instant::now();
+        m.hover(Some(0), now);
+        m.keyboard(Point::default());
+        assert!(m.pending.is_none() && m.press == MenuPress::Idle);
+        m.expand(true, now);
+        m.type_select("w", now);
+        assert_eq!(m.sub, Some(1));
+        m.type_select("工作", now + Duration::from_secs(2));
+        assert_eq!(m.sub, Some(2));
+        m.hover(Some(1), now);
+        m.keyboard(Point::default());
+        assert!(!m.expanded && m.selected == Some(1));
+    }
+
+    #[test]
+    fn dismissal_fades_only_the_snapshot_and_drops_its_input() {
+        let mut s = Sidebar {
+            animate: true,
+            foreground: true,
+            ..Default::default()
+        };
+        let mut m = sample();
+        m.advance(Instant::now(), true, false);
+        s.menu = Some(m);
+        s.dismiss_menu();
+        assert!(!s.menu_open());
+        let m = s.retiring_menu.as_mut().unwrap();
+        let now = Instant::now();
+        assert!(m.advance(now + Duration::from_millis(45), false, true));
+        assert!(m.fade[0].alpha > 0. && m.fade[0].alpha < 1.);
+        assert!(!m.advance(now + Duration::from_millis(130), false, true));
+        assert_eq!(m.fade[0].alpha, 0.);
+    }
+
     #[test]
     fn pins_survive_restart_and_are_scoped_to_host_and_pane() {
         let path = std::env::temp_dir().join(format!("agents-{}.json", Uuid::new_v4()));
@@ -1212,8 +1694,44 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
     #[test]
+    fn session_steps_skip_duplicate_panes_and_reject_stale_or_filtered_targets() {
+        let (a, b, c) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let sources = [a, a, a, b, b, c];
+        let first = SessionMoves::listed(sources, a);
+        assert_eq!(first.order, [a, b, c]);
+        assert_eq!(first.step(-1), None);
+        assert_eq!(first.step(1), Some((0, 1)));
+        let middle = SessionMoves::listed(sources, b);
+        assert_eq!(middle.step(-1), Some((1, 0)));
+        assert_eq!(middle.step(1), Some((1, 2)));
+        assert_eq!(SessionMoves::listed(sources, c).step(1), None);
+        assert_eq!(SessionMoves::listed(sources, Uuid::new_v4()).step(-1), None);
+        assert_eq!(SessionMoves::default().step(1), None);
+        assert_eq!(SessionMoves::listed([a], a).step(1), None);
+    }
+    #[test]
+    fn no_agent_meta_omits_mute_without_losing_navigation_or_the_link() {
+        let rows = tab_items(false, false, None, true, false, false, false, false, true);
+        assert_eq!(
+            rows.iter().map(|i| i.action).collect::<Vec<_>>(),
+            [
+                Rename,
+                Web,
+                Shift(-1),
+                Shift(1),
+                Destinations,
+                Focus,
+                Pin,
+                CloseTab
+            ]
+        );
+        assert!(rows[2].divider);
+        assert_eq!(next(&rows, Some(1), false), Some(3));
+        assert_eq!(next(&rows, Some(3), true), Some(1));
+    }
+    #[test]
     fn enabled_services_and_split_close_follow_mac_section_order() {
-        let items = tab_items(true, true, true, true, true, true, true, true, false);
+        let items = tab_items(true, true, Some(true), true, true, true, true, true, false);
         assert_eq!(
             items.iter().map(|r| r.action).collect::<Vec<_>>(),
             [
@@ -1244,7 +1762,17 @@ mod tests {
     }
     #[test]
     fn filtered_remote_rows_skip_disabled_moves_and_hide_local_actions() {
-        let items = tab_items(false, false, false, false, true, false, false, false, false);
+        let items = tab_items(
+            false,
+            false,
+            Some(false),
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+        );
         assert_eq!(
             items.iter().map(|r| r.action).collect::<Vec<_>>(),
             [

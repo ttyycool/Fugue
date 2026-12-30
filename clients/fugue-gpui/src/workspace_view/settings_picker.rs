@@ -36,6 +36,14 @@ impl Tracking {
         };
     }
 
+    pub(super) fn press_row(&mut self) {
+        *self = Self { press: Some(Press::Selecting), ..Default::default() };
+    }
+
+    pub(super) fn cancel_press(&mut self) {
+        self.press = None;
+    }
+
     pub fn track(&mut self, point: P) {
         if let Some(Press::Opening(start)) = self.press {
             let delta = point - start;
@@ -184,7 +192,7 @@ impl FugueWorkspace {
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
-                this.interface.tracking.press = Some(Press::Selecting);
+                this.interface.tracking.press_row();
                 cx.stop_propagation();
             }),
         )
@@ -193,7 +201,7 @@ impl FugueWorkspace {
             cx.listener(move |this, e: &MouseUpEvent, window, cx| {
                 if this.interface.tracking.release(e.position) {
                     if let Some((kind, _, _)) = this.interface.menu {
-                        this.set_choice(kind, row);
+                        this.set_choice(kind, row, cx);
                     } else if let Some((kind, _, _)) = this.font_ui.menu {
                         this.choose_option(kind, row, window);
                     }

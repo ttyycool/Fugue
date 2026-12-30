@@ -71,6 +71,8 @@ impl Drop for View {
 #[derive(Default)]
 pub(super) struct Native {
     pub private_profile: Option<String>,
+    pub remote: Option<super::remote::Remote>,
+    pub external: Cell<Option<String>>,
     view: OnceCell<View>,
     started: Cell<bool>,
     visible: Cell<bool>,
@@ -82,6 +84,14 @@ pub(super) struct Native {
 }
 
 impl Native {
+    pub fn for_file(remote: super::remote::Remote) -> Rc<Self> {
+        Rc::new(Self {
+            remote: Some(remote),
+            private_profile: Some(format!("Fugue-{}", uuid::Uuid::new_v4().simple())),
+            ..Default::default()
+        })
+    }
+
     pub fn start(self: &Rc<Self>, hwnd: isize) {
         if !self.started.replace(true) {
             if let Err(e) = self.begin(HWND(hwnd as _)) {
@@ -204,6 +214,9 @@ impl Native {
                     ));
                 }
             }
+            if let Some(remote) = &self.remote {
+                remote.install(self, &web)?;
+            }
             let settings = web.Settings()?;
             settings.SetAreHostObjectsAllowed(false)?;
             settings.SetIsWebMessageEnabled(false)?;
@@ -222,6 +235,18 @@ impl Native {
                             return args.SetCancel(true);
                         };
                         if let Some(page) = weak.upgrade() {
+                            if let Some(remote) = &page.remote {
+                                if remote.display(&url).is_none() {
+                                    args.SetCancel(true)?;
+                                    let mut user = BOOL::default();
+                                    args.IsUserInitiated(&mut user)?;
+                                    if user.as_bool() {
+                                        page.external.set(Some(url));
+                                        page.dirty.set(true);
+                                    }
+                                    return Ok(());
+                                }
+                            }
                             let mut id = 0;
                             args.NavigationId(&mut id)?;
                             page.status.borrow_mut().start(id, url);

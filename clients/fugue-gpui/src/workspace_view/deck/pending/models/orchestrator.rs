@@ -19,7 +19,7 @@ impl Role {
     fn candidates(self, models: &[Model]) -> Vec<&Model> {
         let available: Vec<_> = models
             .iter()
-            .filter(|m| m.agent.id == "agy" && !m.id.is_empty() && !m.orchestrator())
+            .filter(|m| m.command.is_none() && m.agent.id == "agy" && !m.id.is_empty() && !m.orchestrator())
             .collect();
         let mut result = Vec::new();
         for id in self.preferred() {
@@ -52,7 +52,7 @@ impl Role {
 
 impl Model {
     pub(super) fn orchestrator(&self) -> bool {
-        self.agent.id == "agy" && self.id.to_ascii_lowercase().contains("orchestrator")
+        self.command.is_none() && self.agent.id == "agy" && self.id.to_ascii_lowercase().contains("orchestrator")
     }
 }
 
@@ -92,17 +92,20 @@ impl Choice {
         }
     }
 
-    fn label(&self, models: &[Model]) -> String {
-        let label = models
+    fn display<'a>(&'a self, models: &'a [Model]) -> &'a str {
+        models
             .iter()
-            .find(|m| m.agent.id == "agy" && m.id == self.model)
+            .find(|m| m.command.is_none() && m.agent.id == "agy" && m.id == self.model)
             .map(|m| m.label.as_str())
             .unwrap_or(match self.model.as_str() {
                 "gemini-4-neon" => "Gemini 4 Neon",
                 "gemini-4-hydrogen" => "Gemini 4 Hydrogen",
                 id => id,
-            });
-        format!("{label} ({})", tag(&self.effort))
+            })
+    }
+
+    fn label(&self, models: &[Model]) -> String {
+        format!("{} ({})", self.display(models), tag(&self.effort))
     }
 }
 
@@ -112,6 +115,25 @@ pub(super) struct Roles {
     executor: Choice,
 }
 impl Roles {
+    pub(super) fn planner_hint(&self, models: &[Model]) -> String {
+        format!("{} {}", self.planner.model, self.planner.display(models))
+    }
+
+    pub(super) fn trigger(&self, models: &[Model]) -> (String, Option<String>, String) {
+        let label = self.planner.display(models);
+        let short = ["Gemini 4 ", "Gemini 3.8 ", "Gemini 3.7 ", "Gemini 3.6 ", "Gemini 3.1 ", "Claude "]
+            .iter()
+            .find_map(|prefix| label.strip_prefix(prefix))
+            .filter(|s| !s.is_empty())
+            .unwrap_or(label);
+        let effort = models.iter().any(|m| {
+            m.command.is_none() && m.agent.id == "agy" && m.id == self.planner.model && !m.efforts.is_empty()
+        }).then(|| self.planner.effort.clone()).filter(|e| !e.is_empty());
+        let tip = format!("Orchestrator · Planner: {} · Executor: {} (Ctrl+Shift+M)",
+            self.planner.label(models), self.executor.label(models));
+        (format!("Orchestrator ({short})"), effort, tip)
+    }
+
     pub(super) fn reconcile(&mut self, models: &[Model]) {
         for (role, choice) in [
             (Role::Planner, &mut self.planner),
@@ -139,7 +161,7 @@ impl Roles {
         if planner.contains("carbon")
             || (requested == "gemini-pro-orchestrator"
                 && !models.iter().any(|m| {
-                    m.agent.id == "agy" && m.id.eq_ignore_ascii_case("gemini-pro-orchestrator-neon")
+                    m.command.is_none() && m.agent.id == "agy" && m.id.eq_ignore_ascii_case("gemini-pro-orchestrator-neon")
                 }))
         {
             return "gemini-pro-orchestrator";
@@ -335,7 +357,6 @@ impl Agents {
                         "Medium" => "Med".into(),
                         other => other.to_owned(),
                     };
-                    let theme = self.theme;
                     let help = format!("{title} · {}", tag(effort));
                     bar = bar.child(
                         div()
@@ -349,13 +370,7 @@ impl Agents {
                             .items_center()
                             .justify_center()
                             .text_size(px(10.2))
-                            .tooltip(move |_, cx| {
-                                crate::workspace_view::update_notice::detail(
-                                    help.clone(),
-                                    theme,
-                                    cx,
-                                )
-                            })
+                            .deck_help(help.clone())
                             .rounded(px(5.))
                             .when(on, |s| {
                                 s.font_weight(FontWeight::SEMIBOLD)
@@ -453,6 +468,23 @@ mod tests {
         o.replace(models, agent);
         o
     }
+    #[test]
+    fn trigger_tracks_planner_and_describes_both_roles() {
+        let mut o = options();
+        assert_eq!(o.roles.trigger(&o.models).0, "Orchestrator (Neon)");
+        // Effort clicks on an unselected model must not switch roles.
+        o.edit_role(Role::Planner, "gemini-4-carbon", Some("low"));
+        assert_eq!(o.roles.trigger(&o.models).0, "Orchestrator (Neon)");
+        o.edit_role(Role::Planner, "gemini-4-carbon", None);
+        o.edit_role(Role::Planner, "gemini-4-carbon", Some("low"));
+        let (label, effort, tip) = o.roles.trigger(&o.models);
+        assert_eq!(label, "Orchestrator (Carbon)");
+        assert_eq!(effort.as_deref(), Some("low"));
+        assert!(tip.contains("Gemini 4 Carbon (Low)"));
+        assert!(tip.contains("Gemini 4 Hydrogen (High)"));
+        assert_eq!(params(&o)["model"], "gemini-pro-orchestrator");
+    }
+
     #[test]
     fn defaults_and_single_agent_launch_follow_role_choices() {
         let mut o = options();

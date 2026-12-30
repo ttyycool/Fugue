@@ -581,10 +581,49 @@ impl FugueWorkspace {
         self.status_toast = Some((error, Instant::now()));
     }
     fn reorder_sessions(&mut self, ids: Vec<Uuid>) {
-        if self.filtering_sessions()
-            || ids.len() != self.sessions.len()
-            || ids.iter().eq(self.sessions.iter().map(|s| &s.id))
+        if !self.filtering_sessions() {
+            self.apply_session_order(ids);
+        }
+    }
+
+    // Agents has its own filter. The terminal may be showing Activity or a
+    // search while Agents is reordering a completely unfiltered host.
+    pub(super) fn reorder_deck_session(
+        &mut self,
+        host: Option<Uuid>,
+        before: &[Uuid],
+        source: usize,
+        dest: usize,
+    ) -> bool {
+        let slots: Vec<_> = self
+            .sessions
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| (s.remote_host_id == host && before.contains(&s.id)).then_some(i))
+            .collect();
+        if source == dest
+            || source >= before.len()
+            || dest >= before.len()
+            || !slots
+                .iter()
+                .map(|&i| self.sessions[i].id)
+                .eq(before.iter().copied())
         {
+            return false;
+        }
+        let mut moved = before.to_vec();
+        let id = moved.remove(source);
+        moved.insert(dest, id);
+        let mut order: Vec<_> = self.sessions.iter().map(|s| s.id).collect();
+        for (i, id) in slots.into_iter().zip(moved) {
+            order[i] = id;
+        }
+        self.apply_session_order(order);
+        true
+    }
+
+    fn apply_session_order(&mut self, ids: Vec<Uuid>) {
+        if ids.len() != self.sessions.len() || ids.iter().eq(self.sessions.iter().map(|s| &s.id)) {
             return;
         }
         let next = ids
@@ -779,7 +818,7 @@ impl FugueWorkspace {
     ) {
         cx.stop_propagation();
         if e.modifiers.control {
-            self.open_session_menu(id, e.position, w, cx);
+            self.open_session_menu(id, e, w, cx);
             return;
         }
         if !self.accepts_session_header() {
@@ -1068,7 +1107,7 @@ impl FugueWorkspace {
             MouseButton::Right,
             cx.listener(move |v, e: &MouseDownEvent, w, cx| {
                 cx.stop_propagation();
-                v.open_session_menu(id, e.position, w, cx);
+                v.open_session_menu(id, e, w, cx);
             }),
         )
         .on_mouse_down(

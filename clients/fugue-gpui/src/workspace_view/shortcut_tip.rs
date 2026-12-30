@@ -5,6 +5,9 @@ use super::*;
 use crate::theme::ThemeColors;
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
+mod agents;
+pub(super) use agents::DeckHelp;
+
 const INITIAL: Duration = Duration::from_millis(720);
 const WARM: Duration = Duration::from_millis(50);
 const RECENT: Duration = Duration::from_millis(500);
@@ -25,6 +28,8 @@ pub(super) enum ChromeControl {
     RestoreFloating(Uuid),
     Find(Uuid, find::Control),
     TerminalLink(Uuid),
+    Agent(u64),
+    AgentQuota(u64),
     ApplicationLink(Uuid, link_ui::Action),
     FilterHosts,
     ClearFilter,
@@ -61,6 +66,7 @@ impl ChromeControl {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Scope {
     Workspace,
+    Agents,
     ActivityPanel,
     Blocked,
 }
@@ -70,6 +76,7 @@ impl Scope {
         let panel = matches!(id, ChromeControl::ActivityClose(..));
         match self {
             Self::Workspace => !panel,
+            Self::Agents => matches!(id, ChromeControl::Agent(_) | ChromeControl::AgentQuota(_)),
             Self::ActivityPanel => panel,
             Self::Blocked => false,
         }
@@ -123,6 +130,7 @@ impl Tip {
 #[derive(Default)]
 struct State {
     candidate: Option<Tip>,
+    quota_updated: Option<Instant>,
     owner: Option<Tip>,
     pending: Option<Instant>,
     shown: Option<(Tip, Instant)>,
@@ -131,6 +139,13 @@ struct State {
     released: Option<Point<Pixels>>,
 }
 impl State {
+    fn end_lost_press(&mut self) -> bool {
+        if self.held.is_empty() { return false; }
+        self.held.clear();
+        self.released = None;
+        true
+    }
+
     fn release(&mut self, button: MouseButton, position: Point<Pixels>) -> bool {
         let Some(i) = self.held.iter().position(|&b| b == button) else {
             return false;
@@ -287,13 +302,7 @@ impl Tips {
     // A client press can become a native caption drag. The system consumes
     // the release in its move loop, so reconcile on the first free move.
     pub(super) fn end_lost_press(&self) -> bool {
-        let mut state = self.0.borrow_mut();
-        if state.held.is_empty() {
-            return false;
-        }
-        state.held.clear();
-        state.released = None;
-        true
+        self.0.borrow_mut().end_lost_press()
     }
 
     pub(super) fn button_held(&self) -> bool {
@@ -387,12 +396,12 @@ impl Tips {
     }
 
     // Paint last, after all the visible controls have registered their bounds.
-    pub(super) fn layer(
+    pub(super) fn layer<V: 'static>(
         &self,
         w: &Window,
         theme: ThemeColors,
         scope: Scope,
-        _cx: &mut Context<FugueWorkspace>,
+        _cx: &mut Context<V>,
     ) -> impl IntoElement {
         let state = self.0.clone();
         let scope = if w.is_window_active() { scope } else { Scope::Blocked };
@@ -429,6 +438,9 @@ impl Tips {
             }
             self.1.request(popup, _cx);
         }
+        let owner = _cx.weak_entity();
+        let press = state.clone();
+        let pointer = state.clone();
         let release = state.clone();
         let scroll = state.clone();
         div()
@@ -440,15 +452,50 @@ impl Tips {
             .child(
                 gpui::canvas(
                     |_, _, _| (),
-                    move |_, _, w, _| {
+                    move |_, _, w, cx| {
                         let mut tips = state.borrow_mut();
                         let candidate = tips.candidate.take().filter(|t| scope.accepts(t.id));
                         let now = Instant::now();
                         if !w.is_window_active() {
                             tips.held.clear();
                         }
+                        let before = tips.pending;
                         if scope != Scope::Blocked && tips.update(candidate, now) {
                             w.request_animation_frame();
+                        }
+                        // Agents has no terminal frame timer. Wake its owner once at
+                        // the exact hover deadline, even if the pointer stays still.
+                        if scope == Scope::Agents && before != tips.pending {
+                            if let Some(deadline) = tips.pending {
+                                let weak = Rc::downgrade(&state);
+                                cx.spawn(async move |cx| {
+                                    cx.background_executor().timer(deadline.saturating_duration_since(Instant::now())).await;
+                                    let Some(state) = weak.upgrade() else { return };
+                                    if state.borrow().pending != Some(deadline) { return; }
+                                    if state.borrow_mut().present(Instant::now().max(deadline)) {
+                                        let _ = owner.update(cx, |_, cx| cx.notify());
+                                    }
+                                }).detach();
+                            }
+                        }
+                        if scope == Scope::Agents {
+                            // Inputs and floating panels can consume the bubbling
+                            // move after native capture ends. Reconcile before
+                            // children handle the event, as in Terminal.
+                            w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, _| {
+                                if phase.capture() && e.pressed_button.is_none() {
+                                    if pointer.borrow_mut().end_lost_press() { w.refresh(); }
+                                }
+                            });
+                            w.on_mouse_event(move |e: &gpui::MouseDownEvent, phase, w, _| {
+                                if phase.capture() {
+                                    let mut state = press.borrow_mut();
+                                    if !state.held.contains(&e.button) {
+                                        state.held.push(e.button);
+                                    }
+                                    if state.dismiss(Instant::now()) { w.refresh(); }
+                                }
+                            });
                         }
                         w.on_mouse_event(move |e: &MouseUpEvent, phase, w, _| {
                             if phase.capture() && release.borrow_mut().release(e.button, e.position)
@@ -476,6 +523,11 @@ impl Tips {
             ChromeControl::ActivityClose(..) => Some(AppCommand::ClosePane),
             _ => None,
         }
+    }
+
+    #[cfg(all(windows, feature = "visual-tests"))]
+    pub(super) fn visible_key(&self) -> Option<String> {
+        self.0.borrow().shown.as_ref().map(|(tip, _)| tip.shortcut.to_string())
     }
 
     #[cfg(all(windows, feature = "visual-tests"))]
@@ -513,7 +565,9 @@ impl Placement {
     // The monitor work area can extend in any direction past that origin.
     fn new(tip: &Tip, natural: f32, [left, top, right, bottom]: [f32; 4]) -> Self {
         let link = matches!(tip.id, ChromeControl::TerminalLink(_));
-        let height = if link { 38. } else { 28. };
+        let height = if tip.is_quota() {
+            agents::card_height(&tip.title)
+        } else if link { 38. } else { 28. };
         let mut available = (right - left - 8.).max(0.);
         if link {
             available = available.min(480.);
@@ -558,6 +612,11 @@ fn measure_tip(tip: &Tip, w: &Window, theme: ThemeColors) -> f32 {
                 .width,
         )
     };
+    if tip.is_quota() {
+        return 20. + agents::lines(&tip.title).map(|(text, size, weight, _)| {
+            measure(&text.to_owned().into(), size, weight)
+        }).fold(0., f32::max);
+    }
     let title = measure(&tip.title, 11., FontWeight::NORMAL);
     if matches!(tip.id, ChromeControl::TerminalLink(_)) {
         return 20. + title.max(measure(&tip.shortcut, 11., FontWeight::NORMAL));
@@ -573,6 +632,11 @@ fn measure_tip(tip: &Tip, w: &Window, theme: ThemeColors) -> f32 {
 fn draw(tip: Tip, alpha: f32, placement: Placement, theme: ThemeColors) -> gpui::Div {
     let Placement { x, y, width, height, truncated } = placement;
     let key = !tip.shortcut.is_empty();
+    let mut theme = theme;
+    if matches!(tip.id, ChromeControl::Agent(_) | ChromeControl::AgentQuota(_)) {
+        theme.raised_surface = gpui::rgb(if theme.dark { 0x2c2c2e } else { 0xfbfbfb }).into();
+        theme.secondary = gpui::rgb(if theme.dark { 0xa3a3a5 } else { 0x6e6e70 }).into();
+    }
     let panel = div()
         .absolute()
         .left(px(x))
@@ -591,6 +655,9 @@ fn draw(tip: Tip, alpha: f32, placement: Placement, theme: ThemeColors) -> gpui:
         .text_size(px(11.))
         .line_height(px(14.))
         .whitespace_nowrap();
+    if tip.is_quota() {
+        return agents::card(panel, &tip.title, theme);
+    }
     if matches!(tip.id, ChromeControl::TerminalLink(_)) {
         return panel.flex_col().px(px(8.))
             .child(div().truncate().text_color(theme.foreground).child(tip.title))

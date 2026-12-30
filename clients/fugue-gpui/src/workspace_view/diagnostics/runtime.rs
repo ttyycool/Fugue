@@ -125,7 +125,39 @@ impl Service {
         snapshot
     }
 
+    // Only a missing endpoint permits a launch. A busy pipe, denied access
+    // or a failed handshake must not start a competing server. Recheck under
+    // the lock when a window and the tray requested the same cold start.
+    #[cfg(windows)]
+    pub(super) fn connect_or_start(&self) -> Result<(Arc<FugueClient>, bool)> {
+        static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let probe = || match self.connect() {
+            Ok(client) => Ok(Some(client)),
+            Err(e) if e.downcast_ref::<std::io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) => Ok(None),
+            Err(e) => Err(e),
+        };
+        if let Some(client) = probe()? {
+            return Ok((client, false));
+        }
+        let _guard = START.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(client) = probe()? {
+            return Ok((client, false));
+        }
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
+        anyhow::ensure!(unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } == 0, "Windows is shutting down");
+        anyhow::ensure!(self.exe.is_file(), "Server executable not found");
+        self.launch().map(|client| (client, true))
+    }
+
     fn start(&self) -> Result<()> {
+        #[cfg(windows)]
+        return self.connect_or_start().map(|_| ());
+        #[cfg(not(windows))]
+        self.launch().map(|_| ())
+    }
+
+    fn launch(&self) -> Result<Arc<FugueClient>> {
         use std::process::{Command, Stdio};
         let mut cmd = Command::new(&self.exe);
         #[cfg(windows)]
@@ -173,8 +205,8 @@ impl Service {
                     "Server exited during startup ({status})"
                 );
             }
-            if self.connect().is_ok() {
-                return Ok(());
+            if let Ok(client) = self.connect() {
+                return Ok(client);
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -461,14 +493,31 @@ fn isolated_service_lifecycle() -> Result<()> {
     );
     let mut c = None;
     assert_eq!(svc.refresh(&mut c).pid(), 0);
-    svc.perform(Action::Start, 0)?;
+    // Both windows discover a missing pipe. Exactly one starts the daemon.
+    let other = svc.clone();
+    let peer = std::thread::spawn(move || other.connect_or_start());
+    let (primary, launched) = svc.connect_or_start()?;
+    let (secondary, peer_launched) = peer.join().unwrap()?;
+    assert_ne!(launched, peer_launched);
     let first = svc.refresh(&mut c).pid();
+    assert_eq!(primary.fetch_info()?.server_pid as u64, first);
+    assert_eq!(secondary.fetch_info()?.server_pid as u64, first);
+    let session = primary.create_session(Some("Lifecycle"), None, 100, 30)?;
+    primary.disconnect();
+    secondary.disconnect();
+    let (back, started) = svc.connect_or_start()?;
+    assert!(!started);
+    assert_eq!(back.fetch_state()?.sessions[0].session_id, session.session_id);
     assert!(first > 0);
     assert!(svc.perform(Action::Stop, first + 1).is_err());
     assert!(svc.refresh(&mut c).survives_restart());
     svc.perform_with_policy(Action::Restart, first, true)?;
     let second = svc.refresh(&mut c).pid();
     assert!(second > 0 && second != first);
+    let (after, started) = svc.connect_or_start()?;
+    assert!(!started);
+    assert_eq!(after.fetch_state()?.sessions[0].session_id, session.session_id);
+    after.destroy_session(&session.session_id);
     assert!(svc.impact(first).is_err());
     let impact = svc.impact(second)?;
     assert_eq!(impact.automatic(Action::Restart), Some(Policy::Preserve));

@@ -20,13 +20,14 @@ pub(super) fn icon(tab: SettingsTab, dark: bool) -> gpui::AnyElement {
 }
 pub(super) fn sized_icon(tab: SettingsTab, dark: bool, size: f32) -> gpui::AnyElement {
     let bytes = match tab {
+        SettingsTab::AgentsGeneral => include_bytes!("../../assets/settings/General.svg").as_slice(),
         SettingsTab::Server => include_bytes!("../../assets/settings/Server.svg").as_slice(),
         SettingsTab::Search => include_bytes!("../../assets/settings/Search.svg").as_slice(),
         SettingsTab::Interface | SettingsTab::PaneBehavior => art!("Interface", dark),
         SettingsTab::Themes => art!("Themes", dark),
         SettingsTab::Terminal | SettingsTab::AdvancedFont => art!("Terminal", dark),
         SettingsTab::Schedules => return super::server_ui::schedule_icon(size).into_any_element(),
-        SettingsTab::Integrations => art!("Integrations", dark),
+        SettingsTab::Integrations | SettingsTab::AgentCommands => art!("Integrations", dark),
         SettingsTab::Shortcuts => art!("Shortcuts", dark),
         SettingsTab::Notifications => art!("Notifications", dark),
         SettingsTab::Developer => art!("Developer", dark),

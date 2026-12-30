@@ -99,7 +99,6 @@ impl Agents {
         } else {
             format!("Agent requests access to {domain}")
         };
-        let theme = self.theme;
         let mut font = w.text_style().font();
         font.weight = FontWeight::MEDIUM;
         let available = (width - if zh { 174. } else { 220. }).max(48.);
@@ -144,7 +143,7 @@ impl Agents {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.ink)
                     .child(label)
-                    .tooltip(move |_, cx| update_notice::detail(message.clone(), theme, cx)),
+                    .deck_help(message.clone()),
             )
             .child(
                 pill(

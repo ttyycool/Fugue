@@ -654,7 +654,6 @@ impl Agents {
                 (_, _, true) => "当前终端无法立即发送这条消息",
                 _ => "The terminal cannot send this message now",
             };
-            let theme = self.theme;
             let id = message.id.clone();
             let button = div()
                 .id(gpui::ElementId::Name(format!("queue-{edit}-{id}").into()))
@@ -668,9 +667,7 @@ impl Agents {
                 .opacity(if enabled { 1. } else { 0.45 })
                 .child(symbol(if edit { 1 } else { 2 }, p.muted))
                 .child(label)
-                .tooltip(move |_, cx| {
-                    super::super::super::update_notice::detail(tip.to_owned(), theme, cx)
-                })
+                .deck_help(tip.to_owned())
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .when(enabled, |b| {
                     b.cursor_pointer().on_click(cx.listener(move |v, _, _, cx| {

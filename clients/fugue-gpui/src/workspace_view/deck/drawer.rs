@@ -386,11 +386,10 @@ impl Agents {
             .upgrade()
             .and_then(|p| p.program_name.lock().ok().map(|s| s.clone()))
             .unwrap_or_default();
-        let tip_theme = self.theme;
         let button = move |id: &'static str, help: &'static str| {
             div()
                 .id(id)
-                .tooltip(move |_, cx| update_notice::detail(help, tip_theme, cx))
+                .deck_help(help)
                 .flex()
                 .items_center()
                 .justify_center()

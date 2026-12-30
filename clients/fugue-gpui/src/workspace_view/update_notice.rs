@@ -105,8 +105,12 @@ impl Transition {
 
 // WorkspaceView positions all interactive notices in the same overlay.
 pub(super) fn layer(pos: u8, progress: f32) -> gpui::Div {
+    layer_with_height(pos, progress, 56.)
+}
+
+pub(super) fn layer_with_height(pos: u8, progress: f32, height: f32) -> gpui::Div {
     let pos = pos.min(5);
-    let offset = 56. * (1. - progress);
+    let offset = height * (1. - progress);
     div()
         .absolute()
         .left(px(12.))
@@ -183,6 +187,11 @@ impl FugueWorkspace {
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
         if let Some(el) = self.link_notice(w, cx) {
+            self.update_notice = Default::default();
+            self.command_notice = Default::default();
+            return Some(el);
+        }
+        if let Some(el) = self.render_command_notice(w, cx) {
             self.update_notice = Default::default();
             return Some(el);
         }

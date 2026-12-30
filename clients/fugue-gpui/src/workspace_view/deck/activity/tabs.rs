@@ -332,7 +332,7 @@ impl Agents {
     fn animated_tabs(&self) -> bool {
         self.motion != Motion::Off && !crate::config::reduce_motion()
     }
-    fn can_drag_tabs(&self) -> bool {
+    pub(super) fn can_drag_tabs(&self) -> bool {
         self.sidebar
             && !self.side.active
             && !self.side.filtering()
@@ -398,7 +398,7 @@ impl Agents {
             open: None,
         });
     }
-    fn drag_window(&self, section: Section) -> Option<WindowHandle<FugueWorkspace>> {
+    pub(super) fn drag_window(&self, section: Section) -> Option<WindowHandle<FugueWorkspace>> {
         self.rows
             .iter()
             .find(|r| Section::of(r, false) == Some(section) && !self.pending.contains(r.key))

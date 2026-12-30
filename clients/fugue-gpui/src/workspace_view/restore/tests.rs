@@ -13,6 +13,25 @@ fn snapshot() -> Snapshot {
 }
 
 #[test]
+fn unavailable_server_preserves_the_saved_layout_until_a_session_opens() {
+    let saved = snapshot();
+    let mut state = Store {
+        last: Some(saved.clone()),
+        waiting_for_server: true,
+        saved: Some(Instant::now()),
+        ..Default::default()
+    };
+    let mut empty = saved.clone();
+    empty.sessions.clear();
+    assert!(!state.due(empty.clone(), Instant::now() + PERIOD));
+    assert_eq!(state.last.as_ref(), Some(&saved));
+    assert!(state.due(saved, Instant::now() + PERIOD));
+    assert!(!state.waiting_for_server);
+    state.due(empty, Instant::now() + PERIOD);
+    assert!(state.last.as_ref().unwrap().sessions.is_empty());
+}
+
+#[test]
 fn consumes_snapshot_once_and_bounds_the_crash_loop() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("state.json");

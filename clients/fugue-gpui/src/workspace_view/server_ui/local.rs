@@ -1435,7 +1435,7 @@ impl State {
             }
             "webshell" if self.web_change.is_some() => return, // The write reads its own status back.
             "webshell" | "feishu" | "feishu_schedules" | "feishu_grants"
-            | "agent_integrations" => {}
+            | "agent_integrations" | "agent_commands" => {}
             _ => return,
         }
         self.report_revision = self.report_revision.wrapping_add(1);
@@ -1533,6 +1533,7 @@ impl State {
         self.owner_label.clear();
         self.web_change = None;
         self.web_commands.disconnected();
+        self.commands.disconnected();
         self.hosts.disconnected();
         self.connection_epoch += 1;
         self.hosts.applying = None;
@@ -1561,7 +1562,7 @@ impl State {
         };
         self.connection = match page {
             SettingsTab::Server | SettingsTab::RemoteHosts |
-            SettingsTab::Integrations | SettingsTab::Schedules if self.unavailable() => {
+            SettingsTab::Integrations | SettingsTab::AgentCommands | SettingsTab::Schedules if self.unavailable() => {
                 Connection::Reading(started)
             }
             _ => Connection::Online,

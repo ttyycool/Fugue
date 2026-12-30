@@ -218,6 +218,11 @@ impl FugueWorkspace {
                 .mt(px(9.))
                 .px(px(10.))
         };
+        if let Some(report) = self.services.report.as_ref() {
+            if !matches!(report.commands, Ok(None)) {
+                card = card.child(self.command_link(report, cx));
+            }
+        }
         let mut root=div().child(card).child(footnote("Teach Claude Code, Codex, TRAE, Antigravity and Cursor how to use Fugue."));
         if a.enabled() {
             root = root

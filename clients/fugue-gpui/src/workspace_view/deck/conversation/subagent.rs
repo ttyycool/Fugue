@@ -141,9 +141,6 @@ impl Agents {
             return false;
         }
         let key = &e.keystroke;
-        if self.link_menu.is_some() && self.menu_key(e, cx) {
-            return true;
-        }
         let s = &mut self.thread.child;
         match key.key.as_str() {
             "escape" => {
@@ -399,7 +396,6 @@ impl Agents {
                     }),
             );
         }
-        let theme = self.theme;
         header = header.child(
             div()
                 .id("subagent-close")
@@ -413,13 +409,7 @@ impl Agents {
                 .text_color(p.muted)
                 .text_size(px(16.))
                 .child("×")
-                .tooltip(move |_, cx| {
-                    super::super::super::update_notice::detail(
-                        if c.zh { "关闭 (Esc)" } else { "Close (Esc)" }.to_owned(),
-                        theme,
-                        cx,
-                    )
-                })
+                .deck_help(if c.zh { "关闭 (Esc)" } else { "Close (Esc)" }.to_owned())
                 .on_click(cx.listener(|v, _, _, cx| {
                     v.thread.child = Sheet::default();
                     v.link_menu = None;

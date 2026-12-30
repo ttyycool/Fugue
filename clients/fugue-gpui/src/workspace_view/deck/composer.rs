@@ -260,9 +260,7 @@ impl Agents {
             cards = cards.child(
                 div()
                     .id(("agents-quote-card", n))
-                    .tooltip(move |_, cx| {
-                        super::super::update_notice::detail(full.clone(), theme, cx)
-                    })
+                    .deck_help(full.clone())
                     .flex()
                     .flex_shrink_0()
                     .gap(px(8.))
@@ -309,13 +307,7 @@ impl Agents {
                     .child(
                         div()
                             .id(("agents-quote-remove", n))
-                            .tooltip(move |_, cx| {
-                                super::super::update_notice::detail(
-                                    if zh { "移除引用" } else { "Remove quote" },
-                                    theme,
-                                    cx,
-                                )
-                            })
+                            .deck_help(if zh { "移除引用" } else { "Remove quote" })
                             .size(px(16.))
                             .rounded(px(4.))
                             .flex()
@@ -469,16 +461,18 @@ impl PromptButton {
         }
     }
 
-    fn tip(self, zh: bool) -> gpui::SharedString {
+    fn tip(self, zh: bool, shortcut: SendShortcut) -> gpui::SharedString {
+        let send = shortcut.key();
+        let newline = shortcut.newline();
         match (self, zh) {
-            (Self::Send, true) => "发送 (Enter) · 换行 (Shift+Enter)".into(),
-            (Self::Send, false) => "Send (Enter) · New line (Shift+Enter)".into(),
-            (Self::Steer, true) => "向当前执行中的轮次追加引导 (Enter)".into(),
-            (Self::Steer, false) => "Steer the current turn (Enter)".into(),
+            (Self::Send, true) => format!("发送 ({send}) · 换行 ({newline})").into(),
+            (Self::Send, false) => format!("Send ({send}) · New line ({newline})").into(),
+            (Self::Steer, true) => format!("向当前执行中的轮次追加引导 ({send})").into(),
+            (Self::Steer, false) => format!("Steer the current turn ({send})").into(),
             (Self::Stop, true) => "中断当前任务 (Esc)".into(),
             (Self::Stop, false) => "Interrupt the current task (Esc)".into(),
-            (Self::Handoff(name), true) => format!("在当前 Tab 切换至 {name} 并发送消息 (Enter)").into(),
-            (Self::Handoff(name), false) => format!("Switch this tab to {name} and send (Enter)").into(),
+            (Self::Handoff(name), true) => format!("在当前 Tab 切换至 {name} 并发送消息 ({send})").into(),
+            (Self::Handoff(name), false) => format!("Switch this tab to {name} and send ({send})").into(),
         }
     }
 }
@@ -801,6 +795,10 @@ impl Composer {
             return false;
         }
         self.blur();
+        if let Some(d) = self.draft_mut() {
+            let cancel = d.side.blur();
+            self.cancel_ime |= cancel;
+        }
         if let Some(dest) = &id {
             self.drafts.entry(dest.clone()).or_default();
         }
@@ -853,8 +851,7 @@ impl Agents {
         cx: &Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let pressed = self.composer.pressed == Some(button);
-        let theme = self.theme;
-        let tip = button.tip(self.language.is_chinese());
+        let tip = button.tip(self.language.is_chinese(), self.send_shortcut);
         div()
             .id(match button {
                 PromptButton::Send => "agents-send",
@@ -862,7 +859,7 @@ impl Agents {
                 PromptButton::Handoff(_) => "agents-handoff-send",
                 PromptButton::Stop => "agents-stop",
             })
-            .tooltip(move |_, cx| super::super::update_notice::detail(tip.clone(), theme, cx))
+            .deck_help(tip.clone())
             .flex_shrink_0()
             .size(px(32.))
             .rounded_full()
@@ -941,7 +938,7 @@ impl Agents {
         let Some(d) = self.composer.draft_mut() else {
             return;
         };
-        if d.pending || d.line.composition_id().is_some() {
+        if d.pending || d.side.writing() || d.line.composition_id().is_some() {
             return;
         }
         if !stop && d.held_text().is_some() {
@@ -983,10 +980,17 @@ impl Agents {
             d.images()
         };
         let sent_quotes: Vec<_> = d.quotes.iter().map(|q| q.id).collect();
-        let side = input
-            .as_deref()
-            .and_then(|s| crate::terminal::agent_prompt::side::question(&agent.program, s))
-            .map(str::to_owned);
+        let remote_side = pane.side_route(&agent).is_some();
+        let side = input.as_deref().and_then(|text| {
+            use crate::terminal::agent_prompt::side;
+            if self.hosted_target().is_some() { return None; }
+            if remote_side || (side::server::recognized(&agent.program)
+                && crate::terminal::agent_prompt::commands::cli(&agent.program) != "claude") {
+                side::asked(text)
+            } else {
+                side::question(&agent.program, text)
+            }
+        }).map(str::to_owned);
         let waiting = if resume {
             self.thread.goal.paused()
         } else {
@@ -1049,7 +1053,9 @@ impl Agents {
                 if let Some(d) = v.composer.drafts.get_mut(&dest) {
                     if result.is_ok() && prompt.is_some() {
                         if let Some(q) = side {
-                            d.side.asked(q, dest.key.host.is_none())
+                            let local_claude = dest.key.host.is_none() && dest.agent.as_ref().is_some_and(|a|
+                                crate::terminal::agent_prompt::commands::cli(&a.program) == "claude");
+                            d.side.submitted(q, remote_side, local_claude)
                         }
                         d.quotes.retain(|q| !sent_quotes.contains(&q.id));
                         d.chips.retain(|c| !sent_chips.contains(&c.id));
@@ -1135,15 +1141,15 @@ impl Agents {
             return false;
         };
         match key {
-            "enter" if k.modifiers.shift || k.modifiers.alt => {
-                d.line.commit(&mut d.text, None, "\n", false);
-                d.edited();
-            }
-            "enter" => {
-                if !e.is_held {
-                    self.act(false, cx);
+            "enter" => match self.send_shortcut.action(k.modifiers, false) {
+                ReturnAction::Newline => {
+                    d.line.commit(&mut d.text, None, "\n", false);
+                    d.edited();
                 }
-            }
+                ReturnAction::Submit if !e.is_held => self.act(false, cx),
+                ReturnAction::Pass => return false,
+                _ => {}
+            },
             "escape" => {
                 self.pending.cancel_check();
                 if self
@@ -1234,7 +1240,7 @@ impl Agents {
             .is_some_and(|d| d.line.composition_id().is_some())
     }
     fn text_editor(&mut self) -> Option<&mut Draft> {
-        if self.thread.child.open() || self.gallery.showing() {
+        if self.link_menu.is_some() || self.side.menu_open() || self.thread.child.open() || self.gallery.showing() {
             return None;
         }
         if self.folder_sheet_visible() {
@@ -1249,14 +1255,20 @@ impl Agents {
         if self.header.edit.is_some() {
             return self.header.edit.as_mut();
         }
-        if let Some(view) = self.pending.picker.as_mut().filter(|m| m.close.is_none()) {
-            Some(&mut view.field)
-        } else if let Some(search) = &mut self.search {
-            Some(&mut search.field)
-        } else if self.inspector.editing {
-            Some(self.inspector.input_mut())
-        } else if self.drawer.editing {
-            Some(&mut self.drawer.command)
+        if self.pending.picker.as_ref().is_some_and(|m| m.close.is_none()) {
+            return self.pending.picker.as_mut().map(|view| &mut view.field);
+        }
+        if self.search.is_some() {
+            return self.search.as_mut().map(|search| &mut search.field);
+        }
+        if self.inspector.editing {
+            return Some(self.inspector.input_mut());
+        }
+        if self.drawer.editing {
+            return Some(&mut self.drawer.command);
+        }
+        if self.follow_editor().is_some() {
+            self.follow_editor_mut()
         } else {
             let request = self.thread.request();
             self.selection
@@ -1287,6 +1299,9 @@ impl EntityInputHandler for Agents {
         Some(d.line.platform_selection(&d.text))
     }
     fn marked_text_range(&self, _w: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        if self.link_menu.is_some() || self.side.menu_open() {
+            return None;
+        }
         #[cfg(windows)]
         if crate::terminal::ime::ended(_w) {
             return None;
@@ -1309,6 +1324,8 @@ impl EntityInputHandler for Agents {
             self.inspector.input()
         } else if self.drawer.editing {
             &self.drawer.command
+        } else if let Some(d) = self.follow_editor() {
+            d
         } else if let Some(d) = self.question_editor() {
             d
         } else if self.composer.focused {
@@ -1339,6 +1356,9 @@ impl EntityInputHandler for Agents {
                 return;
             }
             crate::terminal::ime::disarm(_w);
+        }
+        if self.link_menu_text(text, _w, cx) || self.sidebar_menu_text(text, _w, cx) {
+            return;
         }
         // Windows can send a direct commit or replacement without key-down.
         if !text.is_empty() || range.is_some() {
@@ -1450,8 +1470,10 @@ fn failure_text(f: Failure, zh: bool) -> &'static str {
 fn compact_controls(width: f32, hosted: bool, steering: bool) -> (bool, bool) {
     let actions = if steering { 2. } else { 1. };
     let available = width - 18. - 28. - 16. - 40. * actions;
-    let full_model = if hosted { 420. } else { 225. };
-    (available < full_model, hosted && available < 245.)
+    // Keep the model and effort readable after the other labels collapse.
+    // Only the narrowest form drops the quota dot and effort together.
+    let (symbols, words) = if hosted { (338., 585.) } else { (225., 422.) };
+    (available < symbols, available < words)
 }
 
 fn arrow(button: PromptButton, color: Hsla) -> impl IntoElement {
@@ -1562,6 +1584,7 @@ impl Agents {
             .filter(|_| !self.thread.transcript_read || !self.thread.messages.is_empty())
             .map(|tab| tab.name());
         let sendable = !d.pending
+            && !d.side.writing()
             && !self.switching_permission()
             && !self.thread.terminal_blocked()
             && (d.has_content(dest.key.host.is_none())
@@ -1691,6 +1714,9 @@ impl Agents {
             .items_center()
             .gap(px(2.))
             .when(switching.is_none(), |s| s.children(self.usage_meter(p, compact)))
+            .when(switching.is_none() && !short_model, |s| {
+                s.children(self.quota_badge(p, compact))
+            })
             .child(self.model_trigger(p, short_model, cx).unwrap_or_else(|| {
                 div()
                     .min_w_0()
@@ -1701,7 +1727,7 @@ impl Agents {
                     .into_any_element()
             }))
             .children(self.permission_control(p, compact, cx))
-            .children(self.plan_control(p, cx));
+            .children(self.plan_control(p, compact, cx));
         tools = tools
             .child(
                 div()
@@ -1934,10 +1960,14 @@ mod tests {
     #[test]
     fn compact_toolbar_reserves_the_second_action_before_hiding_labels() {
         assert_eq!(compact_controls(780., true, true), (false, false));
-        assert_eq!(compact_controls(375., true, false), (true, false));
+        assert_eq!(compact_controls(710., true, false), (false, false));
+        assert_eq!(compact_controls(710., true, true), (false, true));
+        assert_eq!(compact_controls(540., true, false), (false, true));
+        assert_eq!(compact_controls(375., true, false), (true, true));
         assert_eq!(compact_controls(375., true, true), (true, true));
         assert_eq!(compact_controls(300., true, true), (true, true));
-        assert_eq!(compact_controls(375., false, false), (false, false));
+        assert_eq!(compact_controls(375., false, false), (false, true));
+        assert_eq!(compact_controls(300., false, false), (true, true));
     }
 
     #[test]

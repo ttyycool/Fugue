@@ -322,7 +322,7 @@ impl Bridge {
         }
     }
 
-    pub(in crate::workspace_view) fn request(&self, next: Option<Frame>, cx: &mut Context<FugueWorkspace>) {
+    pub(in crate::workspace_view) fn request<V: 'static>(&self, next: Option<Frame>, cx: &mut Context<V>) {
         let generation = {
             let mut slot = self.0.borrow_mut();
             if slot.requested == next {

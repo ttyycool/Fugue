@@ -149,14 +149,14 @@ mod tests {
         }
         let path = std::path::Path::new("icon.svg");
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="8"/>"#;
-        assert!(super::super::Picture::decode(path, svg.to_vec()).is_none());
+        assert!(super::super::Picture::decode(path, svg).is_none());
     }
     #[test]
     #[cfg(windows)]
     fn vector_text_and_transparent_pixels_reach_the_clipboard_png() {
         let svg=br#"<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48"><text x="4" y="34" fill="blue" font-size="30" font-family="sans-serif">Meridian</text></svg>"#;
         let (picture, _) =
-            super::super::Picture::decode(std::path::Path::new("text.svg"), svg.to_vec()).unwrap();
+            super::super::Picture::decode(std::path::Path::new("text.svg"), svg).unwrap();
         let png = image::load_from_memory(&picture.png).unwrap().into_rgba8();
         assert!(png.pixels().filter(|p| p[2] > 210 && p[3] > 80).count() > 150);
         assert_eq!(png.get_pixel(219, 47)[3], 0);

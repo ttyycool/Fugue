@@ -10,6 +10,10 @@ mod control;
 mod native;
 mod navigation;
 #[cfg(windows)]
+mod remote;
+#[cfg(windows)]
+pub(super) use remote::renders_page;
+#[cfg(windows)]
 mod pipe;
 mod tabs;
 #[cfg(windows)]
@@ -111,6 +115,9 @@ struct Named {
 #[derive(Default)]
 pub(super) struct Page {
     models: Vec<Named>,
+    // A remote document has a separate, short-lived controller. It cannot
+    // register a file reader on a regular browser or an agent-owned page.
+    remote: Option<Rc<Native>>,
     active: Option<String>,
     scroll: ScrollHandle,
 }
@@ -119,10 +126,12 @@ impl Page {
         self.models.iter().find(|item| item.id == id)
     }
     fn page(&self) -> Option<&Rc<Native>> {
-        Some(&self.find(self.active.as_deref()?)?.native)
+        self.remote
+            .as_ref()
+            .or_else(|| Some(&self.find(self.active.as_deref()?)?.native))
     }
     pub fn has_page(&self) -> bool {
-        self.active.is_some()
+        self.remote.is_some() || self.active.is_some()
     }
     pub fn has_model(&self) -> bool {
         !self.models.is_empty()
@@ -134,13 +143,14 @@ impl Page {
     }
     pub fn detach(&mut self) {
         self.hide();
+        self.remote = None;
         self.active = None;
     }
     fn select(&mut self, id: &str) {
         if self.active.as_deref() == Some(id) || self.find(id).is_none() {
             return;
         }
-        self.hide();
+        self.detach();
         self.active = Some(id.into());
         if let Some(index) = self.models.iter().position(|item| item.id == id) {
             self.scroll.scroll_to_item(index);
@@ -199,6 +209,27 @@ impl Page {
     }
 }
 
+impl Native {
+    fn display_address(&self, url: &str) -> String {
+        #[cfg(windows)]
+        if let Some(visible) = self.remote.as_ref().and_then(|r| r.display(url)) {
+            return visible;
+        }
+        url.to_owned()
+    }
+
+    fn remote_download(
+        &self,
+        url: &str,
+    ) -> Option<(crate::terminal::remote_file::RemoteFile, String)> {
+        #[cfg(windows)]
+        if let Some(remote) = &self.remote {
+            return remote.download(url);
+        }
+        None
+    }
+}
+
 impl Inspector {
     pub(in crate::workspace_view::deck) fn web_active(&self) -> bool {
         self.visible && self.tab == Tab::Preview && self.preview.web.has_page()
@@ -213,9 +244,10 @@ impl Inspector {
         }
         let page = self.preview.web.page().unwrap();
         let status = page.status.borrow();
-        if status.url != self.address.text {
+        let url = page.display_address(&status.url);
+        if url != self.address.text {
             self.address = Draft::filter();
-            self.address.text = status.url.clone();
+            self.address.text = url;
             self.address.line.focus(&self.address.text, false);
         }
     }
@@ -302,6 +334,12 @@ impl Agents {
         if !page.dirty.replace(false) {
             return;
         }
+        if let Some(url) = page.external.take() {
+            if self.inspector.web_active() {
+                self.open_web(&url, cx);
+            }
+            return;
+        }
         page.refresh();
         let shortcut = page.shortcut.take();
         let entered_page = page.focused.take();
@@ -351,7 +389,11 @@ impl Agents {
             }
             if k.key == "enter" && !e.is_held {
                 if let Some(url) = address(&self.inspector.address.text) {
-                    self.inspector.web_command(Action::Go(url));
+                    if self.inspector.preview.web.remote.is_some() {
+                        self.open_web(&url, cx);
+                    } else {
+                        self.inspector.web_command(Action::Go(url));
+                    }
                 }
             }
             self.inspector.blur();
@@ -376,7 +418,9 @@ impl Agents {
         let page = i.preview.web.page().unwrap().clone();
         let s = page.status.borrow().clone();
         let zh = self.language.is_chinese();
-        let host = Url::parse(&s.url)
+        let visible_url = page.display_address(&s.url);
+        let download = page.remote_download(&s.url);
+        let host = Url::parse(&visible_url)
             .ok()
             .and_then(|url| url.host_str().map(str::to_string))
             .unwrap_or_default();
@@ -385,16 +429,23 @@ impl Agents {
         } else {
             s.title.clone()
         };
+        let subtitle = if download.is_some() {
+            i.preview.path.rsplit_once('/').map_or("", |(dir, _)| dir)
+        } else {
+            &host
+        };
         let theme = self.theme;
         let button = |id: &'static str, enabled: bool, hint: &'static str| {
-            toolbar_button(id, p, enabled)
-                .size(px(25.))
-                .tooltip(move |_, cx| update_notice::detail(hint, theme, cx))
+            toolbar_button(id, p, enabled).size(px(25.)).deck_help(hint)
         };
         let loading = s.load != Load::Idle;
         let header = div()
             .id(gpui::ElementId::Name(
-                format!("web-toolbar-{}-{zh}-{loading}-{host}-{title}", theme.dark).into(),
+                format!(
+                    "web-toolbar-{}-{zh}-{loading}-{host}-{title}-{subtitle}",
+                    theme.dark
+                )
+                .into(),
             ))
             .h(px(38.))
             .px(px(10.))
@@ -409,7 +460,7 @@ impl Agents {
                     .child(crate::chrome::pane_symbol("globe", p.muted)),
             )
             .child(preview::toolbar::heading(
-                w, width, 5, &title, &host, p, c, self.theme,
+                w, width, 5, &title, subtitle, p, c,
             ))
             .child(
                 div()
@@ -475,25 +526,47 @@ impl Agents {
                             cx.notify();
                         })),
                     )
-                    .child(
-                        button(
-                            "web-external",
-                            true,
-                            if zh {
-                                "在浏览器中打开"
-                            } else {
-                                "Open in browser"
-                            },
+                    .when_some(download.clone(), |row, (remote, path)| {
+                        row.child(
+                            button(
+                                "web-download",
+                                true,
+                                if zh {
+                                    "下载到本机"
+                                } else {
+                                    "Download to this computer"
+                                },
+                            )
+                            .children(tab_menu::icon("download", p.muted))
+                            .on_click(cx.listener(
+                                move |v, _, _, cx| {
+                                    v.download_link(remote.clone(), path.clone(), cx);
+                                    cx.stop_propagation();
+                                },
+                            )),
                         )
-                        .child(crate::chrome::pane_symbol("browser-compass", p.muted))
-                        .on_click(cx.listener(|v, _, _, cx| {
-                            if let Some(page) = v.inspector.preview.web.page() {
-                                if let Some(url) = web_url(&page.status.borrow().url) {
-                                    cx.open_url(&url);
+                    })
+                    .when(download.is_none(), |row| {
+                        row.child(
+                            button(
+                                "web-external",
+                                true,
+                                if zh {
+                                    "在浏览器中打开"
+                                } else {
+                                    "Open in browser"
+                                },
+                            )
+                            .child(crate::chrome::pane_symbol("browser-compass", p.muted))
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                if let Some(page) = v.inspector.preview.web.page() {
+                                    if let Some(url) = web_url(&page.status.borrow().url) {
+                                        cx.open_url(&url);
+                                    }
                                 }
-                            }
-                        })),
-                    )
+                            })),
+                        )
+                    })
                     .child(
                         button(
                             "web-close",
@@ -536,7 +609,7 @@ impl Agents {
                 .bg(c.card)
                 .cursor_text()
                 .child(crate::chrome::pane_symbol(
-                    if s.url.starts_with("https://") && s.failure.is_none() {
+                    if visible_url.starts_with("https://") && s.failure.is_none() {
                         "browser-lock"
                     } else {
                         "globe"
@@ -704,7 +777,7 @@ impl Agents {
         let page = self.inspector.preview.web.page()?;
         let s = page.status.borrow();
         Some((
-            s.url.clone(),
+            page.display_address(&s.url),
             s.title.clone(),
             s.back,
             s.forward,

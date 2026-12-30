@@ -233,6 +233,9 @@ impl Agents {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let zh = self.language.is_chinese();
+        if let Status::Rejected(failure) = &t.status {
+            return self.command_failure_card(t, failure, width, p, cx);
+        }
         let remote = t.row.key.host.is_some();
         let size = if zh { 26. } else { (width / 26.).min(26.) };
         let folder = self
@@ -333,7 +336,6 @@ impl Agents {
         }
         let limit = width * 0.59;
         let path = inspector::context::path_label(w, &t.short_path(&t.row.directory), limit - 42.);
-        let theme = self.theme;
         footer
             .child(
                 self.folder_button(Source::Path, p, cx)
@@ -353,16 +355,10 @@ impl Agents {
                             && self.pending.folders.menu.is_none()
                             && self.pending.folders.problem.is_none(),
                         |button| {
-                            button.tooltip(move |_, cx| {
-                                update_notice::detail(
-                                    if zh {
-                                        "选择新对话的工作目录"
-                                    } else {
-                                        "Choose the working folder for the new conversation"
-                                    },
-                                    theme,
-                                    cx,
-                                )
+                            button.deck_help(if zh {
+                                "选择新对话的工作目录"
+                            } else {
+                                "Choose the working folder for the new conversation"
                             })
                         },
                     ),
@@ -535,7 +531,7 @@ impl Agents {
         let Some(t) = self
             .pending
             .tab_mut(old)
-            .filter(|t| matches!(t.status, Status::Ready | Status::Failed))
+            .filter(|t| matches!(t.status, Status::Ready | Status::Failed | Status::Rejected(_)))
         else {
             return;
         };

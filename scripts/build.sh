@@ -416,7 +416,7 @@ app_version="${FUGUE_APP_VERSION:-${ssot_version:-$(git describe --tags --abbrev
 if [ -n "$app_version" ]; then
     plutil -replace CFBundleShortVersionString -string "$app_version" "$app_dir/Contents/Info.plist"
 fi
-app_build="${FUGUE_BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || true)}"
+app_build=$(sh scripts/build-number.sh)
 if [ -n "$app_build" ]; then
     plutil -replace CFBundleVersion -string "$app_build" "$app_dir/Contents/Info.plist"
 fi

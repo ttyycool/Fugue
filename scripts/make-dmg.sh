@@ -22,11 +22,8 @@ if [[ -z "${VERSION}" ]]; then
   echo "ERROR: failed to determine short version from ${VERSION_FILE}" >&2
   exit 1
 fi
-BUILD_NUMBER="${2:-${FUGUE_BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}}"
-if [[ -z "${BUILD_NUMBER}" ]]; then
-  echo "ERROR: failed to determine build number" >&2
-  exit 1
-fi
+BUILD_NUMBER="${2:-$(sh scripts/build-number.sh)}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
 
 APP="dist/Fugue.app"
 DMG_FINAL="dist/Fugue-${VERSION}-${BUILD_NUMBER}.dmg"

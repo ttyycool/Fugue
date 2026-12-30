@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bump Fugue's marketing version (CFBundleShortVersionString).
 # Single source of truth: Sources/FugueFoundation/FugueVersion.swift.
-# Note: Sparkle compares CFBundleVersion (monotonic build number from git commit count).
+# Note: Sparkle compares CFBundleVersion (the build number, scripts/build-number.sh).
 #
 # Usage: bash scripts/bump-version.sh <MAJOR.MINOR.PATCH>
 set -euo pipefail

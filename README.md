@@ -72,6 +72,10 @@ swift test
 (cd server && cargo test)
 ```
 
+The app's build number is 1100 plus the number of commits (`scripts/build-number.sh`), so a
+build needs the full history: a shallow clone gets a number that is too low. Set
+`FUGUE_BUILD_NUMBER` to choose another.
+
 Directory and resize tests run real login shells with their startup files, but isolate zsh
 history per test pane so rapid PTY teardown neither locks nor writes the user's
 history. This test-only environment does not change production shell startup.

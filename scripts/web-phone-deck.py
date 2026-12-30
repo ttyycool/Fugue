@@ -39,6 +39,14 @@ Checks:
              (phone-composer-send.png, phone-composer-stop.png, desktop-composer-stop.png)
   stall      a thread's first read never answers: the page reads again and shows the conversation
              (it stayed on "Syncing the thread's context…" for good)
+  deadlink   the connection goes silent (a TCP proxy that swallows, as after a phone's sleep or a change
+             of networks) with six reads on their way, which hold every connection a browser opens to
+             a server; once the network is back a prompt reaches the agent within 15 s (it waited for
+             good, the terminal's own link being back). Sent while the server cannot be reached: "Not
+             sent" and the text back in the composer; sent as the link goes: the words say it may have
+             gone. No prompt reaches the agent twice (phone-dead-link.png)
+  earlierbusy  "Load earlier records" while the agent writes: the part read goes above the conversation
+             as it is by then (it was thrown away whenever the conversation had changed meanwhile)
   renderfail drawing the conversation throws once: the next tick draws it (the spinner stayed)
   bgswitch   Claude Code's own turn over with a background agent running: the send button (not
              Stop), a model picked goes in at once and the prompt after it; in its own turn a
@@ -75,6 +83,10 @@ Checks:
   draft      New Conversation: host, session, folder (a path typed), agent rows; the first message
              starts the stub agent and the draft becomes its thread
   inspector  ⋯ › Changes and Files: full screen, a file's diff opened, Done
+  heldfolder a folder that does not answer (macOS asking whether Fugue may read it): Changes, Files and
+             Preview say so with Try Again, which reads them once it answers (they said "Loading…" for
+             good); a read lost meanwhile is asked again when the page returns, and the composer's own
+             read of the folder is on its way once, not once per tick (phone-held-folder.png)
   viewer     a prompt's image opens the viewer; a pinch zooms it
   landscape  844x390: the list and a conversation
   desktop    the window grown to desktop size: the desktop's Deck with the same thread; back to the
@@ -154,7 +166,7 @@ Writes reports/web-phone-deck/<timestamp>/ (or --out): phone-*.png, report.json.
 Usage:
   python3 scripts/web-phone-deck.py --server <fugue-server> --cli <fugue> --page clients/fugue-web/index.html [--only NAME]
 """
-import argparse, datetime, importlib.util, json, os, re, subprocess, sys, time, traceback
+import argparse, datetime, importlib.util, json, os, re, socket, subprocess, sys, threading, time, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -384,6 +396,39 @@ def opened_log(path, cwd):
     say([{'type': 'text', 'text': 'Done.'}])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('\n'.join(recs) + '\n')
+
+
+class SilentProxy:
+    """A TCP proxy to the scratch server that can go silent: what comes is swallowed and nothing is
+    closed, for the connections open then and those opened meanwhile, also after it speaks again."""
+    def __init__(self, to):
+        self.to, self.silent = to, False
+        self.listener = socket.create_server(('127.0.0.1', 0), backlog=128)
+        self.port = self.listener.getsockname()[1]
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        while True:
+            try: client, _ = self.listener.accept()
+            except OSError: return
+            threading.Thread(target=self.serve, args=(client,), daemon=True).start()
+
+    def serve(self, client):
+        try: server = socket.create_connection(('127.0.0.1', self.to))
+        except OSError: client.close(); return
+        dead = [self.silent]
+        def pump(source, sink):
+            try:
+                while data := source.recv(16384):
+                    dead[0] = dead[0] or self.silent
+                    if not dead[0]: sink.sendall(data)
+            except OSError: pass
+            if not dead[0]:
+                for end in (source, sink):
+                    try: end.shutdown(socket.SHUT_RDWR)
+                    except OSError: pass
+        back = threading.Thread(target=pump, args=(server, client), daemon=True); back.start()
+        pump(client, server); back.join(); client.close(); server.close()
 
 
 class PhoneDeck(wu.Desk):
@@ -1120,6 +1165,98 @@ def main():
 
         check('stall', stalled)
 
+        def dead_link():
+            proxy, port = SilentProxy(p.port), p.port
+            log = main_agent['log']
+            strip = "Array.from(document.querySelectorAll('#deck .dw-strip .e,#deck .e')).map(function(n){return n.textContent}).join('|')"
+            box = "document.querySelector('#deck .dw-comp textarea').value"
+            times = lambda text: sum(1 for l in log.read_text().splitlines() if json.loads(l)['type'] == 'user' and text in json.dumps(json.loads(l)['message']))
+            def reaches(text, within):
+                started = time.monotonic()
+                while time.monotonic() - started < within:
+                    if times(text): return round(time.monotonic() - started, 1)
+                    time.sleep(0.2)
+                raise AssertionError(f'{text} did not reach the agent in {within} s: {p.ev(strip)!r}, composer {p.ev(box)!r}')
+            def back():
+                proxy.silent = False
+                p.ev("(function(){window.dispatchEvent(new Event('online'));return 1})()")
+            try:
+                p.port = proxy.port
+                p.open(main_agent['block']); p.deck_on(); p.open_thread(a); time.sleep(1.5)
+                # Every connection the browser has for the server held by a read that never ends.
+                proxy.silent = True
+                p.ev("(function(){for(var i=0;i<6;i++)window._wbPal.api('POST',{action:'deckTranscript',pane:%s}).catch(function(){});return 1})()" % json.dumps(b))
+                time.sleep(7); back()
+                p.compose('SAY after-the-silence'); p.send_button()
+                out = {'reached_after_s': reaches('SAY after-the-silence', 15)}
+                p.wait("!document.body.classList.contains('conn-down')", 15)
+                p.wait("window._wbDeck.state().turns.some(function(t){return t[1]==='after-the-silence'})", 15)
+                # The server cannot be reached, and the page knows nothing has answered for a while.
+                proxy.silent = True; time.sleep(7)
+                p.compose('SAY kept-in-the-composer'); p.send_button()
+                p.wait(box + "==='SAY kept-in-the-composer'", 12)
+                out['unreachable'] = p.ev(strip); out['shot'] = p.shot('phone-dead-link')
+                assert 'Not sent: The server cannot be reached' in out['unreachable'], out
+                back(); time.sleep(5)
+                assert not times('kept-in-the-composer'), 'nothing is sent by itself'
+                p.send_button(); out['sent_again_s'] = reaches('SAY kept-in-the-composer', 15)
+                p.wait("window._wbDeck.state().turns.some(function(t){return t[1]==='kept-in-the-composer'})", 15); time.sleep(1.5)
+                # Lost on its way, just after an answer: it may have gone, and the words say so.
+                p.compose('SAY lost-on-the-way'); p.wait('Date.now()-window._wbPal.api.at<1200', 6)
+                proxy.silent = True; p.send_button()
+                p.wait(box + "==='SAY lost-on-the-way'", 40)
+                out['unsure'] = p.ev(strip)
+                assert out['unsure'].startswith('The server did not answer'), out
+                back(); p.wait("!document.body.classList.contains('conn-down')", 20); time.sleep(3)
+                sent = {text: times(text) for text in ('SAY after-the-silence', 'SAY kept-in-the-composer', 'SAY lost-on-the-way')}
+                assert list(sent.values()) == [1, 1, 0], sent
+                p.ev("(function(){var t=document.querySelector('#deck .dw-comp textarea');t.value='';t.dispatchEvent(new Event('input',{bubbles:true}));return 1})()")
+                return {**out, 'times_in_the_log': sent}
+            finally:
+                p.port = port; proxy.silent = False; proxy.listener.close()
+                p.open(main_agent['block']); p.deck_on()
+
+        check('deadlink', dead_link)
+
+        def earlier_busy():
+            agent = p.agent('earlier-busy', 'proj-earlier-busy', prompts=False)
+            pane, log = wd.page_id(agent['block']), agent['log']
+            words = ' '.join(f'word{n}' for n in range(900))
+            recs, parent = [], None
+            def rec(kind, content):
+                nonlocal parent
+                line = json.dumps({'type': kind, 'uuid': f'eb-{len(recs)}', 'parentUuid': parent, 'sessionId': 'earlier-busy', 'cwd': str(agent['proj']),
+                                   'timestamp': '2026-12-15T10:00:00.000Z', 'message': {'role': kind, 'content': content}})
+                parent = f'eb-{len(recs)}'; recs.append(line); return line
+            for n in range(260):
+                rec('user', f'Prompt {n}'); rec('assistant', [{'type': 'text', 'text': f'Answer {n}: {words}'}])
+            log.write_text('\n'.join(recs) + '\n')
+            # The part before takes 2.5 s to come, and the conversation is read again meanwhile.
+            hold = p.do(cmd='init', source="(function(){var f=window.fetch;window._parts=0;window.fetch=function(u,o){var j=null;try{j=JSON.parse(o.body)}catch(e){}var r=f.apply(this,arguments);"
+                                           "if(!j||j.before==null)return r;window._parts++;return r.then(function(x){return new Promise(function(y){setTimeout(function(){y(x)},2500)})})}})()")
+            stop = threading.Event()
+            def write():
+                n = 0
+                while not stop.is_set():
+                    n += 1
+                    with open(log, 'a') as f: f.write(rec('assistant', [{'type': 'text', 'text': f'Progress {n}'}]) + '\n')
+                    stop.wait(0.4)
+            writer = threading.Thread(target=write, daemon=True)
+            try:
+                p.deck_on(); p.wait("window._wbDeck.state().rows.some(function(r){return r[0]===%s})" % json.dumps(pane), 20); p.open_thread(pane)
+                p.wait("(function(){var e=document.querySelector('#deck .dw-earlier');return !!e&&!e.disabled})()", 20)
+                before = p.ev('window._wbDeck.state().turns.length'); writer.start(); time.sleep(1)
+                p.ev("(function(){document.querySelector('#deck .dw-earlier').click();return 1})()")
+                p.wait('window._wbDeck.state().turns.length>%d' % (before + 20), 12)
+                out = {'turns': [before, p.ev('window._wbDeck.state().turns.length')], 'parts_read': p.ev('window._parts')}
+                prompts = p.ev("window._wbDeck.state().turns.filter(function(t){return /^Prompt /.test(t[1])}).map(function(t){return +t[1].slice(7)})")
+                assert prompts == list(range(prompts[0], 260)), ('in order, none twice or missing', prompts[:5], prompts[-5:])
+                return out
+            finally:
+                stop.set(); p.do(cmd='uninit', id=hold)
+
+        check('earlierbusy', earlier_busy)
+
         def render_failure():
             # Drawing a conversation the page already had threw once, as the thread was selected (a
             # turn of an odd shape): the page kept the key of what it was drawing, so it never drew
@@ -1748,6 +1885,51 @@ def main():
             return {'files': files, 'entries': ents, **shots}
 
         check('inspector', inspector)
+
+        def held_folder():
+            # The page's own requests answered as the server answers for such a folder ('held'), or not at all.
+            hold = p.do(cmd='init', source="""(function(){
+              var f=window.fetch;window._hold={deckGit:'held',deckFiles:'held',deckFile:'held',deckPreview:'held',deckInfo:'silent'};window._asked=[];
+              window.fetch=function(u,o){
+                var j=null;try{j=JSON.parse(o.body)}catch(e){}var a=j&&j.action,h=a&&window._hold[a];if(a)window._asked.push(a);
+                if(h==='held')return Promise.resolve(new Response('{"ok":false,"error":"held"}',{status:409,headers:{'Content-Type':'application/json'}}));
+                if(h==='silent')return new Promise(function(y,n){o.signal.addEventListener('abort',function(){n(new DOMException('aborted','AbortError'))})});
+                return f.apply(this,arguments)}})()""")
+            said = "(function(){var e=document.querySelector('#deck .dw-insp .dw-iempty.big');return e&&e.querySelector('button')?e.querySelector('span').textContent:''})()"
+            asked = lambda action: p.ev("window._asked.filter(function(a){return a===%s}).length" % json.dumps(action))
+            hold_now = lambda **how: p.ev('(function(){window._hold=%s;return 1})()' % json.dumps(how))
+            again = lambda: p.tap_at('#deck .dw-insp .dw-iempty .dw-gbtn', pause=0.3)
+            try:
+                p.open(main_agent['block']); p.deck_on(); p.open_thread(a); time.sleep(0.3)
+                p.tap_at('#deck .dw-head .dp-ib', pause=0.4); p.sheet_pick('Changes and Files')
+                p.wait(said, 10); out = {'changes': p.ev(said), 'shot': p.shot('phone-held-folder')}
+                assert 'The folder does not answer' in out['changes'], out
+                p.tap_at('#deck .dw-insp .dw-seg button', 1, 0.5); p.wait(said, 10); out['files'] = p.ev(said)
+                assert 'The folder does not answer' in out['files'], out
+                time.sleep(6); out['info_asked'] = asked('deckInfo')
+                assert out['info_asked'] == 1, out
+                # Allowed: Try Again reads it.
+                hold_now(deckFile='held'); again(); p.wait("document.querySelector('#deck .dw-insp .dw-ent')", 10)
+                ents = p.ev("Array.from(document.querySelectorAll('#deck .dw-insp .dw-ent span')).map(function(n){return n.textContent})")
+                p.tap_at('#deck .dw-insp .dw-ent', ents.index('Package.swift'), 0.5); p.wait(said, 10); out['preview'] = p.ev(said)
+                assert 'The folder does not answer' in out['preview'], out
+                # Allowed while the page was away: read again by itself when it returns.
+                hold_now(); p.ev("(function(){window.dispatchEvent(new Event('online'));return 1})()")
+                p.wait("(document.querySelector('#deck .dw-insp .dw-pv pre')||{textContent:''}).textContent.indexOf('let more')>=0", 10)
+                # A read lost on its way: given up 4 s after the page is back, then asked again.
+                hold_now(deckGit='silent'); p.tap_at('#deck .dw-insp .dw-seg button', 0, 0.3)
+                p.ev("(function(){document.querySelector('#deck .dw-insp .dw-itools button:last-child').click();return 1})()"); time.sleep(1)
+                before = asked('deckGit'); hold_now(); started = time.monotonic()
+                p.ev("(function(){window.dispatchEvent(new Event('online'));return 1})()")
+                p.wait("document.querySelector('#deck .dw-insp .dw-fhead')", 10)
+                out['back_after_s'] = round(time.monotonic() - started, 1); out['asked_again'] = asked('deckGit') - before
+                assert out['asked_again'] == 1, out
+                p.tap_at('#deck .dp-ihead button', pause=0.5)
+                return out
+            finally:
+                p.do(cmd='uninit', id=hold); p.open(main_agent['block']); p.deck_on()
+
+        check('heldfolder', held_folder)
 
         def viewer():
             at_list(); p.open_thread(a); time.sleep(0.3)

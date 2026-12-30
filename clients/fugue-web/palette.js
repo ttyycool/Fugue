@@ -928,6 +928,7 @@ var WEB_ZH={'Show more':'显示更多','Speed':'速度','Speed needs Codex on Fu
   'Switch to Dark Appearance':'切换为深色外观 (Dark)','Switch to Light Appearance':'切换为浅色外观 (Light)','Switched this tab to {0}':'已在当前 Tab 切换至 {0}','Switches this tab to {0} on send; the conversation so far stays':'发送后在当前 Tab 切换至 {0}，之前的对话记录会保留',
   'Switching this tab to {0}':'正在当前 Tab 切换至 {0}','Switching…':'切换中…','Syncing the thread’s context…':'正在同步线程上下文…','The agent is not holding a queue to send now':'智能体现在没有可立即发送的排队消息',
   '{0} was interrupted; this message has not been sent':'{0} 已中断，这条消息还没发出','{0} did not take the message; it is still waiting':'{0} 没有接收这条消息，它还在等待',
+  'The server did not answer, so this message may or may not have been sent. Check the conversation before sending it again':'没有收到服务器的回应，这条消息可能发出去了，也可能没有。请先看一眼对话，再决定要不要重发',
   'This message may not have been sent: it is still in the terminal’s input box. Check it in the terminal':'这条消息可能没发出去，还留在终端的输入框里，请到终端里确认',
   'The terminal’s input box holds unsent text; Enter would send it too, so nothing was sent':'终端输入框里有未发送的内容，Enter 会把它一起发出，所以没有发送',
   'Another message goes before this one; send that one first':'前面还有一条排队消息，请先发送那一条','{0} is working again and takes the message after this turn':'{0} 又开始工作了，会在这一轮结束后处理这条消息',
@@ -2858,7 +2859,9 @@ var FAIL_SAID={
   origin:['The server does not take requests from this address','服务器不接受来自这个网址的请求'],
   size:['It is too large','内容太大'],request:['The server did not understand it; reload the page','服务器无法处理这个请求，请刷新网页'],
   action:['The server cannot do this; reload the page','服务器不支持这个操作，请刷新网页'],
-  cwd:['The folder does not exist','文件夹不存在'],path:['The path cannot be read','无法读取这个路径'],name:['The name is not valid','名称无效'],
+  cwd:['The folder does not exist','文件夹不存在'],
+  held:['The folder does not answer. The computer’s screen may show a question whether Fugue may read it: allow it there, then try again','文件夹没有回应。电脑屏幕上可能有一个是否允许 Fugue 读取它的询问：在那里点「允许」，再重试'],
+  path:['The path cannot be read','无法读取这个路径'],name:['The name is not valid','名称无效'],
   zoom:['There is only one pane','只有一个窗格'],float:['The pane cannot float','这个窗格不能浮动'],dock:['The pane cannot dock','这个窗格不能停靠'],
   unavailable:['This server does not offer it','这个服务器没有提供这项功能'],write:['The file cannot be written','无法写入文件'],save:['It could not be saved','无法保存'],invalid:['The setting was not accepted','设置没有被接受'],
   binary:['It is not a text file','不是文本文件'],image:['The image is gone','图片已不存在'],
@@ -2871,13 +2874,13 @@ var FAIL_SAID={
   unsupported:['This agent cannot do it','这个智能体不支持'],agent:['The agent is not installed','没有安装这个智能体'],
   remote:['It does not work on a remote host','远端主机上不能这样操作'],catalog:['The list of models cannot be read','无法读取模型列表'],
   app_server:['The agent did not accept it','智能体没有接受'],todos:['The to-dos cannot be read','无法读取待办'],feishu:['Feishu did not accept it','飞书没有接受'],
-  offline:['The host is not connected','主机未连接'],timeout:['It took too long','等待超时'],unreachable:['The host cannot be reached','连不上这台主机'],
+  offline:['The host is not connected','主机未连接'],link:['The server cannot be reached; the message is still in the composer','连不上服务器，内容还在输入框里'],timeout:['It took too long','等待超时'],unreachable:['The host cannot be reached','连不上这台主机'],
   auth:['The host refused the sign-in','主机拒绝了登录'],ssh:['The SSH connection failed','SSH 连接失败'],address:['The address is not valid','地址无效'],
   duplicate:['That remote host is already saved.','该远程主机已保存。'],
   relay:['This relay has no preview port','这个转发服务器没有预览端口'],scheme:['Only http addresses can be shown','只能显示 http 地址'],
   host:['Only addresses of the computer running Fugue can be shown','只能显示运行 Fugue 的电脑上的地址'],port:['This port belongs to Fugue','这是 Fugue 自己的端口']};
 // Codes whose text names only an id, or says the same.
-var FAIL_ENOUGH=/^(gone|request|offline|timeout|duplicate|invalid)$/;
+var FAIL_ENOUGH=/^(gone|request|offline|link|timeout|duplicate|invalid)$/;
 // `own`: a caller's words for a code that means something else there, by code.
 function why(e,own){
   var code=String(e&&e.message||''),text=e&&(e.key||e.detail),mine=FAIL_SAID[code];
@@ -3730,7 +3733,7 @@ var SND=(function(){
   function load(){
     if(loading)return loading;
     var opts={credentials:'same-origin'};if(G._WB_SOUNDS_SRI&&String(G._WB_SOUNDS_SRI).indexOf('sha')===0)opts.integrity=G._WB_SOUNDS_SRI;
-    loading=fetch((G._WB_ASSET_BASE||'/_assets')+'/fugue-sounds.bin',opts).then(function(r){if(!r.ok)throw new Error('sounds '+r.status);return r.arrayBuffer();}).then(function(buf){
+    loading=G._wbFetch((G._WB_ASSET_BASE||'/_assets')+'/fugue-sounds.bin',opts,60000).then(function(r){if(!r.ok)throw new Error('sounds '+r.status);return r.arrayBuffer();}).then(function(buf){
       var v=new DataView(buf),n=v.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,n))),base=8+n,out={};
       return Promise.all(Object.keys(head).map(function(k){
         return ctxA.decodeAudioData(buf.slice(base+head[k][0],base+head[k][0]+head[k][1])).then(function(a){out[k]=a;});
@@ -6079,7 +6082,10 @@ var stats={full:0,patch:0,same:0,bytes:0};
 // `ahead`: read before it is opened, its last turns are enough.
 function fetch(pane,s,done,ahead){
   var gen=s.gen=(s.gen||0)+1,tail=!s.raw||!!ahead&&!!s.raw.partial;
-  P.api('POST',{action:'deckTranscript',pane:pane,have:s.hash||undefined,slim:true,tail:tail?(P.isDesktopDocked()?300:120):undefined}).then(function(j){
+  P.api('POST',{action:'deckTranscript',pane:pane,have:s.hash||undefined,slim:true,tail:tail?(P.isDesktopDocked()?300:120):undefined},function(){
+    // Still coming: a slow answer is waited for, not read again from its start.
+    if(s.gen===gen&&s.reading)s.reading=Date.now();
+  }).then(function(j){
     if(s.gen!==gen)return;
     stats[j.same?'same':j.patch?'patch':'full']++;
     if(j.same){done(false);return;}
@@ -6100,7 +6106,10 @@ function loadEarlier(pane,s,done){
   var t=s.t;if(!t||t.earlier_offset==null||s.loadingEarlier)return;
   var before=t.earlier_offset;s.loadingEarlier=true;done();
   P.api('POST',{action:'deckTranscript',pane:pane,before:before,slim:true}).then(function(j){
-    var page=j.page||{turns:[]};if(s.t!==t||t.earlier_offset!==before)return;
+    // Put above the conversation as it is now, not as it was at the start: with an agent at work it
+    // is read again each second, and what came was thrown away each time (user report 2026-12-30).
+    // Only when it still starts where this part ends (DeckStore.loadEarlierTurns).
+    var page=j.page||{turns:[]},was=t;t=s.t;if(!t||t.source!==was.source||t.source_path!==was.source_path||t.earlier_offset!==before)return;
     var ids={};t.turns.forEach(function(x){ids[x.id]=1;});
     var merged={};Object.keys(t).forEach(function(k){merged[k]=t[k];});
     merged.turns=(page.turns||[]).filter(function(x){return !ids[x.id];}).concat(t.turns);
@@ -8035,7 +8044,7 @@ var UI_CSS2=[
 '.dw-ctl .fz{margin-left:-3px;color:var(--d-amber);font:500 11px/1 var(--d-font)}'
 ];
 var cardsEl0,quotesEl,chipsEl,barEl,plusBtn,ctxEl,modelBtn,permBtn,popEl,handoffEl,planBtn;
-var comp={chips:{},quotes:{},hist:{},histAt:null,pop:null,picker:null,handoff:{},info:{},infoAt:{},catalog:null,catalogAt:0,plan:{},pendingSwitch:{},applied:{},speed:{}};
+var comp={chips:{},quotes:{},hist:{},histAt:null,pop:null,picker:null,handoff:{},info:{},infoAt:{},infoBusy:{},infoFailed:{},catalog:null,catalogAt:0,plan:{},pendingSwitch:{},applied:{},speed:{}};
 function chipsOf(p){return comp.chips[p]||(comp.chips[p]=[]);}
 function quotesOf(p){return comp.quotes[p]||(comp.quotes[p]=[]);}
 function buildFoot(){
@@ -8070,8 +8079,13 @@ function info(){return cur&&comp.info[cur]||{};}
 function fetchInfo(pane,force){
   if(!pane||pendingTab(pane))return;var at=comp.infoAt[pane]||0,s=S(pane),k=s.hash+'|'+activityOf(threadOf(pane));
   if(!force&&comp.info[pane]&&comp.info[pane]._k===k&&Date.now()-at<15000)return;
-  comp.infoAt[pane]=Date.now();
-  P.api('POST',{action:'deckInfo',pane:pane}).then(function(j){j._k=k;comp.info[pane]=j;if(pane===cur){footEl._k=null;renderFootOnly();}}).catch(function(e){P.log('deck:info',e);});
+  // One at a time, and not again at once after a failure: asked again at every tick while a folder did
+  // not answer, these held all of the browser's connections to the server (user report 2026-12-31).
+  if(comp.infoBusy[pane]){if(force)comp.infoBusy[pane]=2;return;}
+  if(!force&&comp.infoFailed[pane]&&Date.now()-at<5000)return;
+  comp.infoAt[pane]=Date.now();comp.infoBusy[pane]=1;
+  function end(failed){var again=comp.infoBusy[pane]===2;comp.infoBusy[pane]=0;comp.infoFailed[pane]=failed;if(again)fetchInfo(pane,true);}
+  P.api('POST',{action:'deckInfo',pane:pane}).then(function(j){end(false);j._k=k;comp.info[pane]=j;if(pane===cur){footEl._k=null;renderFootOnly();}}).catch(function(e){end(true);P.log('deck:info',e);});
 }
 function renderFootOnly(){if(convHidden()){footEl._k=null;return;}var s=cur&&S(cur),th=threadOf(cur),t=s&&s.t;renderFoot(t,t?t.activity:activityOf(th),agentName(t,th),th);}
 
@@ -8113,7 +8127,7 @@ function renderStrip(th,d,inf,err){
   if(inf.branch){var b=el('span','br');b.style.cursor='default';b.addEventListener('click',function(){openInsp();insp.tab='changes';renderInspector(true);headEl._k=null;renderHead();});b.appendChild(svg('branch',10));b.appendChild(el('span',null,inf.branch));
     if(inf.added||inf.removed){b.appendChild(el('span','ad','+'+(inf.added||0)));b.appendChild(el('span','de','−'+(inf.removed||0)));}stripEl.appendChild(b);}
   // The server's key for why, in words where the page has them.
-  if(err)stripEl.appendChild(el('span','e',T('Not sent')+': '+err));
+  if(err)stripEl.appendChild(el('span','e',err));
 }
 function hostChoicesFor(d){
   return [{label:T('This Mac'),checked:!d.host,run:function(){d.host=null;d.session=d.session&&sessionById(d.session)&&!sessionById(d.session).host?d.session:null;d.cwd=cwdFor(null);if(!d.session)d.sessionName=d.sessionName||randomName();rerenderDraft(d);}}].concat(((P.tree()||{}).hosts||[]).map(function(h){
@@ -8731,6 +8745,16 @@ function send(){
 }
 // The agents whose own input box Deck reads and empties before a prompt (readsTerminalInput).
 function readsInput(th){return !th.s.host&&/^(claude|codex|traex|cursor-agent|cursor|agy)$/.test(curAgentId(th,null));}
+// Whether the server can be reached, before a prompt is sent: known when it answered in the last
+// 5 s, else asked. A prompt held back here was not sent, for certain.
+var reaching=null;
+function reach(){
+  if(Date.now()-(P.api.at||0)<5000)return Promise.resolve();
+  if(reaching)return reaching;
+  P.hurry();
+  function no(){reaching=null;throw new Error('link');}
+  return reaching=_wbFetch(location.pathname,{method:'HEAD',cache:'no-store',credentials:'same-origin'},8000).then(function(r){if(r.status>=500)no();reaching=null;},no);
+}
 // The prompt typed into the agent's terminal; queued while it works. `raw` goes back to the
 // composer if it could not be sent.
 function deliver(pane,th,text,raw){
@@ -8739,16 +8763,22 @@ function deliver(pane,th,text,raw){
   (pend[pane]=pend[pane]||[]).push(p);syncSend();
   renderConv(true);
   S(pane).sendErr='';
-  function sent(){p.sent=true;S(pane).hash='';setTimeout(fetchNow,350);}
+  // Read on from what is held: the whole conversation again took a phone seconds to see its prompt.
+  function sent(){p.sent=true;setTimeout(fetchNow,350);}
   // Not sent (DeckStore drops the prompt and says so): the text goes back to the composer.
   function fail(e,say){
+    // No answer came, or the connection broke (a TypeError of fetch): it may have gone all the same.
+    // In the conversation by now, it did; else the words under the composer say so, and the reader
+    // decides whether to send it again.
+    var lost=!!e&&(e.message==='timeout'||e.name==='TypeError');if(lost&&asSent(text,S(pane).t,p.from)>p.before){sent();return;}
     var list=pend[pane]||[],i=list.indexOf(p);if(i>=0)list.splice(i,1);
-    S(pane).sendErr=G._wbWhy(e,{input:T('the terminal’s input box holds unsent text')});
+    S(pane).sendErr=lost?T('The server did not answer, so this message may or may not have been sent. Check the conversation before sending it again'):T('Not sent')+': '+G._wbWhy(e,{input:T('the terminal’s input box holds unsent text')});
     if(!drafts[pane])drafts[pane]=raw;
     if(pane===cur){if(!ta.value){ta.value=raw;autosize();}lastConvKey='';renderConv();}
     if(say)toast(say,true);
   }
-  function go(){
+  function go(){reach().then(post,function(e){fail(e);});}
+  function post(){
     // The server's app-server thread: app_server.prompt (a turn, or Steer into the running one).
     // With the speed picked (Codex's service tier) until the thread reports it.
     if(app){P.api('POST',{action:'deckAppServer',pane:pane,op:'prompt',text:text,mode:'auto',plan:!!comp.plan[pane],speed:speedToSend(pane)}).then(sent).catch(function(e){fail(e);});return;}
@@ -9365,6 +9395,7 @@ function folderSheet(d,info0,go){
   var h=el('div','sh');h.appendChild(svg(missing?'folderq':'warn',16));h.appendChild(el('span',null,fmt(missing?'The folder does not exist on {0}':kind==='file'?'This is not a folder on {0}':'Can’t read this folder on {0}',host)));s.box.appendChild(h);
   s.box.appendChild(el('div','sp',p));
   s.box.appendChild(el('div','sm',fmt2(missing?'{0} does not exist on {1}. You can create it and open it, or change the path; the message in the composer stays.':kind==='file'?'{0} exists on {1} but is not a folder. Change the path; the message in the composer stays.':'{0} on {1} can’t be read. Change the path; the message in the composer stays.',p,host,'')));
+  if(info0.held)s.box.appendChild(el('div','sm',G._wbWhy({message:'held'})));
   var row=el('div','sb');row.appendChild(sbtn('Cancel',false,s.close));
   row.appendChild(sbtn('Change Path',!missing,function(){s.close();pathSheet(d,go);}));
   if(missing){var cr=sbtn('Create and Open',true,function(){cr.disabled=true;cr.textContent=T('Creating…');
@@ -9406,7 +9437,7 @@ var UI_CSS3=[
 '.dw-itools{margin-left:auto;display:flex}.dw-itools button{width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;color:var(--d-fg3);display:inline-flex;align-items:center;justify-content:center}.dw-itools button:hover{background:var(--d-hover);color:var(--d-fg2)}',
 '.dw-ibody{flex:1;overflow:auto;min-height:0}',
 '.dw-ifilter{display:flex;align-items:center;gap:6px;margin:8px;padding:5px 8px;border-radius:7px;background:var(--d-pill);color:var(--d-fg3);font-size:11.5px}.dw-ifilter input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--d-fg);font:12px var(--d-font)}',
-'.dw-iempty{padding:28px 16px;text-align:center;color:var(--d-fg3);font-size:12px}.dw-iempty.big{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:30vh}.dw-iempty.big b{color:var(--d-fg);font:600 12.5px/1.3 var(--d-font)}.dw-iempty.big span{max-width:240px;line-height:1.45;font-size:11px}.dw-iempty.big svg{color:var(--d-fg3);margin-bottom:4px}',
+'.dw-iempty{padding:28px 16px;text-align:center;color:var(--d-fg3);font-size:12px}.dw-iempty.big{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:30vh}.dw-iempty.big b{color:var(--d-fg);font:600 12.5px/1.3 var(--d-font)}.dw-iempty.big span{max-width:240px;line-height:1.45;font-size:11px}.dw-iempty.big svg{color:var(--d-fg3);margin-bottom:4px}.dw-iempty.big .dw-gbtn{margin-top:8px}',
 '.dw-file{margin:0 8px 8px;border:1px solid var(--d-border);border-radius:8px;overflow:hidden;background:var(--d-code)}',
 '.dw-fhead{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;background:var(--d-codeh);font:12px var(--d-mono);color:var(--d-fg);cursor:default}',
 '.dw-fhead .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}.dw-fhead .st{font:600 10px var(--d-mono);color:var(--d-amber)}.dw-fhead .st.A,.dw-fhead .st.U{color:var(--d-green)}.dw-fhead .st.D{color:var(--d-red)}',
@@ -9445,7 +9476,7 @@ function renderInspector(force){
     var fo=el('button');fo.type='button';fo.appendChild(svg(insp.folded?'down':'up',11));setTip(fo,insp.folded?'Expand All Diffs':'Collapse All Diffs');fo.addEventListener('click',function(){insp.folded=!insp.folded;insp.open1={};renderInspector(true);});tools.appendChild(fo);
     var wr=el('button');wr.type='button';wr.appendChild(svg('textquote',11));setTip(wr,insp.wrap?'Switch to Horizontal Scrolling':'Switch to Line Wrapping');wr.addEventListener('click',function(){insp.wrap=!insp.wrap;inspEl.classList.toggle('wrap',insp.wrap);renderInspector(true);});tools.appendChild(wr);
   }
-  var rl=el('button');rl.type='button';rl.appendChild(svg('reload',11));setTip(rl,'Reload the Inspector');rl.addEventListener('click',function(){delete insp.data[cur];renderInspector(true);});tools.appendChild(rl);
+  var rl=el('button');rl.type='button';rl.appendChild(svg('reload',11));setTip(rl,'Reload the Inspector');rl.addEventListener('click',inspReload);tools.appendChild(rl);
   tabs.appendChild(tools);inspEl.appendChild(tabs);
   var body=el('div','dw-ibody');inspEl.appendChild(body);
   if(insp.tab==='preview'&&insp.preview)return drawPreview(body);
@@ -9453,16 +9484,36 @@ function renderInspector(force){
   drawChanges(body);
 }
 function inspFetch(kind,body,cb){
-  var pane=cur,d=insp.data[pane]=insp.data[pane]||{},key=kind+'|'+(body.path||'');
+  var pane=cur,at=Date.now(),d=insp.data[pane]=insp.data[pane]||{asks:{}},key=kind+'|'+(body.path||'');
   if(d[key]){cb(d[key]);return;}
-  P.api('POST',Object.assign({action:kind,pane:pane},body)).then(function(j){d[key]=j;if(kind==='deckGit')d.git=j;if(pane===cur&&inspOpen())cb(j);})
-    .catch(function(e){if(pane===cur&&inspOpen())cb({error:G._wbWhy(e)});});
+  // Drawn again while it is read (another tab of the panel and back): the same read.
+  (d.asks[key]=d.asks[key]||P.api('POST',Object.assign({action:kind,pane:pane},body)))
+    .then(function(j){delete d.asks[key];d[key]=j;if(kind==='deckGit')d.git=j;if(pane===cur&&inspOpen())cb(j);})
+    .catch(function(e){
+      delete d.asks[key];if(pane!==cur||!inspOpen())return;
+      // Lost while the phone slept (inspOnReturn): read again, once.
+      if(e&&e.message==='timeout'&&at<insp.back)return inspFetch(kind,body,cb);
+      cb({error:G._wbWhy(e)});
+    });
 }
+function inspReload(){delete insp.data[cur];renderInspector(true);}
+// Why the panel has nothing to show, and a button to read it again.
+function inspFailed(text){
+  var e=el('div','dw-iempty big'),b=el('button','dw-gbtn sec',T('Try Again'));e.appendChild(svg('warn',22));e.appendChild(el('span',null,text));
+  b.type='button';b.addEventListener('click',inspReload);e.appendChild(b);return e;
+}
+// Back at the page: what could not be read is read again (the folder may have been allowed since),
+// and a preview whose page never came is asked for again.
+function inspOnReturn(){
+  if(!on||document.visibilityState==='hidden'||!inspOpen())return;insp.back=Date.now();
+  if(inspEl.querySelector('.dw-iempty .dw-gbtn,iframe.loading'))inspReload();
+}
+document.addEventListener('visibilitychange',inspOnReturn);window.addEventListener('online',inspOnReturn);
 function drawChanges(body){
   body.appendChild(el('div','dw-iempty',T('Loading…')));
   inspFetch('deckGit',{},function(g){
     body.textContent='';
-    if(g.error)return body.appendChild(el('div','dw-iempty',T('Could not read the changes')+': '+g.error));
+    if(g.error)return body.appendChild(inspFailed(T('Could not read the changes')+': '+g.error));
     if(!g.repo)return body.appendChild(bigEmpty('doc',T('This folder is not a Git repository'),T('Switch to a repository folder and the changed files and their line diffs show here.')));
     if(!g.files.length)return body.appendChild(el('div','dw-iempty',fmt('Working tree clean · {0}',g.branch||'')));
     var fl=el('div','dw-ifilter'),inp=el('input');fl.appendChild(svg('search',11));inp.placeholder=T('Filter changed files…');inp.value=insp.q;fl.appendChild(inp);fl.appendChild(el('span',null,fmt('{0} changed files',g.files.length)));body.appendChild(fl);
@@ -9498,7 +9549,7 @@ function drawFiles(body){
     var cr=el('div','dw-crumb');if(path){var bk=el('button');bk.type='button';bk.appendChild(svg('right',10));bk.firstChild.style.transform='scaleX(-1)';setTip(bk,'Back to the parent folder');
       bk.addEventListener('click',function(){insp.path=path.indexOf('/')>=0?path.slice(0,path.lastIndexOf('/')):'';renderInspector(true);});cr.appendChild(bk);}
     cr.appendChild(el('span',null,'./'+path));body.appendChild(cr);
-    if(j.error)return body.appendChild(el('div','dw-iempty',j.error));
+    if(j.error)return body.appendChild(inspFailed(j.error));
     var fl=el('div','dw-ifilter'),inp=el('input');fl.appendChild(svg('search',11));inp.placeholder=T('Filter this folder…');fl.appendChild(inp);body.appendChild(fl);
     var list=el('div');body.appendChild(list);
     function draw(){
@@ -9526,12 +9577,12 @@ function drawPreview(body){
     var pane=cur;
     pvAsk(what).then(function(j){
       if(pane!==cur||!box.isConnected)return;
-      var fr=el('iframe');fr.src=j.url;fr.setAttribute('referrerpolicy','no-referrer');fr.setAttribute('allow','autoplay; fullscreen');fr.setAttribute('allowfullscreen','');wait.replaceWith(fr);
+      var fr=el('iframe','loading');fr.addEventListener('load',function(){fr.className='';});fr.src=j.url;fr.setAttribute('referrerpolicy','no-referrer');fr.setAttribute('allow','autoplay; fullscreen');fr.setAttribute('allowfullscreen','');wait.replaceWith(fr);
     }).catch(function(e){
       if(pane!==cur||!box.isConnected)return;
       // Without the preview origin (an old relay): an HTML or SVG file shows its source as before.
       if(pv.file&&/\.(html?|xhtml|svg)$/i.test(pv.file)){var pre=el('pre',null,T('Loading…'));wait.replaceWith(pre);return drawFileText(pv,pre,btn);}
-      wait.textContent=pvError(e);
+      wait.replaceWith(inspFailed(pvError(e)));
     });
     return;
   }
@@ -9547,7 +9598,7 @@ function drawPreview(body){
 }
 function drawFileText(pv,pre,btn){
   inspFetch('deckFile',{path:pv.file},function(j){
-    if(j.error){pre.textContent=j.error;return;}
+    if(j.error){pre.replaceWith(inspFailed(j.error));return;}
     if(j.image){var im=document.createElement('img');im.alt='';im.src='data:'+j.mime+';base64,'+j.image;pre.replaceWith(im);
       btn('copy','Copy Image',function(){toast(T('Copied'));});return;}
     pre.textContent=j.text+(j.truncated?'\n…':'');btn('copy','Copy File Contents',function(){copy(j.text);toast(T('Copied'));});

@@ -1182,6 +1182,14 @@ function _wbLogError(ctx,err){
     console.debug('[fugue-wt]',ctx,err);
   }
 }
+// fetch, given up `ms` after it began. `g`, when given, keeps the wait on for the answer's body:
+// g.wait(ms) starts it again, g.wait() ends it, g.late says it was given up.
+function _wbFetch(url,o,ms,g){
+  var ac=typeof AbortController==='function'?new AbortController():0,timer=0,k=g||{};
+  k.wait=function(n){clearTimeout(timer);if(ac&&n)timer=setTimeout(function(){k.late=true;ac.abort();},n);};
+  if(ac)o.signal=ac.signal;k.wait(ms);
+  var p=fetch(url,o);if(!g)p.then(k.wait.bind(0,0),k.wait.bind(0,0));return p;
+}
 function _wbT(k,fb){return(__I18N__&&__I18N__[k])||fb;}
 function _wbFmt(k,fb,v){return _wbT(k,fb).replace('{0}',String(v));}
 (function(){
@@ -2755,7 +2763,8 @@ FugueTerminalSession.prototype.connect=function(){
       self.preOpenFailCount+=1;
       if(self.preOpenFailCount<=2&&typeof fetch==='function'&&!self.probeInFlight&&!_wbIsHidden()){
         self.probeInFlight=true;
-        fetch(self.cfg.probeUrlProvider(),{method:'HEAD',cache:'no-store',credentials:'same-origin'}).then(function(res){
+        // Given up after 8 s: one that never settled ended the reconnecting for good.
+        _wbFetch(self.cfg.probeUrlProvider(),{method:'HEAD',cache:'no-store',credentials:'same-origin'},8000).then(function(res){
           if(seq!==self.connSeq||self.terminalStop||self.disposed)return;
           self.probeInFlight=false;
           if(res&&(res.status===403||res.status===404)){
@@ -4281,7 +4290,7 @@ function applySidebarWidth(w){
   document.documentElement.style.setProperty('--sidebar-w',sidebarWidth+'px');
 }
 applySidebarWidth(sidebarWidth);
-var tree=null,treeText='',busy=false,note='',refreshTimer=null,choosing=null,swiped=null,lastSwipeAt=0;
+var tree=null,treeText='',busy=false,note='',refreshTimer=null,asking=0,choosing=null,swiped=null,lastSwipeAt=0;
 // The Compose box's Return (the terminal script's pasteText): the server pastes the text into this
 // page's terminal and presses Return once it shows (submitInput). Null while the tree does not say
 // the server does that: the box pastes and sends Return itself.
@@ -5269,14 +5278,38 @@ function toggleSessionFold(sessionId,groupEl){
   render();
 }
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
-function api(method,body){
+// A request the server has not answered, or whose answer stopped coming, is given up after a while:
+// fetch has no timeout of its own, and one lost with its connection (the phone slept, or changed
+// networks) never fails. The browser keeps six connections to a server: once such requests held them
+// all, every prompt and every read of the page waited behind them for good, while the terminal's own
+// connection was back and nothing said so (user report 2026-12-30). A slow answer is not a lost one:
+// each part of it starts the wait again.
+var API_READ=/^deck(Transcript|Screen|Seen|Tool|Todos|Info|Git|Files?|Preview|Mentions|NamedImage)$/,reads=[];
+// The page is back on screen, or the network is back: reads from before it may be lost.
+function hurryReads(){reads.forEach(function(g){g.wait(4000);});}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='hidden')hurryReads();});
+window.addEventListener('online',hurryReads);
+function answerOf(r,moved){
+  if(!r.body||!r.body.getReader)return r.json();
+  var rd=r.body.getReader(),dec=new TextDecoder(),text='';
+  return (function next(){return rd.read().then(function(x){if(x.done)return JSON.parse(text+dec.decode());moved();text+=dec.decode(x.value,{stream:true});return next();});})();
+}
+// `moved`, when given, is called as each part of the answer comes.
+function api(method,body,moved){
   var headers={'X-Fugue-Token':NAV},PR=window._wbPrefs,q='';if(body)headers['Content-Type']='application/json';
   // What the server does for this page from its browser's settings: the tree's pane titles
   // (Prefer Generated Titles), balancing after a split or close (Autobalance Splits).
   if(method==='GET')q='?generated='+(PR.get('preferGeneratedTitles')===false?0:1);
   else if(body&&(body.action==='splitPane'||body.action==='closePane')&&!('autobalance' in body))body=Object.assign({autobalance:PR.get('autobalance')!==false},body);
-  return fetch(baseDir+'/'+here+'/nav'+q,{method:method,headers:headers,body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit'})
-    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok||!j.ok){var err=new Error(j.error||('HTTP '+r.status));err.detail=j.confirm||j.detail;err.key=j.key;throw err}return j})});
+  var text=body?JSON.stringify(body):undefined,read=!body||API_READ.test(body.action);
+  // What is sent has its own time to go up, at 10 KB a second.
+  var wait=(body&&body.action==='deckGit'?60000:read?20000:body.action==='deckSend'?30000:60000)+(text?text.length/10:0),g={};
+  function part(){g.wait(wait);if(moved)moved();}
+  function end(){g.wait();reads=reads.filter(function(x){return x!==g;});}
+  var p=_wbFetch(baseDir+'/'+here+'/nav'+q,{method:method,headers:headers,body:text,cache:'no-store',credentials:'omit'},wait,g);
+  if(read)reads.push(g);
+  return p.then(function(r){if(r.status<500)api.at=Date.now();part();return answerOf(r,part).catch(function(e){if(g.late)throw e;return{}}).then(function(j){if(!r.ok||!j.ok){var err=new Error(j.error||('HTTP '+r.status));err.detail=j.confirm||j.detail;err.key=j.key;throw err}return j})})
+    .then(function(j){end();return j;},function(e){end();throw g.late?new Error('timeout'):e;});
 }
 var MESSAGES={gone:_wbT('msgGone','目标已关闭，列表已刷新'),create:_wbT('msgCreate','无法新建终端'),forbidden:_wbT('msgForbidden','会话已结束（远程控制已关闭、话题已结束或链接过期），请从飞书重新打开网页终端'),busy:_wbT('msgBusy','Fugue 正忙，请重试'),launch:_wbT('msgLaunch','不支持的启动方式'),last:_wbT('msgLast','不能关闭最后一个标签页或会话')};
 var STATES={working:_wbT('stateWorking','仍在工作'),blocked:_wbT('stateBlocked','在等你回复'),unseen:_wbT('stateUnseen','有还没看的回复'),running:_wbT('stateRunning','正在运行')};
@@ -5991,7 +6024,9 @@ function phHeld(n){
 function phoneMore(kind,a,b){window._wbLoadPalette(function(){var M=window._wbPhone;if(M)M[kind](a,b);});}
 function refresh(){
   if(ended)return Promise.resolve();
-  return api('GET').then(takeTree).catch(function(e){if(e&&e.message==='forbidden')return endSession();if(!tree){note=_wbT('loadSessionsFailedPrefix','无法读取会话列表：')+why(e)};render()});
+  // The server answers again: a terminal link that had stopped trying tries once more.
+  asking++;
+  return api('GET').then(function(j){takeTree(j);if(primarySessionRef&&primarySessionRef.retryPaused)primarySessionRef.resumeReconnect(0);}).catch(function(e){if(e&&e.message==='forbidden')return endSession();if(!tree){note=_wbT('loadSessionsFailedPrefix','无法读取会话列表：')+why(e)};render()}).then(function(){asking--;});
 }
 function takeTree(j){
   // The server's preferences come with the tree; they are not part of what is drawn from it.
@@ -6037,7 +6072,7 @@ window._wbNavChanged=function(){
     });
   },30);
 };
-function schedule(){clearTimeout(refreshTimer);if(ended)return;var pollMs=isDesktopDocked()?2500:(isPanelVisible()?3000:15000);refreshTimer=setTimeout(function(){if(document.visibilityState!=='hidden')refresh();schedule()},pollMs)}
+function schedule(){clearTimeout(refreshTimer);if(ended)return;var pollMs=isDesktopDocked()?2500:(isPanelVisible()?3000:15000);refreshTimer=setTimeout(function(){if(document.visibilityState!=='hidden'&&!asking)refresh();schedule()},pollMs)}
 if(typeof window._wbOnThemeApplied==='function'){window._wbOnThemeApplied(function(){if(tree){render();if(isDesktopDocked())syncPaneStage();}});}
 function show(){if(isDesktopDocked()){if(!sidebarOpen)toggleSidebar();return}window._wbLoadPalette();phScreen(true);}
 function hide(){if(isDesktopDocked()){sheet.classList.remove('show');choosing=null;clearSwiped();schedule();return}phScreen(false);}
@@ -7574,7 +7609,7 @@ window._wbPal={messages:MESSAGES,
   splitPane:splitPane,splitBestFit:splitBestFit,toggleZoomPane:toggleZoomPane,focusCycle:focusCycle,focusDirection:focusDirection,balanceSplits:balanceSplits,
   closeOtherPanes:closeOtherPanes,openFind:openFind,copyText:copyText,resetTerminal:resetTerminal,toggleSidebar:toggleSidebar,toggleActivity:toggleActivity,
   filterBtn:filterBtn,copyWebShellLink:copyWebShellLink,setFocused:function(id){focusedPaneId=id;},
-  term:function(id){var e=pool[id];return e&&e.session&&e.session.term;},findTab:findTab,findSession:findSession,tabTarget:tabTarget,open:open,go:go,api:api,fail:fail,
+  term:function(id){var e=pool[id];return e&&e.session&&e.session.term;},findTab:findTab,findSession:findSession,tabTarget:tabTarget,open:open,go:go,api:api,hurry:hurryReads,fail:fail,
   isDesktopDocked:isDesktopDocked,dkCloseFloating:dkCloseFloating,ensureCss:ensureCss,motionOff:function(){return motionStyle()==='off';},
   focusActivePaneTerm:focusActivePaneTerm,log:_wbLogError,
   entry:function(id){return pool[id];},stage:function(){return stageRoot;},paneMeta:function(id){return paneMetaById[id]||(locateId(id)||{}).pane;},

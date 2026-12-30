@@ -671,7 +671,10 @@ final class FeishuWebTerminalServerTests: XCTestCase {
     private func extractUnifiedSessionJS(from html: String) throws -> String {
         let start = try XCTUnwrap(html.range(of: "// ── Unified WebTerminal Session Core"), "Missing unified session header")
         let end = try XCTUnwrap(html.range(of: "window.FugueTerminalSession=FugueTerminalSession;"), "Missing unified session footer")
-        return String(html[start.lowerBound..<end.upperBound])
+        // The fetch with a time limit, which the page defines earlier (its other requests use it too).
+        let fetchStart = try XCTUnwrap(html.range(of: "function _wbFetch("), "Missing _wbFetch")
+        let fetchEnd = try XCTUnwrap(html.range(of: "function _wbT("), "Missing the function after _wbFetch")
+        return html[fetchStart.lowerBound..<fetchEnd.lowerBound] + "\n" + html[start.lowerBound..<end.upperBound]
     }
 
     func testHTMLTemplateMicroOptimizationsAndFixedGridFontSettling() throws {
@@ -3000,7 +3003,7 @@ final class FeishuWebTerminalServerTests: XCTestCase {
         XCTAssertNil(plainURL, "Uncompressed WebTerminalAssets/index.html must be removed to save bundle size")
         if let gzURL {
             let gzSize = try Data(contentsOf: gzURL).count
-            XCTAssertLessThan(gzSize, 110_000, "Pre-gzipped index.html.gz should be compact (about 109.6 KB with the desktop layout's switcher, find bar, menus, drag and drop, the phone's sheets and its two-screen Terminal mode and the list both modes draw; the palette loads separately; the served copy leaves out whole-line comments), got \(gzSize) B")
+            XCTAssertLessThan(gzSize, 111_000, "Pre-gzipped index.html.gz should be compact (about 110.3 KB with the desktop layout's switcher, find bar, menus, drag and drop, the phone's sheets and its two-screen Terminal mode and the list both modes draw; the palette loads separately; the served copy leaves out whole-line comments), got \(gzSize) B")
         }
 
         let first = try XCTUnwrap(FeishuWebTerminalAssets.templateHTML())

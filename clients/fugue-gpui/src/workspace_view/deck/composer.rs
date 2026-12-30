@@ -1845,6 +1845,15 @@ impl Agents {
                             },
                         ))
                     })
+                    // A new conversation floats this card over the content,
+                    // whose mouse-down would blur the editor just focused.
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|v, _, w, cx| {
+                            v.focus.focus(w);
+                            cx.stop_propagation();
+                        }),
+                    )
                     .flex()
                     .flex_col()
                     .w(px(card_width))

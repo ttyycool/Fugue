@@ -17,6 +17,7 @@ pub mod codex_lookup;
 pub mod codex_speed;
 pub mod deck_log;
 pub mod dual_track;
+pub mod folder_wait;
 pub mod frame;
 pub mod i18n;
 pub mod im;

@@ -181,7 +181,10 @@ where
         return;
     }
 
-    let handled = handle_legacy_op(&state, req);
+    // It may read folders and wait for them: off the async workers, as on the server's own socket.
+    let handled = tokio::task::spawn_blocking(move || handle_legacy_op(&state, req))
+        .await
+        .unwrap_or_else(|err| Err(anyhow::anyhow!("control worker failed: {err}")));
     let response = match handled {
         Ok(mut obj) => {
             if let Some(map) = obj.as_object_mut() {
@@ -267,7 +270,8 @@ pub async fn run_request_waiting(state: &Arc<ServerState>, request: Value) -> an
     let req: LegacyRequest = serde_json::from_value(request)
         .map_err(|err| anyhow::anyhow!("Invalid request: {err}"))?;
     if !request_waits_on_feishu(&req) {
-        return handle_legacy_op(state, req);
+        let state = Arc::clone(state);
+        return tokio::task::spawn_blocking(move || handle_legacy_op(&state, req)).await?;
     }
     routed_new(state, req).await.map_err(|failure| anyhow::anyhow!("{}", failure.message))
 }

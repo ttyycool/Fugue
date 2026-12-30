@@ -711,10 +711,16 @@ mod mac {
         };
         let db =
             std::path::Path::new(&home).join("Library/Application Support/com.apple.TCC/TCC.db");
-        match std::fs::File::open(&db) {
-            Ok(_) => Status::Granted,
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Status::Denied,
-            Err(_) => Status::Unknown,
+        // While macOS asks the user about another protected folder, it lets this wait as well, for
+        // as long as nobody answers; the settings ask every 3 s.
+        let opened = fugue_feishu::folder_wait::within(&db, Duration::from_secs(1), {
+            let db = db.clone();
+            move || std::fs::File::open(db).map(|_| ())
+        });
+        match opened {
+            Ok(Ok(())) => Status::Granted,
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::PermissionDenied => Status::Denied,
+            _ => Status::Unknown,
         }
     }
 

@@ -22,6 +22,7 @@
 //! direct connection. Every request is one connection (`Connection: close`).
 
 use super::{deck_ui, mount_prefix, random_token, render_error_page, NavOutcome, WebTerminalState};
+use crate::folder_wait::within_async;
 use crate::relay_client::RelayPreviewInfo;
 use axum::http::{HeaderMap, StatusCode};
 use parking_lot::{Mutex, RwLock};
@@ -47,6 +48,8 @@ const HEAD_TIMEOUT: Duration = Duration::from_secs(15);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a proxied page may take to start its answer.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long a file of a previewed folder may take to open.
+const FILE_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Scope {
@@ -557,6 +560,8 @@ enum Page {
     NotOpen,
     Expired,
     NotFound,
+    /// The folder does not answer (`folder_wait`).
+    Held,
     Refused,
     Unreachable(u16),
 }
@@ -571,6 +576,8 @@ async fn error(client: &mut TcpStream, req: &Head, status: u16, page: Page) -> s
         (Page::Expired, true) => ("预览链接已过期或已被使用", "请在 Fugue Web Shell 的侧栏中重新打开预览。"),
         (Page::NotFound, false) => ("Not Found", "This file is not in the folder being previewed."),
         (Page::NotFound, true) => ("未找到", "该文件不在正在预览的文件夹中。"),
+        (Page::Held, false) => ("The Folder Does Not Answer", "macOS may be asking on the screen of the computer running Fugue whether Fugue may read this folder. Allow it there, then open this page again."),
+        (Page::Held, true) => ("文件夹没有回应", "macOS 可能正在运行 Fugue 的电脑屏幕上询问是否允许 Fugue 读取这个文件夹。请在那里点「允许」，再重新打开此页面。"),
         (Page::Refused, false) => ("Not Allowed", "The preview origin answers only Fugue's own pages."),
         (Page::Refused, true) => ("不允许", "预览来源只响应 Fugue 自己的页面。"),
         (Page::Unreachable(port), false) => {
@@ -593,11 +600,15 @@ async fn serve_file(client: &mut TcpStream, req: &Head, dir: &Path, rest: &str) 
     if !head_only && req.method != "GET" {
         return respond(client, 405, "text/plain; charset=utf-8", b"Method Not Allowed\n", &["Allow: GET, HEAD"]).await;
     }
-    let Some(path) = file_in(dir, rest) else {
-        return error(client, req, 404, Page::NotFound).await;
-    };
-    let Ok(mut file) = tokio::fs::File::open(&path).await else {
-        return error(client, req, 404, Page::NotFound).await;
+    let (folder, rest) = (dir.to_path_buf(), rest.to_string());
+    let opened = within_async(dir, FILE_WAIT, move || {
+        let path = file_in(&folder, &rest)?;
+        Some((std::fs::File::open(&path).ok()?, path))
+    });
+    let (mut file, path) = match opened.await {
+        Ok(Some((file, path))) => (tokio::fs::File::from_std(file), path),
+        Ok(None) => return error(client, req, 404, Page::NotFound).await,
+        Err(_) => return error(client, req, 504, Page::Held).await,
     };
     let len = file.metadata().await.map(|m| m.len()).unwrap_or(0);
     let mime = mime_for(&path);

@@ -29,10 +29,13 @@
 //!   (`deckFile` also takes an absolute or `~/…` path, `file_target`). Web pages, HTML, PDF, SVG,
 //!   video and audio are previewed on the preview origin instead (`deckPreview`, `preview`).
 //!
-//! Folders, files and git are read on this machine: a remote host's pane gets `remote`.
+//! Folders, files and git are read on this machine: a remote host's pane gets `remote`, and one whose
+//! folder does not answer (macOS asks whether Fugue may read it, a disk is gone) `held` in a few
+//! seconds (`folder_wait`); `deckInfo` answers without what it would have read there.
 
 use super::{remote, same_page_id, NavOutcome, WebTerminalState};
 use crate::dual_track;
+use crate::folder_wait::within;
 use axum::http::StatusCode;
 use fugue_protocol::{BlockSnapshot, SessionSnapshot};
 use serde_json::{json, Value};
@@ -65,6 +68,10 @@ const MENTION_LIMIT: usize = 50;
 /// The most files the `@` index holds (`DeckMentionIndex.maxEntries`).
 const INDEX_MAX: usize = 150_000;
 /// The largest file `deckFile` shows, and the largest diff `deckGit` sends for one file.
+/// How long a page waits for what is read in a pane's folder once the folder has opened (the page
+/// itself gives up on such a read after 20 s), and for its changes, which Git may take long over.
+const READ_WAIT: Duration = Duration::from_secs(16);
+const GIT_WAIT: Duration = Duration::from_secs(50);
 const PREVIEW_MAX: usize = 512 * 1024;
 const DIFF_MAX: usize = 256 * 1024;
 
@@ -79,9 +86,14 @@ pub(super) fn perform(state: &WebTerminalState, request: &Value) -> Option<NavOu
         "deckAnswer" => answer(state, request),
         "deckMentions" => mentions(state, request),
         "deckUpload" => upload(request),
-        "deckGit" => local_dir(state, request).map_or_else(|e| e, |dir| git_changes(&dir)),
-        "deckFiles" => local_dir(state, request).map_or_else(|e| e, |dir| files(&dir, field(request, "path"))),
-        "deckFile" => file_target(state, request, field(request, "path")).map_or_else(|e| e, |path| file(&path)),
+        "deckGit" => at_folder(state, request, GIT_WAIT, git_changes),
+        "deckFiles" => {
+            let path = field(request, "path").to_string();
+            at_folder(state, request, READ_WAIT, move |dir| files(dir, &path))
+        }
+        "deckFile" => file_target(state, request, field(request, "path")).map_or_else(|e| e, |path| {
+            within(&folder_of(&path), READ_WAIT, move || file(&path)).unwrap_or_else(|_| held())
+        }),
         _ => return None,
     })
 }
@@ -92,6 +104,24 @@ pub(super) fn field<'a>(request: &'a Value, key: &str) -> &'a str {
 
 pub(super) fn gone() -> NavOutcome {
     NavOutcome::failure("gone", StatusCode::CONFLICT)
+}
+
+/// The folder does not answer (`folder_wait`): the page says so, and that macOS may be asking.
+pub(super) fn held() -> NavOutcome {
+    NavOutcome::failure("held", StatusCode::CONFLICT)
+}
+
+/// `work` in the pane's folder, or why not.
+fn at_folder(state: &WebTerminalState, request: &Value, wait: Duration, work: impl FnOnce(&Path) -> NavOutcome + Send + 'static) -> NavOutcome {
+    match local_dir(state, request) {
+        Ok(dir) => within(&dir.clone(), wait, move || work(&dir)).unwrap_or_else(|_| held()),
+        Err(e) => e,
+    }
+}
+
+/// The folder `path` is in, as the place its reading waits at.
+fn folder_of(path: &Path) -> PathBuf {
+    path.parent().unwrap_or(path).to_path_buf()
 }
 
 pub(super) fn bad(what: &'static str) -> NavOutcome {
@@ -305,21 +335,34 @@ fn info(state: &WebTerminalState, request: &Value) -> NavOutcome {
         let screen = state.bridge.capture_viewport(&block.block_id, false).unwrap_or_default();
         out["permission"] = json!(permission_mode(&screen));
     }
-    if local && Path::new(&block.cwd).is_dir() {
-        let dir = Path::new(&block.cwd);
-        if let Some(branch) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"]).map(|b| b.trim().to_string()).filter(|b| !b.is_empty()) {
-            out["branch"] = json!(branch);
-            let (added, removed) = numstat_totals(&git(dir, &["diff", "--numstat", "HEAD"]).unwrap_or_default());
-            out["added"] = json!(added);
-            out["removed"] = json!(removed);
-            let changed: Vec<String> = porcelain(&git(dir, &["status", "--porcelain", "-uall"]).unwrap_or_default()).into_iter().map(|(_, p)| p).collect();
-            out["changed"] = json!(changed);
-        }
-        out["commands"] = json!(commands(&agent, dir, home().as_deref()));
+    let dir = Path::new(&block.cwd).to_path_buf();
+    let found = if local && dir.is_dir() {
+        let agent = agent.clone();
+        within(&dir.clone(), READ_WAIT, move || folder_info(&agent, &dir)).ok()
     } else {
-        out["commands"] = json!(commands(&agent, Path::new("/nonexistent"), None));
+        None
+    };
+    match found {
+        Some(Value::Object(found)) => out.as_object_mut().expect("an object").extend(found),
+        // Its own commands, and the user's for an agent of this computer.
+        _ => out["commands"] = json!(commands(&agent, Path::new("/nonexistent"), local.then(home).flatten().as_deref())),
     }
     NavOutcome::with(out)
+}
+
+/// What `deckInfo` reads in the pane's folder: `branch`, `added`, `removed`, `changed`, `commands`.
+fn folder_info(agent: &str, dir: &Path) -> Value {
+    let mut out = json!({});
+    if let Some(branch) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"]).map(|b| b.trim().to_string()).filter(|b| !b.is_empty()) {
+        out["branch"] = json!(branch);
+        let (added, removed) = numstat_totals(&git(dir, &["diff", "--numstat", "HEAD"]).unwrap_or_default());
+        out["added"] = json!(added);
+        out["removed"] = json!(removed);
+        let changed: Vec<String> = porcelain(&git(dir, &["status", "--porcelain", "-uall"]).unwrap_or_default()).into_iter().map(|(_, p)| p).collect();
+        out["changed"] = json!(changed);
+    }
+    out["commands"] = json!(commands(agent, dir, home().as_deref()));
+    out
 }
 
 pub(super) fn home() -> Option<PathBuf> {
@@ -1295,20 +1338,20 @@ fn fuzzy(path: &str, query: &str) -> Option<i64> {
 }
 
 fn mentions(state: &WebTerminalState, request: &Value) -> NavOutcome {
-    let dir = match local_dir(state, request) {
-        Ok(d) => d,
-        Err(e) => return e,
-    };
     let query: String = field(request, "query").chars().take(200).collect();
-    let index = mention_index(&dir);
-    let changed: std::collections::HashSet<String> = porcelain(&git(&dir, &["status", "--porcelain", "-uall"]).unwrap_or_default()).into_iter().map(|(_, p)| p).collect();
+    at_folder(state, request, READ_WAIT, move |dir| mentions_in(dir, &query))
+}
+
+fn mentions_in(dir: &Path, query: &str) -> NavOutcome {
+    let index = mention_index(dir);
+    let changed: std::collections::HashSet<String> = porcelain(&git(dir, &["status", "--porcelain", "-uall"]).unwrap_or_default()).into_iter().map(|(_, p)| p).collect();
     let mut found: Vec<(i64, &String)> = if query.is_empty() {
         // Nothing typed: the changed files, then the top-level folders.
         let mut list: Vec<(i64, &String)> = index.iter().filter(|p| changed.contains(*p)).map(|p| (100, p)).collect();
         list.extend(index.iter().filter(|p| p.ends_with('/') && p.matches('/').count() == 1).map(|p| (0, p)));
         list
     } else {
-        index.iter().filter_map(|p| fuzzy(p, &query).map(|s| (s + if changed.contains(p) { 40 } else { 0 } - if p.ends_with('/') { 5 } else { 0 }, p))).collect()
+        index.iter().filter_map(|p| fuzzy(p, query).map(|s| (s + if changed.contains(p) { 40 } else { 0 } - if p.ends_with('/') { 5 } else { 0 }, p))).collect()
     };
     found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
     let items: Vec<Value> = found
@@ -1451,11 +1494,12 @@ pub(super) fn file_target(state: &WebTerminalState, request: &Value, raw: &str) 
             Some(rest) if tilde => home().ok_or_else(|| bad("path"))?.join(rest.trim_start_matches('/')),
             _ => PathBuf::from(raw),
         };
-        path.canonicalize().ok()
+        within(&folder_of(&path), READ_WAIT, move || path.canonicalize().ok().filter(|p| p.is_file()))
     } else {
-        inside(&local_dir(state, request)?, raw)
+        let (dir, raw) = (local_dir(state, request)?, raw.to_string());
+        within(&dir.clone(), READ_WAIT, move || inside(&dir, &raw).filter(|p| p.is_file()))
     };
-    path.filter(|p| p.is_file()).ok_or_else(|| bad("path"))
+    path.map_err(|_| held())?.ok_or_else(|| bad("path"))
 }
 
 fn file(path: &Path) -> NavOutcome {

@@ -35,6 +35,8 @@ const MAX_LOOKUPS: usize = 60;
 const LOOKUP_LIMIT: Duration = Duration::from_secs(2);
 /// How long an upload may take, reading the file and redrawing it included.
 const UPLOAD_LIMIT: Duration = Duration::from_secs(60);
+/// How long an image may take to be read once its folder has opened (`folder_wait`).
+const FILE_WAIT: Duration = Duration::from_secs(15);
 /// When an upload that failed is tried again, if a card is still being updated: one Feishu
 /// refused, and any other.
 const RETRY_REFUSED: Duration = Duration::from_secs(3600);
@@ -180,7 +182,8 @@ fn look_up(names: Vec<String>, bot: &str) -> (Vec<FileKey>, HashMap<String, usiz
 
 /// Uploads the image at `path`. None when it is not one Feishu takes.
 async fn upload(messenger: &dyn FeishuMessenger, cfg: &FeishuConfigDto, path: PathBuf) -> Result<Option<CardImage>> {
-    let mut bytes = tokio::task::spawn_blocking(move || std::fs::read(path)).await??;
+    let folder = path.parent().unwrap_or(&path).to_path_buf();
+    let mut bytes = crate::folder_wait::within_async(&folder, FILE_WAIT, move || std::fs::read(path)).await??;
     let mut kind = image_file(&bytes);
     if let ImageFile::Redraw { longest } = kind {
         let Some(redrawn) = redraw(bytes, longest).await? else { return Ok(None) };

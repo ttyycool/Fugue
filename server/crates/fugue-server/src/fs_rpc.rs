@@ -20,6 +20,7 @@
 
 use crate::state::ServerState;
 use anyhow::{anyhow, bail, Result};
+use fugue_feishu::folder_wait::within;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ const CLAUDE_PROJECTS_MAX: usize = 500;
 const HISTORY_HEADS_MAX: usize = 60;
 const CODEX_VISITS_MAX: usize = 2_000;
 const HEAD_BYTES: u64 = 64 * 1024;
+/// How long listing a folder may take once it has opened (`folder_wait`).
+const FOLDER_WAIT: Duration = Duration::from_secs(15);
 
 pub fn handles(method: &str) -> bool {
     matches!(
@@ -58,21 +61,31 @@ pub fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> Resul
     let home = home_dir();
     let home = home.as_deref();
     match method {
-        "fs.dir_info" => Ok(dir_info(&expand_path(path_arg(params)?, home)?)),
+        "fs.dir_info" => {
+            let path = expand_path(path_arg(params)?, home)?;
+            let place = path.clone();
+            // One that does not answer is one that cannot be read, now.
+            Ok(within(&place, FOLDER_WAIT, move || dir_info(&path)).unwrap_or_else(|_| {
+                json!({ "path": path_string(&place), "exists": true, "is_dir": true, "readable": false })
+            }))
+        }
         "fs.list_dirs" => {
             let dir = expand_path(path_arg(params)?, home)?;
-            let prefix = params.get("prefix").and_then(Value::as_str).unwrap_or("");
+            let prefix = params.get("prefix").and_then(Value::as_str).unwrap_or("").to_string();
             let limit = limit_arg(params, LIST_DEFAULT, LIST_MAX);
-            let (dirs, truncated) = list_dirs(&dir, prefix, limit)?;
-            let mut reply = json!({ "path": path_string(&dir), "dirs": dirs, "truncated": truncated });
             // `files: true` (Insert Path on a remote host's pane): the other entries too, with the
             // same rule and limit. Older servers ignore it and send no `files`.
-            if params.get("files").and_then(Value::as_bool) == Some(true) {
-                let (files, more) = list_names(&dir, prefix, limit, false)?;
-                reply["files"] = json!(files);
-                reply["truncated"] = json!(truncated || more);
-            }
-            Ok(reply)
+            let with_files = params.get("files").and_then(Value::as_bool) == Some(true);
+            within(&dir.clone(), FOLDER_WAIT, move || {
+                let (dirs, truncated) = list_dirs(&dir, &prefix, limit)?;
+                let mut reply = json!({ "path": path_string(&dir), "dirs": dirs, "truncated": truncated });
+                if with_files {
+                    let (files, more) = list_names(&dir, &prefix, limit, false)?;
+                    reply["files"] = json!(files);
+                    reply["truncated"] = json!(truncated || more);
+                }
+                Ok(reply)
+            })?
         }
         "fs.recent_dirs" => {
             let limit = limit_arg(params, RECENT_DEFAULT, RECENT_MAX);
@@ -225,15 +238,20 @@ pub fn web_shell_dirs(raw: &str, prefix: &str) -> Result<Value> {
     let home = home_dir();
     let raw = if raw.trim().is_empty() { "~" } else { raw };
     let dir = expand_path(raw, home.as_deref())?;
-    let info = dir_info(&dir);
+    let prefix = prefix.to_string();
+    Ok(within(&dir.clone(), FOLDER_WAIT, move || web_shell_dirs_in(&dir, &prefix, home.as_deref()))?)
+}
+
+fn web_shell_dirs_in(dir: &Path, prefix: &str, home: Option<&Path>) -> Value {
+    let info = dir_info(dir);
     let is_dir = info["is_dir"].as_bool().unwrap_or(false);
     let mut dirs = if is_dir {
-        list_dirs(&dir, prefix, usize::MAX).map(|(names, _)| names).unwrap_or_default()
+        list_dirs(dir, prefix, usize::MAX).map(|(names, _)| names).unwrap_or_default()
     } else {
         Vec::new()
     };
     let mut files = if is_dir {
-        list_names(&dir, prefix, usize::MAX, false).map(|(names, _)| names).unwrap_or_default()
+        list_names(dir, prefix, usize::MAX, false).map(|(names, _)| names).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -241,14 +259,14 @@ pub fn web_shell_dirs(raw: &str, prefix: &str) -> Result<Value> {
         names.sort_by(|a, b| natural_cmp(a, b));
         names.truncate(LIST_MAX);
     }
-    Ok(json!({
-        "path": path_string(&dir),
-        "home": home.as_deref().map(path_string).unwrap_or_default(),
+    json!({
+        "path": path_string(dir),
+        "home": home.map(path_string).unwrap_or_default(),
         "exists": info["exists"],
         "is_dir": is_dir,
         "dirs": dirs,
         "files": files,
-    }))
+    })
 }
 
 /// Names in the order macOS' `localizedStandardCompare` gives them: case-insensitive, with runs

@@ -30,6 +30,7 @@
 use super::deck_ui::{agent_id, bad, field, gone, home, input_text, pane_block, screen, shown_rows, submit, wait_screen, within_box, write};
 use super::{remote, NavOutcome, WebTerminalState};
 use crate::codex_speed;
+use crate::folder_wait::within;
 use axum::http::StatusCode;
 use fugue_agents::screen::{agy as agy_screen, claude as claude_screen, interstitial, permission, screen_lines};
 use fugue_protocol::BlockSnapshot;
@@ -581,7 +582,10 @@ fn folder(request: &Value) -> NavOutcome {
             return NavOutcome { extra: Some(json!({ "detail": err.to_string() })), ..NavOutcome::failure("create", StatusCode::CONFLICT) };
         }
     }
-    NavOutcome::with(dir_info(&path))
+    let place = path.clone();
+    // One that does not answer is one that cannot be read, now.
+    let info = within(&place, Duration::from_secs(16), move || dir_info(&path));
+    NavOutcome::with(info.unwrap_or_else(|_| json!({ "path": place.to_string_lossy(), "exists": true, "is_dir": true, "readable": false, "held": true })))
 }
 
 fn expand(raw: &str) -> PathBuf {

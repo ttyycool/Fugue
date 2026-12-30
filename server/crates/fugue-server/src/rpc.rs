@@ -1,7 +1,13 @@
 use crate::state::{normalize_id, ServerState, SERVER_FEATURES, SERVER_VERSION};
+use fugue_feishu::folder_wait::within;
 use fugue_protocol::{FeishuConfigDto, RpcRequest, RpcResponse};
 use serde_json::{json, Value};
 use std::sync::Arc;
+use std::time::Duration;
+
+/// How long reading a terminal's folder may take once it has opened (`folder_wait`), and Git there.
+const FOLDER_WAIT: Duration = Duration::from_secs(15);
+const GIT_WAIT: Duration = Duration::from_secs(50);
 
 /// `server.info` / `server.version` feature: `block.submit_prompt {block_id, text}`, a prompt typed
 /// and submitted for a client (`fugue_feishu::agent_input::type_and_submit`): Fugue Agents' desktop.
@@ -885,7 +891,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             let cwd = resolve_effective_block_cwd(&block.snapshot());
             // Deck compares against HEAD. Preserve the working-tree-only
             // response for callers that do not request staged changes.
-            Ok(collect_git_status(&cwd, params["include_staged"] == true))
+            let include_staged = params["include_staged"] == true;
+            Ok(within(&place(&cwd), GIT_WAIT, move || collect_git_status(&cwd, include_staged))?)
         }
         "block.list_files" => {
             let bid = str_arg(params, "block_id")
@@ -895,7 +902,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .get_block(bid)
                 .ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
             let cwd = resolve_effective_block_cwd(&block.snapshot());
-            Ok(list_workspace_files(&cwd, rel)?)
+            let rel = rel.to_string();
+            within(&place(&cwd), FOLDER_WAIT, move || list_workspace_files(&cwd, &rel))?
         }
         "block.read_file" => {
             let bid = str_arg(params, "block_id")
@@ -906,7 +914,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .get_block(bid)
                 .ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
             let cwd = resolve_effective_block_cwd(&block.snapshot());
-            Ok(read_workspace_file(&cwd, rel)?)
+            let rel = rel.to_string();
+            within(&place(&cwd), FOLDER_WAIT, move || read_workspace_file(&cwd, &rel))?
         }
 
         "block.read_bytes" => {
@@ -924,7 +933,11 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .get_block(bid)
                 .ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
             let cwd = resolve_effective_block_cwd(&block.snapshot());
-            Ok(read_file_bytes(&cwd, path, offset, length)?)
+            let path = path.to_string();
+            // The folder of the file: an absolute path may lead anywhere.
+            let file = std::path::Path::new(&cwd).join(&path);
+            let folder = file.parent().unwrap_or(&file).to_path_buf();
+            within(&folder, FOLDER_WAIT, move || read_file_bytes(&cwd, &path, offset, length))?
         }
 
         // Feishu Integration RPC (Server-owned)
@@ -1192,6 +1205,11 @@ pub(crate) fn deck_transcript(state: &Arc<ServerState>, bid: &str, params: &Valu
         o.insert("background".into(), serde_json::to_value(bg)?);
     }
     fugue_feishu::deck_log::deck_view(summary, params)
+}
+
+/// Where reading in `cwd` waits (`folder_wait`).
+fn place(cwd: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(cwd)
 }
 
 fn resolve_effective_block_cwd(snap: &fugue_protocol::BlockSnapshot) -> String {

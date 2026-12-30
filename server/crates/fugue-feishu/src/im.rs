@@ -374,7 +374,7 @@ impl FeishuIMClient {
 
     /// Uploads a local image (`im/v1/images`, at most 10 MB): its `image_key`.
     pub async fn upload_image(&self, cfg: &FeishuConfigDto, path: &std::path::Path) -> Result<String> {
-        let data = read_bounded_upload(path, MAX_UPLOAD_IMAGE_BYTES, "image")?;
+        let data = read_upload(path, MAX_UPLOAD_IMAGE_BYTES, "image").await?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         self.upload_image_data(cfg, &name, data).await
     }
@@ -394,7 +394,7 @@ impl FeishuIMClient {
     /// Uploads a local file (`im/v1/files`, at most 30 MB; `file_type` from the extension
     /// unless given): its `file_key`.
     pub async fn upload_file(&self, cfg: &FeishuConfigDto, path: &std::path::Path, file_type: Option<&str>) -> Result<String> {
-        let data = read_bounded_upload(path, MAX_UPLOAD_FILE_BYTES, "file")?;
+        let data = read_upload(path, MAX_UPLOAD_FILE_BYTES, "file").await?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let file_type = file_type.map(str::trim).filter(|t| !t.is_empty()).unwrap_or_else(|| media::upload_file_type(path));
         let val = self
@@ -583,6 +583,12 @@ pub(crate) async fn read_capped_resource(
 /// `FeishuIMClient.maxUploadImageBytes` / `maxUploadFileBytes`.
 pub const MAX_UPLOAD_IMAGE_BYTES: usize = 10 * 1_048_576;
 pub const MAX_UPLOAD_FILE_BYTES: usize = 30 * 1_048_576;
+
+/// `read_bounded_upload` off the async workers, given up when the file's folder does not answer.
+async fn read_upload(path: &std::path::Path, max_bytes: usize, kind: &'static str) -> Result<Vec<u8>> {
+    let (folder, file) = (path.parent().unwrap_or(path).to_path_buf(), path.to_path_buf());
+    crate::folder_wait::within_async(&folder, std::time::Duration::from_secs(30), move || read_bounded_upload(&file, max_bytes, kind)).await?
+}
 
 /// `readBoundedUploadData`: the file, refused when empty or above `max_bytes`.
 pub fn read_bounded_upload(path: &std::path::Path, max_bytes: usize, kind: &str) -> Result<Vec<u8>> {

@@ -305,15 +305,23 @@ impl Log {
         true
     }
     fn opacity(&self, key: Key, motion: Motion, w: &mut Window) -> f32 {
+        let (alpha, fading) = self.faded(key, motion);
+        if fading {
+            w.request_animation_frame();
+        }
+        alpha
+    }
+    /// The opacity now and whether it is still changing, for event handlers too: an animation
+    /// frame can only be requested while drawing.
+    fn faded(&self, key: Key, motion: Motion) -> (f32, bool) {
         let end = if self.expanded(key) { 1. } else { 0. };
         if let Some(&(when, from)) = self.fade.get(&key) {
             let t = when.elapsed().as_secs_f32() / 0.16;
             if t < 1. && motion != Motion::Off && !crate::config::reduce_motion() {
-                w.request_animation_frame();
-                return from + (end - from) * Motion::ease_in_out(t);
+                return (from + (end - from) * Motion::ease_in_out(t), true);
             }
         }
-        end
+        (end, false)
     }
 }
 fn duration(ms: u64) -> String {
@@ -474,7 +482,6 @@ impl Agents {
         &mut self,
         k: Key,
         fold: Option<&FoldTop>,
-        w: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let motion = self.motion;
@@ -494,7 +501,7 @@ impl Agents {
         }
         let animate = k.fold == Fold::Detail && fold.is_none();
         let t = k.origin().state(self);
-        let from = t.work.opacity(k, motion, w);
+        let (from, _) = t.work.faded(k, motion);
         if !t.work.toggled.remove(&k) {
             t.work.toggled.insert(k);
         }
@@ -516,9 +523,9 @@ impl Agents {
             .id(gpui::ElementId::Name(format!("deck-work-{k:?}").into()))
             .relative()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |v, _, w, cx| {
+            .on_click(cx.listener(move |v, _, _, cx| {
                 cx.stop_propagation();
-                v.fold_work(k, fold.as_ref(), w, cx)
+                v.fold_work(k, fold.as_ref(), cx)
             }));
         #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
         let target = {
@@ -1074,9 +1081,9 @@ impl Agents {
                     .text_color(c.accent)
                     .child(if c.zh { "收起" } else { "Collapse" })
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |v, _, w, cx| {
+                    .on_click(cx.listener(move |v, _, _, cx| {
                         cx.stop_propagation();
-                        v.fold_work(k, Some(&fold), w, cx);
+                        v.fold_work(k, Some(&fold), cx);
                     }));
                 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
                 let footer = {
@@ -1447,6 +1454,26 @@ mod tests {
         assert_eq!(lines[1].text, "    new");
         assert_eq!(lines[3].text, "⋯");
     }
+    #[test]
+    fn fold_fade_can_be_read_outside_drawing() {
+        let key = Key {
+            child: false,
+            row: 0,
+            step: 0,
+            fold: Fold::Middle,
+        };
+        let mut log = Log::default();
+        assert_eq!(log.faded(key, Motion::Snappy), (0., false));
+        log.toggled.insert(key);
+        // Started in the future, the fade is still at its first frame.
+        let start = Instant::now() + std::time::Duration::from_secs(60);
+        log.fade.insert(key, (start, 0.25));
+        if !crate::config::reduce_motion() {
+            assert_eq!(log.faded(key, Motion::Snappy), (0.25, true));
+        }
+        assert_eq!(log.faded(key, Motion::Off), (1., false));
+    }
+
     #[test]
     fn toggles_follow_streaming_ids_and_selection_ignores_hidden_output() {
         let msg = |id: &str, response: &str| {

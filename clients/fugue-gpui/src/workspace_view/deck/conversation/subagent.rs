@@ -270,9 +270,9 @@ impl Agents {
         }
         let alpha = s.timeline.opacity(row, self.motion, w);
         base = base
-            .on_hover(cx.listener(move |v, inside: &bool, w, cx| {
+            .on_hover(cx.listener(move |v, inside: &bool, _, cx| {
                 let t = &mut v.thread.child.timeline;
-                let start = t.opacity(row, v.motion, w);
+                let (start, _) = t.fade(row, v.motion);
                 t.hover.insert(row, (Instant::now(), start, *inside));
                 cx.notify()
             }))

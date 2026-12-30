@@ -15,7 +15,8 @@
 //!   host stops answering pings ends the master itself (`remote_web`) before it tries again. Closing a link cancels its forward
 //!   (`ssh -O cancel`); removing the host or stopping the server ends the master (`ssh -O exit`).
 //!   A stop first ends the ssh processes that are still connecting, and lets no other start: each
-//!   of them would leave a master of its own behind.
+//!   of them would leave a master of its own behind. So would a master asked something while it
+//!   ends, if ssh had its way (`ask_master`).
 //! - Files, in the server's runtime directory, never the app's (`/tmp/fugue-<uid>/cm-*`,
 //!   `/tmp/fg-ssh-*`): `<runtime>/ssh/` (0700) holds the control sockets `cm-%C`, the local ends
 //!   `t-<id>.sock` and `tunnels.json`, the tunnels this and earlier runs made. At startup the
@@ -265,6 +266,8 @@ mod unix {
     #[derive(Default)]
     struct Running {
         ssh: Vec<(SshTarget, Arc<Mutex<Child>>)>,
+        /// Every login one was started for: its master may still be there.
+        logins: Vec<SshTarget>,
         /// The server has stopped (`shutdown`): no other starts.
         stopped: bool,
     }
@@ -286,6 +289,9 @@ mod unix {
             let child = cmd.spawn().map_err(|e| SshFailure::launch("ssh", &format!("ssh could not run: {e}")))?;
             let child = Arc::new(Mutex::new(child));
             here.ssh.push((target.clone(), Arc::clone(&child)));
+            if !here.logins.contains(target) {
+                here.logins.push(target.clone());
+            }
             Ok(Self { dir: dir.to_path_buf(), child })
         }
 
@@ -602,8 +608,7 @@ mod unix {
                 ssh.end();
             }
             let forward = format!("{}:{}", self.local.display(), self.remote);
-            let cancel = ["-O".to_string(), "cancel".into(), "-L".into(), forward, self.target.destination.clone()];
-            run_quietly(command(&self.dir, &self.target, &["-o", "BatchMode=yes"], &cancel));
+            ask_master(&self.dir, &self.target, &["cancel", "-L", &forward]);
             let _ = std::fs::remove_file(&self.local);
             let local = self.local.to_string_lossy().into_owned();
             update_ledger(&self.dir, |entries| entries.retain(|e| e.socket_path != local));
@@ -632,6 +637,29 @@ mod unix {
     fn run_quietly(mut cmd: Command) -> Option<String> {
         let child = cmd.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok()?;
         finish(&Mutex::new(child), Duration::from_secs(5)).map(|(_, _, err)| err)
+    }
+
+    /// `ssh -O <request>` to the login's master, and what ssh said.
+    ///
+    /// A master that ends at this very moment takes the request and does not answer. ssh does not
+    /// give up then: it goes on as if there was no `-O`, logs in to the host and leaves a master of
+    /// its own (OpenSSH 9.6 to 10.2, `muxclient`). These options, which go before `control_args`
+    /// and so win, let no such login succeed, nor leave a master.
+    fn ask_master(dir: &Path, target: &SshTarget, request: &[&str]) -> Option<String> {
+        let options = [
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ControlMaster=no",
+            "-o",
+            "ControlPersist=no",
+            "-o",
+            "PreferredAuthentications=none",
+        ];
+        let mut tail = vec!["-O".to_string()];
+        tail.extend(request.iter().map(|r| r.to_string()));
+        tail.push(target.destination.clone());
+        run_quietly(command(dir, target, &options, &tail))
     }
 
     fn short_id() -> String {
@@ -715,8 +743,7 @@ mod unix {
         let runs_on = exited.is_none() && ssh.child.lock().try_wait().ok().flatten().is_none();
         *tunnel.ssh.lock() = runs_on.then_some(ssh);
         // The master that holds the forward, so a later start can end it if this server dies.
-        let check = ["-O".to_string(), "check".into(), target.destination.clone()];
-        if let Some(pid) = run_quietly(command(dir, target, &["-o", "BatchMode=yes"], &check)).and_then(|t| master_pid(&t)) {
+        if let Some(pid) = ask_master(dir, target, &["check"]).and_then(|t| master_pid(&t)) {
             update_ledger(dir, |entries| {
                 if let Some(e) = entries.iter_mut().find(|e| e.socket_path == local_text) {
                     e.master_pid = pid;
@@ -748,27 +775,29 @@ mod unix {
         if !dir.is_dir() {
             return;
         }
-        let tail = ["-O".to_string(), "exit".into(), target.destination.clone()];
-        run_quietly(command(&dir, target, &["-o", "BatchMode=yes"], &tail));
+        ask_master(&dir, target, &["exit"]);
     }
 
-    /// The server is stopping: every tunnel it made ends, with the masters of `targets`, and no
-    /// other starts.
+    /// The server is stopping: every tunnel it made ends, with the masters of `targets` and of
+    /// every other login it used (a host removed since, one that was not saved), and no other
+    /// starts.
     pub fn shutdown(runtime_dir: &Path, targets: &[SshTarget]) {
         let dir = ssh_dir(runtime_dir);
         // One that is still connecting becomes a master, or leaves one, once it has: it has to end
         // before the masters do.
-        let running = {
+        let (running, logins) = {
             let mut running = RUNNING.lock();
             let here = running.entry(dir.clone()).or_default();
             here.stopped = true;
-            std::mem::take(&mut here.ssh)
+            (std::mem::take(&mut here.ssh), std::mem::take(&mut here.logins))
         };
-        let mut targets = targets.to_vec();
-        for (target, child) in running {
+        for (_, child) in running {
             end(&child);
-            if !targets.contains(&target) {
-                targets.push(target);
+        }
+        let mut targets = targets.to_vec();
+        for login in logins {
+            if !targets.contains(&login) {
+                targets.push(login);
             }
         }
         if !dir.is_dir() {

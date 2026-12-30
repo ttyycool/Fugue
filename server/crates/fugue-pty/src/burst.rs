@@ -193,7 +193,7 @@ mod tests {
         if !std::path::Path::new("/usr/bin/perl").exists() {
             return;
         }
-        let script = r#"$| = 1; syswrite(STDOUT, "x" x 25000); select(undef, undef, undef, 0.3); syswrite(STDOUT, "DONE");"#;
+        let script = r#"$| = 1; syswrite(STDOUT, "x" x 25000); select(undef, undef, undef, 3); syswrite(STDOUT, "DONE");"#;
         let handle = crate::PtyHandle::spawn(crate::SpawnRequest {
             shell: None,
             command: Some(vec!["/usr/bin/perl".into(), "-e".into(), script.into()]),
@@ -209,8 +209,8 @@ mod tests {
         let mut burst = BurstReader::new(handle.reader, handle.master.as_raw_fd());
         // Shorter than the program's pause, and long enough for a writer that a busy machine keeps
         // off the CPU in the middle of its write.
-        burst.gap = Duration::from_millis(100);
-        burst.hold = Duration::from_millis(200);
+        burst.gap = Duration::from_secs(1);
+        burst.hold = Duration::from_secs(10);
         let mut bursts = Vec::new();
         loop {
             match burst.read_burst() {

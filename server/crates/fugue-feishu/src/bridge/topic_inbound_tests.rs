@@ -95,6 +95,11 @@ async fn a_counted_grant_lets_a_collaborator_prompt_until_it_runs_out() {
     deliver(&fx, reply("ev4", "om_c3", GUEST, "third", &[])).await;
     assert_eq!(writes(&fx), vec!["first", "\r", "second", "\r"], "two messages, then the grant is used up");
     assert!(fx.svc.status().grants_revision > revision);
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge.get_or_insert_with(|| json!({}))["allow_send_as_user"] = json!(true);
+    fx.svc.replace_config_quietly(cfg);
+    let blocked = fx.svc.handle_feishu_cli("send", &json!({"as_user":true,"text":"body","chat_id":"oc_test"}), Some("block:w1")).await.unwrap_err();
+    assert_eq!(blocked.reply()["reason"], "collaborator_session_blocked");
     let after = fx.svc.handle_grants_rpc("feishu.grants.list", &json!({})).unwrap();
     assert!(after["grants"].as_array().unwrap().is_empty());
 }

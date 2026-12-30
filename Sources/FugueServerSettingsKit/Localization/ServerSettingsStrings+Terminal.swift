@@ -4,6 +4,15 @@
 // table, differs from the Terminal's for the same English). Looked up after the other tables.
 extension ServerSettingsStrings {
     static let zhHansTerminal: [String: String] = [
+        "Allow sending Feishu messages as me": "允许以我的身份发送飞书消息",
+        "Confirm every message in a private chat with your bot. Agents cannot request the sending token.": "每条消息都需要你在机器人私聊中确认。智能体无法申请获取发信令牌。",
+        "Allow external group chats": "允许向外部群聊发送消息",
+        "Allow confirmation requests for groups with members outside your organization.": "允许为含有组织外成员的群聊发起发送确认。",
+        "Grant both user permissions, enable offline_access and token refresh, then authorize separately. On Lark, check availability first.": "请开通下列两项用户权限，启用 offline_access 和令牌刷新，再单独授权。使用 Lark 时请先确认租户支持这两项权限。",
+        "Authorize Send-as-Me": "授权以我的身份发送",
+        "Both user permissions are enabled.": "两项用户权限均已开通。",
+        "Missing user permissions": "缺少用户权限",
+        "Check user permissions in the developer console.": "请在开发者后台核对用户权限。",
         "%@: Calendar error (%@)": "%@：日历校验失败（%@）",
         "%@: Manual run (calendar bypassed)": "%@：手动触发（跳过日历限制）",
         "%@: Rest day (%@)": "%@：休息日（%@）",

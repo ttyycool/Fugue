@@ -1243,6 +1243,10 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             return parse_feishu_auth(arguments, raw_socket, state_dir);
         }
     }
+    let (mut personal, mut post, mut thread, mut dry, mut wait, mut force) = (false,false,false,false,false,false);
+    let mut timeout = None;
+    let mut target_flags = 0;
+    let mut card = false;
     let mut socket = raw_socket;
     let mut block: Option<String> = None;
     let mut json = false;
@@ -1274,7 +1278,23 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
                 Ok(())
             }
         };
+        if matches!(flag.as_str(), "--chat" | "--open-id" | "--reply-to") { target_flags += 1; }
         match flag.as_str() {
+            "--as-user" | "--post" | "--reply-in-thread" | "--dry-run" | "--wait" | "--force" => {
+                no_value(&inline, &flag)?;
+                match flag.as_str() {
+                    "--as-user" => personal = true,
+                    "--post" => post = true,
+                    "--reply-in-thread" => thread = true,
+                    "--dry-run" => dry = true,
+                    "--wait" => wait = true,
+                    _ => force = true,
+                }
+            }
+            "--timeout" => {
+                timeout = Some(value(inline)?.parse::<u64>().ok().filter(|s| (1..=600).contains(s))
+                    .ok_or_else(|| bad("--timeout needs 1 to 600 seconds"))?);
+            }
             "--socket" => socket = Some(value(inline)?),
             "-b" | "--block" => block = Some(value(inline)?),
             "--json" => {
@@ -1284,6 +1304,7 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             "--title" => title = Some(value(inline)?),
             "--card" => {
                 no_value(&inline, "--card")?;
+                card = true;
                 mode = Some("card".into());
             }
             "--text" => {
@@ -1327,9 +1348,9 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
     if block.is_none() && (socket.is_none() || socket.as_ref() == env.get(SOCKET_ENV)) {
         block = env.get(PANE_ENV).cloned();
     }
-    let sub = words.first().cloned().unwrap_or_else(|| "status".into()).to_lowercase();
+    let mut sub = words.first().cloned().unwrap_or_else(|| "status".into()).to_lowercase();
     let rest: Vec<String> = words.iter().skip(1).cloned().collect();
-    if !["status", "chats", "send", "title", "route"].contains(&sub.as_str()) {
+    if !["status", "chats", "send", "title", "route", "user-send"].contains(&sub.as_str()) {
         return Err(bad("Use fugue feishu status|chats|send|title|route|auth|schedule [OPTIONS]"));
     }
     if clear_route && sub != "route" {
@@ -1347,7 +1368,70 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         || !images.is_empty()
         || !files.is_empty();
     let mut payload = Map::new();
-    if sub == "send" {
+    if !personal && arguments.iter().take_while(|s| s.as_str() != "--").any(|s| s == "--as-user") {
+        return Err(bad("--as-user cannot be an option value. Use -- before literal message text."));
+    }
+    if (!personal && (post || thread || dry))
+        || (personal && sub != "send")
+        || (dry && wait)
+        || (timeout.is_some() && !wait)
+        || (sub != "user-send" && (force || wait && !personal))
+    {
+        return Err(bad("Use --as-user with send, --wait with send or status, and --timeout only with --wait."));
+    }
+    if wait {
+        payload.insert("wait".into(), true.into());
+        payload.insert("timeout".into(), timeout.unwrap_or(300).into());
+    }
+    if sub == "user-send" {
+        if has_send_only {
+            return Err(bad("Send options require feishu send --as-user."));
+        }
+        let action = match rest.as_slice() {
+            [op] if op == "ls" => op.clone(),
+            [op, id] if matches!(op.as_str(), "status" | "cancel") && !id.trim().is_empty() => {
+                payload.insert("ticket_id".into(), id.clone().into());
+                op.clone()
+            }
+            [op, verb] if op == "auth" && matches!(verb.as_str(), "status" | "login" | "refresh" | "revoke") => format!("auth_{verb}"),
+            _ => return Err(bad("Use user-send status ID|ls|cancel ID|auth status|login|refresh|revoke.")),
+        };
+        if wait && action != "status" || force && action != "auth_login" {
+            return Err(bad("Only status takes --wait and only auth login takes --force."));
+        }
+        if force { payload.insert("force".into(), true.into()); }
+        payload.insert("action".into(), action.into());
+        sub = "user_send".into();
+    } else if sub == "send" {
+        if personal {
+            let valid = |id: &Option<String>, prefix: &str| {
+                id.as_deref().is_some_and(|s| {
+                    s.starts_with(prefix) && s.len() > prefix.len() && s.len() <= 128
+                        && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+                })
+            };
+            if target_flags != 1
+                || !(valid(&chat_id, "oc_") || valid(&open_id, "ou_") || valid(&reply_to, "om_"))
+                || (thread && reply_to.is_none())
+            {
+                return Err(bad("Specify exactly one --chat oc_…, --open-id ou_… or --reply-to om_… [--reply-in-thread]."));
+            }
+            if card || top_level || no_quote || !images.is_empty() || !files.is_empty() || !mentions.is_empty()
+                || post && mode.as_deref() == Some("text") {
+                return Err(bad("--as-user supports only --text or --post with one explicit target."));
+            }
+            mode = Some(if post || title.is_some() { "post" } else { "text" }.into());
+            payload.insert("as_user".into(), true.into());
+            // An explicit -b must not hide a scheduled or collaborator-controlled source.
+            if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
+                payload.insert("origin_block".into(), origin.clone().into());
+            }
+            if thread { payload.insert("reply_in_thread".into(), true.into()); }
+            if dry { payload.insert("dry_run".into(), true.into()); }
+            // Older bot-only servers ignore unknown flags on "send". They must reject this action.
+            sub = "user_send".into();
+            payload.insert("action".into(), "send".into());
+        }
         let mut body: String;
         if let Some(cf) = &content_file {
             if !rest.is_empty() {
@@ -1366,6 +1450,15 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             } else if body == "-" {
                 body = String::from_utf8_lossy(&stdin.read()).into_owned();
             }
+        }
+        if personal && body.len() + title.as_ref().map_or(0, String::len) > 8_000 {
+            return Err(Failure::with_details(
+                "Split the message into parts of at most 8,000 UTF-8 bytes including the title.",
+                serde_json::json!({"status": "error", "reason": "payload_too_large"}).as_object().cloned(),
+            ));
+        }
+        if personal && body.trim().is_empty() {
+            return Err(bad("Provide personal message text within 8,000 UTF-8 bytes including the title."));
         }
         if !body.is_empty() {
             payload.insert("text".into(), Value::from(body));
@@ -2329,6 +2422,46 @@ mod tests {
             refusal(&["window", "new", "a", "b", "--feishu-chat", "oc_dispatch"]),
             "Use fugue window new [LABEL] [--feishu-chat CHAT_ID | --no-feishu-route] [-- COMMAND...]"
         );
+    }
+
+    #[test]
+    fn personal_send_requires_explicit_target_and_safe_options() {
+        let req = parse_with(
+            &["feishu", "send", "--as-user", "--reply-to", "om_example", "--reply-in-thread", "--post", "body", "--wait", "--json"],
+            &[PANE],
+        )
+        .unwrap();
+        assert_eq!(req.request.action.as_deref(), Some("user_send"));
+        assert_eq!(req.request.block.as_deref(), Some(PANE.1));
+        let args = req.request.args.unwrap();
+        assert_eq!(args["mode"], "post");
+        assert_eq!(args["reply_in_thread"], true);
+        assert_eq!(args["timeout"], 300);
+        for tail in [
+            vec![],
+            vec!["--chat", "ou_wrong"],
+            vec!["--chat", "oc_a", "--chat", "oc_b"],
+            vec!["--chat", "oc_a", "--open-id", "ou_b"],
+            vec!["--chat", "oc_a", "--reply-in-thread"],
+            vec!["--chat", "oc_a", "--card", "--text"],
+            vec!["--open-id", "ou_a", "--image", "a"],
+            vec!["--chat", "oc_a", "--wait", "--timeout", "601"],
+            vec!["--chat", "oc_a", "--dry-run", "--wait"],
+        ] {
+            let mut args = vec!["feishu", "send", "--as-user", "body"];
+            args.extend(tail);
+            assert!(parse_with(&args, &[]).is_err(), "{args:?}");
+        }
+        let long = "界".repeat(2667);
+        let failure = parse_with(&["feishu", "send", "--as-user", "--chat", "oc_team", &long], &[]).unwrap_err();
+        assert_eq!(failure.details.unwrap()["reason"], "payload_too_large");
+        let override_block = parse_with(&["feishu", "send", "--as-user", "-b", "other", "--chat", "oc_team", "body"], &[PANE]).unwrap();
+        assert_eq!(override_block.request.args.unwrap()["origin_block"], PANE.1);
+        assert!(parse_with(&["feishu", "send", "--title", "--as-user", "body"], &[]).is_err());
+        assert!(parse_with(&["feishu", "user-send", "auth", "token"], &[]).is_err());
+        assert!(parse_with(&["feishu", "user-send", "auth", "login", "--force"], &[]).is_ok());
+        assert!(parse_with(&["feishu", "user-send", "status", "id", "--wait", "--timeout=4"], &[]).is_ok());
+        assert!(parse_with(&["feishu", "send", "--dry-run", "body"], &[]).is_err());
     }
 
     #[test]

@@ -110,6 +110,22 @@ fn unavailable(detail: &str) -> Value {
 }
 
 impl FeishuService {
+    /// A separate audit: a tenant grant never satisfies a user grant.
+    pub(super) async fn audit_send_scopes(&self, cfg: &FeishuConfigDto) -> Value {
+        let source = self.permissions.source.lock().clone().unwrap_or_else(|| Arc::new(ImScopes(Arc::clone(&self.im))));
+        let reply = source.fetch(cfg).await.unwrap_or(Value::Null);
+        let Some(rows) = reply.pointer("/data/scopes").and_then(Value::as_array) else {
+            return json!({"status":"unavailable"});
+        };
+        let missing: Vec<_> = super::send_as_user::USER_SCOPES
+            .iter()
+            .filter(|scope| {
+                !rows.iter().any(|row| row["grant_status"] == 1 && row["scope_type"] == "user" && row["scope_name"] == **scope)
+            })
+            .collect();
+        json!({"status": if missing.is_empty() { "complete" } else { "missing" }, "missing":missing})
+    }
+
     /// `feishu.permissions.audit`.
     pub async fn audit_permissions(&self) -> Value {
         let cfg = self.get_config();

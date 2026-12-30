@@ -76,6 +76,11 @@ web [url|qr|status|rotate|on|off] [-b BLOCK] [--json]
                        Print, show QR for, inspect, rotate, turn on or off the permanent Web Shell URL
 feishu status|chats|send [TEXT | --content-file PATH] [--title TITLE] [--card|--text] [--chat CHAT_ID|--open-id OPEN_ID] [--reply-to MSG_ID] [--top-level] [--no-quote] [--mention OPEN_ID]... [--image PATH]... [--file PATH]... [-b BLOCK] [--json]
                        Inspect Feishu bridge, list group chats, or proactively send messages and attachments
+feishu send --as-user [TEXT | --content-file PATH] (--chat oc_… | --open-id ou_… | --reply-to om_… [--reply-in-thread])
+                       [--text | --post] [--title TITLE] [--dry-run | --wait [--timeout SEC]] [-b BLOCK] [--json]
+                       Request personal delivery after confirmation in the paired owner’s bot DM
+feishu user-send status ID [--wait [--timeout SEC]] | ls | cancel ID [--json]
+feishu user-send auth status | login [--force] | refresh | revoke [--json]
 feishu title TEXT [-b BLOCK] [--json]
                        Update the Feishu topic root card title for the current or specified terminal
 feishu route [--chat CHAT_ID | --clear] [-b BLOCK] [--json]

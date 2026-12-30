@@ -70,7 +70,7 @@ pub trait FeishuMessenger: Send + Sync + 'static {
     fn fetch_chat_info<'a>(&'a self, cfg: &'a FeishuConfigDto, chat_id: &'a str) -> BoxFuture<'a, Result<FeishuChatInfo>> {
         Box::pin(async move {
             let name = self.fetch_chat_name(cfg, chat_id).await?;
-            Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name, chat_mode: None })
+            Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name, chat_mode: None, external: None, user_count: None })
         })
     }
     /// Renames the group (`updateChatName`).
@@ -101,6 +101,16 @@ pub trait FeishuMessenger: Send + Sync + 'static {
         _max_bytes: usize,
     ) -> BoxFuture<'a, std::result::Result<ResourceBody, DownloadError>> {
         Box::pin(async { Err(DownloadError::Unsupported) })
+    }
+
+    fn contact_name<'a>(&'a self, _cfg: &'a FeishuConfigDto, _id: &'a str) -> BoxFuture<'a, Option<String>> {
+        Box::pin(async { None })
+    }
+
+    /// Personal delivery only. Never fall back to the bot or record the bearer credential.
+    fn post_as_user<'a>(&'a self, _cfg: &'a FeishuConfigDto, _token: &'a str, _path: &'a str, _body: Value)
+        -> BoxFuture<'a, Result<(u16, Value)>> {
+        Box::pin(async { Err(anyhow::anyhow!("Personal delivery unavailable")) })
     }
 
     // Proactive send (`bridge::proactive`, `fugue feishu send`).
@@ -148,6 +158,18 @@ where
 pub struct ImMessenger(pub Arc<FeishuIMClient>);
 
 impl FeishuMessenger for ImMessenger {
+    fn contact_name<'a>(&'a self, cfg: &'a FeishuConfigDto, id: &'a str) -> BoxFuture<'a, Option<String>> {
+        Box::pin(async move {
+            let path = format!("/open-apis/contact/v3/users/{id}?user_id_type=open_id");
+            let answer = self.0.authed_request(cfg, reqwest::Method::GET, &path, None).await.ok()?;
+            answer.pointer("/data/user/name")?.as_str().map(str::trim).filter(|n| !n.is_empty()).map(String::from)
+        })
+    }
+    fn post_as_user<'a>(&'a self, cfg: &'a FeishuConfigDto, token: &'a str, path: &'a str, body: Value)
+        -> BoxFuture<'a, Result<(u16, Value)>> {
+        Box::pin(self.0.post_as_user(cfg, token, path, body))
+    }
+
     fn post_card<'a>(&'a self, cfg: &'a FeishuConfigDto, receive_id: &'a str, receive_id_type: &'a str, card: &'a Value)
         -> BoxFuture<'a, Result<String>> {
         Box::pin(send_card(card, move |card| async move {
@@ -281,6 +303,8 @@ pub struct RecordedChats {
     pub names: HashMap<String, String>,
     /// `chat_mode` by chat id for `fetch_chat_info`; a chat without one reports none.
     pub modes: HashMap<String, String>,
+    pub external: HashMap<String, bool>,
+    pub user_count: HashMap<String, u64>,
     /// `fetch_message_items` by message id; missing: the lookup fails.
     pub messages: HashMap<String, Vec<Value>>,
     /// `probe_group_all_message_scope`.
@@ -297,6 +321,8 @@ pub struct RecordedChats {
 #[derive(Default)]
 pub struct RecordingMessenger {
     sent: Mutex<Vec<Sent>>,
+    pub personal_posts: Mutex<Vec<(String, Value)>>,
+    pub personal_reply: Mutex<Option<(u16, Value)>>,
     /// The chats, bots and messages the lookups answer with.
     pub chats: Mutex<RecordedChats>,
     /// Resources it serves (`message_id/key` -> body or failure) and the ones asked for.
@@ -362,6 +388,15 @@ impl RecordingMessenger {
 }
 
 impl FeishuMessenger for RecordingMessenger {
+    fn post_as_user<'a>(&'a self, _: &'a FeishuConfigDto, token: &'a str, path: &'a str, body: Value)
+        -> BoxFuture<'a, Result<(u16, Value)>> {
+        assert!(!token.is_empty());
+        self.personal_posts.lock().push((path.into(), body));
+        let reply = self.personal_reply.lock().clone().unwrap_or_else(||
+            (200, serde_json::json!({"code":0,"data":{"message_id":"om_personal"}})));
+        Box::pin(async move { Ok(reply) })
+    }
+
     fn post_card<'a>(&'a self, _: &'a FeishuConfigDto, receive_id: &'a str, receive_id_type: &'a str, card: &'a Value)
         -> BoxFuture<'a, Result<String>> {
         if self.send_fails() {
@@ -441,6 +476,8 @@ impl FeishuMessenger for RecordingMessenger {
             chat_id: chat_id.to_string(),
             name: name.clone(),
             chat_mode: recorded.modes.get(chat_id).cloned(),
+            external: recorded.external.get(chat_id).copied(),
+            user_count: recorded.user_count.get(chat_id).copied(),
         });
         Box::pin(async move { info.ok_or_else(|| anyhow::anyhow!("no name recorded for the chat")) })
     }

@@ -566,6 +566,11 @@ async fn guests_get_a_read_only_notice_once_and_granted_members_reach_the_agent(
     deliver(&fx, message("ev4", "om_4", OWNER, "group", "/grant all", &[(BOT, "Fugue")], None)).await;
     deliver(&fx, group_msg("ev5", "om_5", GUEST, "now?", true)).await;
     assert_eq!(fx.bridge.writes(), vec!["now?", "\r"], "{:?}", cards(&fx));
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge.get_or_insert_with(|| json!({}))["allow_send_as_user"] = json!(true);
+    fx.svc.replace_config_quietly(cfg);
+    let blocked = fx.svc.handle_feishu_cli("send", &json!({"as_user":true,"text":"body","chat_id":"oc_test"}), Some("block:c")).await.unwrap_err();
+    assert_eq!(blocked.reply()["reason"], "collaborator_session_blocked");
 }
 
 #[tokio::test]

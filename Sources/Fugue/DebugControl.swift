@@ -1234,6 +1234,8 @@ final class DebugControlServer {
             return ["runsOnServer": settings.runsOnServer, "connected": store?.isConnected ?? false,
                     "hasReadEverything": store?.hasReadEverything ?? false,
                     "rejectedHostProbe": Self.rejectedHostProbe,
+                    "personalSendingAvailable": store?.supports("feishu_send_as_user.v1") ?? false,
+                    "personalSendingEnabled": store?.feishuConfig?.bridgeBool("allow_send_as_user", default: false) ?? false,
                     "webShellEnabled": store?.webShell?.enabled ?? false,
                     "webShellReady": store?.webShell?.url != nil]
         }

@@ -511,6 +511,7 @@ pub struct FeishuService {
     /// The hosted user OAuth: tokens, pending authorizations, callback listener, keepalive
     /// (`bridge::user_oauth`).
     pub(crate) user_oauth: bridge::user_oauth::UserOAuthState,
+    pub(crate) send_as_user: bridge::send_as_user::SendAsUserState,
     /// Each topic's last segment text, for its exit card after a restart (`bridge::exit_cache`).
     pub(crate) exit_cache: Arc<bridge::exit_cache::ExitCacheStore>,
     /// One-click bot registrations in progress (`bridge::registration`).
@@ -620,6 +621,7 @@ impl FeishuService {
             card_pump_task: Mutex::new(None),
             group_renames: bridge::group_rename::GroupRenameState::default(),
             media: bridge::media::MediaState::default(),
+            send_as_user: bridge::send_as_user::SendAsUserState::new(&oauth_state_dir),
             user_oauth: bridge::user_oauth::UserOAuthState::new(&oauth_state_dir, oauth_http),
             exit_cache: Arc::new(bridge::exit_cache::ExitCacheStore::new(Some(&oauth_state_dir))),
             registration: bridge::registration::RegistrationState::new(registration_http),
@@ -805,7 +807,7 @@ impl FeishuService {
         let raw = serde_json::to_vec_pretty(&next)?;
         private_file::write_private_file(&Self::config_path(&self.state_dir), &raw)?;
         let switched_off = !next.enabled;
-        *self.config.write() = next;
+        self.replace_user_send_config(next);
         if app_changed {
             self.runtime.write().bot_identity = FeishuBotIdentity::default();
             {
@@ -844,7 +846,8 @@ impl FeishuService {
     /// scheduler: for tests that must never reach Feishu.
     #[doc(hidden)]
     pub fn replace_config_quietly(&self, cfg: FeishuConfigDto) {
-        *self.config.write() = cfg;
+        let _change = self.config_update.lock();
+        self.replace_user_send_config(cfg);
     }
 
     pub fn status(&self) -> FeishuStatusDto {
@@ -1449,6 +1452,7 @@ impl FeishuService {
             h.abort();
         }
         self.user_oauth.stop_all();
+        self.stop_user_send();
         self.exit_cache.flush();
         self.wait_for_topic_saves();
     }
@@ -1583,6 +1587,10 @@ impl FeishuService {
                 let event_id = action.event_id.trim();
                 if !event_id.is_empty() && !self.first_sighting(&format!("event:{event_id}")) {
                     return None;
+                }
+                if action.value_map.get("op").is_some_and(|op| op.starts_with("send_as_user_")) {
+                    self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
+                    return Some(self.handle_user_send_action(&action));
                 }
                 if self.pair_if_needed(&FeishuInboundEvent::CardAction(action.clone())).await
                     == bridge::pairing::PairOutcome::NeedsConfirmation

@@ -204,6 +204,20 @@ whitespace, allow Unicode and have a 128-code-point limit with no control charac
 Renaming preserves pane IDs, commands, output and layout. Never run
 `fugue session rename` unless the user explicitly asks to rename the workspace.
 
+## Sending Feishu messages as the user
+
+Only use `fugue feishu send --as-user` when the user explicitly asks to send or reply under
+their own identity. Plain `fugue feishu send` posts as the bot.
+
+- Specify one destination with `--chat oc_...`, `--open-id ou_...` or `--reply-to om_...`.
+  Add `--reply-in-thread` for a thread reply or `--post` for Markdown.
+- If the destination is unverified this turn, run with `--dry-run --json` first and verify
+  the returned ID, name and warnings with the user.
+- Tell the user to confirm in the bot DM, then submit with `--wait --json`. On timeout,
+  check `fugue feishu user-send status ID --json`. Never extract or print a sending token.
+- If rejected, stop and ask the user. If delivery is unknown, ask them to check the destination
+  and use the original card’s retry button only if the message is missing. Never resubmit automatically.
+
 ## Feishu card footer extension
 
 Feishu reply cards always show the built-in usage and, once a turn finishes, its reply

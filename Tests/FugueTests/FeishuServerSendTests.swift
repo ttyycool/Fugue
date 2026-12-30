@@ -73,6 +73,21 @@ final class FeishuServerSendTests: XCTestCase {
         defer { client.disconnect() }
         XCTAssertTrue(client.supportsFeishuSend)
         XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("send"))
+        XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("user_send"))
+        XCTAssertTrue(client.features?.contains("feishu_send_as_user.v1") == true)
+        let personal = try await FeishuBridgeCoordinator.forwardFeishuCLI(
+            subcommand: "user_send", args: ["action": .string("auth_status")], blockID: nil, client: client)
+        XCTAssertEqual(personal["enabled"] as? Bool, false)
+        XCTAssertNil(personal["access_token"])
+        do {
+            _ = try await FeishuBridgeCoordinator.forwardFeishuCLI(
+                subcommand: "send", args: ["as_user": .bool(true), "chat_id": .string("oc_group"), "text": .string("Draft")],
+                blockID: nil, client: client)
+            XCTFail("Personal sending must start disabled")
+        } catch let failure as LocalControlFailure {
+            XCTAssertEqual(failure.code, .permissionDenied)
+            XCTAssertEqual(failure.details?["reason"], .string("feature_disabled"))
+        }
         XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("STATUS"))
         XCTAssertFalse(FeishuBridgeCoordinator.serverAnswersFeishuCLI("title"), "the topic title stays the app's")
 

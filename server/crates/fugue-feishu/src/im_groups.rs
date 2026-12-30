@@ -98,13 +98,14 @@ impl FeishuIMClient {
     /// chat does not exist or the bot is not in it.
     pub async fn fetch_chat_info(&self, cfg: &FeishuConfigDto, chat_id: &str) -> Result<FeishuChatInfo> {
         let val = self.authed_request(cfg, reqwest::Method::GET, &format!("/open-apis/im/v1/chats/{}", segment(chat_id)), None).await?;
-        let name = val
-            .pointer("/data/name")
-            .and_then(Value::as_str)
-            .map(|n| n.trim().to_string())
-            .ok_or_else(|| anyhow!("Missing name in chat info response"))?;
+        let external = val.pointer("/data/external").and_then(Value::as_bool);
+        let user_count = val.pointer("/data/user_count").and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
+        let name = val.pointer("/data/name").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+        if name.is_empty() && external.is_none() {
+            return Err(anyhow!("Missing name in chat info response"));
+        }
         let chat_mode = val.pointer("/data/chat_mode").and_then(Value::as_str).map(str::trim).filter(|m| !m.is_empty()).map(str::to_string);
-        Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name, chat_mode })
+        Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name, chat_mode, external, user_count })
     }
 
     /// `updateChatName`.

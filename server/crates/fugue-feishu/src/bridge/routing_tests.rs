@@ -185,7 +185,7 @@ fn fixture(blocks: Vec<BlockSnapshot>) -> Fixture {
 }
 
 fn team() -> FeishuChatInfo {
-    FeishuChatInfo { chat_id: TEAM.into(), name: "Team Room".into(), chat_mode: Some("topic".into()) }
+    FeishuChatInfo { chat_id: TEAM.into(), name: "Team Room".into(), chat_mode: Some("topic".into()), external: None, user_count: None }
 }
 
 fn posts(fx: &Fixture) -> Vec<(String, String)> {

@@ -296,6 +296,11 @@ impl FeishuService {
         match sub.as_str() {
             "status" => Ok(self.cli_status(block_id.as_deref())),
             "chats" => self.cli_chats().await,
+            "user_send" => self.user_send_cli(args, block_id.as_deref()).await,
+            "send" if args.get("as_user").is_some() && args["as_user"] != false =>
+                self.request_user_send(args, block_id.as_deref()).await,
+            "send" if args.get("dry_run").is_some() || args.get("reply_in_thread").is_some() || args["mode"] == "post" =>
+                Err(CliFailure::bad_request("Use --as-user for dry runs, thread replies and Markdown posts.")),
             "send" => self.cli_send(args, block_id.as_deref()).await,
             "title" => self.cli_title(args, block_id.as_deref()).await,
             "route" => self.cli_route(args, block_id.as_deref()).await,

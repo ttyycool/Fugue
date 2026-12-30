@@ -399,7 +399,8 @@ public enum ControlCLIRunner: Sendable {
             }
         }
 
-        var jsonOutput = false
+        let personal = rawArgs.contains("feishu") && (rawArgs.contains("--as-user") || rawArgs.contains("user-send"))
+        var jsonOutput = personal && rawArgs.contains("--json")
         do {
             let invocation = try ControlCLIParser.parse(rawArgs, environment: environment)
             jsonOutput = invocation.json
@@ -439,7 +440,7 @@ public enum ControlCLIRunner: Sendable {
 
             let path = try invocation.socket ?? UnixLineControlClient.discover(environment: environment)
             var targetPath = path
-            let value: [String: Any]
+            var value: [String: Any]
             do {
                 value = try UnixLineControlClient.exchange(invocation.request, path: path)
             } catch let failure as LocalControlFailure where invocation.socket == nil {
@@ -457,10 +458,41 @@ public enum ControlCLIRunner: Sendable {
                     _ = try UnixLineControlClient.exchange(enterRequest, path: targetPath)
                 }
             }
+            if invocation.request.op == "feishu", invocation.request.action == "user_send" {
+                if invocation.request.args?["wait"] == .bool(true), let id = value["ticket_id"] as? String {
+                    var seconds = 300.0
+                    if case .number(let timeout)? = invocation.request.args?["timeout"] { seconds = timeout }
+                    let deadline = ProcessInfo.processInfo.systemUptime + seconds
+                    let poll = LocalControlRequest(op: "feishu", action: "user_send",
+                                                   args: ["action": .string("status"), "ticket_id": .string(id)])
+                    while ["pending_confirmation", "approved", "sending"].contains(value["status"] as? String ?? "") {
+                        Thread.sleep(forTimeInterval: max(0, min(1.5, deadline - ProcessInfo.processInfo.systemUptime)))
+                        let left = Int((deadline - ProcessInfo.processInfo.systemUptime) * 1000)
+                        guard left > 0 else {
+                            value["status"] = "timeout"
+                            value["reason"] = "wait_timeout"
+                            break
+                        }
+                        value = try UnixLineControlClient.exchange(poll, path: targetPath, timeoutMilliseconds: min(left, 30000))
+                    }
+                }
+                if ["failed", "unknown", "rejected", "cancelled", "expired", "timeout"].contains(value["status"] as? String ?? "") {
+                    value["ok"] = false
+                    try emit(value, for: invocation)
+                    return 1
+                }
+            }
             try emit(value, for: invocation)
             return 0
         } catch {
-            if jsonOutput, let bytes = formatErrorJSON(for: error) {
+            let reported: Error
+            if personal, let failure = error as? LocalControlFailure, failure.details == nil {
+                reported = LocalControlFailure(failure.message, code: failure.code,
+                                               details: ["status": .string("error"), "reason": .string("request_failed")])
+            } else {
+                reported = error
+            }
+            if jsonOutput, let bytes = formatErrorJSON(for: reported) {
                 FileHandle.standardOutput.write(bytes)
                 FileHandle.standardOutput.write(Data("\n".utf8))
             } else {

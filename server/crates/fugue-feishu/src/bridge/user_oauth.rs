@@ -39,6 +39,14 @@ use crate::{lf, FeishuService};
 /// `feishu.oauth.import`, the keepalive).
 pub const FEATURE: &str = "feishu_oauth.v1";
 
+pub const PRIVILEGED_SEND_SCOPES: [&str; 2] = ["im:message.send_as_user", "im:message:send_as_user"];
+
+fn privileged(scopes: &[String]) -> bool {
+    normalize_scopes(scopes).iter().any(|s| PRIVILEGED_SEND_SCOPES.contains(&s.as_str()))
+}
+
+type RefreshFlightTable = Mutex<HashMap<(String, String), Arc<tokio::sync::Mutex<()>>>>;
+
 /// `defaultScopes`.
 pub const DEFAULT_SCOPES: [&str; 2] = ["im:message:readonly", "offline_access"];
 /// `pendingTTLSeconds`.
@@ -346,6 +354,7 @@ fn load_vault(path: &Path) -> Option<VaultDocument> {
 /// `FeishuUserOAuthError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OAuthError {
+    PrivilegedScope,
     NotConfigured,
     MissingOwnerOpenId,
     NotAuthorized,
@@ -361,6 +370,7 @@ pub enum OAuthError {
 impl std::fmt::Display for OAuthError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let text = match self {
+            Self::PrivilegedScope => l("Use fugue feishu user-send auth login for personal sending. Revoke any ordinary grant with send-as-user access."),
             Self::NotConfigured => l("Feishu App ID and App Secret are required."),
             Self::MissingOwnerOpenId => l("No paired Feishu owner Open ID is known yet. Send a DM to the bot or pass --open-id."),
             Self::NotAuthorized => l("No valid Feishu user OAuth token is available. Authorize via /auth login or fugue feishu auth login."),
@@ -372,7 +382,7 @@ impl std::fmt::Display for OAuthError {
             Self::RevokedDuringFlow => l("Authorization was revoked while in progress; token was not saved."),
             Self::ScopeDowngrade(s) => lf!("Refused to save new token because it would drop existing scope(s): %@", s.join(" ")),
         };
-        f.write_str(&text)
+        f.write_str(&crate::redact::redact_secrets(&text))
     }
 }
 
@@ -520,6 +530,7 @@ struct Pending {
     domain: FeishuDomain,
     requester_open_id: String,
     auth_epoch: u64,
+    send_generation: Option<u64>,
     requested_scopes: Vec<String>,
     expires_at: DateTime<Utc>,
 }
@@ -557,6 +568,7 @@ impl CallbackOutcome {
 /// The server's user OAuth: the vault, the pending authorizations, the loopback listener and the
 /// keepalive.
 pub struct UserOAuthState {
+    flights: RefreshFlightTable,
     store: Mutex<UserOAuthStore>,
     pending: Mutex<HashMap<String, Pending>>,
     transport: RwLock<Arc<dyn OAuthTransport>>,
@@ -576,6 +588,7 @@ impl UserOAuthState {
 
     pub fn with_store(store: UserOAuthStore, transport: Arc<dyn OAuthTransport>) -> Self {
         Self {
+            flights: Mutex::default(),
             store: Mutex::new(store),
             pending: Mutex::new(HashMap::new()),
             transport: RwLock::new(transport),
@@ -587,11 +600,17 @@ impl UserOAuthState {
         }
     }
 
-    fn now(&self) -> DateTime<Utc> {
+    pub(super) async fn refresh_flight(&self, rec: &UserOAuthRecord) -> tokio::sync::OwnedMutexGuard<()> {
+        let flight = self.flights.lock().entry((rec.app_id.clone(), rec.open_id.clone()))
+            .or_default().clone();
+        flight.lock_owned().await
+    }
+
+    pub(super) fn now(&self) -> DateTime<Utc> {
         self.now_override.lock().unwrap_or_else(Utc::now)
     }
 
-    fn bump(&self) {
+    pub(super) fn bump(&self) {
         self.revision.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -614,6 +633,13 @@ impl UserOAuthState {
         if let Some((_, task)) = self.loopback.lock().take() {
             task.abort();
         }
+    }
+
+    pub(super) fn cancel_send_logins(&self) {
+        let mut pending = self.pending.lock();
+        let count = pending.len();
+        pending.retain(|_, p| p.send_generation.is_none());
+        if count != 0 && pending.is_empty() { self.stop_loopback(); }
     }
 
     pub fn stop_all(&self) {
@@ -821,10 +847,13 @@ impl FeishuService {
             return Err(OAuthError::MissingOwnerOpenId);
         }
         let oauth = &self.user_oauth;
-        let domain = cfg.domain;
+        let domain = cfg.domain.clone();
         let requested = normalize_scopes(requested);
         let now = oauth.now();
         let existing = oauth.store.lock().record(&app_id, domain.clone(), &open_id);
+        if privileged(&requested) || existing.as_ref().is_some_and(|r| privileged(&r.granted_scopes)) {
+            return Err(OAuthError::PrivilegedScope);
+        }
         let missing: Vec<String> = match &existing {
             Some(rec) => {
                 let granted = rec.granted_scope_set();
@@ -855,14 +884,28 @@ impl FeishuService {
         union.insert("offline_access".into());
         let scopes: Vec<String> = union.into_iter().collect();
 
+        let epoch = oauth.store.lock().auth_epoch(&app_id, &open_id);
+        self.begin_oauth(&cfg, open_id, scopes, missing, epoch, None).await
+    }
+
+    pub(super) async fn begin_oauth(self: &Arc<Self>, cfg: &FeishuConfigDto, open_id: String, scopes: Vec<String>,
+        missing: Vec<String>, epoch: u64, send_generation: Option<u64>) -> Result<EnsureResult, OAuthError> {
+        let oauth = &self.user_oauth;
+        let now = oauth.now();
+        let app_id = cfg.app_id.trim().to_string();
+        let app_secret = cfg.app_secret.trim().to_string();
+        let domain = cfg.domain.clone();
         let redirect = self.oauth_start_loopback(self.oauth_port()).await;
         let state: String = random_bytes(32).iter().map(|b| format!("{b:02x}")).collect();
         let verifier = base64_url(&random_bytes(32));
         let challenge = pkce_challenge_s256(&verifier);
-        let epoch = oauth.store.lock().auth_epoch(&app_id, &open_id);
         let expires_at = now + chrono::Duration::from_std(PENDING_TTL).unwrap_or_default();
         {
             let mut pending = oauth.pending.lock();
+            if send_generation.is_some_and(|generation| generation != self.send_as_user.generation()) {
+                if pending.is_empty() { oauth.stop_loopback(); }
+                return Err(OAuthError::RevokedDuringFlow);
+            }
             pending.retain(|_, p| p.expires_at > now);
             pending.insert(
                 state.clone(),
@@ -874,6 +917,7 @@ impl FeishuService {
                     domain: domain.clone(),
                     requester_open_id: open_id,
                     auth_epoch: epoch,
+                    send_generation,
                     requested_scopes: scopes.clone(),
                     expires_at,
                 },
@@ -903,12 +947,42 @@ impl FeishuService {
             return Err(OAuthError::NotAuthorized);
         }
         let oauth = &self.user_oauth;
-        let epoch = oauth.store.lock().auth_epoch(&existing.app_id, &existing.open_id);
+        let _flight = oauth.refresh_flight(existing).await;
+        let (epoch, latest) = {
+            let store = oauth.store.lock();
+            let record = store.record(&existing.app_id, existing.domain.clone(), &existing.open_id)
+                .ok_or(OAuthError::RevokedDuringFlow)?;
+            (store.auth_epoch(&existing.app_id, &existing.open_id), record)
+        };
+        if privileged(&latest.granted_scopes) {
+            return Err(OAuthError::PrivilegedScope);
+        }
+        if &latest != existing {
+            return if latest.is_access_token_valid(oauth.now(), 300) { Ok(latest) } else { Err(OAuthError::NotAuthorized) };
+        }
+        let updated = self.rotate_oauth(existing, app_secret).await?;
+        if privileged(&updated.granted_scopes) {
+            return Err(OAuthError::PrivilegedScope);
+        }
+        let outcome = oauth.store.lock().save(updated, epoch, Some(existing), true);
+        match outcome {
+            SaveOutcome::Saved(saved) => {
+                oauth.bump();
+                Ok(saved)
+            }
+            SaveOutcome::Superseded(newer) => Ok(newer),
+            SaveOutcome::Revoked => Err(OAuthError::RevokedDuringFlow),
+            SaveOutcome::ScopeDowngrade(d) => Err(OAuthError::ScopeDowngrade(d)),
+        }
+    }
+
+    pub(super) async fn rotate_oauth(&self, existing: &UserOAuthRecord, app_secret: &str) -> Result<UserOAuthRecord, OAuthError> {
+        let oauth = &self.user_oauth;
         let transport = Arc::clone(&oauth.transport.read());
         let resp = transport.refresh(&existing.refresh_token, &existing.app_id, app_secret, existing.domain.clone()).await?;
         let now = oauth.now();
         let scopes = parse_scope_list(&resp.scope);
-        let updated = UserOAuthRecord {
+        Ok(UserOAuthRecord {
             app_id: existing.app_id.clone(),
             domain: existing.domain.clone(),
             open_id: existing.open_id.clone(),
@@ -920,17 +994,7 @@ impl FeishuService {
             refresh_expires_at: resp.refresh_expires_in.map(|s| now + chrono::Duration::seconds(s)).or(existing.refresh_expires_at),
             granted_scopes: if scopes.is_empty() { existing.granted_scopes.clone() } else { scopes },
             updated_at: now,
-        };
-        let outcome = oauth.store.lock().save(updated, epoch, Some(existing), true);
-        match outcome {
-            SaveOutcome::Saved(saved) => {
-                oauth.bump();
-                Ok(saved)
-            }
-            SaveOutcome::Superseded(newer) => Ok(newer),
-            SaveOutcome::Revoked => Err(OAuthError::RevokedDuringFlow),
-            SaveOutcome::ScopeDowngrade(d) => Err(OAuthError::ScopeDowngrade(d)),
-        }
+        })
     }
 
     /// `resolveAccessToken`: a valid token covering `required` (refreshed when needed).
@@ -945,6 +1009,9 @@ impl FeishuService {
         }
         let existing = self.user_oauth.store.lock().record(cfg.app_id.trim(), cfg.domain.clone(), &open_id).ok_or(OAuthError::NotAuthorized)?;
         let required = normalize_scopes(required);
+        if privileged(&existing.granted_scopes) || privileged(&required) {
+            return Err(OAuthError::PrivilegedScope);
+        }
         let missing = |rec: &UserOAuthRecord| -> Vec<String> {
             let granted = rec.granted_scope_set();
             required.iter().filter(|s| !granted.contains(*s)).cloned().collect()
@@ -990,10 +1057,12 @@ impl FeishuService {
             .await
         {
             Ok(t) => t,
+            Err(_) if pending.send_generation.is_some() => return CallbackOutcome::failed(OAuthError::TokenExchangeFailed("Check the app’s user scopes and redirect URI.".into())),
             Err(err) => return CallbackOutcome::failed(err),
         };
         let user = match transport.user_info(&token.access_token, pending.domain.clone()).await {
             Ok(u) => u,
+            Err(_) if pending.send_generation.is_some() => return CallbackOutcome::failed(OAuthError::UserInfoFailed("Identity check failed.".into())),
             Err(err) => return CallbackOutcome::failed(err),
         };
         let now = oauth.now();
@@ -1011,6 +1080,12 @@ impl FeishuService {
             updated_at: now,
         };
         let same_user = user.open_id == pending.requester_open_id;
+        if let Some(generation) = pending.send_generation {
+            return self.complete_user_send_login(record, &pending.requester_open_id, pending.auth_epoch, generation);
+        }
+        if privileged(&record.granted_scopes) {
+            return CallbackOutcome::failed(OAuthError::PrivilegedScope);
+        }
         let outcome = {
             let mut store = oauth.store.lock();
             let epoch = if same_user { pending.auth_epoch } else { store.auth_epoch(&pending.app_id, &user.open_id) };
@@ -1052,7 +1127,7 @@ impl FeishuService {
         let removed = oauth.store.lock().revoke(&app, cfg.domain.clone(), &open_id);
         {
             let mut pending = oauth.pending.lock();
-            pending.retain(|_, p| p.requester_open_id != open_id || p.app_id != app);
+            pending.retain(|_, p| p.send_generation.is_some() || p.requester_open_id != open_id || p.app_id != app);
             if pending.is_empty() {
                 oauth.stop_loopback();
             }
@@ -1071,7 +1146,7 @@ impl FeishuService {
         }
         let now = self.user_oauth.now();
         let records = self.user_oauth.store.lock().list(cfg.app_id.trim(), cfg.domain.clone());
-        let mut refreshed = 0;
+        let mut refreshed = usize::from(self.keep_user_send_alive(&cfg).await);
         for rec in records.iter().filter(|r| r.needs_keepalive_refresh(now)) {
             if self.oauth_refresh_record(rec, cfg.app_secret.trim()).await.is_ok() {
                 refreshed += 1;
@@ -1199,7 +1274,13 @@ impl FeishuService {
         let scope = s("scope").unwrap_or_default();
         let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
         let now = self.user_oauth.now();
-        let bad = |e: OAuthError| CliFailure::new(e.to_string(), "internal_error");
+        let bad = |e: OAuthError| match e {
+            OAuthError::PrivilegedScope => CliFailure::new(e.to_string(), "permission_denied"),
+            _ => CliFailure::new(crate::redact::redact_secrets(&e.to_string()), "internal_error"),
+        };
+        if matches!(action.as_str(), "login" | "request") && privileged(&parse_scope_list(&scope)) {
+            return Err(CliFailure::new(OAuthError::PrivilegedScope.to_string(), "bad_request"));
+        }
         match action.as_str() {
             "status" => {
                 let mut status = self.oauth_status(open_id.as_deref());
@@ -1257,6 +1338,9 @@ impl FeishuService {
             }
             "token" => {
                 let rec = self.oauth_resolve_access_token(open_id.as_deref(), &parse_scope_list(&scope)).await.map_err(bad)?;
+                if privileged(&rec.granted_scopes) {
+                    return Err(bad(OAuthError::PrivilegedScope));
+                }
                 let mut scopes = rec.granted_scopes.clone();
                 scopes.sort();
                 Ok(json!({

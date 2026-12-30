@@ -1030,6 +1030,11 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .get("payload")
                 .ok_or_else(|| anyhow::anyhow!("payload required"))?;
             let raw = serde_json::to_vec(payload)?;
+            if let Some(fugue_feishu::inbound::FeishuInboundEvent::CardAction(action)) = fugue_feishu::inbound::parse_inbound_payload(&raw) {
+                if action.value_map.get("op").is_some_and(|op| op.starts_with("send_as_user_")) {
+                    return Err(anyhow::anyhow!("Personal sending requires an authentic Feishu callback"));
+                }
+            }
             let feishu = Arc::clone(state.feishu());
             let handle = tokio::runtime::Handle::try_current()
                 .map_err(|_| anyhow::anyhow!("no runtime to handle the event on"))?;

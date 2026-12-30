@@ -213,7 +213,7 @@ impl FeishuService {
     }
 
     /// Whether the block runs a scheduled task (its topic is the scheduler's).
-    fn is_schedule_run_block(&self, block_id: &str) -> bool {
+    pub(crate) fn is_schedule_run_block(&self, block_id: &str) -> bool {
         self.schedules.get().is_some_and(|rt| {
             rt.host.silent_run_blocks().iter().any(|b| b == block_id) || rt.engine.active_runs().iter().any(|r| r.pane_id.as_deref() == Some(block_id))
         })

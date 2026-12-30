@@ -274,6 +274,12 @@ public enum ControlCLIFormatter: Sendable {
     }
 
     public static func formatFeishu(_ value: [String: Any], subcommand: String) -> String {
+        if subcommand == "user_send" {
+            if let url = value["auth_url"] as? String { return "Authorize personal sending in your browser:\n" + url }
+            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
+                return String(decoding: data, as: UTF8.self)
+            }
+        }
         switch subcommand.lowercased() {
         case "status":
             let enabled = (value["enabled"] as? Bool) ?? false

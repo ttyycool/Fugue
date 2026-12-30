@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import FugueSettingsUI
 import XCTest
 @testable import FugueServerSettingsKit
 
@@ -19,6 +20,31 @@ final class ServerSettingsRenderTests: XCTestCase {
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    func testPersonalFeishuConsentOnlyAppearsAfterOptIn() async throws {
+        let (store, transport) = SettingsFixtures.store(features: SettingsFixtures.allFeatures + ["feishu_send_as_user.v1"])
+        transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": false, "user_scopes": ["status": "complete"]]]
+        await store.start()
+        defer { store.stop() }
+        func draw(_ suffix: String, dark: Bool) throws {
+            let view = FeishuPage(store: store, openSchedules: {})
+                .environment(\.settingsLocalizer, .serverSettings)
+                .background(Color(nsColor: .windowBackgroundColor))
+            let image = try render(view, size: NSSize(width: 490, height: 2100), dark: dark)
+            XCTAssertGreaterThan(image.count, 10_000)
+            try image.write(to: outputDirectory.appendingPathComponent("personal-send-" + suffix + ".png"))
+        }
+        try draw("disabled", dark: false)
+        XCTAssertFalse(transport.calls.contains { $0.params["subcommand"] as? String == "user_send" })
+        var cfg = try XCTUnwrap(transport.replies["feishu.get_config"] as? [String: Any])
+        cfg["bridge"] = ["allow_send_as_user": true]
+        transport.replies["feishu.get_config"] = cfg
+        await store.reload(.feishu)
+        try draw("enabled", dark: false)
+        XCTAssertTrue(transport.calls.contains { $0.params["subcommand"] as? String == "user_send" })
+        ServerSettingsLocalization.language = .simplifiedChinese
+        try draw("enabled-zh", dark: true)
     }
 
     /// Every page as the helper's and Deck's Settings windows show it: the sidebar (215 pt) and the

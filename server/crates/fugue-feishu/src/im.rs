@@ -31,6 +31,8 @@ pub struct FeishuChatInfo {
     pub name: String,
     /// `group` (a regular group), `topic` (a topic-only group) or `p2p`; `None` when not reported.
     pub chat_mode: Option<String>,
+    pub external: Option<bool>,
+    pub user_count: Option<u64>,
 }
 
 pub struct FeishuIMClient {
@@ -41,6 +43,13 @@ pub struct FeishuIMClient {
 impl FeishuIMClient {
     pub fn new(http: reqwest::Client, auth: Arc<FeishuAuthClient>) -> Self {
         Self { http, auth }
+    }
+
+    /// The caller owns idempotency and decides whether an ambiguous result can be retried.
+    pub(crate) async fn post_as_user(&self, cfg: &FeishuConfigDto, token: &str, path: &str, body: Value) -> Result<(u16, Value)> {
+        let url = format!("{}{path}", cfg.domain.api_base_url());
+        let response = self.http.post(url).bearer_auth(token).json(&body).send().await?;
+        Ok((response.status().as_u16(), response.json().await.unwrap_or(Value::Null)))
     }
 
     pub(crate) async fn authed_request(

@@ -222,6 +222,11 @@ public enum ControlCLIParser: Sendable {
                            Print, show QR for, inspect, rotate, turn on or off the permanent Web Shell URL
     feishu status|chats|send [TEXT | --content-file PATH] [--title TITLE] [--card|--text] [--chat CHAT_ID|--open-id OPEN_ID] [--reply-to MSG_ID] [--top-level] [--no-quote] [--mention OPEN_ID]... [--image PATH]... [--file PATH]... [-b BLOCK] [--json]
                            Inspect Feishu bridge, list group chats, or proactively send messages and attachments
+    feishu send --as-user [TEXT | --content-file PATH] (--chat oc_… | --open-id ou_… | --reply-to om_… [--reply-in-thread])
+                           [--text | --post] [--title TITLE] [--dry-run | --wait [--timeout SEC]] [-b BLOCK] [--json]
+                           Request personal delivery after confirmation in the paired owner’s bot DM
+    feishu user-send status ID [--wait [--timeout SEC]] | ls | cancel ID [--json]
+    feishu user-send auth status | login [--force] | refresh | revoke [--json]
     feishu title TEXT [-b BLOCK] [--json]
                            Update the Feishu topic root card title for the current or specified terminal
     feishu route [--chat CHAT_ID | --clear] [-b BLOCK] [--json]
@@ -1269,6 +1274,11 @@ public enum ControlCLIParser: Sendable {
             }
         }
 
+        var personal = false, post = false, thread = false, dryRun = false
+        var wait = false, force = false, card = false
+        var timeout: Int?
+        var targetCount = 0
+        func invalid(_ message: String) -> LocalControlFailure { LocalControlFailure(message, code: .badRequest) }
         var socket = rawSocket
         var block: String?
         var json = false
@@ -1312,7 +1322,23 @@ public enum ControlCLIParser: Sendable {
                 flagName = token
                 inlineVal = nil
             }
+            if ["--chat", "--open-id", "--reply-to"].contains(flagName) { targetCount += 1 }
             switch flagName {
+            case "--as-user", "--post", "--reply-in-thread", "--dry-run", "--wait", "--force":
+                guard inlineVal == nil else { throw invalid(flagName + " does not take a value") }
+                switch flagName {
+                case "--as-user": personal = true
+                case "--post": post = true
+                case "--reply-in-thread": thread = true
+                case "--dry-run": dryRun = true
+                case "--wait": wait = true
+                default: force = true
+                }
+            case "--timeout":
+                guard let seconds = Int(try value(inline: inlineVal)), (1...600).contains(seconds) else {
+                    throw invalid("--timeout needs 1 to 600 seconds")
+                }
+                timeout = seconds
             case "--socket": socket = try value(inline: inlineVal)
             case "-b", "--block": block = try value(inline: inlineVal)
             case "--json":
@@ -1325,6 +1351,7 @@ public enum ControlCLIParser: Sendable {
                 guard inlineVal == nil else {
                     throw LocalControlFailure("--card does not take a value", code: .badRequest)
                 }
+                card = true
                 mode = "card"
             case "--text":
                 guard inlineVal == nil else {
@@ -1377,9 +1404,9 @@ public enum ControlCLIParser: Sendable {
             block = environment[ControlProtocolConstants.paneEnvKey]
         }
 
-        let sub = (words.first ?? "status").lowercased()
+        var sub = (words.first ?? "status").lowercased()
         let rest = Array(words.dropFirst())
-        guard ["status", "chats", "send", "title", "route"].contains(sub) else {
+        guard ["status", "chats", "send", "title", "route", "user-send"].contains(sub) else {
             throw LocalControlFailure("Use fugue feishu status|chats|send|title|route|auth|schedule [OPTIONS]", code: .badRequest)
         }
         guard !clearRoute || sub == "route" else {
@@ -1399,7 +1426,59 @@ public enum ControlCLIParser: Sendable {
             || !files.isEmpty
 
         var payloadArgs: [String: ConfigurationValue] = [:]
-        if sub == "send" {
+        if !personal && arguments.prefix(while: { $0 != "--" }).contains("--as-user") {
+            throw invalid("--as-user cannot be an option value. Use -- before literal message text.")
+        }
+        guard personal || !(post || thread || dryRun), !personal || sub == "send", !(dryRun && wait),
+              timeout == nil || wait, sub == "user-send" || (!force && (!wait || personal)) else {
+            throw invalid("Use --as-user with send, --wait with send or status, and --timeout only with --wait.")
+        }
+        if wait {
+            payloadArgs["wait"] = .bool(true)
+            payloadArgs["timeout"] = .number(Double(timeout ?? 300))
+        }
+        if sub == "user-send" {
+            guard !hasSendOnlyOptions else { throw invalid("Send options require feishu send --as-user.") }
+            let action: String
+            if rest == ["ls"] {
+                action = "ls"
+            } else if rest.count == 2, ["status", "cancel"].contains(rest[0]), !rest[1].isEmpty {
+                action = rest[0]
+                payloadArgs["ticket_id"] = .string(rest[1])
+            } else if rest.count == 2, rest[0] == "auth", ["status", "login", "refresh", "revoke"].contains(rest[1]) {
+                action = "auth_" + rest[1]
+            } else {
+                throw invalid("Use user-send status ID|ls|cancel ID|auth status|login|refresh|revoke.")
+            }
+            guard !wait || action == "status", !force || action == "auth_login" else {
+                throw invalid("Only status takes --wait and only auth login takes --force.")
+            }
+            if force { payloadArgs["force"] = .bool(true) }
+            payloadArgs["action"] = .string(action)
+            sub = "user_send"
+        } else if sub == "send" {
+            if personal {
+                func valid(_ id: String?, _ prefix: String) -> Bool {
+                    guard let id, id.hasPrefix(prefix), id.count > prefix.count, id.utf8.count <= 128 else { return false }
+                    return id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+                }
+                guard targetCount == 1, valid(chatID, "oc_") || valid(openID, "ou_") || valid(replyTo, "om_"),
+                      !thread || replyTo != nil else {
+                    throw invalid("Specify exactly one --chat oc_…, --open-id ou_… or --reply-to om_… [--reply-in-thread].")
+                }
+                guard !card, !topLevel, !noQuote, images.isEmpty, files.isEmpty, mentions.isEmpty, !(post && mode == "text") else {
+                    throw invalid("--as-user supports only --text or --post with one explicit target.")
+                }
+                mode = post || title != nil ? "post" : "text"
+                sub = "user_send"
+                payloadArgs["action"] = .string("send")
+                payloadArgs["as_user"] = .bool(true)
+                if let origin = environment[ControlProtocolConstants.paneEnvKey], !origin.isEmpty, origin != block {
+                    payloadArgs["origin_block"] = .string(origin)
+                }
+                if thread { payloadArgs["reply_in_thread"] = .bool(true) }
+                if dryRun { payloadArgs["dry_run"] = .bool(true) }
+            }
             var bodyText: String
             if let contentFile {
                 guard rest.isEmpty else {
@@ -1428,6 +1507,13 @@ public enum ControlCLIParser: Sendable {
                         bodyText = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
                     }
                 }
+            }
+            if personal && bodyText.utf8.count + (title?.utf8.count ?? 0) > 8_000 {
+                throw LocalControlFailure("Split the message into parts of at most 8,000 UTF-8 bytes including the title.",
+                                          code: .badRequest, details: ["status": .string("error"), "reason": .string("payload_too_large")])
+            }
+            if personal && bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw invalid("Provide personal message text within 8,000 UTF-8 bytes including the title.")
             }
             if !bodyText.isEmpty { payloadArgs["text"] = .string(bodyText) }
             if let title, !title.isEmpty { payloadArgs["title"] = .string(title) }

@@ -76,6 +76,28 @@ final class FeishuUserOAuthTests: XCTestCase {
         return prefs
     }
 
+    @MainActor
+    func testFallbackOAuthRejectsPersonalSending() async throws {
+        let transport = MockOAuthTransport()
+        let service = FeishuUserOAuthService(store: FeishuUserOAuthStore(vaultURL: nil), transport: transport)
+        service.enableLoopbackServer = false
+        let prefs = makePreferences()
+        for scope in ["im:message.send_as_user", "im:message:send_as_user"] {
+            do {
+                _ = try await service.ensureAuthorized(requestedScopes: [scope], preferences: prefs)
+                XCTFail("An ordinary login must never request personal sending")
+            } catch let error as LocalControlFailure {
+                XCTAssertEqual(error.code, .permissionDenied)
+            }
+            let flow = try await service.ensureAuthorized(preferences: prefs)
+            guard case .authorizationRequired(_, let state, let redirect, _, _, _) = flow else { return XCTFail() }
+            transport.nextTokenResponse.scope = scope
+            let result = await service.handleCallbackURL("\(redirect)?code=sample&state=\(state)")
+            XCTAssertFalse(result.ok)
+            XCTAssertNil(result.record)
+        }
+    }
+
     // MARK: - Reuse-First, Scope Union & Refresh
 
     @MainActor

@@ -171,7 +171,7 @@ impl FeishuService {
         let mode = info.chat_mode.as_deref().map(str::trim).filter(|m| !m.is_empty());
         self.check_route_chat_locally(chat_id, mode)?;
         self.remember_chat_mode(chat_id, mode);
-        Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name: info.name.trim().to_string(), chat_mode: mode.map(str::to_string) })
+        Ok(FeishuChatInfo { chat_id: chat_id.to_string(), name: info.name.trim().to_string(), chat_mode: mode.map(str::to_string), ..info })
     }
 
     // MARK: - One block's route

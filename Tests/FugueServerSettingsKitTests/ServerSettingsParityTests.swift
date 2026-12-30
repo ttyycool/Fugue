@@ -57,6 +57,25 @@ final class ServerSettingsParityTests: XCTestCase {
         store.stop()
     }
 
+    func testPersonalSendingOnlyUsesItsOwnUserAuthorization() async throws {
+        let (store, transport) = SettingsFixtures.store(features: ["feishu_send_as_user.v1", "feishu_config_patch.v1"])
+        await store.start()
+        defer { store.stop() }
+        XCTAssertFalse(store.feishuConfig?.bridgeBool("allow_send_as_user", default: false) ?? false)
+        XCTAssertFalse(FeishuScopes.required.contains("im:message.send_as_user"))
+        let url = FeishuScopes.consoleURL(domain: "lark", appID: "cli_example", scope: "im:message", user: true)
+        XCTAssertTrue(url?.absoluteString.contains("token_type=user") == true)
+        transport.replies["feishu.cli"] = ["reply": ["authorized": true, "account": ["user_name": "Example"],
+                                                    "user_scopes": ["status": "missing", "missing": ["im:message"]]]]
+        let result = try await store.personalSendAuthorization("status")
+        XCTAssertEqual(result.account.user, "Example")
+        XCTAssertEqual(result.audit?.missing, ["im:message"])
+        XCTAssertEqual(transport.lastParams("feishu.cli")?["subcommand"] as? String, "user_send")
+        XCTAssertNil(store.userOAuth)
+        _ = try await store.personalSendAuthorization("revoke")
+        XCTAssertEqual((transport.lastParams("feishu.cli")?["args"] as? [String: Any])?["action"] as? String, "auth_revoke")
+    }
+
     // MARK: User OAuth
 
     func testTheUserOAuthIsReadAndActedOnThroughTheServersCLI() async throws {
@@ -274,6 +293,14 @@ final class ServerSettingsParityTests: XCTestCase {
         guard editor.supports(ServerSettingsFeature.feishuConfigPatch) else {
             throw XCTSkip("fugue-server predates feishu_config_patch.v1: rebuild it")
         }
+
+        XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUser))
+        XCTAssertFalse(viewer.feishuConfig?.bridgeBool("allow_send_as_user", default: false) ?? false)
+        await editor.setFeishuBridge("allow_send_as_user", true)
+        try await waitUntil("the owner opt-in reaches the other settings window") {
+            viewer.feishuConfig?.bridgeBool("allow_send_as_user", default: false) == true
+        }
+        await editor.setFeishuBridge("allow_send_as_user", false)
 
         // Reposting finished replies, mention-free groups, card footer script: `bridge` settings.
         await editor.setFeishuBridge("repost_finished_turn_cards", true)

@@ -295,3 +295,88 @@ struct FeishuUserOAuthSection: View {
         return DateFormatter.localizedString(from: date, dateStyle: .short, timeStyle: .short)
     }
 }
+
+/// Visible only after the owner opts in. Never reuse the agent OAuth status or grant.
+struct FeishuSendAsUserSection: View {
+    @ObservedObject var store: ServerSettingsStore
+    @State private var account: FeishuUserOAuthStatus?
+    @State private var audit: FeishuPermissionAudit?
+    @State private var feedback: String?
+    @State private var working = false
+
+    var body: some View {
+        let active = account?.authorized == true
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SL("Grant both user permissions, enable offline_access and token refresh, then authorize separately. On Lark, check availability first."))
+                .ssDetail().fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ForEach(["im:message", "im:message.send_as_user"], id: \.self) { scope in
+                    if let config = store.feishuConfig,
+                       let url = FeishuScopes.consoleURL(domain: config.domain, appID: config.appID, scope: scope, user: true) {
+                        Link(scope, destination: url)
+                            .font(.system(size: 11, design: .monospaced))
+                    }
+                }
+            }
+            Text(auditText).ssDetail().fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("fugue-feishu-user-send-scopes")
+            if let account, account.user != nil {
+                Text(SL(format: "%@ · %d scopes · Token expires %@ · Refresh expires %@",
+                        account.user ?? "", account.scopeCount, FeishuUserOAuthSection.format(account.expiresAt),
+                        FeishuUserOAuthSection.format(account.refreshExpiresAt)))
+                    .ssDetail().fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(SL("Not Authorized")).ssDetail()
+            }
+            HStack(spacing: 8) {
+                Button(active ? SL("Re-authorize") : SL("Authorize Send-as-Me")) { run("login", force: active) }
+                    .accessibilityIdentifier("fugue-feishu-user-send-authorize")
+                Button(SL("Refresh")) { run("status") }
+                if account?.user != nil {
+                    Button(SL("Revoke")) { run("revoke") }
+                        .accessibilityIdentifier("fugue-feishu-user-send-revoke")
+                }
+            }
+            .controlSize(.small)
+            .disabled(working || store.busy.contains(.feishu))
+            if let feedback { Text(feedback).ssDetail().fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
+        .task(id: store.feishuStatus?.user_oauth_revision) { await update("status") }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            run("status")
+        }
+    }
+
+    private var auditText: String {
+        switch audit?.status {
+        case "complete": return SL("Both user permissions are enabled.")
+        case "missing": return SL("Missing user permissions") + " · " + (audit?.missing.joined(separator: ", ") ?? "")
+        default: return SL("Check user permissions in the developer console.")
+        }
+    }
+
+    private func run(_ action: String, force: Bool = false) {
+        Task { await update(action, force: force) }
+    }
+
+    private func update(_ action: String, force: Bool = false) async {
+        guard !working else { return }
+        working = true
+        defer { working = false }
+        feedback = nil
+        do {
+            let result = try await store.personalSendAuthorization(action, force: force)
+            if let url = result.consent, url.scheme == "https" {
+                NSWorkspace.shared.open(url)
+                feedback = SL("Opened Feishu authorization in your browser. Complete consent to finish.")
+            } else {
+                account = result.account
+                if action == "status" { audit = result.audit }
+            }
+        } catch {
+            feedback = error.localizedDescription
+        }
+    }
+}

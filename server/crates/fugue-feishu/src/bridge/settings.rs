@@ -39,6 +39,9 @@ pub const RETIRED_KEYS: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BridgeSettings {
+    pub allow_send_as_user: bool,
+    pub send_as_user_allow_external: bool,
+    pub send_as_user_allowed_targets: Vec<String>,
     pub auto_bind_agent_panes: bool,
     pub allow_inbound_control: bool,
     /// The launcher's preselected agent (`FeishuLauncherAgent` raw value).
@@ -56,6 +59,9 @@ pub struct BridgeSettings {
 impl Default for BridgeSettings {
     fn default() -> Self {
         Self {
+            allow_send_as_user: false,
+            send_as_user_allow_external: false,
+            send_as_user_allowed_targets: Vec::new(),
             auto_bind_agent_panes: true,
             allow_inbound_control: true,
             default_launcher_agent: "codex".into(),

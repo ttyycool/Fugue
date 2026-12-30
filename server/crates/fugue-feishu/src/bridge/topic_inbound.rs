@@ -185,6 +185,7 @@ impl FeishuService {
             TopicReplyAction::Ignore => {}
             TopicReplyAction::Deliver { grant } => {
                 if let Some(grant) = grant {
+                    self.mark_block_collaborator_tainted(&block_id);
                     if self.grants.write().consume_quota(&grant).is_some() {
                         self.grants_revision.fetch_add(1, Ordering::Relaxed);
                     }

@@ -19,7 +19,7 @@ extension FeishuBridgeCoordinator {
 
     /// The subcommands the server answers (`send`, `chats`, `status`).
     static func serverAnswersFeishuCLI(_ subcommand: String) -> Bool {
-        ["send", "chats", "status"].contains(subcommand.lowercased())
+        ["send", "chats", "status", "user_send"].contains(subcommand.lowercased())
     }
 
     /// The server block a `-b`/`FUGUE_PANE` value names: the pane's server block when this app

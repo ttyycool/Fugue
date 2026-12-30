@@ -720,6 +720,9 @@ impl FeishuService {
             if routed.root_id.as_deref().is_none_or(|r| r.is_empty()) {
                 routed.root_id = Some(binding.root_message_id.clone());
             }
+            if collaborator {
+                self.mark_block_collaborator_tainted(&block_id);
+            }
             self.handle_topic_reply_addressed(routed, block_id, true).await;
             return;
         }

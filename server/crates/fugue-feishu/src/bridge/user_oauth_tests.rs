@@ -314,3 +314,74 @@ fn the_apps_vault_is_taken_once() {
     assert_eq!(clamped_port(80), 1024);
     assert!(is_callback_url(" http://127.0.0.1:14580/oauth/feishu/callback?code=1&state=2 "));
 }
+
+#[tokio::test]
+async fn ordinary_oauth_never_requests_or_exports_personal_delivery_scopes() {
+    for scope in PRIVILEGED_SEND_SCOPES {
+        let (fx, transport) = setup();
+        for action in ["login", "request"] {
+            let err =
+                fx.svc.handle_auth_cli(&json!({"auth_action":action,"scope":format!("docx:document, {scope}")})).await.unwrap_err();
+            assert_eq!(err.code, "bad_request");
+        }
+        assert!(fx.svc.oauth_ensure_authorized(&[scope.into()], None, true).await.is_err());
+        let (_, state, redirect, _, _) = required(fx.svc.oauth_ensure_authorized(&[], None, false).await.unwrap());
+        transport.token.lock().scope = scope.into();
+        assert!(!fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.ok);
+        let (_, state, redirect, _, _) = required(fx.svc.oauth_ensure_authorized(&[], None, false).await.unwrap());
+        transport.token.lock().scope = "im:message:readonly".into();
+        let mut rec = fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.record.unwrap();
+        rec.granted_scopes.push(scope.into());
+        fx.svc.user_oauth.store.lock().save(rec, 0, None, false);
+        let err = fx.svc.handle_auth_cli(&json!({"auth_action":"token"})).await.unwrap_err();
+        assert_eq!(err.code, "permission_denied");
+        assert!(!err.reply().to_string().contains("u-access-token-initial"));
+        assert!(fx.svc.oauth_ensure_authorized(&[], None, true).await.is_err());
+    }
+}
+
+#[tokio::test]
+async fn concurrent_refreshes_rotate_the_ordinary_grant_once() {
+    let (fx, transport) = setup();
+    let (_, state, redirect, _, _) = required(fx.svc.oauth_ensure_authorized(&[], None, false).await.unwrap());
+    let rec = fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.record.unwrap();
+    fx.svc.user_oauth.set_now(Some(base() + chrono::Duration::hours(3)));
+    let guard = fx.svc.user_oauth.refresh_flight(&rec).await;
+    let tasks: Vec<_> = (0..10)
+        .map(|_| {
+            let svc = fx.svc.clone();
+            tokio::spawn(async move { svc.oauth_resolve_access_token(None, &[]).await.unwrap().refresh_token })
+        })
+        .collect();
+    tokio::task::yield_now().await;
+    assert_eq!(*transport.refreshes.lock(), 0);
+    drop(guard);
+    for task in tasks {
+        assert_eq!(task.await.unwrap(), "ur-refresh-token-rotated");
+    }
+    assert_eq!(*transport.refreshes.lock(), 1);
+}
+
+#[tokio::test]
+async fn revoking_the_sealed_grant_keeps_the_ordinary_token_usable() {
+    let (fx, transport) = setup();
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge = Some(json!({"allow_send_as_user":true}));
+    fx.svc.replace_config_quietly(cfg);
+    let (_, state, redirect, _, _) = required(fx.svc.oauth_ensure_authorized(&[], None, false).await.unwrap());
+    assert!(fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.ok);
+    let ordinary = json!({"auth_action":"token"});
+    let before = fx.svc.handle_auth_cli(&ordinary).await.unwrap();
+    let start = fx.svc.handle_feishu_cli("user_send", &json!({"action":"auth_login"}), None).await.unwrap();
+    let id = start["auth_url"].as_str().unwrap().split("&state=").nth(1).unwrap().split('&').next().unwrap();
+    {
+        let mut token = transport.token.lock();
+        token.scope = "im:message im:message.send_as_user offline_access".into();
+        token.access_token = "synthetic-personal".into();
+        token.refresh_token = "synthetic-rotation".into();
+    }
+    assert!(fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={id}")).await.ok);
+    assert_eq!(fx.svc.handle_auth_cli(&ordinary).await.unwrap(), before);
+    fx.svc.handle_feishu_cli("user_send", &json!({"action":"auth_revoke"}), None).await.unwrap();
+    assert_eq!(fx.svc.handle_auth_cli(&ordinary).await.unwrap(), before);
+}

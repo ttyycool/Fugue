@@ -95,6 +95,35 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn personal_wait_only_polls_status_and_reports_uncertainty() {
+        let mut req = Request {
+            op: "feishu".into(),
+            action: Some("user_send".into()),
+            args: json!({"action":"send","wait":true,"text":"body"}).as_object().cloned(),
+            ..Default::default()
+        };
+        for status in ["sent", "rejected", "unknown", "expired", "cancelled", "failed"] {
+            let mut calls = 0;
+            let (out, code) =
+                finish_user_send(&req, json!({"ticket_id":"id","status":"pending_confirmation"}), Duration::ZERO, |poll, _| {
+                    assert_eq!(poll.args, json!({"action":"status","ticket_id":"id"}).as_object().cloned());
+                    calls += 1;
+                    Ok(json!({"status":if calls == 1 { "sending" } else { status }}))
+                })
+                .unwrap();
+            assert_eq!(calls, 2);
+            assert_eq!(out["status"], status);
+            assert_eq!(code == 0, status == "sent");
+        }
+        req.args.as_mut().unwrap().insert("timeout".into(), 0.into());
+        let (out, code) =
+            finish_user_send(&req, json!({"ticket_id":"id","status":"pending_confirmation"}), Duration::ZERO, |_, _| unreachable!())
+                .unwrap();
+        assert_eq!(out["reason"], "wait_timeout");
+        assert_eq!(code, 1);
+    }
+
+    #[test]
     fn send_enter_types_the_text_then_presses_return_on_its_own() {
         let env: Env = [("FUGUE_PANE".to_string(), "block:1".to_string())].into_iter().collect();
         let inv = parser::parse(&["send".into(), "--enter".into(), "hello".into()], &env, &Stdin::real()).unwrap();
@@ -563,7 +592,8 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
         return crate::session_start::run(&args, &env);
     }
 
-    let mut json_output = false;
+    let personal = args.iter().any(|a| a == "feishu") && args.iter().any(|a| matches!(a.as_str(), "--as-user" | "user-send"));
+    let mut json_output = personal && args.iter().any(|a| a == "--json");
     let result = (|| -> Result<i32> {
         let invocation = parser::parse(&raw, &env, &Stdin::real())?;
         json_output = invocation.json;
@@ -610,12 +640,17 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
         if invocation.enter {
             press_enter_after(&invocation.request, |r| client::exchange(r, &target_path).map(|_| ()))?;
         }
+        let (value, code) = finish_user_send(&invocation.request, value, Duration::from_millis(1500),
+            |req, timeout| client::exchange_within(req, &target_path, timeout))?;
         emit(value, &invocation)?;
-        Ok(0)
+        Ok(code)
     })();
     match result {
         Ok(code) => code,
-        Err(failure) => {
+        Err(mut failure) => {
+            if json_output && personal && failure.details.is_none() {
+                failure.details = json!({"status":"error","reason":"request_failed"}).as_object().cloned();
+            }
             if json_output {
                 out(&format!("{}\n", error_json(&failure)));
             } else {
@@ -624,6 +659,45 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
             1
         }
     }
+}
+
+/// Poll on fresh connections. A local timeout leaves the ticket available for status or cancellation.
+fn finish_user_send(
+    request: &Request,
+    mut value: Value,
+    interval: Duration,
+    mut exchange: impl FnMut(&Request, Duration) -> Result<Value>,
+) -> Result<(Value, i32)> {
+    if request.op != "feishu" || request.action.as_deref() != Some("user_send") {
+        return Ok((value, 0));
+    }
+    let args = request.args.as_ref();
+    if args.and_then(|a| a.get("wait")).and_then(Value::as_bool) == Some(true) {
+        let seconds = args.and_then(|a| a.get("timeout")).and_then(Value::as_u64).unwrap_or(300).min(600);
+        let deadline = Instant::now() + Duration::from_secs(seconds);
+        let id = value["ticket_id"].as_str().ok_or_else(|| Failure::new("Missing confirmation ID"))?.to_string();
+        let poll = Request {
+            op: "feishu".into(),
+            action: Some("user_send".into()),
+            args: json!({"action":"status","ticket_id":id}).as_object().cloned(),
+            ..Default::default()
+        };
+        while matches!(value["status"].as_str(), Some("pending_confirmation" | "approved" | "sending")) {
+            std::thread::sleep(interval.min(deadline.saturating_duration_since(Instant::now())));
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                value["status"] = "timeout".into();
+                value["reason"] = "wait_timeout".into();
+                break;
+            }
+            value = exchange(&poll, left.min(Duration::from_secs(client::FEISHU_REPLY_SECONDS)))?;
+        }
+    }
+    let failed = matches!(value["status"].as_str(), Some("rejected" | "expired" | "failed" | "unknown" | "cancelled" | "timeout"));
+    if failed {
+        value["ok"] = false.into();
+    }
+    Ok((value, i32::from(failed)))
 }
 
 /// Pause between `send --enter`'s paste-encoded text write and its separate `send-key enter`:

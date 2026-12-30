@@ -148,7 +148,7 @@ public enum FeishuScopes {
     }
 
     /// The developer console's permission page for `scope` of `appID` (`domain` `feishu`/`lark`).
-    public static func consoleURL(domain: String, appID: String, scope: String) -> URL? {
+    public static func consoleURL(domain: String, appID: String, scope: String, user: Bool = false) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = domain == "lark" ? "open.larksuite.com" : "open.feishu.cn"
@@ -161,7 +161,7 @@ public enum FeishuScopes {
         components.queryItems = [
             URLQueryItem(name: "q", value: scope),
             URLQueryItem(name: "op_from", value: "openapi"),
-            URLQueryItem(name: "token_type", value: "tenant"),
+            URLQueryItem(name: "token_type", value: user ? "user" : "tenant"),
         ]
         return components.url
     }
@@ -171,13 +171,22 @@ extension ServerSettingsStore {
     // MARK: User OAuth
 
     /// `feishu.cli {subcommand: auth, args}` → its reply; a `failure` becomes the error.
-    func feishuAuthCLI(_ args: [String: Any]) async throws -> [String: Any] {
-        let data = try await call("feishu.cli", ["subcommand": "auth", "args": args], timeout: 60)
+    func feishuAuthCLI(_ args: [String: Any], subcommand: String = "auth") async throws -> [String: Any] {
+        let data = try await call("feishu.cli", ["subcommand": subcommand, "args": args], timeout: 60)
         let object = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
         if let failure = object["failure"] as? [String: Any] {
             throw ServerSettingsError.server(failure["message"] as? String ?? SL("Feishu request failed"))
         }
         return object["reply"] as? [String: Any] ?? [:]
+    }
+
+    /// Personal sending has a separate grant. Only expose its summary and consent URL.
+    func personalSendAuthorization(_ action: String, force: Bool = false) async throws
+        -> (account: FeishuUserOAuthStatus, audit: FeishuPermissionAudit?, consent: URL?) {
+        let reply = try await feishuAuthCLI(["action": "auth_" + action, "force": force], subcommand: "user_send")
+        let audit = (reply["user_scopes"] as? [String: Any]).map(FeishuPermissionAudit.init(reply:))
+        let consent = (reply["auth_url"] as? String).flatMap(URL.init(string:))
+        return (FeishuUserOAuthStatus(reply: reply), audit, consent)
     }
 
     /// Reads the user OAuth the server hosts (only with a bot).

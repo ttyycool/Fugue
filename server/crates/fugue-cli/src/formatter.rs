@@ -349,6 +349,31 @@ pub fn format_feishu_route(value: &Value) -> String {
 }
 
 pub fn format_feishu(value: &Value, subcommand: &str) -> String {
+    if subcommand == "user_send" {
+        if let Some(url) = non_empty(value, "auth_url") {
+            return format!("Authorize personal sending in your browser:\n{url}");
+        }
+        if let Some(rows) = value["tickets"].as_array() {
+            return if rows.is_empty() {
+                "No personal send requests.".into()
+            } else {
+                rows.iter().map(|v| format_feishu(v, "user_send")).collect::<Vec<_>>().join("\n")
+            };
+        }
+        let status = s(value, "status");
+        let hint = match status {
+            "pending_confirmation" => "Confirm in your Feishu bot DM.",
+            "unknown" => "Check the destination. Only retry on the original card.",
+            "timeout" => "Still pending. Check status before sending again.",
+            "dry_run" | "auth_status" => return serde_json::to_string_pretty(value).unwrap_or_default(),
+            _ => s(value, "detail"),
+        };
+        return [status, s(value, "ticket_id"), s(value, "message_id"), hint]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+    }
     match subcommand.to_lowercase().as_str() {
         "status" => {
             let enabled = value.get("enabled").and_then(as_bool).unwrap_or(false);

@@ -167,6 +167,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     // `fugue feishu send|chats|status` over the control socket and `feishu.cli`, silent
     // scheduled runs' topics included (`feishu_cli`, `fugue_feishu::bridge::proactive`).
     fugue_feishu::bridge::proactive::FEATURE,
+    fugue_feishu::bridge::send_as_user::FEATURE,
     // The user OAuth hosted by the server: `/auth`, `fugue feishu auth` (`feishu.cli`), the
     // keepalive, the loopback callback and `feishu.oauth.import` (`fugue_feishu::bridge::user_oauth`).
     fugue_feishu::bridge::user_oauth::FEATURE,
@@ -2831,6 +2832,7 @@ impl ServerState {
             )
         };
 
+        self.feishu().user_send_block_closed(&target);
         removed_actor.close();
         self.emit_event(
             "block.closed",
@@ -2880,6 +2882,7 @@ impl ServerState {
         };
 
         for actor in actors {
+            self.feishu().user_send_block_closed(&actor.id);
             actor.close();
         }
         self.emit_event(
@@ -2917,6 +2920,7 @@ impl ServerState {
             actors
         };
         for actor in actors {
+            self.feishu().user_send_block_closed(&actor.id);
             actor.close();
         }
         self.emit_event("session.closed", Some(target), None, None, json!({}));

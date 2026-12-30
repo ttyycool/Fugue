@@ -362,7 +362,7 @@ public struct LocalControlRequest: Codable, Equatable, Sendable {
             return .web(subcommand: sub)
         case "feishu":
             let sub = (action ?? "status").lowercased()
-            let isValid = ["send", "title", "route", "chats", "status", "auth"].contains(sub) || (sub.hasPrefix("schedule.") && sub.count > "schedule.".count)
+            let isValid = ["send", "title", "route", "chats", "status", "auth", "user_send"].contains(sub) || (sub.hasPrefix("schedule.") && sub.count > "schedule.".count)
             guard isValid else {
                 throw LocalControlFailure("Use fugue feishu status|chats|send|title|route|auth|schedule [OPTIONS]", code: .badRequest)
             }

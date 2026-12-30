@@ -315,6 +315,19 @@ struct FeishuPage: View {
                     SSCardRule()
                     FeishuUserOAuthSection(store: store)
                 }
+                if store.supports(ServerSettingsFeature.feishuSendAsUser) {
+                    SSCardRule()
+                    bridgeSwitch("allow_send_as_user", false, "Allow sending Feishu messages as me",
+                                 "Confirm every message in a private chat with your bot. Agents cannot request the sending token.",
+                                 "fugue-feishu-user-send-enabled")
+                    if config?.bridgeBool("allow_send_as_user", default: false) == true {
+                        FeishuSendAsUserSection(store: store)
+                            .id([config?.appID, config?.domain, status?.owner_open_id, status?.receive_id])
+                        bridgeSwitch("send_as_user_allow_external", false, "Allow external group chats",
+                                     "Allow confirmation requests for groups with members outside your organization.",
+                                     "fugue-feishu-user-send-external")
+                    }
+                }
                 SSCardRule()
                 relayMovedRow
                 SSCardRule()

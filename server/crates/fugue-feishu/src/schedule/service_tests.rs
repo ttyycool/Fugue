@@ -634,6 +634,12 @@ async fn a_silent_runs_first_send_posts_its_topic_and_goes_inside_it() {
     let feishu = crate::bridge::messenger::RecordingMessenger::new();
     fx.service.set_messenger(feishu.clone());
 
+    let mut cfg = fx.service.get_config();
+    cfg.bridge = Some(json!({"allow_send_as_user":true}));
+    fx.service.replace_config_quietly(cfg);
+    let blocked = fx.service.handle_feishu_cli("send", &json!({"as_user":true,"text":"body","chat_id":"oc_test"}), Some(&block)).await.unwrap_err();
+    assert_eq!(blocked.reply()["reason"], "scheduled_task_blocked");
+
     // A top-level send does not open the topic.
     let top = fx.service.handle_feishu_cli("send", &json!({"text": "fyi", "top_level": true}), Some(&block)).await.unwrap();
     assert_eq!(top["delivery"], json!("top_level"));

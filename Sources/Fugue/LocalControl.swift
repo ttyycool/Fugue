@@ -212,6 +212,20 @@ final class LocalControlRouter {
             let args = rawArgs.mapValues(\.jsonObjectValue)
             return try await Self.dispatchFeishuControl(subcommand: subcommand, args: args, bridge: bridge)()
         }
+        if subcommand == "user_send" || (subcommand == "send" && rawArgs["as_user"] != nil) {
+            guard let client = bridge.serverSendClient, client.features?.contains("feishu_send_as_user.v1") == true else {
+                throw LocalControlFailure("Update Fugue Server to send personal messages.", code: .permissionDenied)
+            }
+            var args = rawArgs
+            if case .string(let origin)? = args["origin_block"], let mapped = bridge.serverBlockID(forControlBlock: origin) {
+                args["origin_block"] = .string(mapped)
+            }
+            let send = subcommand == "user_send" && args["action"] == .string("send") && args["as_user"] == .bool(true)
+            if send { args.removeValue(forKey: "action") }
+            return try await FeishuBridgeCoordinator.forwardFeishuCLI(
+                subcommand: send ? "send" : subcommand, args: args,
+                blockID: bridge.serverBlockID(forControlBlock: request.block), client: client)
+        }
         if FeishuBridgeCoordinator.serverAnswersFeishuCLI(subcommand), let client = bridge.serverSendClient {
             // fugue-server answers `fugue feishu send|chats|status` (`feishu_send.v1`).
             return try await FeishuBridgeCoordinator.forwardFeishuCLI(

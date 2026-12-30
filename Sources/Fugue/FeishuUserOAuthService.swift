@@ -510,6 +510,7 @@ final class FeishuUserOAuthService {
         let current = now()
 
         let existing = store.record(appID: appID, domain: domain, openID: openID)
+        try checkOrdinaryScopes(normalizedRequested + (existing?.grantedScopes ?? []))
         let missingScopes: [String]
         if let existing {
             missingScopes = normalizedRequested.filter { !existing.grantedScopeSet.contains($0) }
@@ -589,6 +590,12 @@ final class FeishuUserOAuthService {
 
     // MARK: - Token Resolution & Refresh
 
+    private func checkOrdinaryScopes(_ scopes: [String]) throws {
+        if normalizeScopes(scopes).contains(where: { ["im:message.send_as_user", "im:message:send_as_user"].contains($0) }) {
+            throw LocalControlFailure("Use fugue feishu user-send auth login for personal sending.", code: .permissionDenied)
+        }
+    }
+
     func resolveAccessToken(
         openID explicitOpenID: String? = nil,
         requiredScopes rawScopes: [String] = [],
@@ -605,6 +612,7 @@ final class FeishuUserOAuthService {
             throw FeishuUserOAuthError.notAuthorized
         }
         let required = normalizeScopes(rawScopes)
+        try checkOrdinaryScopes(required + existing.grantedScopes)
         let missing = required.filter { !existing.grantedScopeSet.contains($0) }
         if !missing.isEmpty {
             throw FeishuUserOAuthError.missingScopes(missing)
@@ -617,6 +625,7 @@ final class FeishuUserOAuthService {
             throw FeishuUserOAuthError.notAuthorized
         }
         let refreshed = try await refreshRecord(existing, appSecret: preferences.trimmedAppSecret)
+        try checkOrdinaryScopes(refreshed.grantedScopes)
         let postMissing = required.filter { !refreshed.grantedScopeSet.contains($0) }
         if !postMissing.isEmpty {
             throw FeishuUserOAuthError.missingScopes(postMissing)
@@ -637,6 +646,7 @@ final class FeishuUserOAuthService {
         )
         let timestamp = now()
         let nextScopes = Self.parseScopeList(resp.scope)
+        try checkOrdinaryScopes(existing.grantedScopes + nextScopes)
         let updated = FeishuUserOAuthRecord(
             appID: existing.appID,
             domain: existing.domain,
@@ -700,6 +710,7 @@ final class FeishuUserOAuthService {
             )
             let timestamp = now()
             let grantedScopes = Self.parseScopeList(tokenResp.scope)
+            try checkOrdinaryScopes(grantedScopes)
             let record = FeishuUserOAuthRecord(
                 appID: pending.appID,
                 domain: pending.domain,

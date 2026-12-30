@@ -1311,7 +1311,9 @@ mod tests {
     #[test]
     fn hook_commands_are_the_terminals_for_its_cli() {
         let home = temp_home("cmd");
-        let installer = Installer::new(context(&home, app_cli()));
+        // The app's own CLI is only on macOS.
+        let on_mac = || Context { platform: Platform::MacOS, ..context(&home, app_cli()) };
+        let installer = Installer::new(on_mac());
         assert_eq!(
             installer.hook_command(Agent::Claude, false),
             "/bin/sh -c ''\\''/Applications/Fugue.app/Contents/Resources/bin/fugue'\\'' __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true' # fugue-managed-session-start-v1"
@@ -1320,7 +1322,7 @@ mod tests {
             installer.hook_command(Agent::Cursor, true),
             "/bin/sh -c ''\\''/Applications/Fugue.app/Contents/Resources/bin/fugue'\\'' __internal session-start --agent cursor --feature-session-naming=true 2>/dev/null || printf '\\''{}\\n'\\''' # fugue-managed-session-start-v1"
         );
-        let turn = TurnHookInstaller { context: context(&home, app_cli()) };
+        let turn = TurnHookInstaller { context: on_mac() };
         assert_eq!(
             turn.command(Agent::Agy),
             "/bin/sh -c 'cat >/dev/null 2>&1; [ -n \"${FUGUE_PANE-}\" ] && '\\''/Applications/Fugue.app/Contents/Resources/bin/fugue'\\'' block call agent_hook --args '\\''{\"agent\":\"agy\",\"event\":\"Stop\"}'\\'' >/dev/null 2>&1; printf '\\''{\"decision\":\"stop\"}\\n'\\''' # fugue-managed-turn-hook-v1"

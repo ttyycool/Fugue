@@ -4,8 +4,9 @@ use std::time::{Duration, Instant, SystemTime};
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("fugue-fs-{tag}-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
-    // Canonical: macOS' temp dir is behind /var → /private/var.
-    std::fs::canonicalize(&dir).unwrap()
+    // Canonical: macOS' temp dir is behind /var → /private/var. As clients name it: Windows'
+    // canonical paths start with `\\?\`.
+    PathBuf::from(path_string(&std::fs::canonicalize(&dir).unwrap()))
 }
 
 fn set_mtime(path: &Path, secs_ago: u64) {

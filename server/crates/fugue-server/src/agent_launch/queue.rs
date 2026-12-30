@@ -349,8 +349,9 @@ mod tests {
         assert_eq!(pick_cli(&npm).map(|(p, _, pid)| (p, pid)), Some((Provider::Codex, 8)));
         // Run under another file name: an argv[0] path says which CLI; a bare name is not looked
         // up (it could be another install, or a stand-in's name).
-        let renamed = [view(7, Some("/bin/sleep"), &["/w/bin/traex", "resume", "t"])];
-        assert_eq!(pick_cli(&renamed), Some((Provider::Traex, PathBuf::from("/w/bin/traex"), 7)));
+        let traex = if cfg!(windows) { "C:/w/bin/traex" } else { "/w/bin/traex" };
+        let renamed = [view(7, Some("/bin/sleep"), &[traex, "resume", "t"])];
+        assert_eq!(pick_cli(&renamed), Some((Provider::Traex, PathBuf::from(traex), 7)));
         assert_eq!(pick_cli(&[view(7, Some("/bin/sleep"), &["codex"])]), None);
         assert_eq!(pick_cli(&[view(7, Some("/usr/bin/python3"), &["/usr/bin/python3", "-u", "stub.py", "codex"])]), None);
         // On a remote app-server: not this queue.

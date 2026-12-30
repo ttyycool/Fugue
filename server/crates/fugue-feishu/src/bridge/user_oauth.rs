@@ -1249,10 +1249,11 @@ impl FeishuService {
         let now = self.user_oauth.now();
         let resolved = self.oauth_resolved_open_id(open_id);
         let store = self.user_oauth.store.lock();
-        let records = store.list(cfg.app_id.trim(), cfg.domain.clone());
-        let target = if resolved.is_empty() { records.first().cloned() } else { store.record(cfg.app_id.trim(), cfg.domain.clone(), &resolved) };
+        let mut records = store.list(cfg.app_id.trim(), cfg.domain.clone());
+        records.retain(|r| !privileged(&r.granted_scopes));
+        let target = records.iter().find(|r| resolved.is_empty() || r.open_id == resolved);
         let mut out = json!({
-            "authorized": target.as_ref().is_some_and(|r| r.is_access_token_valid(now, 300) || r.is_refreshable(now, 300)),
+            "authorized": target.is_some_and(|r| r.is_access_token_valid(now, 300) || r.is_refreshable(now, 300)),
             // Always on; the field stays for the CLI and clients that print it.
             "keepalive_enabled": true,
             "redirect_uri": redirect_uri(clamped_port(i64::from(settings.user_oauth_callback_port))),
@@ -1358,7 +1359,9 @@ impl FeishuService {
     /// `feishu.oauth.import {vault}`: the app's vault, taken once while the server has none.
     pub fn oauth_import(&self, params: &Value) -> Result<Value> {
         let raw = params.get("vault").cloned().unwrap_or(Value::Null);
-        let doc: VaultDocument = if raw.is_null() { VaultDocument::default() } else { serde_json::from_value(raw)? };
+        let mut doc: VaultDocument = if raw.is_null() { VaultDocument::default() } else { serde_json::from_value(raw)? };
+        // Never relabel a privileged grant by merely dropping its sending scope.
+        doc.records.retain(|_, r| !privileged(&r.granted_scopes));
         let count = doc.records.len();
         let imported = self.user_oauth.store.lock().import(doc);
         if imported {
@@ -1419,7 +1422,7 @@ impl FeishuService {
             "status" => {
                 let now = self.user_oauth.now();
                 let record = self.user_oauth.store.lock().record(cfg.app_id.trim(), cfg.domain.clone(), &owner);
-                match record.filter(|r| r.is_access_token_valid(now, 300) || r.is_refreshable(now, 300)) {
+                match record.filter(|r| !privileged(&r.granted_scopes) && (r.is_access_token_valid(now, 300) || r.is_refreshable(now, 300))) {
                     Some(r) => {
                         let iso = |d: &DateTime<Utc>| d.to_rfc3339_opts(SecondsFormat::Secs, true);
                         let who = r.user_name.clone().unwrap_or_else(|| r.open_id.clone());

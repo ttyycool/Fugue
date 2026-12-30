@@ -237,6 +237,46 @@ async fn ambiguous_delivery_requires_a_fresh_click_with_the_same_uuid_and_a_dead
 }
 
 #[tokio::test]
+async fn an_ambiguous_retry_finishing_at_the_deadline_has_no_retry_button() {
+    let fx = authorized().await;
+    let t = request(&fx).await;
+    let snapshot = || fx.svc.send_as_user.tickets.lock().rows[&t.id].clone();
+    *fx.feishu.personal_reply.lock() = Some((503, Value::Null));
+    fx.svc.handle_user_send_action(&action(&t, "send_as_user_approve"));
+    tokio::task::yield_now().await;
+    let retry = action(&snapshot(), "send_as_user_retry");
+    let gate = Arc::new(tokio::sync::Notify::new());
+    *fx.feishu.personal_reply_gate.lock() = Some(gate.clone());
+    fx.svc.user_oauth.set_now(Some(t.retry_until() - Time::seconds(5)));
+    fx.svc.handle_user_send_action(&retry);
+    tokio::task::yield_now().await;
+    assert_eq!(snapshot().phase, Phase::Sending);
+    assert_eq!(fx.feishu.personal_posts.lock().len(), 2);
+    fx.svc.user_oauth.set_now(Some(t.retry_until()));
+    gate.notify_one();
+    tokio::task::yield_now().await;
+    // Inspect the raw state before a status request or sweeper could expire it.
+    let settled = snapshot();
+    assert_eq!(settled.phase, Phase::Failed);
+    assert!(!card::render(&settled).to_string().contains("send_as_user_retry"));
+}
+
+#[tokio::test]
+async fn rotating_the_app_secret_invalidates_the_grant_and_refreshes_settings() {
+    let fx = authorized().await;
+    let status = json!({"action":"auth_status"});
+    assert_eq!(fx.svc.user_send_cli(&status, None).await.unwrap()["authorized"], true);
+    let before = fx.svc.status().user_oauth_revision;
+    let mut cfg = fx.svc.get_config();
+    fx.svc.replace_config_quietly(cfg.clone());
+    assert_eq!(fx.svc.status().user_oauth_revision, before);
+    cfg.app_secret.push_str("-rotated");
+    fx.svc.replace_config_quietly(cfg);
+    assert!(fx.svc.status().user_oauth_revision > before);
+    assert_eq!(fx.svc.user_send_cli(&status, None).await.unwrap()["authorized"], false);
+}
+
+#[tokio::test]
 async fn expiry_cancel_switch_and_app_changes_invalidate_old_cards() {
     let fx = authorized().await;
     let t = request(&fx).await;
@@ -295,15 +335,21 @@ async fn no_implicit_delivery_or_unreviewable_body_and_no_scheduled_or_tainted_s
     );
     fx.svc.mark_block_collaborator_tainted("block:w1");
     let mut overridden = send();
-    overridden["origin_block"] = "block:w1".into();
+    overridden["origin_block"] = "  block:w1  ".into();
     assert_eq!(
         fx.svc.request_user_send(&overridden, Some("block:other")).await.unwrap_err().reply()["reason"],
         "collaborator_session_blocked"
     );
     fx.svc.unbind_block("block:w1");
     assert!(fx.svc.check_source(Some("block:w1")).is_err());
-    fx.svc.user_send_block_closed("block:w1");
+    fx.svc.user_send_block_closed(" w1 ");
     assert!(fx.svc.check_source(Some("block:w1")).is_ok());
+    overridden["origin_block"] = "  ".into();
+    let created = fx.svc.request_user_send(&overridden, Some("block:w1")).await.unwrap();
+    let book = fx.svc.send_as_user.tickets.lock();
+    let ticket = &book.rows[created["ticket_id"].as_str().unwrap()];
+    assert!(ticket.origin.is_none());
+    assert!(ticket.source.contains("block:w1"));
 }
 
 #[tokio::test]

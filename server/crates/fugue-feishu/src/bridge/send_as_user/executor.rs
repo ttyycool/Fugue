@@ -74,6 +74,7 @@ impl FeishuService {
             if t.phase != Phase::Sending || t.attempt != ticket.attempt {
                 return;
             }
+            let now = self.user_oauth.now();
             let phase = match outcome {
                 Outcome::Sent(id) => {
                     t.message_id = Some(id);
@@ -83,13 +84,13 @@ impl FeishuService {
                     t.error = Some(err);
                     Phase::Failed
                 }
-                Outcome::Unknown if t.generation == self.send_as_user.generation() => Phase::Unknown,
+                Outcome::Unknown if t.generation == self.send_as_user.generation() && now < t.retry_until() => Phase::Unknown,
                 Outcome::Unknown => {
                     t.error = Some("Delivery unconfirmed. Check the destination before sending again.".into());
                     Phase::Failed
                 }
             };
-            t.transition(phase, self.user_oauth.now());
+            t.transition(phase, now);
             t.clone()
         };
         self.patch_send_cards(&cfg, vec![settled]);

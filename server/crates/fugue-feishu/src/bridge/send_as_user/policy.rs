@@ -17,11 +17,11 @@ pub(super) fn owner(cfg: &FeishuConfigDto) -> Result<String, CliFailure> {
 
 impl FeishuService {
     pub(crate) fn mark_block_collaborator_tainted(&self, block: &str) {
-        self.send_as_user.collaborator_tainted_blocks.write().insert(normalize_block_id(block));
+        self.send_as_user.collaborator_tainted_blocks.write().insert(normalize_block_id(block.trim()));
     }
 
     pub fn user_send_block_closed(&self, block: &str) {
-        self.send_as_user.collaborator_tainted_blocks.write().remove(block);
+        self.send_as_user.collaborator_tainted_blocks.write().remove(&normalize_block_id(block.trim()));
     }
 
     pub(super) fn check_source(&self, block: Option<&str>) -> Result<(), CliFailure> {

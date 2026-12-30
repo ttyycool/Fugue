@@ -203,6 +203,8 @@ pub fn connect_and_send_within(request: &Request, path: &str, timeout: Duration)
     Ok(stream)
 }
 
+pub(crate) const REPLY_DEADLINE_ERROR: &str = "Fugue did not reply before the connection deadline";
+
 pub fn read_line(stream: &mut dyn Stream, maximum: usize) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     let mut buffer = [0u8; 4096];
@@ -214,7 +216,7 @@ pub fn read_line(stream: &mut dyn Stream, maximum: usize) -> Result<Vec<u8>> {
             Err(_) => 0,
         };
         if n == 0 {
-            return Err(Failure::new("Fugue did not reply before the connection deadline"));
+            return Err(Failure::new(REPLY_DEADLINE_ERROR));
         }
         let start = data.len();
         data.extend_from_slice(&buffer[..n]);

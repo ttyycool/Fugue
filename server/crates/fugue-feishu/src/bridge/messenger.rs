@@ -323,6 +323,8 @@ pub struct RecordingMessenger {
     sent: Mutex<Vec<Sent>>,
     pub personal_posts: Mutex<Vec<(String, Value)>>,
     pub personal_reply: Mutex<Option<(u16, Value)>>,
+    #[cfg(test)]
+    pub personal_reply_gate: Mutex<Option<Arc<tokio::sync::Notify>>>,
     /// The chats, bots and messages the lookups answer with.
     pub chats: Mutex<RecordedChats>,
     /// Resources it serves (`message_id/key` -> body or failure) and the ones asked for.
@@ -394,7 +396,13 @@ impl FeishuMessenger for RecordingMessenger {
         self.personal_posts.lock().push((path.into(), body));
         let reply = self.personal_reply.lock().clone().unwrap_or_else(||
             (200, serde_json::json!({"code":0,"data":{"message_id":"om_personal"}})));
-        Box::pin(async move { Ok(reply) })
+        #[cfg(test)]
+        let gate = self.personal_reply_gate.lock().take();
+        Box::pin(async move {
+            #[cfg(test)]
+            if let Some(gate) = gate { gate.notified().await; }
+            Ok(reply)
+        })
     }
 
     fn post_card<'a>(&'a self, _: &'a FeishuConfigDto, receive_id: &'a str, receive_id_type: &'a str, card: &'a Value)

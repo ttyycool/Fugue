@@ -69,13 +69,17 @@ public enum UnixLineControlClient: Sendable {
     }
 
     public static func configure(_ fd: Int32, timeoutMilliseconds: Int) {
+        configureSocket(fd, timeoutMilliseconds: max(100, timeoutMilliseconds))
+    }
+
+    private static func configureSocket(_ fd: Int32, timeoutMilliseconds: Int) {
         let fdFlags = fcntl(fd, F_GETFD)
         if fdFlags >= 0 {
             _ = fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC)
         } else {
             _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
         }
-        let clampedMS = max(100, timeoutMilliseconds)
+        let clampedMS = max(1, timeoutMilliseconds)
         var timeout = timeval(
             tv_sec: clampedMS / 1000,
             tv_usec: __darwin_suseconds_t((clampedMS % 1000) * 1000)
@@ -136,7 +140,7 @@ public enum UnixLineControlClient: Sendable {
         throw LocalControlFailure("The control message is too large", code: .protocolError)
     }
 
-    private static func connectEINTR(_ fd: Int32, address: inout sockaddr_un) -> Bool {
+    private static func connectEINTR(_ fd: Int32, address: inout sockaddr_un, timeoutMilliseconds: Int) -> Bool {
         let rc = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
@@ -147,7 +151,7 @@ public enum UnixLineControlClient: Sendable {
         guard errno == EINTR else { return false }
         while true {
             var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-            let ready = poll(&pfd, 1, 3000)
+            let ready = poll(&pfd, 1, Int32(min(3000, max(1, timeoutMilliseconds))))
             if ready < 0 && errno == EINTR { continue }
             guard ready > 0 else { return false }
             var soError: Int32 = 0
@@ -163,6 +167,11 @@ public enum UnixLineControlClient: Sendable {
     }
 
     public static func connectAndSend(_ request: LocalControlRequest, path: String, timeoutMilliseconds: Int) throws -> Int32 {
+        let effective = max(timeoutMilliseconds, request.waitsForFeishu ? 30_000 : 100)
+        return try connectAndSendWithin(request, path: path, timeoutMilliseconds: effective)
+    }
+
+    private static func connectAndSendWithin(_ request: LocalControlRequest, path: String, timeoutMilliseconds: Int) throws -> Int32 {
         let resolvedPath = try filePath(path)
         try checkParent(resolvedPath)
         guard owned(resolvedPath, type: S_IFSOCK) else {
@@ -175,9 +184,8 @@ public enum UnixLineControlClient: Sendable {
         }
         var success = false
         defer { if !success { Darwin.close(fd) } }
-        let effectiveTimeoutMS = request.waitsForFeishu ? max(timeoutMilliseconds, 30_000) : timeoutMilliseconds
-        configure(fd, timeoutMilliseconds: effectiveTimeoutMS)
-        guard connectEINTR(fd, address: &addr) else {
+        configureSocket(fd, timeoutMilliseconds: timeoutMilliseconds)
+        guard connectEINTR(fd, address: &addr, timeoutMilliseconds: timeoutMilliseconds) else {
             throw LocalControlFailure("Fugue is not running at this socket", code: .notFound)
         }
         guard verifyPeerSameUser(fd) else {
@@ -225,6 +233,13 @@ public enum UnixLineControlClient: Sendable {
         timeoutMilliseconds: Int
     ) throws -> [String: Any] {
         let fd = try connectAndSend(request, path: path, timeoutMilliseconds: timeoutMilliseconds)
+        defer { Darwin.close(fd) }
+        return try parseResponse(readLine(fd, maximum: maximumResponse))
+    }
+
+    /// Status polling has its own budget, even when the initial Feishu request allows 30 seconds.
+    static func exchangeWithin(_ request: LocalControlRequest, path: String, timeoutMilliseconds: Int) throws -> [String: Any] {
+        let fd = try connectAndSendWithin(request, path: path, timeoutMilliseconds: timeoutMilliseconds)
         defer { Darwin.close(fd) }
         return try parseResponse(readLine(fd, maximum: maximumResponse))
     }

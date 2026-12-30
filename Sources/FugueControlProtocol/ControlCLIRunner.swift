@@ -459,24 +459,37 @@ public enum ControlCLIRunner: Sendable {
                 }
             }
             if invocation.request.op == "feishu", invocation.request.action == "user_send" {
-                if invocation.request.args?["wait"] == .bool(true), let id = value["ticket_id"] as? String {
+                if invocation.request.args?["wait"] == .bool(true) {
+                    guard let id = value["ticket_id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw LocalControlFailure("Missing confirmation ID", code: .protocolError)
+                    }
                     var seconds = 300.0
                     if case .number(let timeout)? = invocation.request.args?["timeout"] { seconds = timeout }
                     let deadline = ProcessInfo.processInfo.systemUptime + seconds
                     let poll = LocalControlRequest(op: "feishu", action: "user_send",
                                                    args: ["action": .string("status"), "ticket_id": .string(id)])
-                    while ["pending_confirmation", "approved", "sending"].contains(value["status"] as? String ?? "") {
+                    let pending = ["pending_confirmation", "approved", "sending"]
+                    while pending.contains(value["status"] as? String ?? "") {
                         Thread.sleep(forTimeInterval: max(0, min(1.5, deadline - ProcessInfo.processInfo.systemUptime)))
-                        let left = Int((deadline - ProcessInfo.processInfo.systemUptime) * 1000)
-                        guard left > 0 else {
+                        // Even a wait shorter than one poll interval gets a final status read.
+                        let left = Int(ceil((deadline - ProcessInfo.processInfo.systemUptime) * 1000))
+                        let budget = left > 0 ? min(left, 30_000) : 200
+                        do {
+                            value = try UnixLineControlClient.exchangeWithin(poll, path: targetPath, timeoutMilliseconds: budget)
+                        } catch let failure as LocalControlFailure where failure.code == .timeout && ProcessInfo.processInfo.systemUptime >= deadline {
+                            // Keep the last response so the caller can resume with the original ID.
+                        }
+                        if ProcessInfo.processInfo.systemUptime >= deadline, pending.contains(value["status"] as? String ?? "") {
+                            value["ticket_id"] = id
                             value["status"] = "timeout"
                             value["reason"] = "wait_timeout"
                             break
                         }
-                        value = try UnixLineControlClient.exchange(poll, path: targetPath, timeoutMilliseconds: min(left, 30000))
                     }
                 }
-                if ["failed", "unknown", "rejected", "cancelled", "expired", "timeout"].contains(value["status"] as? String ?? "") {
+                let status = value["status"] as? String ?? ""
+                let isCancel = invocation.request.args?["action"] == .string("cancel")
+                if ["failed", "unknown", "rejected", "expired", "timeout"].contains(status) || (status == "cancelled" && !isCancel) {
                     value["ok"] = false
                     try emit(value, for: invocation)
                     return 1

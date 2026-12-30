@@ -333,10 +333,45 @@ async fn ordinary_oauth_never_requests_or_exports_personal_delivery_scopes() {
         let mut rec = fx.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.record.unwrap();
         rec.granted_scopes.push(scope.into());
         fx.svc.user_oauth.store.lock().save(rec, 0, None, false);
+        let status = fx.svc.oauth_status(Some(OWNER));
+        assert_eq!(status["authorized"], false);
+        assert_eq!(status["authorized_users_count"], 0);
+        assert_eq!(status["users"], json!([]));
+        assert!(status.get("account").is_none());
         let err = fx.svc.handle_auth_cli(&json!({"auth_action":"token"})).await.unwrap_err();
         assert_eq!(err.code, "permission_denied");
         assert!(!err.reply().to_string().contains("u-access-token-initial"));
         assert!(fx.svc.oauth_ensure_authorized(&[], None, true).await.is_err());
+    }
+}
+
+#[tokio::test]
+async fn ordinary_import_drops_entire_privileged_records_and_preserves_other_grants_and_epochs() {
+    let (source, _) = setup();
+    let (_, state, redirect, _, _) = required(source.svc.oauth_ensure_authorized(&[], None, false).await.unwrap());
+    let record = source.svc.oauth_handle_callback(&format!("{redirect}?code=sample&state={state}")).await.record.unwrap();
+    let mut doc = VaultDocument::default();
+    doc.records.insert(record_key(&record.app_id, OWNER), record.clone());
+    for (index, scope) in PRIVILEGED_SEND_SCOPES.iter().enumerate() {
+        let mut blocked = record.clone();
+        blocked.open_id = format!("ou_old_{index}");
+        blocked.granted_scopes = vec![format!("offline_access, {scope}")];
+        let key = record_key(&record.app_id, &blocked.open_id);
+        doc.epochs.insert(key.clone(), 7);
+        doc.records.insert(key, blocked);
+    }
+    let (fx, _) = setup();
+    let result = fx.svc.oauth_import(&json!({"vault":doc})).unwrap();
+    assert_eq!(result, json!({"imported":true,"records":1}));
+    let status = fx.svc.oauth_status(None);
+    assert_eq!(status["authorized"], true);
+    assert_eq!(status["authorized_users_count"], 1);
+    assert_eq!(status["users"][0]["open_id"], OWNER);
+    let store = fx.svc.user_oauth.store.lock();
+    for index in 0..PRIVILEGED_SEND_SCOPES.len() {
+        let id = format!("ou_old_{index}");
+        assert!(store.record(&record.app_id, record.domain.clone(), &id).is_none());
+        assert_eq!(store.auth_epoch(&record.app_id, &id), 7);
     }
 }
 

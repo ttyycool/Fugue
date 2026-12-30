@@ -5,7 +5,7 @@
 use fugue_feishu::bridge::messenger::{RecordingMessenger, Sent};
 use fugue_feishu::bridge::user_oauth::{OAuthError, OAuthTransport, TokenResponse, UserInfo};
 use fugue_protocol::{FeishuConfigDto, FeishuDomain};
-use fugue_server::{legacy_control::serve_legacy_control, ServerState};
+use fugue_server::{legacy_control::serve_legacy_control, settings_events, ServerState};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 use std::{sync::Arc, time::Duration};
@@ -115,11 +115,15 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
         })
     };
 
+    settings_events::baseline(&state);
+    let revision = state.settings_events().revision(settings_events::FEISHU);
     let login = svc.handle_feishu_cli("user_send", &json!({"action":"auth_login"}), None).await.unwrap();
     let state_id = login["auth_url"].as_str().unwrap().split("&state=").nth(1).unwrap().split('&').next().unwrap();
     let url = format!("{}?code=example&state={state_id}", login["redirect_uri"].as_str().unwrap());
     let response = svc.handle_feishu_cli("auth", &json!({"auth_action":"callback","callback_url":url}), None).await.unwrap();
     assert!(!response.to_string().contains("synthetic-"));
+    settings_events::note(&state, settings_events::FEISHU, false);
+    assert_eq!(state.settings_events().revision(settings_events::FEISHU), revision + 1);
     assert!(svc.handle_feishu_cli("auth", &json!({"auth_action":"token"}), None).await.is_err());
     assert_eq!(cli(vec!["send", "--as-user", "--chat", "oc_example", "--dry-run", "Draft"]).await.unwrap(), 0);
     assert!(recorder.sent().is_empty() && recorder.personal_posts.lock().is_empty());
@@ -135,7 +139,7 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
             "**Draft**",
             "--wait",
             "--timeout",
-            "8",
+            "1", // Shorter than the CLI's 1.5-second polling interval.
         ]);
         until(|| button(&recorder, op).is_some()).await;
         let (card, payload) = button(&recorder, op).unwrap();
@@ -166,6 +170,25 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
         }
         assert_eq!(recorder.personal_posts.lock().len(), 1);
     }
+    let draft = svc
+        .handle_feishu_cli("send", &json!({"as_user":true,"open_id":"ou_demo","text":"Cancel this draft"}), None)
+        .await
+        .unwrap();
+    let id = draft["ticket_id"].as_str().unwrap();
+    // Exercise the real CLI's JSON envelope as well as its process exit status.
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fugue-server"))
+        .args(["ctl", "feishu", "user-send", "cancel", id, "--json"])
+        .current_dir(&root)
+        .env_clear()
+        .env("HOME", &root)
+        .env("FUGUE_SOCKET", &control)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let cancelled: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cancelled["ok"], true);
+    assert_eq!(cancelled["ticket_id"], id);
+    assert_eq!(cancelled["status"], "cancelled");
     let pending = svc
         .handle_feishu_cli("send", &json!({"as_user":true,"open_id":"ou_demo","text":"Other draft"}), None)
         .await

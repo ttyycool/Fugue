@@ -72,15 +72,20 @@ impl FeishuService {
     /// Caller holds config_update. Never hold a ticket lock across HTTP or a refresh.
     pub(crate) fn replace_user_send_config(&self, next: FeishuConfigDto) {
         let old = self.get_config();
+        let secret_changed = old.app_secret != next.app_secret;
         if old.app_id.trim() != next.app_id.trim()
             || old.domain != next.domain
-            || old.app_secret != next.app_secret
+            || secret_changed
             || effective_owner_open_id(&old) != effective_owner_open_id(&next)
             || policy::owner(&next).is_err()
         {
             self.invalidate_user_sends(&old);
         }
         *self.config.write() = next;
+        // The app secret also unlocks the personal grant. Settings must read its status again.
+        if secret_changed {
+            self.user_oauth.bump();
+        }
     }
 
     fn invalidate_user_sends(&self, cfg: &FeishuConfigDto) {
@@ -136,7 +141,8 @@ impl FeishuService {
             (state.generation(), self.get_config())
         };
         let owner = policy::owner(&cfg)?;
-        let origin = args["origin_block"].as_str().map(super::proactive::normalize_block_id);
+        let origin = args["origin_block"].as_str().map(str::trim).filter(|s| !s.is_empty())
+            .map(super::proactive::normalize_block_id);
         self.check_source(origin.as_deref())?;
         self.check_source(block)?;
         let payload = policy::freeze(args)?;

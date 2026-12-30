@@ -386,6 +386,55 @@ final class FugueCLITests: XCTestCase {
 
     // MARK: - Standalone FugueCLI Subprocess Integration
 
+    func testPersonalSendCancellationAndBoundedWait() throws {
+        let cli = try XCTUnwrap(builtCLIBinaryURL())
+        let dir = try makeTempDir("fugue-personal-cli")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("control.sock").path
+        let polls = OSAllocatedUnfairLock(initialState: [String]())
+        let server = try UnixLineControlServer(path: path, queueLabel: "fugue.test.personal-cli") { data, _, complete in
+            guard let request = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  request["action"] as? String == "user_send", let args = request["args"] as? [String: Any],
+                  let id = args["ticket_id"] as? String else {
+                complete(.reply(["ok": false, "error": "Unexpected request"]))
+                return
+            }
+            if id == "cancelled" {
+                complete(.reply(["ok": true, "ticket_id": id, "status": "cancelled", "reason": "cancelled"]))
+            } else if id == "missing" {
+                complete(.reply(["ok": true, "status": "sending"]))
+            } else if args["wait"] as? Bool == true {
+                complete(.reply(["ok": true, "ticket_id": id, "status": "pending_confirmation"]))
+            } else {
+                polls.withLock { $0.append(id) }
+                // A client that raises the final read budget to 30s would incorrectly see "sent".
+                if id == "slow" { Thread.sleep(forTimeInterval: 0.8) }
+                complete(.reply(["ok": true, "ticket_id": id, "status": "sent"]))
+            }
+        }
+        server.start()
+        defer { server.stop() }
+        func run(_ arguments: [String], exit: Int32) throws -> [String: Any] {
+            let result = try runProcess(cli, arguments: ["feishu", "user-send"] + arguments + ["--json"],
+                                        environment: ["HOME": dir.path, "FUGUE_SOCKET": path])
+            XCTAssertEqual(result.status, exit, result.stderr)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.stdout.utf8)) as? [String: Any])
+        }
+        let cancelled = try run(["cancel", "cancelled"], exit: 0)
+        XCTAssertEqual(cancelled["ok"] as? Bool, true)
+        XCTAssertEqual(cancelled["status"] as? String, "cancelled")
+        XCTAssertEqual(try run(["status", "cancelled"], exit: 1)["ok"] as? Bool, false)
+        XCTAssertEqual(try run(["status", "missing", "--wait"], exit: 1)["error"] as? String, "Missing confirmation ID")
+        let short = try run(["status", "short", "--wait", "--timeout", "1"], exit: 0)
+        XCTAssertEqual(short["status"] as? String, "sent")
+        let timeout = try run(["status", "slow", "--wait", "--timeout", "2"], exit: 1)
+        XCTAssertEqual(timeout["ok"] as? Bool, false)
+        XCTAssertEqual(timeout["status"] as? String, "timeout")
+        XCTAssertEqual(timeout["reason"] as? String, "wait_timeout")
+        XCTAssertEqual(timeout["ticket_id"] as? String, "slow")
+        XCTAssertEqual(polls.withLock { $0 }, ["short", "slow"])
+    }
+
     func testStandaloneFugueCLIBinaryEndToEndParity() throws {
         let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI executable next to test bundle")
 

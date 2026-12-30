@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn personal_wait_only_polls_status_and_reports_uncertainty() {
-        let mut req = Request {
+        let req = Request {
             op: "feishu".into(),
             action: Some("user_send".into()),
             args: json!({"action":"send","wait":true,"text":"body"}).as_object().cloned(),
@@ -115,12 +115,72 @@ mod tests {
             assert_eq!(out["status"], status);
             assert_eq!(code == 0, status == "sent");
         }
-        req.args.as_mut().unwrap().insert("timeout".into(), 0.into());
-        let (out, code) =
-            finish_user_send(&req, json!({"ticket_id":"id","status":"pending_confirmation"}), Duration::ZERO, |_, _| unreachable!())
-                .unwrap();
-        assert_eq!(out["reason"], "wait_timeout");
-        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn personal_cancel_succeeds_but_observing_cancellation_fails() {
+        for (action, code) in [("cancel", 0), ("status", 1), ("send", 1)] {
+            let req = Request {
+                op: "feishu".into(),
+                action: Some("user_send".into()),
+                args: json!({"action":action,"ticket_id":"id"}).as_object().cloned(),
+                ..Default::default()
+            };
+            let reply = json!({"ok":true,"ticket_id":"id","status":"cancelled","reason":"cancelled"});
+            let (out, exit) = finish_user_send(&req, reply, Duration::ZERO, |_, _| unreachable!()).unwrap();
+            assert_eq!(exit, code);
+            assert_eq!(out["ok"], code == 0);
+            assert_eq!(out["status"], "cancelled");
+        }
+    }
+
+    fn personal_wait(seconds: u64) -> Request {
+        Request {
+            op: "feishu".into(),
+            action: Some("user_send".into()),
+            args: json!({"action":"status","ticket_id":"id","wait":true,"timeout":seconds}).as_object().cloned(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn personal_wait_checks_once_at_the_deadline_and_accepts_a_final_result() {
+        let pending = json!({"ok":true,"ticket_id":"id","status":"pending_confirmation"});
+        for status in ["sent", "sending"] {
+            let mut calls = 0;
+            // Zero budget puts the runner directly at the end of its last sleep.
+            let (out, exit) = finish_user_send(&personal_wait(0), pending.clone(), Duration::from_millis(1500), |poll, budget| {
+                calls += 1;
+                assert_eq!(poll.args, json!({"action":"status","ticket_id":"id"}).as_object().cloned());
+                assert_eq!(budget, Duration::from_millis(200));
+                Ok(json!({"ok":true,"ticket_id":"id","status":status}))
+            }).unwrap();
+            assert_eq!(calls, 1);
+            assert_eq!(out["ticket_id"], "id");
+            if status == "sent" {
+                assert_eq!(out["status"], "sent");
+                assert_eq!(exit, 0);
+            } else {
+                assert_eq!(out["reason"], "wait_timeout");
+                assert_eq!(exit, 1);
+            }
+        }
+    }
+
+    #[test]
+    fn personal_wait_keeps_the_ticket_when_the_last_read_runs_out_of_time() {
+        let pending = json!({"ok":true,"ticket_id":"id","status":"sending"});
+        let (out, exit) = finish_user_send(&personal_wait(1), pending.clone(), Duration::from_millis(750), |_, left| {
+            assert!(left > Duration::ZERO && left <= Duration::from_millis(250));
+            std::thread::sleep(left);
+            Err(Failure::new(client::REPLY_DEADLINE_ERROR))
+        }).unwrap();
+        assert_eq!(exit, 1);
+        assert_eq!(out, json!({"ok":false,"ticket_id":"id","status":"timeout","reason":"wait_timeout"}));
+        let err = finish_user_send(&personal_wait(0), pending, Duration::ZERO, |_, _| Err(Failure::new("Denied"))).unwrap_err();
+        assert_eq!(err.message, "Denied");
+        let err = finish_user_send(&personal_wait(1), json!({"status":"sending"}), Duration::ZERO, |_, _| unreachable!()).unwrap_err();
+        assert_eq!(err.message, "Missing confirmation ID");
     }
 
     #[test]
@@ -640,8 +700,9 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
         if invocation.enter {
             press_enter_after(&invocation.request, |r| client::exchange(r, &target_path).map(|_| ()))?;
         }
-        let (value, code) = finish_user_send(&invocation.request, value, Duration::from_millis(1500),
-            |req, timeout| client::exchange_within(req, &target_path, timeout))?;
+        let (value, code) = finish_user_send(&invocation.request, value, Duration::from_millis(1500), |req, timeout| {
+            poll_user_send(req, &target_path, timeout)
+        })?;
         emit(value, &invocation)?;
         Ok(code)
     })();
@@ -661,6 +722,19 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
     }
 }
 
+/// The Windows named pipe has no socket read timeout. Bound the read-only poll there too.
+fn poll_user_send(request: &Request, path: &str, budget: Duration) -> Result<Value> {
+    if !cfg!(windows) {
+        return client::exchange_within(request, path, budget);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (request, path) = (request.clone(), path.to_owned());
+    std::thread::spawn(move || {
+        let _ = tx.send(client::exchange_within(&request, &path, budget));
+    });
+    rx.recv_timeout(budget).map_err(|_| Failure::new(client::REPLY_DEADLINE_ERROR))?
+}
+
 /// Poll on fresh connections. A local timeout leaves the ticket available for status or cancellation.
 fn finish_user_send(
     request: &Request,
@@ -672,28 +746,46 @@ fn finish_user_send(
         return Ok((value, 0));
     }
     let args = request.args.as_ref();
+    let is_cancel = args.and_then(|a| a.get("action")).and_then(Value::as_str) == Some("cancel");
     if args.and_then(|a| a.get("wait")).and_then(Value::as_bool) == Some(true) {
         let seconds = args.and_then(|a| a.get("timeout")).and_then(Value::as_u64).unwrap_or(300).min(600);
         let deadline = Instant::now() + Duration::from_secs(seconds);
-        let id = value["ticket_id"].as_str().ok_or_else(|| Failure::new("Missing confirmation ID"))?.to_string();
+        let id = value["ticket_id"]
+            .as_str()
+            .filter(|id| !id.trim().is_empty())
+            .ok_or_else(|| Failure::new("Missing confirmation ID"))?
+            .to_string();
         let poll = Request {
             op: "feishu".into(),
             action: Some("user_send".into()),
             args: json!({"action":"status","ticket_id":id}).as_object().cloned(),
             ..Default::default()
         };
-        while matches!(value["status"].as_str(), Some("pending_confirmation" | "approved" | "sending")) {
+        let pending = |reply: &Value| matches!(reply["status"].as_str(), Some("pending_confirmation" | "approved" | "sending"));
+        while pending(&value) {
             std::thread::sleep(interval.min(deadline.saturating_duration_since(Instant::now())));
             let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
+            // A short wait or the last partial interval still gets one bounded status read.
+            let budget = if left.is_zero() {
+                Duration::from_millis(200)
+            } else {
+                left.min(Duration::from_secs(client::FEISHU_REPLY_SECONDS))
+            };
+            match exchange(&poll, budget) {
+                Ok(reply) => value = reply,
+                Err(e) if e.message == client::REPLY_DEADLINE_ERROR && Instant::now() >= deadline => {}
+                Err(e) => return Err(e),
+            }
+            if Instant::now() >= deadline && pending(&value) {
+                value["ticket_id"] = id.into();
                 value["status"] = "timeout".into();
                 value["reason"] = "wait_timeout".into();
                 break;
             }
-            value = exchange(&poll, left.min(Duration::from_secs(client::FEISHU_REPLY_SECONDS)))?;
         }
     }
-    let failed = matches!(value["status"].as_str(), Some("rejected" | "expired" | "failed" | "unknown" | "cancelled" | "timeout"));
+    let failed = matches!(value["status"].as_str(), Some("rejected" | "expired" | "failed" | "unknown" | "timeout"))
+        || (value["status"] == "cancelled" && !is_cancel);
     if failed {
         value["ok"] = false.into();
     }

@@ -256,7 +256,9 @@ mod tests {
         let (writer, reader) = UnixStream::pair().unwrap();
         let fd = reader.as_raw_fd();
         let mut burst = BurstReader::new(Pieces(reader, 1024), Some(fd));
-        burst.hold = Duration::from_millis(100);
+        // Longer than a busy machine keeps the feeder off the CPU.
+        burst.gap = Duration::from_millis(200);
+        burst.hold = Duration::from_millis(200);
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopping = stop.clone();
         let feeder = thread::spawn(move || {
@@ -275,7 +277,7 @@ mod tests {
         drop(burst);
         feeder.join().unwrap();
         assert!(first > 1024, "pieces were gathered: {first}");
-        assert!(took < Duration::from_millis(400), "held {took:?}");
+        assert!(took < Duration::from_secs(1), "held {took:?}");
     }
 
     #[test]

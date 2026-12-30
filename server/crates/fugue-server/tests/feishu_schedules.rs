@@ -287,7 +287,9 @@ async fn restored_schedule_tabs_and_workspace_rebind_and_ignore_non_user_output(
     // Terminal focus report (non-user input) and raw PTY output do NOT advance last_activity_at.
     let block_actor = state.get_block(&new_block_id).unwrap();
     block_actor.write_user_input(&state, b"\x1b[I").unwrap(); // focus-in report: not typed
-    block_actor.write_input(b"status redraw\n").unwrap(); // automated/raw write: not user input
+    // Automated/raw write: not user input. `:` runs in the shell itself; another program would keep
+    // the tab busy, which does count.
+    block_actor.write_input(b": status redraw\n").unwrap();
     let tick_now = chrono::Utc::now() + chrono::Duration::seconds(2);
     rt.engine.evaluate_idle_tab_cleanup(Some(tick_now)).await;
     assert_eq!(rt.engine.settled_tabs().len(), 1);

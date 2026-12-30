@@ -352,7 +352,7 @@ fn after_a_crash_the_next_server_rebuilds_from_the_holders_and_takes_exits_made_
     assert_eq!(holder_pid_of(&second, &ticker), exiter_holder);
     let added = second.new_session(&["/bin/cat"]);
     assert_eq!(holder_pid_of(&second, &added), exiter_holder, "a new server reuses the surviving host");
-    assert_eq!(scratch.holder_pids(), vec![exiter_holder]);
+    scratch.assert_holders(&[exiter_holder]);
 
     // A real stop ends the rest.
     second.rpc("server.shutdown", json!({}));

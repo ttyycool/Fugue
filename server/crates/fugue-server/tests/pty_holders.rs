@@ -65,7 +65,7 @@ async fn closing_a_tab_leaves_the_shared_holder_and_other_terminals_running() {
     let pid = |b: &str| block_json(&state, b)["pid"].as_i64().unwrap() as i32;
     let (p1, p2, p3) = (pid(&first), pid(&second), pid(&third));
     let h1 = holder_of(&state, &first).unwrap()["holder_pid"].as_i64().unwrap() as i32;
-    assert_eq!(scratch.holder_pids(), vec![h1]);
+    scratch.assert_holders(&[h1]);
     for block in [&second, &third] {
         assert_eq!(holder_of(&state, block).unwrap()["holder_pid"], json!(h1));
     }
@@ -111,17 +111,17 @@ async fn a_host_crash_recovers_live_terminals_from_the_servers_masters() {
         new_session(&state, &scratch.dir, &["/bin/cat"]),
     ];
     let pids = blocks.each_ref().map(|b| block_json(&state, b)["pid"].as_i64().unwrap() as i32);
-    let hosts = scratch.holder_pids();
-    assert_eq!(hosts.len(), 1);
+    let host = holder_of(&state, &blocks[0]).unwrap()["holder_pid"].as_i64().unwrap() as i32;
+    scratch.assert_holders(&[host]);
     for b in &blocks {
-        assert_eq!(holder_of(&state, b).unwrap()["holder_pid"], hosts[0]);
+        assert_eq!(holder_of(&state, b).unwrap()["holder_pid"], host);
         type_text(&state, b, "before-crash\n");
         wait_screen(&state, b, "before-crash", Duration::from_secs(5));
     }
-    assert_eq!(unsafe { libc::kill(hosts[0], libc::SIGKILL) }, 0);
+    assert_eq!(unsafe { libc::kill(host, libc::SIGKILL) }, 0);
     let deadline = Instant::now() + Duration::from_secs(15);
     for (i, b) in blocks.iter().enumerate() {
-        while holder_of(&state, b).unwrap()["holder_pid"] == hosts[0] {
+        while holder_of(&state, b).unwrap()["holder_pid"] == host {
             assert!(block_json(&state, b)["exited"].is_null(), "terminal {i} lost its program");
             assert!(Instant::now() < deadline, "no replacement host");
             std::thread::sleep(Duration::from_millis(20));

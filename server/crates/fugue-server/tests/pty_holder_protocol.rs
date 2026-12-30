@@ -434,7 +434,7 @@ fn a_stalled_terminal_does_not_block_other_tabs_in_the_same_host() {
         }).collect();
         pending.into_iter().map(|t| t.join().unwrap()).collect::<Vec<_>>()
     });
-    assert_eq!(scratch.holder_pids(), vec![host]);
+    scratch.assert_holders(&[host]);
     let mut closing = Vec::new();
     for (i, link) in links.into_iter().enumerate() {
         let (writer, mut out, master, welcome) = open(link);
@@ -479,7 +479,7 @@ fn concurrent_first_opens_share_one_host_and_a_failed_spawn_is_local() {
         hang_up_when_orphaned: false, fingerprint_override: None,
     });
     assert!(matches!(result, Err(HolderError::SpawnFailed(_))));
-    assert_eq!(scratch.holder_pids(), vec![host]);
+    scratch.assert_holders(&[host]);
     for link in links {
         assert!(alive(link.welcome.child_pid));
         link.split().unwrap().0.hangup().unwrap();

@@ -430,7 +430,7 @@ async fn a_batch_handover_moves_every_program_to_one_successor() {
     }
     let added = new_session(&state, &scratch.dir, &["/bin/cat"]);
     assert_eq!(holder_of(&state, &added).unwrap()["holder_pid"], next);
-    assert_eq!(scratch.holder_pids(), vec![next]);
+    scratch.assert_holders(&[next]);
     state.shutdown_all();
     scratch.assert_no_holders(Duration::from_secs(5));
 }

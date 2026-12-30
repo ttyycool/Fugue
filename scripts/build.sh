@@ -165,7 +165,7 @@ fi
 # fugue-server and the libghostty-vt.dylib it loads carry the app's signature: the server is the
 # responsible process for macOS privacy permissions of every program in its terminals, so its
 # grants last across reinstalls only with a stable identity (FUGUE_LOCAL_SIGN_IDENTITY locally,
-# Developer ID with the hardened runtime on Tron, where library validation needs the dylib signed
+# Developer ID with the hardened runtime for a release, where library validation needs the dylib signed
 # by the same team), and an ad-hoc signature only for ad-hoc builds.
 server_sign_identity="$sign_identity"
 server_sign_extra="$sign_extra"
@@ -420,16 +420,12 @@ app_build=$(sh scripts/build-number.sh)
 if [ -n "$app_build" ]; then
     plutil -replace CFBundleVersion -string "$app_build" "$app_dir/Contents/Info.plist"
 fi
-sparkle_feed="${FUGUE_SPARKLE_FEED_URL:-}"
-if [ -z "$sparkle_feed" ] && [ -n "${TRON_TOS_BUCKET_NAME:-}" ] && [ -n "${TRON_PROJECT_ID:-}" ]; then
-    sparkle_feed="https://lf3-cdn-tos.bytegoofy.com/obj/${TRON_TOS_BUCKET_NAME}/${TRON_PROJECT_ID}/sparkle/appcast.xml"
-fi
-if [ -n "$sparkle_feed" ]; then
-    plutil -replace SUFeedURL -string "$sparkle_feed" "$app_dir/Contents/Info.plist"
+if [ -n "${FUGUE_SPARKLE_FEED_URL:-}" ]; then
+    plutil -replace SUFeedURL -string "$FUGUE_SPARKLE_FEED_URL" "$app_dir/Contents/Info.plist"
 fi
 sparkle_public_key="${FUGUE_SPARKLE_PUBLIC_KEY:-}"
 if [ -z "$sparkle_public_key" ] && [ -n "${SPARKLE_ED25519_PRIVATE_KEY:-}" ]; then
-    # Auto-derive SUPublicEDKey from SPARKLE_ED25519_PRIVATE_KEY so Tron CI only needs the private key
+    # Auto-derive SUPublicEDKey from SPARKLE_ED25519_PRIVATE_KEY so a release only needs the private key
     # and the baked public key can never drift from the signing key.
     sparkle_public_key=$(swift -e '
 import Foundation

@@ -181,8 +181,7 @@ struct DeckInlineToolClusterView: View {
     @Environment(\.deckMessageSelectionScope) private var selectionScope
     @State private var showAllInBurst = false
     @State private var fold = DeckFold()
-    /// Rows the user opened or closed, against how each starts (an edit starts open, a thought
-    /// and every other call closed).
+    /// Rows the user toggled relative to their initial disclosure state.
     @State private var toggledToolKeys: Set<String> = []
 
     /// The first 3 and the last 2 stay shown; the middle folds only when that hides at least 3
@@ -267,7 +266,8 @@ struct DeckInlineToolClusterView: View {
     private func row(_ item: DeckWorkItem) -> some View {
         switch item.kind {
         case .tool(let tool):
-            let opensByDefault = !(tool.fileChanges ?? []).isEmpty
+            // Edit stays collapsed by default even when its diff arrives on a later refresh.
+            let opensByDefault = !(tool.fileChanges ?? []).isEmpty && tool.displayName != "Edit"
             let isExpanded = toggledToolKeys.contains(item.key) != opensByDefault
             DeckInlineToolRowView(tool: tool, isExpanded: isExpanded, palette: palette) { opensAt in
                 toggleTool(item.key, collapsing: isExpanded, opensAt: opensAt)

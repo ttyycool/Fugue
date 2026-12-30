@@ -130,16 +130,24 @@ impl Timeline {
         }
     }
     fn opacity(&self, row: usize, motion: Motion, w: &mut Window) -> f32 {
+        let (alpha, fading) = self.fade(row, motion);
+        if fading {
+            w.request_animation_frame();
+        }
+        alpha
+    }
+    /// The opacity now and whether it is still changing. Event handlers use this one:
+    /// an animation frame can only be requested while drawing.
+    fn fade(&self, row: usize, motion: Motion) -> (f32, bool) {
         let Some(&(start, from, on)) = self.hover.get(&row) else {
-            return 0.;
+            return (0., false);
         };
         let t = start.elapsed().as_secs_f32() / 0.12;
         let goal = if on { 1. } else { 0. };
         if t >= 1. || motion == Motion::Off || crate::config::reduce_motion() {
-            return goal;
+            return (goal, false);
         }
-        w.request_animation_frame();
-        from + (goal - from) * Motion::ease_in_out(t)
+        (from + (goal - from) * Motion::ease_in_out(t), true)
     }
 }
 
@@ -1222,9 +1230,9 @@ impl Agents {
             .whitespace_normal()
             .line_height(px(21.))
             .gap(px(if user { 4. } else { 10. }))
-            .on_hover(cx.listener(move |v, inside: &bool, w, cx| {
+            .on_hover(cx.listener(move |v, inside: &bool, _, cx| {
                 let t = &mut v.thread.timeline;
-                let start = t.opacity(row, v.motion, w);
+                let (start, _) = t.fade(row, v.motion);
                 t.hover.insert(row, (Instant::now(), start, *inside));
                 cx.notify();
             }));
@@ -1419,6 +1427,21 @@ mod tests {
         assert_eq!(terminal_spans(&spans, None, blue), spans);
         assert_eq!(terminal_spans(&spans, Some(4..4), blue), spans);
         assert_eq!(terminal_spans(&[], Some(0..text.len()), blue)[0].0, 0..text.len());
+    }
+
+    #[test]
+    fn hover_fade_can_be_read_outside_drawing() {
+        let mut t = Timeline::default();
+        assert_eq!(t.fade(0, Motion::Snappy), (0., false));
+        // Started in the future, the fade is still at its first frame.
+        let start = Instant::now() + Duration::from_secs(60);
+        t.hover.insert(0, (start, 0.25, true));
+        if !crate::config::reduce_motion() {
+            assert_eq!(t.fade(0, Motion::Snappy), (0.25, true));
+        }
+        assert_eq!(t.fade(0, Motion::Off), (1., false));
+        t.hover.insert(0, (start, 0.25, false));
+        assert_eq!(t.fade(0, Motion::Off), (0., false));
     }
 
     #[test]

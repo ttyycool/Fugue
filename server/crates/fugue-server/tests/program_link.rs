@@ -1,6 +1,7 @@
 //! A program started through a link is named as the app names it (`ProgramIconCatalog.
 //! programName`): the kernel calls it by the file it runs, argv[0] by the link, and argv[0] wins
-//! only when the app knows that name and not the file's.
+//! only when the app knows that name and not the file's. On Linux argv[0] always names it: most
+//! commands there are links (`python3` to `python3.12`, `vim` to `vim.basic`).
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use fugue_protocol::RpcRequest;
@@ -63,7 +64,7 @@ async fn programs_started_through_a_link_are_named_by_argv0_when_only_it_is_know
     #[cfg(target_os = "macos")]
     assert!(std::process::Command::new("codesign").args(["-s", "-", "-f"]).arg(&unknown).output().unwrap().status.success());
     std::os::unix::fs::symlink(&unknown, temp.join("a/python3")).unwrap();
-    // `sleep`, which the app knows, started as `python3`: still sleep.
+    // `sleep`, which the app knows, started as `python3`: still sleep, but for Linux.
     std::os::unix::fs::symlink(sleep, temp.join("b/python3")).unwrap();
 
     let state = ServerState::new(temp.clone(), None);
@@ -72,7 +73,7 @@ async fn programs_started_through_a_link_are_named_by_argv0_when_only_it_is_know
     std::thread::sleep(Duration::from_millis(700));
     let again = block(&state, b["block_id"].as_str().unwrap());
     assert!(again["exited"].is_null() && again["program_name"] == json!("python3"), "still running as python3: {again}");
-    named(&state, &temp, &temp.join("b/python3"), "sleep");
+    named(&state, &temp, &temp.join("b/python3"), if cfg!(target_os = "linux") { "python3" } else { "sleep" });
     for s in rpc(&state, "server.state", json!({}))["sessions"].as_array().unwrap() {
         let _ = handle_rpc(&state, RpcRequest { id: "t".into(), method: "session.destroy".into(), params: json!({ "session_id": s["session_id"] }) });
     }

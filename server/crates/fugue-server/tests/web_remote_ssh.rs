@@ -484,10 +484,12 @@ async fn ssh_hosts_are_dialled_with_ssh_as_the_app_does_and_their_ssh_ends_with_
     let ssh_dir_text = ssh_dir.to_string_lossy().into_owned();
     drop(sshd);
     // Nothing of this test runs on: no ssh, sshd or server naming its folders.
-    until("no process naming the scratch folders", 10, || {
-        (processes_naming(&scratch).is_empty() && processes_naming(&ssh_dir_text).is_empty()).then_some(())
-    })
-    .await;
+    let left = || [processes_naming(&scratch), processes_naming(&ssh_dir_text)].concat();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !left().is_empty() {
+        assert!(tokio::time::Instant::now() < deadline, "still run and name the scratch folders: {:#?}", left());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     let _ = std::fs::remove_dir_all(&local_dir);
     let _ = std::fs::remove_dir_all(&far_dir);
 }

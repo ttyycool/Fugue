@@ -207,6 +207,10 @@ mod tests {
         })
         .unwrap();
         let mut burst = BurstReader::new(handle.reader, handle.master.as_raw_fd());
+        // Shorter than the program's pause, and long enough for a writer that a busy machine keeps
+        // off the CPU in the middle of its write.
+        burst.gap = Duration::from_millis(100);
+        burst.hold = Duration::from_millis(200);
         let mut bursts = Vec::new();
         loop {
             match burst.read_burst() {

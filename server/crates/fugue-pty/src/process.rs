@@ -1696,6 +1696,22 @@ mod tests {
         assert!(parse_procargs2(&3i32.to_ne_bytes()).is_empty());
     }
 
+    /// The pid of a program just started. Linux gives control back to whoever started it a moment
+    /// before its arguments and environment can be read.
+    #[cfg(unix)]
+    fn started(child: &std::process::Child) -> i32 {
+        let pid = child.id() as i32;
+        #[cfg(target_os = "linux")]
+        for _ in 0..1000 {
+            let readable = |file: &str| std::fs::read(format!("/proc/{pid}/{file}")).is_ok_and(|bytes| !bytes.is_empty());
+            if readable("cmdline") && readable("environ") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        pid
+    }
+
     #[cfg(unix)]
     #[test]
     fn reads_a_live_processes_argv() {
@@ -1703,7 +1719,7 @@ mod tests {
             .arg("7")
             .spawn()
             .unwrap();
-        let argv = read_process_argv(child.id() as i32);
+        let argv = read_process_argv(started(&child));
         let _ = child.kill();
         let _ = child.wait();
         if cfg!(any(target_os = "macos", target_os = "linux")) {
@@ -1721,7 +1737,7 @@ mod tests {
         args.extend(std::iter::repeat_n("more", 2 * MAX_ARGV));
         args.push(&long);
         let mut child = std::process::Command::new("/bin/sh").args(&args).spawn().unwrap();
-        let read = read_process_args(child.id() as i32);
+        let read = read_process_args(started(&child));
         let _ = child.kill();
         let _ = child.wait();
         assert_eq!(read, Some(std::iter::once("/bin/sh").chain(args).map(String::from).collect()));
@@ -1768,7 +1784,7 @@ mod tests {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        let pid = child.id() as i32;
+        let pid = started(&child);
         let set = read_process_env_var(pid, "CLAUDE_CONFIG_DIR");
         let unset = read_process_env_var(pid, "CODEX_HOME");
         let _ = child.kill();

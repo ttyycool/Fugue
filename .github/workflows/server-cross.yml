@@ -6,17 +6,23 @@ on:
     paths:
       - "server/**"
       - "scripts/build-server*"
+      - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"
       - ".github/workflows/server-cross.yml"
   pull_request:
     paths:
       - "server/**"
       - "scripts/build-server*"
+      - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"
       - ".github/workflows/server-cross.yml"
 
 permissions:
   contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
@@ -51,6 +57,7 @@ jobs:
             static_vt: "0"
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +86,7 @@ jobs:
           export FUGUE_GHOSTTY_STATIC="${{ matrix.static_vt }}"
           cd server
           if [ "${{ matrix.name }}" != "macos-x86_64" ]; then
-            cargo test --workspace
+            python3 ../scripts/cargo-test.py
           fi
           cargo build --release --target ${{ matrix.rust_target }} --bin fugue-server
 

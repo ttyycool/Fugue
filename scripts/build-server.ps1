@@ -54,10 +54,13 @@ Push-Location (Join-Path $RepoDir "server")
 try {
     if ($RunTests) {
         Write-Host "==> Running Rust workspace tests on Windows ($Arch)"
-        cargo test --workspace
+        python (Join-Path $PSScriptRoot "cargo-test.py")
+        # PowerShell goes on after a program that failed.
+        if ($LASTEXITCODE) { throw "The server's tests failed." }
     }
     Write-Host "==> Building release fugue-server.exe"
     cargo build --release --bin fugue-server --bin fugue
+    if ($LASTEXITCODE) { throw "The release build failed." }
 } finally {
     Pop-Location
 }

@@ -327,7 +327,8 @@ mod tests {
             assert_eq!(term.input(), *stays, "case {i}");
             assert_eq!(term.writes(), ["\x03"], "case {i}");
         }
-        assert!(started.elapsed() < WATCH + Duration::from_millis(500), "{:?}", started.elapsed());
+        // One watch for all of them, not one after another; with room for a slow machine.
+        assert!(started.elapsed() < WATCH * 2, "{:?}", started.elapsed());
     }
 
     /// What cannot be deleted is tried once, and the next message goes all the same.

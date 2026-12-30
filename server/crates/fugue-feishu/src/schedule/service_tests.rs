@@ -535,7 +535,7 @@ fn group_errors_and_paths() {
     assert!(is_group_chat_unavailable("Feishu API error (http=400, code=230002): x"));
     assert!(is_group_chat_unavailable("bot is NOT in chat"));
     assert_eq!(expand_user_path("~", "/home/me"), "/home/me");
-    assert_eq!(expand_user_path("~/src", "/home/me"), "/home/me/src");
+    assert_eq!(PathBuf::from(expand_user_path("~/src", "/home/me")), PathBuf::from("/home/me/src"));
     assert_eq!(expand_user_path("/abs", "/home/me"), "/abs");
     assert_eq!(abbreviate_home("/home/me/src", "/home/me"), "~/src");
     assert_eq!(abbreviate_home("/home/meet", "/home/me"), "/home/meet");

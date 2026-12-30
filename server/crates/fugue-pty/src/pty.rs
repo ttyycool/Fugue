@@ -278,7 +278,7 @@ impl PtyHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Read;
+    use std::io::{Read, Write};
 
     #[test]
     fn spawns_command_and_reads_output() {
@@ -317,6 +317,11 @@ mod tests {
                     collected.push_str(&String::from_utf8_lossy(&buf[..n]));
                     if collected.contains("FUGUE_PTY_OK") {
                         break;
+                    }
+                    // Windows' console asks where the cursor is and waits for the terminal's answer.
+                    if cfg!(windows) && collected.ends_with("\x1b[6n") {
+                        handle.writer.write_all(b"\x1b[1;1R").unwrap();
+                        handle.writer.flush().unwrap();
                     }
                 }
                 Err(_) => break,

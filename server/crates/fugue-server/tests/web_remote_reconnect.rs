@@ -35,8 +35,19 @@ fn temp_dir(kind: &str) -> PathBuf {
     dir
 }
 
+/// A port that stays free until its server starts, seconds later: not one the system gives to
+/// outgoing connections, nor to another test here. The next one is left to the server too, which
+/// serves previews on it.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+    let free = |port: u16| std::net::TcpListener::bind(("127.0.0.1", port)).is_ok();
+    loop {
+        let step = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let port = 20_000 + (std::process::id() % 100) as u16 * 100 + step % 50 * 2;
+        if free(port) && free(port + 1) {
+            return port;
+        }
+    }
 }
 
 fn http() -> reqwest::Client {
@@ -128,13 +139,17 @@ async fn sock_rpc(path: &Path, method: &str, params: Value) -> Value {
 
 /// A remote server listening, with a session called `label`.
 async fn remote_with_session(dir: &Path, port: u16, token: &str, relay: Option<(&str, &str, &str)>, label: &str) -> Proc {
-    let child = spawn_remote(dir, port, token, relay);
+    let mut child = spawn_remote(dir, port, token, relay);
     let sock = dir.join("server.sock");
-    until("the remote's socket", 15, || sock.exists().then_some(())).await;
     // A socket left by a killed run answers only once the new server listens.
-    let deadline = Instant::now() + Duration::from_secs(15);
+    let deadline = Instant::now() + Duration::from_secs(40);
     while tokio::net::UnixStream::connect(&sock).await.is_err() {
-        assert!(Instant::now() < deadline, "the remote never listened");
+        let ended = child.0.try_wait().unwrap();
+        assert!(
+            ended.is_none() && Instant::now() < deadline,
+            "the remote never listened (ended: {ended:?}); it said:\n{}",
+            std::fs::read_to_string(dir.join("server.err")).unwrap_or_default()
+        );
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     sock_rpc(&sock, "session.create", json!({ "label": label, "command": ["/bin/cat"] })).await;

@@ -75,10 +75,10 @@ fn the_pixels_of_a_kind_whose_size_is_not_used() {
 
 #[test]
 fn a_path_as_written_and_as_a_file() {
-    let files = |path| files_meant(path, "/home/me").into_iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>();
-    assert_eq!(files("/tmp/a.png"), ["/tmp/a.png"]);
-    assert_eq!(files("~/shots/a.png"), ["/home/me/shots/a.png"]);
-    assert_eq!(files("file:///tmp/a%20b.png"), ["/tmp/a%20b.png", "/tmp/a b.png"]);
-    assert_eq!(files("/tmp/100%.png"), ["/tmp/100%.png"]);
+    let files = |path| files_meant(path, "/home/me");
+    assert_eq!(files("/tmp/a.png"), [PathBuf::from("/tmp/a.png")]);
+    assert_eq!(files("~/shots/a.png"), [PathBuf::from("/home/me/shots/a.png")]);
+    assert_eq!(files("file:///tmp/a%20b.png"), ["/tmp/a%20b.png", "/tmp/a b.png"].map(PathBuf::from));
+    assert_eq!(files("/tmp/100%.png"), [PathBuf::from("/tmp/100%.png")]);
     assert_eq!(files_meant("~/a.png", ""), Vec::<PathBuf>::new());
 }

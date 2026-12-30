@@ -31,12 +31,20 @@ fn block(state: &Arc<ServerState>, block_id: &str) -> Value {
         .unwrap_or_else(|| panic!("{block_id} not in {snap}"))
 }
 
-/// Runs `link 30` in a new session and waits until the server names its program `expected`.
-fn named(state: &Arc<ServerState>, cwd: &Path, link: &Path, expected: &str) -> Value {
+/// Not a test: what `fgsleeper`, a copy of this binary, runs.
+#[test]
+#[ignore]
+fn sleeper() {
+    std::thread::sleep(Duration::from_secs(30));
+}
+
+/// Runs `link args…` in a new session and waits until the server names its program `expected`.
+fn named(state: &Arc<ServerState>, cwd: &Path, link: &Path, args: &[&str], expected: &str) -> Value {
+    let command: Vec<String> = std::iter::once(link.to_string_lossy().into_owned()).chain(args.iter().map(|a| a.to_string())).collect();
     let session = rpc(
         state,
         "session.create",
-        json!({ "cwd": cwd.to_string_lossy(), "command": [link.to_string_lossy(), "30"], "cols": 80, "rows": 24 }),
+        json!({ "cwd": cwd.to_string_lossy(), "command": command, "cols": 80, "rows": 24 }),
     );
     let block_id = session["windows"][0]["blocks"][0]["block_id"].as_str().unwrap().to_string();
     let deadline = Instant::now() + Duration::from_secs(8);
@@ -59,21 +67,18 @@ async fn programs_started_through_a_link_are_named_by_argv0_when_only_it_is_know
     let sleep = ["/bin/sleep", "/usr/bin/sleep"].into_iter().find(|p| Path::new(p).exists()).expect("sleep");
     // A file the app does not know (`fgsleeper`), started as `python3`: Python.
     let unknown = temp.join("fgsleeper");
-    std::fs::copy(sleep, &unknown).unwrap();
-    // A copy of a platform binary is killed at exec unless signed again (ad hoc).
-    #[cfg(target_os = "macos")]
-    assert!(std::process::Command::new("codesign").args(["-s", "-", "-f"]).arg(&unknown).output().unwrap().status.success());
+    std::fs::copy(std::env::current_exe().unwrap(), &unknown).unwrap();
     std::os::unix::fs::symlink(&unknown, temp.join("a/python3")).unwrap();
     // `sleep`, which the app knows, started as `python3`: still sleep, but for Linux.
     std::os::unix::fs::symlink(sleep, temp.join("b/python3")).unwrap();
 
     let state = ServerState::new(temp.clone(), None);
-    let b = named(&state, &temp, &temp.join("a/python3"), "python3");
+    let b = named(&state, &temp, &temp.join("a/python3"), &["sleeper", "--exact", "--ignored"], "python3");
     assert_eq!(b["title"], json!("python3"), "the title a new program gets is the name shown: {b}");
     std::thread::sleep(Duration::from_millis(700));
     let again = block(&state, b["block_id"].as_str().unwrap());
     assert!(again["exited"].is_null() && again["program_name"] == json!("python3"), "still running as python3: {again}");
-    named(&state, &temp, &temp.join("b/python3"), if cfg!(target_os = "linux") { "python3" } else { "sleep" });
+    named(&state, &temp, &temp.join("b/python3"), &["30"], if cfg!(target_os = "linux") { "python3" } else { "sleep" });
     for s in rpc(&state, "server.state", json!({}))["sessions"].as_array().unwrap() {
         let _ = handle_rpc(&state, RpcRequest { id: "t".into(), method: "session.destroy".into(), params: json!({ "session_id": s["session_id"] }) });
     }

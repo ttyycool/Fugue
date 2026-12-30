@@ -378,6 +378,39 @@ async fn a_host_behind_a_relay_comes_back_when_its_tunnel_does() {
     let _ = std::fs::remove_dir_all(relay_dir);
 }
 
+/// A nudge that comes right after a failed try is not lost: the next try comes as soon as tries may
+/// follow each other (250 ms here), not after the whole wait.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_nudge_right_after_a_failed_try_brings_the_next_one_forward() {
+    let local = Local::start().await;
+    let (tried, mut tries) = tokio::sync::mpsc::unbounded_channel();
+    // A host that takes each connection and drops it.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let host = tokio::spawn(async move {
+        while let Ok((connection, _)) = listener.accept().await {
+            drop(connection);
+            let _ = tried.send(Instant::now());
+        }
+    });
+    rpc(&local.state, "remote_hosts.add", json!({ "name": "dropping", "address": format!("http://127.0.0.1:{port}"), "token": format!("drop-{}", short_id()) }));
+    local.tree_until("failed", 10, |t| state_of(t, "dropping") == "disconnected").await;
+    let mut next_try = async || tokio::time::timeout(Duration::from_secs(10), tries.recv()).await.expect("another try").unwrap();
+    // Let the backoff grow to its cap (3 s here), then take the start of a wait.
+    let grown = Instant::now() + Duration::from_secs(6);
+    let mut last = next_try().await;
+    while last < grown {
+        last = next_try().await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    local.state.nudge_remote_hosts();
+    let next = next_try().await;
+    // The shortest capped wait takes 2.4 s.
+    assert!(next - last < Duration::from_millis(2200), "took {:?}", next - last);
+    host.abort();
+    local.stop();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn waking_or_a_page_opening_retries_a_waiting_host_at_once() {
     let local = Local::start().await;

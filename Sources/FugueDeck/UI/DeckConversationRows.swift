@@ -63,7 +63,10 @@ struct DeckConversationRow: Identifiable {
                 let segments: [DeckTurnSegment]
                 if let entry = cache?.entries[turn.id], entry.turn == turn {
                     segments = entry.segments
-                    kept[turn.id] = entry
+                    // The turn just compared, not the equal one kept: a log read again makes every
+                    // string anew, and comparing those letter by letter costs, once, not on every
+                    // refresh until the turn changes.
+                    kept[turn.id] = .init(turn: turn, segments: segments)
                 } else {
                     segments = DeckTurnSegment.segments(for: turn)
                     if cache != nil { kept[turn.id] = .init(turn: turn, segments: segments) }

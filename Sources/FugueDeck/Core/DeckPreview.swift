@@ -1,13 +1,14 @@
 import AppKit
 import Foundation
 
-/// What the inspector's Preview tab shows: a file's text, an image, a web page, or why the
-/// clicked thing cannot be shown.
+/// What the inspector's Preview tab shows: a file's text, an image, a video, a web page, or why
+/// the clicked thing cannot be shown.
 public enum DeckPreviewContent: Equatable {
     /// `path` is the file on this Mac when known (a remote file has only its workspace path in
     /// `file.rel_path`); `line` is the line the link pointed at.
     case text(file: DeckFilePreview, path: String?, line: Int?)
     case image(path: String)
+    case video(path: String)
     case web(URL)
     case unavailable(title: String, reason: String, path: String?)
 }
@@ -59,6 +60,13 @@ public enum DeckPreviewTarget {
         imageExtensions.contains((path as NSString).pathExtension.lowercased())
     }
 
+    /// The videos the side panel plays (`DeckVideoPreviewView`).
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm"]
+
+    public static func isVideo(_ path: String) -> Bool {
+        videoExtensions.contains((path as NSString).pathExtension.lowercased())
+    }
+
     /// The path and the line in `path:42`, `path:42:7`, `path#L42`, `path#L42-L50`.
     public static func parse(_ raw: String) -> (path: String, line: Int?) {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -82,22 +90,31 @@ public enum DeckPreviewTarget {
         return (parts.joined(separator: ":"), numbers.first)
     }
 
-    /// A `code` span that names a file: no spaces, and a known file ending or an absolute or
-    /// home-relative path.
+    /// A `code` span that names a file: no spaces (but in a video's whole path), and a known file
+    /// ending or an absolute or home-relative path.
     public static func looksLikePath(_ raw: String) -> Bool {
         let text = raw.trimmingCharacters(in: .whitespaces)
-        guard text.count >= 3, text.count <= 400, !text.contains(where: { $0.isWhitespace }),
-              !text.contains("://"), !text.hasPrefix("-") else { return false }
+        guard text.count >= 3, text.count <= 400, !text.contains("://"), !text.hasPrefix("-") else { return false }
         let path = parse(text).path
+        if text.contains(where: { $0.isWhitespace }) { return namesAVideoWithSpaces(path) }
         guard !path.isEmpty, !path.hasSuffix("/") else { return false }
         let name = (path as NSString).lastPathComponent
         let ext = (name as NSString).pathExtension.lowercased()
         let stem = (name as NSString).deletingPathExtension
-        if !ext.isEmpty, fileExtensions.contains(ext), stem.contains(where: { $0.isLetter || $0.isNumber || $0 == "_" }) {
+        if !ext.isEmpty, fileExtensions.contains(ext) || videoExtensions.contains(ext), stem.contains(where: { $0.isLetter || $0.isNumber || $0 == "_" }) {
             return true
         }
         if ["Makefile", "Dockerfile", "Package.swift", "Podfile", "Gemfile", "README"].contains(name) { return true }
         return (path.hasPrefix("/") || path.hasPrefix("~/")) && path.dropFirst().contains("/")
+    }
+
+    /// `/clips/first cut (2).mp4`: a video's whole path, which often has spaces, and not a command
+    /// about one (`/usr/bin/ffmpeg -i a.mov b.mp4`).
+    private static func namesAVideoWithSpaces(_ path: String) -> Bool {
+        guard path.hasPrefix("/") || path.hasPrefix("~/"), isVideo(path), !path.contains(where: \.isNewline) else { return false }
+        let words = path.split(separator: " ")
+        return !words.dropFirst().contains { $0.hasPrefix("-") && $0.count > 1 || $0.hasPrefix("/") || $0.hasPrefix("~/") }
+            && !words.dropLast().contains { isVideo(String($0)) }
     }
 
     /// A web address: http(s), or `www.` without a scheme.
@@ -113,8 +130,8 @@ public enum DeckPreviewTarget {
         return nil
     }
 
-    /// Reads a file on this Mac for the preview: an image as itself, text up to 1 MB, anything
-    /// else (a binary, a folder, a bundle) as a note that it cannot be shown.
+    /// Reads a file on this Mac for the preview: an image or a video as itself, text up to 1 MB,
+    /// anything else (a binary, a folder, a bundle) as a note that it cannot be shown.
     static func readLocal(path: String, displayPath: String, line: Int?) -> DeckPreviewContent {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else {
@@ -125,6 +142,9 @@ public enum DeckPreviewTarget {
         }
         if isImage(path) {
             return .image(path: path)
+        }
+        if isVideo(path) {
+            return .video(path: path)
         }
         guard let handle = FileHandle(forReadingAtPath: path) else {
             return .unavailable(title: (displayPath as NSString).lastPathComponent, reason: "无法读取文件。", path: path)
@@ -325,6 +345,7 @@ extension DeckStore {
     public func openPathInPreview(_ raw: String) {
         let (rawPath, line) = DeckPreviewTarget.parse(raw)
         guard !rawPath.isEmpty else { return }
+        guard linksNameFilesOfThisMac || linksNameRemoteFiles else { return showPreview(Self.outOfReach(rawPath)) }
         let isLocal = activePendingTab != nil || activeThreadIsLocal
         guard isLocal else {
             // The remote host's server finds it: absolute, or relative to the terminal's folder.
@@ -341,6 +362,13 @@ extension DeckStore {
                 self.showPreview(self.notLocated(rawPath, cwd: cwd))
             }
         }
+    }
+
+    /// A file of a conversation whose machine cannot be asked for it: a session Fugue runs on
+    /// another one, or a tab being started on a remote host. This Mac's file of that name, if there
+    /// is one, is another file.
+    static func outOfReach(_ path: String) -> DeckPreviewContent {
+        .unavailable(title: DeckRemotePath.name(of: path), reason: "这个会话不在这台 Mac 上运行，无法预览它的文件。", path: nil)
     }
 
     /// Finds the file or folder a conversation on this Mac, working in `cwd`, names as `raw`. The

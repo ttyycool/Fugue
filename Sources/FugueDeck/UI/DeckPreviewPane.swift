@@ -4,7 +4,7 @@ import WebKit
 
 /// The inspector's Preview tab: what was clicked last in the conversation or the file tree. A
 /// toolbar names it and carries what can be done with it (copy, cite, open elsewhere, close);
-/// under it the file's text with line numbers, the image, or the web page.
+/// under it the file's text with line numbers, the image, the video, or the web page.
 struct DeckPreviewPane: View {
     @Bindable var store: DeckStore
     let item: DeckPreviewItem
@@ -114,6 +114,8 @@ struct DeckPreviewPane: View {
                 }
             }
             openWithDefaultAppButton(path)
+        case .video(let path):
+            openWithDefaultAppButton(path)
         case .web:
             DeckWebNavigationButtons(model: activeWebModel, palette: palette)
         case .unavailable(_, _, let path):
@@ -143,6 +145,7 @@ struct DeckPreviewPane: View {
         switch item.content {
         case .text: return "doc.text"
         case .image: return "photo"
+        case .video: return "film"
         case .web: return "globe"
         case .unavailable: return "doc.questionmark"
         }
@@ -151,7 +154,7 @@ struct DeckPreviewPane: View {
     private var title: String {
         switch item.content {
         case .text(let file, _, _): return (file.rel_path as NSString).lastPathComponent
-        case .image(let path): return (path as NSString).lastPathComponent
+        case .image(let path), .video(let path): return (path as NSString).lastPathComponent
         case .web(let url):
             let model = activeWebModel
             return model.title.isEmpty ? (url.host ?? url.absoluteString) : model.title
@@ -170,7 +173,7 @@ struct DeckPreviewPane: View {
         case .text(let file, let path, _):
             let shown = path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? file.rel_path
             return (shown as NSString).deletingLastPathComponent
-        case .image(let path):
+        case .image(let path), .video(let path):
             return ((path as NSString).abbreviatingWithTildeInPath as NSString).deletingLastPathComponent
         case .web(let url):
             return activeWebModel.url?.host ?? url.host ?? ""
@@ -203,6 +206,9 @@ struct DeckPreviewPane: View {
             }
         case .image(let path):
             DeckPreviewImageView(path: path, actualSize: imageActualSize, palette: palette)
+                .id(item.id)
+        case .video(let path):
+            DeckVideoPreviewView(store: store, item: item.id, path: path, palette: palette)
                 .id(item.id)
         case .web(let url):
             let model = activeWebModel

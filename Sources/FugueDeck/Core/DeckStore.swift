@@ -243,6 +243,8 @@ public final class DeckStore {
     public var collapsedDiffFileIDs: Set<String> = []
     public var workspaceListing: DeckWorkspaceListing = .empty
     public var workspaceError: String?
+    /// The conversations whose Files tab was taken out of their folder (`DeckFilesElsewhere`).
+    public internal(set) var filesElsewhereByThread: [String: DeckFilesElsewhere] = [:]
     /// Each conversation's preview: it belongs to the conversation it was opened in, and shows
     /// only while that conversation is on screen.
     public var previewsByThread: [String: DeckThreadPreview] = [:]
@@ -5781,7 +5783,8 @@ public final class DeckStore {
         }
     }
 
-    /// A file clicked in the Files tab opens in the Preview tab.
+    /// A file clicked in the Files tab opens in the Preview tab: by its path in the conversation's
+    /// folder, or its whole path when the tab is elsewhere.
     public func openWorkspaceFile(relPath: String) async {
         if isDemoShowcase {
             let file = demoFiles[relPath] ?? DeckFilePreview(
@@ -5793,7 +5796,12 @@ public final class DeckStore {
             showPreview(.text(file: file, path: nil, line: nil))
             return
         }
+        guard linksNameFilesOfThisMac || linksNameRemoteFiles else { return showPreview(Self.outOfReach(relPath)) }
         let cwd = activeThreadCwd
+        if activeThreadIsLocal, relPath.hasPrefix("/") {
+            showPreview(Self.localPreview(path: relPath, displayPath: (relPath as NSString).abbreviatingWithTildeInPath, line: nil))
+            return
+        }
         if activeThreadIsLocal, !cwd.isEmpty {
             showPreview(Self.localPreview(path: (cwd as NSString).appendingPathComponent(relPath), displayPath: relPath, line: nil))
             return
@@ -5827,6 +5835,7 @@ public final class DeckStore {
                   options: []
               ) else { return nil }
 
+        let curRel = targetURL.path.replacingOccurrences(of: rootURL.path, with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let ignored: Set<String> = [".git", "node_modules", "target", ".build", ".DS_Store"]
         var entries: [DeckWorkspaceEntry] = []
         for url in items {
@@ -5835,15 +5844,15 @@ public final class DeckStore {
             let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
             let isDir = vals?.isDirectory ?? false
             let size = UInt64(vals?.fileSize ?? 0)
-            let rel = url.path.replacingOccurrences(of: rootURL.path, with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            // From the name: listed under a link (`/tmp`), an entry's own path starts elsewhere.
+            let rel = curRel.isEmpty ? name : curRel + "/" + name
             entries.append(DeckWorkspaceEntry(name: name, rel_path: rel, is_dir: isDir, size: size))
         }
         entries.sort { a, b in
             if a.is_dir != b.is_dir { return a.is_dir }
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }
-        let curRel = targetURL.path.replacingOccurrences(of: rootURL.path, with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return DeckWorkspaceListing(root: rootURL.path, rel_path: curRel, entries: Array(entries.prefix(200)))
+        return DeckWorkspaceListing(root: rootURL.path, rel_path: curRel, entries: Array(entries.prefix(200)), total: entries.count)
     }
 
     // MARK: - Unified "Deck" Terminal Session & Shared Actions

@@ -807,6 +807,8 @@ public struct DeckWorkspaceListing: Codable, Equatable, Sendable {
     public var root: String
     public var rel_path: String
     public var entries: [DeckWorkspaceEntry]
+    /// How many there are in the folder, `entries` being the first of them; nil from a server.
+    public var total: Int? = nil
 
     public static let empty = DeckWorkspaceListing(root: "", rel_path: "", entries: [])
 }

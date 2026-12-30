@@ -28,6 +28,31 @@ fn paths_relative_to_the_folder_count_where_the_caller_knows_it() {
     assert_eq!(names("![a](shots/a.png) `b.png` @c.png", false), Vec::<String>::new());
 }
 
+/// The rules of a server on Windows, on every platform.
+#[test]
+fn on_windows_a_path_has_a_drive_or_backslashes() {
+    let names = |text: &str, relative: bool| named_in(text, relative, true, |_| true).into_iter().map(|named| named.path).collect::<Vec<_>>();
+    for (text, expected) in [
+        (r"Saved to C:\Users\RUNNER~1\Temp\shot.png.", &[r"C:\Users\RUNNER~1\Temp\shot.png"][..]),
+        (r"C:/a.png, d:\b.JPG和E:\c.png", &["C:/a.png", r"d:\b.JPG", r"E:\c.png"]),
+        (r"截图在C:\a.png。还有 ~\shots\b.png 和 ~/c.png", &[r"C:\a.png", r"~\shots\b.png", "~/c.png"]),
+        (r"![Login](C:\a.png) and [b](<C:\my shots\b.png>), [c](file:///C:/a%20c.webp)", &[r"C:\a.png", r"C:\my shots\b.png", "file:///C:/a%20c.webp"]),
+        (r"Run `start C:\a.png` or see `C:\Program Files\b.png`", &[r"C:\a.png", r"C:\Program Files\b.png"]),
+    ] {
+        assert_eq!(names(text, false), expected, "{text}");
+    }
+    assert_eq!(names(r"`docs\shot.png`, @shots\a.png and @C:\b.png", true), [r"docs\shot.png", r"shots\a.png", r"C:\b.png"]);
+    for text in [
+        r"docs\shot.png written out is no path, nor is shot.png",
+        r"C:\a.png.bak, C:\shots.png\readme and C:\.png",
+        "https://example.com/a.png",
+        // On another computer.
+        r"\\server\share\a.png `\\server\a.png` ![a](\\server\a.png) @\\server\a.png //server/a.png",
+    ] {
+        assert_eq!(names(text, true), Vec::<String>::new(), "{text}");
+    }
+}
+
 #[test]
 fn a_line_that_does_not_count_names_nothing() {
     let named = named_in_text("> /tmp/a.png\n/tmp/b.png\nend", false, |line| !line.starts_with('>'));
@@ -81,4 +106,13 @@ fn a_path_as_written_and_as_a_file() {
     assert_eq!(files("file:///tmp/a%20b.png"), ["/tmp/a%20b.png", "/tmp/a b.png"].map(PathBuf::from));
     assert_eq!(files("/tmp/100%.png"), [PathBuf::from("/tmp/100%.png")]);
     assert_eq!(files_meant("~/a.png", ""), Vec::<PathBuf>::new());
+
+    let home = r"C:\Users\me";
+    let on_windows = |path| files_of(path, home, true);
+    assert_eq!(on_windows(r"C:\a%20b.png"), [r"C:\a%20b.png", r"C:\a b.png"].map(PathBuf::from));
+    assert_eq!(on_windows("file:///C:/a.png"), [PathBuf::from("C:/a.png")]);
+    assert_eq!(on_windows(r"~\a.png"), [Path::new(home).join("a.png")]);
+    // Read, it would be on another computer.
+    assert_eq!(on_windows("%5C%5Cserver%5Ca.png"), [PathBuf::from("%5C%5Cserver%5Ca.png")]);
+    assert_eq!(on_windows(r"~/\\server\a.png"), Vec::<PathBuf>::new());
 }

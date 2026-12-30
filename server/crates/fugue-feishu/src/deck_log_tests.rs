@@ -154,7 +154,9 @@ fn goal_records_and_subagent_logs() {
     );
     assert_eq!(claude_goal(&path), Some(Some(("Ship the page".to_string(), false))));
     assert!(is_subagent_log_of(&path, &format!("{}/subagents/agent-a1b2.jsonl", path.with_extension("").display())));
-    assert!(!is_subagent_log_of(&path, &format!("{}/subagents/../x.jsonl", path.with_extension("").display())));
+    for other in ["subagents/../x.jsonl", "subagents/more/agent-a1b2.jsonl", "agent-a1b2.jsonl", "subagents/agent-a1b2.meta.json"] {
+        assert!(!is_subagent_log_of(&path, &format!("{}/{other}", path.with_extension("").display())), "{other}");
+    }
     assert!(!is_subagent_log_of(&path, "/etc/passwd"));
 }
 

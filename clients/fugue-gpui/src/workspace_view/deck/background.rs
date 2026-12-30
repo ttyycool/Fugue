@@ -371,7 +371,6 @@ impl Agents {
                 }
                 (_, false) => format!("These tasks run alongside {name}’s current turn."),
             };
-            let theme = self.theme;
             let mut stack = div()
                 .w_full()
                 .flex()
@@ -402,9 +401,7 @@ impl Agents {
                                 .child(summary(work, phase, name, zh)),
                         )
                         .when(state == Status::Waiting, |s| s.child(clock()))
-                        .tooltip(move |_, cx| {
-                            super::super::update_notice::detail(help.clone(), theme, cx)
-                        }),
+                        .deck_help(help.clone()),
                 );
             for (i, task) in work.tasks.iter().take(5).enumerate() {
                 let log = task

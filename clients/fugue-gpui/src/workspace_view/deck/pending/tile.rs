@@ -17,7 +17,7 @@ impl Tab {
         selected: bool,
         p: Palette,
     ) -> gpui::Div {
-        let hint = caption(zh, self.busy());
+        let hint = if matches!(self.status,Status::Rejected(_)) { "⚠" } else { caption(zh, self.busy()) };
         let color = if selected {
             p.accent().opacity(0.85)
         } else {
@@ -34,7 +34,18 @@ impl Agents {
         p: Palette,
     ) -> gpui::AnyElement {
         let side = if header { 16. } else { 20. };
+        if let Some(tab) = self.pending.tab(row.key) {
+            if let Status::Rejected(failure) = &tab.status {
+                return crate::program::command_tile(tab.selected.icon(), self.theme.dark,
+                    &failure.name, side, p.ink, if header { p.canvas } else { p.sidebar }).into_any_element();
+            }
+        }
         let Some(tab) = self.pending.tab(row.key).filter(|t| !t.initial_draft) else {
+            if let Some((_, name)) = row.pane.upgrade().and_then(|pane| pane.agent_command()) {
+                let paper = if header { p.canvas } else { p.sidebar };
+                return crate::program::command_tile(row.icon, self.theme.dark, &name, side, p.ink, paper)
+                    .into_any_element();
+            }
             return crate::program::tile(row.icon, self.theme.dark, false, true)
                 .size(px(side))
                 .flex_shrink_0()

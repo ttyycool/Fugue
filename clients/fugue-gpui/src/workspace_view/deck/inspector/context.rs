@@ -228,7 +228,6 @@ impl Agents {
         });
         if !cwd.is_empty() {
             let label = path_label(w, &row.directory, remaining - branch_width - 20.);
-            let theme = self.theme;
             let tip: SharedString = if self.language.is_chinese() {
                 format!("点击复制：{cwd}")
             } else {
@@ -243,7 +242,7 @@ impl Agents {
                     // Leaving the pointer on the path after a click must not
                     // let the hover hint cover the copy confirmation.
                     .when(self.inspector.toast.is_none(), |s| {
-                        s.tooltip(move |_, cx| update_notice::detail(tip.clone(), theme, cx))
+                        s.deck_help(tip.clone())
                     })
                     .on_click(cx.listener(move |v, _, _, cx| {
                         if v.selection == Some(key) && v.inspector.data.cwd == original {

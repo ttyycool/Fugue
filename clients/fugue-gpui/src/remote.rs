@@ -247,6 +247,7 @@ mod problem;
 pub(crate) use problem::connection_problem;
 mod pty;
 mod relays;
+mod quota;
 pub(crate) use pty::{Reports, Update as PtyUpdate};
 
 /// Independent windows sharing one server need their own notification queues.
@@ -255,7 +256,11 @@ pub(crate) use pty::{Reports, Update as PtyUpdate};
 struct Notifications {
     relay_enabled: AtomicBool,
     submit_prompt: AtomicBool,
+    side_questions: AtomicBool,
+    side_chats: AtomicBool,
     agent_meta: AtomicBool,
+    command_revision: AtomicU64,
+    quota: quota::Accounts,
     relay_prepare: AtomicBool,
     relays: Mutex<HashMap<String, relays::History>>,
     listeners: Mutex<Vec<mpsc::UnboundedSender<ClientNotification>>>,
@@ -273,6 +278,12 @@ impl Notifications {
 
     fn publish(&self, event: ClientNotification) {
         if let ClientNotification::Event(event) = &event {
+            if event.event == "settings.changed" && event.payload["area"] == "agent_commands" {
+                self.command_revision.fetch_add(1, Ordering::Release);
+            }
+            if event.event == fugue_protocol::AGENT_QUOTA_CHANGED_EVENT {
+                self.quota.push(&event.payload);
+            }
             if let Some(id) = event.session_id.as_ref() {
                 if event.event == "relay.noted" {
                     if let Some(history) = self.relays.lock().unwrap().get_mut(id) {
@@ -807,8 +818,16 @@ printf "HTTP=%s\nTOKEN=%s\n" "$HTTP" "$TOKEN"
         ok
     }
     pub async fn call_rpc_async(&self, method: &str, params: Value) -> Result<Value> {
+        let registered = method == "agent.launch" && params["command_id"].is_string();
         let auth = method == "feishu.cli" && params["subcommand"] == "auth";
+        let follow_up = method == "block.side_question" && params["op"] == "ask";
         let (id, rx) = self.send_request(method, params)?;
+        if method == "block.side_question" {
+            return self.response_with_timeout(method, id, rx, if follow_up { 40 } else { 15 }).await;
+        }
+        if registered {
+            return self.response_with_timeout(method, id, rx, 90).await;
+        }
         if auth {
             return self.response_with_timeout(method, id, rx, 60).await;
         }
@@ -897,6 +916,8 @@ printf "HTTP=%s\nTOKEN=%s\n" "$HTTP" "$TOKEN"
         rx: oneshot::Receiver<RpcResponse>,
     ) -> Result<Value> {
         let timeout = match method {
+            "agent.commands.check" => 120,
+            "agent.commands.models" => 90,
             "server.permissions" => 5,
             "server.ping" | "server.permissions.request" => 10,
             "feishu.schedule.run" | "feishu.pane.bind" | "feishu.pane.sync" | "feishu.pane.unbind" => 60,
@@ -945,6 +966,9 @@ printf "HTTP=%s\nTOKEN=%s\n" "$HTTP" "$TOKEN"
             self.notifications.relay_enabled.store(supports("relay.v1"), Ordering::Release);
             self.notifications.relay_prepare.store(supports("relay.prepare"), Ordering::Release);
             self.notifications.submit_prompt.store(supports("block.submit_prompt"), Ordering::Release);
+            self.notifications.side_questions.store(supports("side_question.v1"), Ordering::Release);
+            self.notifications.side_chats.store(supports("side_chats.v1"), Ordering::Release);
+            self.notifications.quota.supported.store(supports(fugue_protocol::AGENT_QUOTA_FEATURE), Ordering::Release);
             self.notifications.agent_meta.store(supports(fugue_protocol::AGENT_META_FEATURE), Ordering::Release);
         }
         Ok(value)
@@ -969,8 +993,17 @@ printf "HTTP=%s\nTOKEN=%s\n" "$HTTP" "$TOKEN"
         self.notifications.relay_prepare.load(Ordering::Acquire)
     }
 
+    pub(crate) fn command_revision(&self) -> u64 {
+        self.notifications.command_revision.load(Ordering::Acquire)
+    }
+
     pub(crate) fn supports_agent_meta(&self) -> bool {
         self.notifications.agent_meta.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn side_question_support(&self) -> (bool, bool) {
+        (self.notifications.side_questions.load(Ordering::Acquire),
+         self.notifications.side_chats.load(Ordering::Acquire))
     }
 
     pub(crate) fn supports_submit_prompt(&self) -> bool {
@@ -1245,6 +1278,20 @@ fn live_local_server_handshake() -> anyhow::Result<()> {
         state.sessions.len()
     );
     Ok(())
+}
+
+#[test]
+fn command_revision_is_scoped_to_the_connection_and_area() {
+    let local = Notifications::default();
+    let other = Notifications::default();
+    for area in ["agent_commands", "agent_integrations"] {
+        local.publish(ClientNotification::Event(ServerEvent {
+            seq: 5, event: "settings.changed".into(), session_id: None,
+            window_id: None, block_id: None, payload: json!({"area": area}),
+        }));
+    }
+    assert_eq!(local.command_revision.load(Ordering::Acquire), 1);
+    assert_eq!(other.command_revision.load(Ordering::Acquire), 0);
 }
 
 #[test]

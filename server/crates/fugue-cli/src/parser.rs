@@ -2267,8 +2267,9 @@ mod tests {
 
     #[test]
     fn new_tab_commands_carry_the_feishu_group() {
+        let folder = std::env::temp_dir().to_string_lossy().into_owned();
         let window = parse_with(
-            &["window", "new", "cp-task", "-c", "/tmp", "--feishu-chat", "oc_dispatch", "--", "/usr/bin/true", "--feishu-chat"],
+            &["window", "new", "cp-task", "-c", &folder, "--feishu-chat", "oc_dispatch", "--", "/usr/bin/true", "--feishu-chat"],
             &[PANE],
         )
         .unwrap();

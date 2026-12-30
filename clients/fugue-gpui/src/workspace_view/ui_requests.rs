@@ -127,15 +127,17 @@ struct Requests {
     generation: u64,
     waiting: Option<(Request, Instant)>,
     retry: Option<Instant>,
+    start_on_launch: bool,
 }
 impl gpui::Global for Requests {}
 
-pub(super) fn init(isolated: bool, cx: &mut App) {
+pub(super) fn init(isolated: bool, tray_only: bool, cx: &mut App) {
     cx.set_global(Requests {
         listener: None,
         generation: 0,
         waiting: None,
         retry: (!isolated).then(Instant::now),
+        start_on_launch: !isolated && tray_only,
     });
 }
 
@@ -151,6 +153,7 @@ pub(super) fn attach(client: &Arc<FugueClient>, cx: &mut App) {
     {
         return;
     }
+    state.start_on_launch = false;
     state.generation += 1;
     state.waiting = None;
     state.listener = Some(Listener {
@@ -174,16 +177,23 @@ pub(super) fn poll(cx: &mut App) {
         // Tray-only startup and server restarts have no workspace to attach us.
         if state.retry.is_some_and(|next| Instant::now() >= next) {
             state.retry = None;
-            let connect = cx
-                .background_executor()
-                .spawn(async { FugueClient::connect_local() });
+            // A hidden launch gets the same single startup attempt as a
+            // visible window. Subsequent polls respect an explicit Stop.
+            let launch = std::mem::take(&mut state.start_on_launch);
+            let connect = cx.background_executor().spawn(async move {
+                if launch {
+                    diagnostics::connect_for_launch()
+                } else {
+                    FugueClient::connect_local().map(|(client, _)| client)
+                }
+            });
             cx.spawn(async move |cx| {
                 let result = connect.await;
                 let _ = cx.update(|cx| {
                     let state = cx.global_mut::<Requests>();
                     state.retry = Some(Instant::now() + Duration::from_secs(3));
                     if state.listener.is_none() {
-                        if let Ok((client, _)) = result {
+                        if let Ok(client) = result {
                             attach(&client, cx);
                         }
                     }

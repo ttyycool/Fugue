@@ -677,7 +677,7 @@ async fn a_turn_keeps_running_across_a_relaunch_and_a_crash_and_a_real_stop_ends
     let terminals = server.info().unwrap()["pty_holders"]["blocks"][0]["holder_pid"].as_i64().unwrap() as i32;
     let mut hosts = vec![terminals, keeper_pid];
     hosts.sort();
-    assert_eq!(scratch.holder_pids(), hosts, "a host for the terminal, one for the app-server");
+    scratch.assert_holders(&hosts); // One for the terminal, one for the app-server.
     assert!(scratch.keeper_pids().is_empty(), "no independent app-server keeper");
 
     // SIGUSR2: the server hands off and starts its binary again in place.

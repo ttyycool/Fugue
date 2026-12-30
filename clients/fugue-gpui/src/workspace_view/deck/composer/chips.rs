@@ -592,9 +592,7 @@ impl Agents {
                 .id(gpui::ElementId::Name(format!("chip-{id}").into()))
                 .flex_shrink_0()
                 .when_some(tip, |item, tip| {
-                    item.tooltip(move |_, cx| {
-                        super::super::super::update_notice::detail(tip.clone(), theme, cx)
-                    })
+                    item.deck_help(tip.clone())
                 });
             if matches!(c.kind, Kind::Image | Kind::Paste) {
                 let width = c.preview.as_ref().map_or(thumbnail::HEIGHT, |pic| {

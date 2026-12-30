@@ -14,6 +14,7 @@ pub(super) use hosts::HostTarget;
 mod link_qr;
 mod local;
 mod integrations;
+mod agent_commands;
 mod routes;
 mod web_shell;
 mod web_commands;
@@ -35,6 +36,9 @@ enum Field {
     RelayToken,
     RelayName,
     TabTemplate,
+    CommandText,
+    CommandName,
+    CommandFolder,
     AppId,
     Secret,
     RouteFilter,
@@ -79,6 +83,7 @@ impl std::ops::DerefMut for FormLines {
 #[derive(Default)]
 pub(super) struct State {
     naming_draft: String,
+    commands: agent_commands::Page,
     hosts: HostPage,
     local: local::Page,
     hosts_changed: bool,
@@ -138,6 +143,7 @@ pub(super) struct State {
     // Independent selections, composition, layout and undo for each single-line field.
     form_lines: FormLines,
     task_scroll: gpui::ScrollHandle,
+    task_indicator: schedules::scroll::Indicator,
     task_transition: Option<(Instant, f32)>,
     task_progress: f32,
     reveal_field: std::cell::Cell<Option<Field>>,
@@ -152,6 +158,8 @@ pub(super) struct State {
     defaults_error: Option<String>,
     #[cfg(all(windows, feature="visual-tests"))]
     default_buttons: [std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>; 2],
+    #[cfg(all(windows, feature="visual-tests"))]
+    task_agent_button: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     calendar_check: Option<Instant>,
     calendar_error: Option<String>,
     pub(super) scroll: gpui::ScrollHandle,
@@ -175,6 +183,7 @@ struct Registration {
     seconds: u64,
 }
 enum ResultData {
+    Command(Value),
     Config(Box<local::Settings>),
     Local(Box<local::Snapshot>),
     Saved(Box<local::Settings>),
@@ -212,6 +221,7 @@ impl ServiceLink {
 
 #[derive(Clone)]
 enum Action {
+    Command(agent_commands::Edit),
     Local(local::Edit),
     Bot(EditBot),
     OAuth(oauth::Command),
@@ -378,6 +388,7 @@ impl State {
     }
 
     pub(super) fn leave(&mut self) {
+        self.commands.leave();
         self.leave_read();
         if std::mem::take(&mut self.loading_read) {
             self.loading = false;
@@ -399,6 +410,7 @@ impl State {
         self.closing_editor = None;
         self.focus = None;
         self.task_scroll = Default::default();
+        self.task_indicator = Default::default();
         self.task_transition = None;
         self.task_progress = 0.;
         self.reveal_field.set(None);
@@ -449,6 +461,9 @@ impl State {
             HostAddress | HostName | HostToken => return None,
             RelayAddress | RelayToken | RelayName => return self.hosts.relay_line(key),
             TabTemplate => &mut self.naming_draft,
+            CommandText => &mut self.commands.draft_mut()?.command,
+            CommandName => &mut self.commands.draft_mut()?.name,
+            CommandFolder => &mut self.commands.draft_mut()?.folder,
             Port => &mut self.local.port,
             NodeName => &mut self.local.name,
             ChatId => &mut self.options.target,
@@ -495,6 +510,9 @@ impl State {
     // while its previous patch is in flight, including keyboard focus.
     fn allows_action(&self, action: &Action) -> bool {
         match action {
+            Action::Command(action) => self.command_enabled(action),
+            Action::Focus(Field::CommandText | Field::CommandName | Field::CommandFolder) =>
+                self.commands.editable() && !self.unavailable(),
             Action::ToggleAgents(_) | Action::Naming(_) => !self.loading && !self.unavailable()
                 && self.report.as_ref().is_some_and(|r| r.agent_launch && r.agents.is_ok()),
             Action::Register => !self.loading && !self.scan.active()
@@ -552,6 +570,10 @@ impl State {
             .map(|e| e.address.clone())
     }
     fn line_edited(&mut self, old: Option<String>, paste: bool) {
+        if let Some(field @ (Field::CommandText | Field::CommandName | Field::CommandFolder)) = self.focus {
+            self.command_edited(field);
+            return;
+        }
         if let Some(editor) = &mut self.editor {
             editor.error = None;
             if self.focus == Some(Field::HostToken) {
@@ -598,13 +620,14 @@ impl State {
     // A temporary switch away from the settings window ends composition
     // and mouse capture, but the sheet still owns its first responder.
     pub(super) fn deactivate(&mut self) {
-        let resume = if self.draft.is_some() || self.editor.is_some() { self.focus } else { None };
+        let resume = if self.commands.visible() || self.draft.is_some() || self.editor.is_some() { self.focus } else { None };
         self.blur();
         self.focus = resume;
     }
     pub(super) fn blur(&mut self) {
         self.blur_line();
         self.reveal_draft = false;
+        self.commands.menu = None;
         self.hosts.blur_fields();
         self.hosts.hide_secrets();
         self.local.hide_text();
@@ -616,6 +639,7 @@ impl State {
             e.reveal = false
         }
         self.focus = None;
+        self.task_indicator.cancel();
         self.reveal_field.set(None);
         self.task_menu = None;
         self.owner_label.clear();
@@ -634,13 +658,22 @@ impl State {
         }
     }
 
-    pub(super) fn animate(&mut self, window: &Window, motion: Motion) {
+    pub(super) fn animate(&mut self, window: &Window, motion: Motion, cx: &mut Context<FugueWorkspace>) {
         self.hosts.animate(window, motion);
         self.options.animate(window, motion, &self.reveal_bot_end);
         self.animate_host_editor(window, motion);
         let now = Instant::now();
         let animate = motion != Motion::Off && !crate::config::reduce_motion();
-        self.animate_dialog(window, now, animate);
+        self.animate_dialog(window, now, animate, cx);
+        if self.task_menu.as_ref().is_some_and(schedules::Menu::cancelled) {
+            self.task_menu = None;
+        }
+        if self.draft.is_some() && self.task_menu.is_none() {
+            self.task_indicator.advance(&self.task_scroll, window, now, animate, cx);
+        } else {
+            self.task_indicator = Default::default();
+        }
+        self.commands.animate(window, now, animate);
         self.routes.animate(window, now, animate);
         let changing = integrations::disclosure(&mut self.change_started,
             &mut self.change_progress, self.reconfigure, 160, now, animate);
@@ -706,7 +739,7 @@ impl State {
     }
 
     pub(super) fn has_sheet(&self) -> bool {
-        self.routes.visible() || self.hosts.confirming_removal() || self.editor.is_some() || self.closing_editor.is_some() || self.dialog.is_some()
+        self.commands.visible() || self.routes.visible() || self.hosts.confirming_removal() || self.editor.is_some() || self.closing_editor.is_some() || self.dialog.is_some()
             || self.draft.is_some() || self.closing_task.is_some()
     }
 
@@ -717,7 +750,7 @@ impl State {
     }
 
     pub(super) fn blocks_text_input(&self) -> bool {
-        !self.unavailable() && (self.routes.blocks_input() || self.hosts.selecting() || self.hosts.menu_open() || self.task_menu.is_some()
+        !self.unavailable() && (self.commands.menu.is_some() || self.routes.blocks_input() || self.hosts.selecting() || self.hosts.menu_open() || self.task_menu.is_some()
             || self.editor.as_ref().is_some_and(|e| e.menu.is_some())
             || self.has_sheet() && (self.focus.is_none() || self.closing_editor.is_some()
                 || self.closing_task.is_some() || self.dialog.is_some()))
@@ -891,7 +924,7 @@ impl FugueWorkspace {
             match self.settings_page {
                 SettingsTab::Server | SettingsTab::RemoteHosts =>
                     self.server_request("server.get_config", json!({}), cx),
-                SettingsTab::Integrations | SettingsTab::Schedules =>
+                SettingsTab::Integrations | SettingsTab::AgentCommands | SettingsTab::Schedules =>
                     self.server_request("", Value::Null, cx),
                 _ => {}
             }
@@ -934,6 +967,14 @@ impl FugueWorkspace {
             if !s.loading && s.error.is_none() && (s.hosts.loaded.is_none() || (s.hosts_changed && s.editor.is_none())) {
                 self.services.hosts_changed = false;
                 self.server_request("server.get_config", json!({}), cx)
+            }
+            return;
+        }
+        if self.settings_page == SettingsTab::AgentCommands {
+            let s = &self.services;
+            if !s.loading && !s.commands.visible() && s.error.is_none()
+                && s.loaded.is_none_or(|t| t.elapsed() >= Duration::from_secs(60)) {
+                self.server_request("", Value::Null, cx);
             }
             return;
         }
@@ -1009,6 +1050,11 @@ impl FugueWorkspace {
         }
         #[cfg(feature = "visual-tests")]
         if std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some() {
+            if method.starts_with("agent.commands.") {
+                s.fixture_command(method, params, self.prefs.language);
+                cx.notify();
+                return;
+            }
             if method=="feishu.update_config" && self.settings_page == SettingsTab::Schedules {
                 let patch=params["patch"]["schedule"].as_object().expect("schedule patch");
                 let bot=s.report.as_mut().unwrap().bot.as_mut().unwrap();
@@ -1322,6 +1368,16 @@ impl FugueWorkspace {
                 let mut poll = false;
                 let mut test_footer = false;
                 match result {
+                    Ok(ResultData::Command(value)) => {
+                        if let Some(patch) = s.command_reply(Ok(value), this.prefs.language) {
+                            this.server_request("agent.commands.update", patch, cx);
+                            cx.notify();
+                            return;
+                        }
+                    }
+                    Err(error) if method.starts_with("agent.commands.") => {
+                        let _ = s.command_reply(Err(error.to_string()), this.prefs.language);
+                    }
                     Ok(ResultData::Calendars(calendars,tasks)) => {
                         if let Some(schedule) = s.report.as_mut().and_then(|r| r.schedule.as_mut().ok()) {
                             schedule.update_calendars(&calendars, tasks.as_ref());
@@ -1497,7 +1553,7 @@ impl FugueWorkspace {
     pub(super) fn server_key(&mut self, key: &gpui::Keystroke, cx: &mut Context<Self>) -> bool {
         if !matches!(
             self.settings_page,
-            SettingsTab::Server | SettingsTab::Integrations | SettingsTab::Schedules | SettingsTab::RemoteHosts
+            SettingsTab::Server | SettingsTab::Integrations | SettingsTab::AgentCommands | SettingsTab::Schedules | SettingsTab::RemoteHosts
         ) {
             return false;
         }
@@ -1513,6 +1569,9 @@ impl FugueWorkspace {
                 }
                 return true;
             }
+        }
+        if self.settings_page == SettingsTab::AgentCommands && self.services.commands.visible() {
+            return self.command_key(key, cx);
         }
         if self.services.routes.visible() {
             return self.route_key(key, cx);
@@ -1536,7 +1595,7 @@ impl FugueWorkspace {
         if self.services.task_menu.is_some() {
             if matches!(key.key.as_str(), "enter" | "space") {
                 self.commit_task_menu(None, cx);
-            } else {
+            } else if !self.task_menu_prefix(key) {
                 self.services.task_menu_key(&key.key);
             }
             cx.notify();
@@ -1703,6 +1762,10 @@ impl FugueWorkspace {
         s.task_error_selection = None;
         s.focus = None;
         let (method, params) = match action {
+            Command(edit) => {
+                self.command_action(edit, cx);
+                return;
+            }
             OAuth(command) => {
                 self.oauth_action(command, cx);
                 return;
@@ -1873,6 +1936,7 @@ impl FugueWorkspace {
                 s.error = None;
                 s.closing_task = None;
                 s.task_scroll = Default::default();
+                s.task_indicator = Default::default();
                 s.task_progress = 0.;
                 s.task_transition = Some((Instant::now(), 0.));
                 self.search.blur();
@@ -1969,6 +2033,9 @@ async fn server_update(
     method: &str,
     params: Value,
 ) -> anyhow::Result<ResultData> {
+    if method.starts_with("agent.commands.") {
+        return client.call_rpc_async(method, params).await.map(ResultData::Command);
+    }
     if matches!(method, "server.get_config" | "server.set_config") {
         return Ok(ResultData::Hosts(Box::new(
             crate::host_settings::HostSettings::load(client, method, params).await?,
@@ -2377,7 +2444,9 @@ impl FugueWorkspace {
             root = root.child(self.detail(self.tr("Loading…")).px(px(10.)).pb(px(6.)));
         }
         if let Some(report) = &s.report {
-            root = root.child(if self.settings_page == SettingsTab::Integrations {
+            root = root.child(if self.settings_page == SettingsTab::AgentCommands {
+                self.commands_page(report, cx)
+            } else if self.settings_page == SettingsTab::Integrations {
                 self.integrations(report, cx)
             } else {
                 self.schedules(report, cx)
@@ -2511,8 +2580,7 @@ impl FugueWorkspace {
     }
     pub(super) fn task_menu_visible(&self)->bool { self.services.task_menu.is_some() }
     pub(super) fn task_picker_point(&self) -> gpui::Point<gpui::Pixels> {
-        let bounds=self.services.task_scroll.bounds();
-        gpui::point(bounds.left()+px(172.),bounds.top()+px(134.))
+        self.services.task_agent_button.get().center()
     }
     pub(super) fn defaults_point(&self, group:bool) -> gpui::Point<gpui::Pixels> {
         self.services.default_buttons[usize::from(group)].get().center()

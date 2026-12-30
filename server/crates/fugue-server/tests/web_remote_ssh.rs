@@ -208,6 +208,16 @@ fn processes_naming(needle: &str) -> Vec<String> {
         .collect()
 }
 
+/// Waits until no process names one of `folders`: a request to a master may still be ending.
+async fn none_left(folders: &[&str]) {
+    let left = || folders.iter().flat_map(|f| processes_naming(f)).collect::<Vec<_>>();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !left().is_empty() {
+        assert!(tokio::time::Instant::now() < deadline, "still run and name the scratch folders: {:#?}", left());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
 /// Ends, when dropped (a failed assertion included), every process naming one of its folders.
 struct KillNaming(Vec<String>);
 
@@ -484,10 +494,7 @@ async fn ssh_hosts_are_dialled_with_ssh_as_the_app_does_and_their_ssh_ends_with_
     let ssh_dir_text = ssh_dir.to_string_lossy().into_owned();
     drop(sshd);
     // Nothing of this test runs on: no ssh, sshd or server naming its folders.
-    until("no process naming the scratch folders", 10, || {
-        (processes_naming(&scratch).is_empty() && processes_naming(&ssh_dir_text).is_empty()).then_some(())
-    })
-    .await;
+    none_left(&[&scratch, &ssh_dir_text]).await;
     let _ = std::fs::remove_dir_all(&local_dir);
     let _ = std::fs::remove_dir_all(&far_dir);
 }
@@ -607,7 +614,7 @@ async fn a_killed_servers_ssh_is_reaped_at_its_next_start_and_sigterm_ends_it() 
     // Started again on the same folder, it ends what the killed one left.
     let mut server = spawn_server(&dir, &sshd.config);
     until("the orphaned master to be reaped", 10, || (!alive(master)).then_some(())).await;
-    assert!(ledger(&dir).is_empty(), "{:?}", ledger(&dir));
+    until("its tunnel to leave the ledger", 10, || ledger(&dir).is_empty().then_some(())).await;
     until("the server's socket", 10, || sock.exists().then_some(())).await;
 
     // It dials again for its page; SIGTERM (a relaunch) ends its ssh with it.
@@ -630,7 +637,7 @@ async fn a_killed_servers_ssh_is_reaped_at_its_next_start_and_sigterm_ends_it() 
     assert!(status.success(), "{status:?}: {}", std::fs::read_to_string(dir.join("server.err")).unwrap_or_default());
     until("the master to end with the server", 10, || (!alive(master)).then_some(())).await;
     assert!(ledger(&dir).is_empty(), "{:?}", ledger(&dir));
-    assert!(processes_naming(&ssh_dir.to_string_lossy()).is_empty());
+    none_left(&[&ssh_dir.to_string_lossy()]).await;
 
     far.shutdown_all();
     far_ipc.abort();
@@ -705,4 +712,109 @@ async fn an_ssh_host_whose_controlmaster_was_killed_reconnects_by_itself() {
     drop(sshd);
     let _ = std::fs::remove_dir_all(&local_dir);
     let _ = std::fs::remove_dir_all(&far_dir);
+}
+
+/// A server that stops while it is still connecting to a host leaves no ssh behind, however far
+/// the connection has come; afterwards it starts none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_ends_the_ssh_that_is_still_connecting() {
+    use fugue_server::remote_ssh as ssh;
+    if !Sshd::available() {
+        eprintln!("skipped: no /usr/sbin/sshd or ssh-keygen");
+        return;
+    }
+    let _env = SSH_CONFIG_ENV.lock().await;
+    let sshd = Sshd::start();
+    std::env::set_var(ssh::CONFIG_ENV, &sshd.config);
+    // A login without a fugue-server: the probe ends by itself, and its master stays for a while.
+    let target = ssh::SshTarget::parse(&format!("ssh://{}@emptyhome:{}", user(), sshd.empty_port)).unwrap();
+    for wait in (0..=140).step_by(20) {
+        let runtime = PathBuf::from(format!("/tmp/fg-stop-{}", short_id()));
+        std::fs::create_dir_all(&runtime).unwrap();
+        let dir = ssh::ssh_dir(&runtime).to_string_lossy().into_owned();
+        let _kill = KillNaming(vec![dir.clone()]);
+        let (connecting, host) = (runtime.clone(), target.clone());
+        let connecting = std::thread::spawn(move || ssh::connect(&connecting, &host).is_ok());
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        ssh::shutdown(&runtime, std::slice::from_ref(&target));
+        assert!(!connecting.join().unwrap(), "stopped after {wait} ms");
+        assert!(ssh::connect(&runtime, &target).is_err(), "no other try");
+        until("the last ssh to end", 5, || processes_naming(&dir).is_empty().then_some(())).await;
+        let _ = std::fs::remove_dir_all(&runtime);
+    }
+    std::env::remove_var(ssh::CONFIG_ENV);
+}
+
+/// The master of a login that is no saved host (removed since, or refused when it was added) ends
+/// with the server too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_ends_the_master_of_a_host_that_is_not_saved() {
+    use fugue_server::remote_ssh as ssh;
+    if !Sshd::available() {
+        eprintln!("skipped: no /usr/sbin/sshd or ssh-keygen");
+        return;
+    }
+    let _env = SSH_CONFIG_ENV.lock().await;
+    let sshd = Sshd::start();
+    std::env::set_var(ssh::CONFIG_ENV, &sshd.config);
+    let target = ssh::SshTarget::parse(&format!("ssh://{}@emptyhome:{}", user(), sshd.empty_port)).unwrap();
+    let runtime = PathBuf::from(format!("/tmp/fg-stop-{}", short_id()));
+    std::fs::create_dir_all(&runtime).unwrap();
+    let dir = ssh::ssh_dir(&runtime).to_string_lossy().into_owned();
+    let _kill = KillNaming(vec![dir.clone()]);
+    assert!(ssh::connect(&runtime, &target).is_err(), "it has no fugue-server");
+    assert!(!processes_naming(&dir).is_empty(), "its master stays for a while");
+    ssh::shutdown(&runtime, &[]);
+    none_left(&[&dir]).await;
+    std::env::remove_var(ssh::CONFIG_ENV);
+    let _ = std::fs::remove_dir_all(&runtime);
+}
+
+/// A master that ends just as it is asked something: ssh would log in to the host by itself then,
+/// and leave a master of its own for two minutes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn asking_a_master_that_is_ending_makes_no_other() {
+    use fugue_server::remote_ssh as ssh;
+    if !Sshd::available() {
+        eprintln!("skipped: no /usr/sbin/sshd or ssh-keygen");
+        return;
+    }
+    let _env = SSH_CONFIG_ENV.lock().await;
+    let sshd = Sshd::start();
+    std::env::set_var(ssh::CONFIG_ENV, &sshd.config);
+    let target = ssh::SshTarget::parse(&format!("ssh://{}@emptyhome:{}", user(), sshd.empty_port)).unwrap();
+    let runtime = PathBuf::from(format!("/tmp/fg-ask-{}", short_id()));
+    std::fs::create_dir_all(&runtime).unwrap();
+    let ssh_dir = ssh::ssh_dir(&runtime);
+    let dir = ssh_dir.to_string_lossy().into_owned();
+    let _kill = KillNaming(vec![dir.clone()]);
+    let logins = || sshd.log().matches("Accepted publickey").count();
+
+    // Where the login's master listens: seen from a real one, which then ends.
+    assert!(ssh::connect(&runtime, &target).is_err(), "it has no fugue-server");
+    let control = std::fs::read_dir(&ssh_dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("cm-"))
+        .expect("a master listens");
+    ssh::stop_master(&runtime, &target);
+    none_left(&[&dir]).await;
+    assert_eq!(logins(), 1, "{}", sshd.log());
+
+    // One that takes the request, removes its socket and is gone.
+    let _ = std::fs::remove_file(&control);
+    let ending = std::os::unix::net::UnixListener::bind(&control).unwrap();
+    let path = control.clone();
+    let ending = std::thread::spawn(move || {
+        let (asked, _) = ending.accept().unwrap();
+        std::fs::remove_file(path).unwrap();
+        drop(asked);
+    });
+    ssh::stop_master(&runtime, &target);
+    ending.join().unwrap();
+    assert_eq!(logins(), 1, "it logged in by itself: {}", sshd.log());
+    assert!(!control.exists(), "a new master listens");
+    none_left(&[&dir]).await;
+    std::env::remove_var(ssh::CONFIG_ENV);
+    let _ = std::fs::remove_dir_all(&runtime);
 }

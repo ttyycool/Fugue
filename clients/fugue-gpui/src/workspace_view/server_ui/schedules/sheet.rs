@@ -2,6 +2,27 @@
 use super::*;
 use Field::*;
 
+// SettingsFormSection is the scroll item. A Tab jump reveals the heading and
+// the whole card, including conditional fields and the title preview.
+struct Form<'a> {
+    groups: Vec<(&'static str, Vec<gpui::Div>)>,
+    reveal: Option<Field>,
+    scroll: &'a gpui::ScrollHandle,
+}
+
+impl Form<'_> {
+    fn section(&mut self, title: &'static str) {
+        self.groups.push((title, Vec::new()));
+    }
+
+    fn row(&mut self, fields: &[Field], content: gpui::Div) {
+        if self.reveal.is_some_and(|k| fields.contains(&k)) {
+            self.scroll.scroll_to_item(self.groups.len() - 1);
+        }
+        self.groups.last_mut().unwrap().1.push(content.flex_shrink_0().w_full());
+    }
+}
+
 impl FugueWorkspace {
     fn task_input(
         &self,
@@ -61,14 +82,10 @@ impl FugueWorkspace {
             .h(px(if mono { 108. } else { 168. }))
             .px(px(10.))
             .py(px(9.))
-            .rounded(px(7.))
+            .rounded(px(6.))
             .bg(t.surface)
             .border_1()
-            .border_color(if active {
-                t.accent_solid
-            } else {
-                t.fg_alpha(0.15)
-            })
+            .border_color(t.fg_alpha(0.16))
             .when(mono, |d| d.font_family("Consolas"))
             .cursor_text()
             .child(self.services.form_lines[key as usize].multiline(value, hint, active, mono, t))
@@ -84,11 +101,36 @@ impl FugueWorkspace {
             }))
     }
 
+    #[cfg(all(windows, feature = "visual-tests"))]
+    pub(in crate::workspace_view) fn task_scroll_probe(&self, held: bool) -> (f32, f32, f32) {
+        let s = &self.services;
+        let b = s.task_scroll.bounds();
+        assert_eq!(s.task_indicator.held(), held);
+        let limit = f32::from(s.task_scroll.max_offset().height);
+        assert!(limit > 0.);
+        (f32::from(b.right()) - 6., f32::from(b.top()) + 15., -f32::from(s.task_scroll.offset().y) / limit)
+    }
+
+    fn task_release(&mut self, e: &gpui::MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let s = &mut self.services;
+        if s.task_indicator.held() {
+            s.task_indicator.pointer(&s.task_scroll, e.position, true);
+            cx.notify();
+            return;
+        }
+        if let Some(selection) = s.current_task_error_selection() {
+            selection.extend(e.position, cx);
+            selection.drag = None;
+        }
+    }
+
     pub(in crate::workspace_view) fn task_sheet(
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
-        self.prepare_task_preview(cx);
+        if !self.search.server_only {
+            self.prepare_task_preview(cx);
+        }
         let s = &self.services;
         if s.dialog.is_some() {
             return self.schedule_overlay(cx);
@@ -119,20 +161,7 @@ impl FugueWorkspace {
         } else {
             None
         };
-        let mut rows = Vec::new();
-        let mut push = |fields: &[Field], content: gpui::Div| {
-            if reveal.is_some_and(|k| fields.contains(&k)) {
-                s.task_scroll.scroll_to_item(rows.len());
-            }
-            rows.push(content.flex_shrink_0().w_full());
-        };
-        let heading = |label, first: bool| {
-            div()
-                .when(!first, |d| d.mt(px(10.)))
-                .text_size(px(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(self.tr(label))
-        };
+        let mut form = Form { groups: Vec::new(), reveal, scroll: &s.task_scroll };
         let row = |label| {
             div()
                 .flex()
@@ -143,25 +172,25 @@ impl FugueWorkspace {
                     div()
                         .w(px(120.))
                         .flex_shrink_0()
-                        .text_size(px(12.5))
+                        .text_size(px(13.))
                         .child(self.tr(label)),
                 )
         };
-        push(&[], heading("Task & Execution", true));
-        push(
+        form.section("Task & Execution");
+        form.row(
             &[Name],
             row("Name").child(self.task_input(Name, &d.name, "Task name", cx)),
         );
-        push(
+        form.row(
             &[],
             row("Delivery Mode").child(self.task_picker(Picker::Delivery, d, cx)),
         );
         if !d.notify {
-            push(
+            form.row(
                 &[],
                 row("Agent").child(self.task_picker(Picker::Agent, d, cx)),
             );
-            push(
+            form.row(
                 &[Model, Effort],
                 row("Model")
                     .child(self.task_input(Model, &d.model, "Optional", cx))
@@ -173,25 +202,27 @@ impl FugueWorkspace {
                             .child(self.task_input(Effort, &d.effort, "Optional", cx)),
                     ),
             );
-            push(
+            form.row(
                 &[Cwd],
                 row("Working Directory").child(self.task_input(Cwd, &d.cwd, "~", cx)),
             );
         }
-        push(&[], heading("Schedule", false));
+        form.section("Schedule");
         let (kind, expr, hint) = match d.trigger {
             Trigger::Cron => (Cron, &d.cron, "0 9 * * 1-5"),
             Trigger::Interval => (Minutes, &d.minutes, "60"),
             Trigger::Once => (At, &d.at, "2026-12-15 09:00"),
         };
-        push(
+        form.row(
             &[kind],
-            row("Trigger")
-                .child(self.task_picker(Picker::Trigger, d, cx))
-                .child(self.task_input(kind, expr, hint, cx)),
+            row("Trigger").child(
+                div().flex().flex_1().min_w_0().gap(px(8.))
+                    .child(self.task_picker(Picker::Trigger, d, cx))
+                    .child(self.task_input(kind, expr, hint, cx)),
+            ),
         );
         if d.trigger == Trigger::Cron {
-            push(
+            form.row(
                 &[Zone],
                 row("Time Zone").child(self.task_input(
                     Zone,
@@ -206,27 +237,27 @@ impl FugueWorkspace {
             );
         }
         if d.trigger != Trigger::Once {
-            push(
+            form.row(
                 &[],
                 row("Work Calendar")
                     .child(self.task_picker(Picker::Calendar, d, cx))
                     .when(!d.calendar.is_empty(), |v| {
-                        v.child(self.task_picker(Picker::Day, d, cx))
+                        v.child(div().w(px(108.)).child(self.task_picker(Picker::Day, d, cx)))
                     }),
             );
         }
-        push(&[], heading("Delivery Target & Title", false));
-        push(
-            &[],
-            row("Target").child(self.task_picker(Picker::Target, d, cx)),
+        form.section("Delivery Target & Title");
+        form.row(
+            &[Target],
+            row("Target").child(
+                div().flex_1().min_w_0().flex().flex_col().items_start().gap(px(6.))
+                    .child(self.task_picker(Picker::Target, d, cx))
+                    .when(d.target_mode == DeliveryTarget::Group, |v| {
+                        v.child(self.schedule_group(Target, &d.target, cx).flex_none().w_full())
+                    }),
+            ),
         );
-        if d.target_mode == DeliveryTarget::Group {
-            push(
-                &[Target],
-                row("").child(self.schedule_group(Target, &d.target, cx)),
-            );
-        }
-        push(
+        form.row(
             &[Title],
             div()
                 .child(row("Title Template").child(self.task_input(
@@ -235,19 +266,17 @@ impl FugueWorkspace {
                     &placeholder(&defaults.title),
                     cx,
                 )))
-                .child(
-                    self.task_preview_line(d, &defaults.title)
-                        .mt(px(4.))
-                        .ml(px(130.)),
-                ),
+                .when(!self.search.server_only, |v| {
+                    v.child(self.task_preview_line(d, &defaults.title).mt(px(4.)).ml(px(130.)))
+                }),
         );
-        push(&[], heading("Prompt", false));
-        push(
+        form.section("Prompt");
+        form.row(
             &[Prompt],
             div().child(self.task_text_box(Prompt, &d.prompt, cx)),
         );
-        push(&[], heading("Precondition", false));
-        push(
+        form.section("Precondition");
+        form.row(
             &[],
             self.toggle(
                 "Enable precondition script",
@@ -256,14 +285,14 @@ impl FugueWorkspace {
                 Action::ScriptEnabled,
                 36.,
                 cx,
-            ),
+            ).py(px(0.)).gap(px(16.)),
         );
-        push(
+        form.row(
             &[Script],
             div().child(self.task_text_box(Script, &d.script, cx)),
         );
-        push(&[], heading("Runtime Options", false));
-        push(
+        form.section("Runtime Options");
+        form.row(
             &[],
             self.toggle(
                 "Missed execution alert",
@@ -272,10 +301,10 @@ impl FugueWorkspace {
                 Action::Missed,
                 36.,
                 cx,
-            ),
+            ).py(px(0.)).gap(px(16.)),
         );
         if !d.notify {
-            push(
+            form.row(
                 &[],
                 self.toggle(
                     "Silent execution",
@@ -284,9 +313,9 @@ impl FugueWorkspace {
                     Action::Silent,
                     36.,
                     cx,
-                ),
+                ).py(px(0.)).gap(px(16.)),
             );
-            push(
+            form.row(
                 &[TaskIdle],
                 row("Idle Tab Close (h)")
                     .child(div().flex().w(px(140.)).child(self.task_input(
@@ -310,36 +339,43 @@ impl FugueWorkspace {
             .py(px(14.))
             .border_b_1()
             .border_color(t.fg_alpha(0.12))
-            .child(hosts::symbol(
-                if create {
-                    "M3 4H17V12 M12 17H3V4 M3 8H17 M7 1V6 M13 1V6 M16 12V20 M12 16H20"
-                } else {
-                    "M3 17L4 13L15 2L18 5L7 16Z M13 4L16 7"
-                },
-                self.settings_tint(&t),
-                24.,
-            ))
+            .child(
+                div()
+                    .size(px(28.))
+                    .rounded(px(7.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(gpui::linear_gradient(
+                        180.,
+                        gpui::linear_color_stop(rgb(0x598ffd), 0.),
+                        gpui::linear_color_stop(rgb(0x385ce6), 1.),
+                    ))
+                    .child(hosts::symbol(
+                        if create {
+                            "M2 5Q2 3 4 3H15Q17 3 17 5V9 M10 17H4Q2 17 2 15V5 M2 8H17 M6 1V5 M13 1V5 M15 11V19 M11 15H19"
+                        } else {
+                            "M2 18L3 14L15 2Q16 1 17 2L18 3Q19 4 18 5L6 17Z M13 4L16 7"
+                        },
+                        gpui::white(),
+                        16.,
+                    )),
+            )
             .child(
                 div()
                     .flex()
                     .flex_col()
+                    .gap(px(2.))
                     .child(
                         div()
-                            .text_size(px(15.))
+                            .text_size(px(13.))
+                            .line_height(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.tr(if create {
-                                "New Scheduled Task"
-                            } else {
-                                "Edit Scheduled Task"
-                            })),
+                            .child(self.tr(if create { "New Scheduled Task" } else { "Edit Scheduled Task" })),
                     )
                     .when(!create, |h| {
-                        h.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(t.secondary)
-                                .child(d.id.chars().take(8).collect::<String>()),
-                        )
+                        h.child(self.detail(d.id.chars().take(8).collect::<String>()))
                     }),
             );
         let footer = div()
@@ -373,13 +409,26 @@ impl FugueWorkspace {
                 .bg(gpui::black().opacity(0.24 * p))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|v, _, _, cx| {
-                        if v.services.task_error_selection.take().is_some() {
+                    cx.listener(|v, e: &MouseDownEvent, w, cx| {
+                        let s = &mut v.services;
+                        if s.draft.is_some() && s.task_menu.is_none()
+                            && s.task_indicator.down(&s.task_scroll, e.position, w, cx)
+                        {
+                            cx.stop_propagation();
+                            cx.notify();
+                        } else if s.task_error_selection.take().is_some() {
                             cx.notify();
                         }
                     }),
                 )
                 .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
+                    let s = &mut v.services;
+                    if e.pressed_button != Some(MouseButton::Left) {
+                        s.task_indicator.cancel();
+                    }
+                    if s.task_menu.is_none() && s.task_indicator.pointer(&s.task_scroll, e.position, false) {
+                        cx.notify();
+                    }
                     if let Some(selection) = v.services.current_task_error_selection() {
                         selection.drag(e, cx);
                     }
@@ -389,18 +438,8 @@ impl FugueWorkspace {
                         }
                     }
                 }))
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| {
-                        if let Some(selection) = v.services.current_task_error_selection() {
-                            selection.extend(e.position, cx);
-                            selection.drag = None;
-                        }
-                        if let Some((line, _, _)) = v.services.active_line() {
-                            line.release();
-                        }
-                    }),
-                )
+                .on_mouse_up(MouseButton::Left, cx.listener(Self::task_release))
+                .on_mouse_up_out(MouseButton::Left, cx.listener(Self::task_release))
                 .child(
                     div()
                         .relative()
@@ -423,18 +462,27 @@ impl FugueWorkspace {
                         .text_size(px(13.))
                         .child(header)
                         .child(
-                            div()
-                                .id("task-scroll")
-                                .flex_1()
-                                .min_h_0()
-                                .w_full()
-                                .overflow_y_scroll()
-                                .track_scroll(&s.task_scroll)
-                                .p(px(20.))
-                                .flex()
-                                .flex_col()
-                                .gap(px(10.))
-                                .children(rows),
+                            div().relative().flex_1().min_h_0().w_full().overflow_hidden()
+                                .child(
+                                    div()
+                                        .id("task-scroll")
+                                        .size_full()
+                                        .overflow_y_scroll()
+                                        .track_scroll(&s.task_scroll)
+                                        .p(px(20.))
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(20.))
+                                        .children(form.groups.into_iter().map(|(title, rows)| {
+                                            div().w_full().flex_shrink_0().flex().flex_col().gap(px(10.))
+                                                .child(div().px(px(10.)).line_height(px(16.))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child(self.tr(title)))
+                                                .child(self.panel().py(px(11.)).flex().flex_col()
+                                                    .gap(px(10.)).children(rows))
+                                        })),
+                                )
+                                .children(s.task_indicator.render(&s.task_scroll, t.foreground)),
                         )
                         .child(footer),
                 )
@@ -465,6 +513,29 @@ impl State {
             }
         }
         self.task_error_selection.as_mut()
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn keyboard_reveal_skips_hidden_rows_and_wraps_between_cards() {
+    let mut state = State {
+        draft: Some(TaskDraft::read(&Value::Null, "codex")),
+        focus: Some(Name),
+        ..Default::default()
+    };
+    state.next_field(true);
+    assert_eq!(state.reveal_field.take(), Some(TaskIdle));
+    state.next_field(false);
+    assert_eq!(state.reveal_field.take(), Some(Name));
+    let draft = state.draft.as_mut().unwrap();
+    draft.notify = true;
+    draft.trigger = Trigger::Once;
+    draft.target_mode = DeliveryTarget::Group;
+    for field in [At, Target, Title, Prompt, Script, Name] {
+        state.next_field(false);
+        assert_eq!(state.focus, Some(field));
+        assert_eq!(state.reveal_field.take(), Some(field));
     }
 }
 

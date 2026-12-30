@@ -26,6 +26,7 @@ struct Entry {
     since: i64,
     label: String,
     program: usize,
+    mark: Option<SharedString>,
     counts: Option<(u32, u32)>,
     can_close: bool,
 }
@@ -176,6 +177,7 @@ fn entries(s: &SessionModel, prefs: &Notifications, query: &str) -> List {
                     can_close,
                     counts: todos,
                     program: crate::program::for_pane(p),
+                    mark: p.command_initial(),
                 };
                 if processes {
                     rows.push(row)
@@ -748,11 +750,7 @@ impl FugueWorkspace {
             .px(px(10.))
             .rounded(px(10.))
             .when(active, |d| d.bg(t.accent_solid))
-            .child(
-                crate::program::tile(row.program, t.dark, false, true)
-                    .size(px(20.))
-                    .flex_shrink_0(),
-            )
+            .child(self.single_program_tile(row.program, row.mark, 1.))
             .child(
                 div()
                     .flex_1()
@@ -1347,6 +1345,22 @@ mod tests {
         let row = visible.target(&Id::Tab(tab), Some((tab, b.id))).unwrap();
         assert_eq!(row.label, b.program_title());
         assert_eq!(row.program, crate::program::for_pane(&b));
+        assert!(row.mark.is_none());
+        b.sample_run(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_studio".into(),
+            name: " studio".into(),
+            agent: Some("codex".into()),
+            state: "running".into(),
+            ..Default::default()
+        }));
+        let commands = entries(&s, &prefs, "");
+        let marked = &commands.rows[0];
+        assert_eq!((marked.tab, marked.pane), (tab, b.id));
+        assert_eq!(marked.mark, Some("S".into()));
+        assert_eq!(marked.program, crate::program::program("codex"));
+        assert_eq!(marked.label, row.label);
+        b.sample_run(None);
+        assert!(entries(&s, &prefs, "").rows[0].mark.is_none());
         assert!(entries(&s, &prefs, "pane header").rows.is_empty());
         assert_eq!(entries(&s, &prefs, "buildtool").rows.len(), 1);
         *a.reports.lock().unwrap() = None;

@@ -901,20 +901,7 @@ impl FugueWorkspace {
                     blur_radius: px(6.),
                     spread_radius: px(0.),
                 }])
-                .child(
-                    // ProgramIconStack reserves 20 points for a single icon.
-                    // Its one-point artwork bleed is outside the layout slot.
-                    div()
-                        .relative()
-                        .size(px(20. * scale))
-                        .flex_shrink_0()
-                        .child(
-                            self.tab_art(program, 0, true, 0., 20. * scale)
-                                .left(px(-scale))
-                                .top_0()
-                                .size_full(),
-                        ),
-                )
+                .child(self.single_program_tile(program, pane.command_initial(), scale))
                 .child(capsule_text(caption, path.start, primary, scale));
             let hover_id = layer.id.clone();
             let id = layer.id.clone();

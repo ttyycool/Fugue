@@ -279,7 +279,6 @@ impl FugueWorkspace {
 pub(super) struct TabDrag {
     pub session: Uuid,
     pub tab: Uuid,
-    title: String,
     owner: gpui::WeakEntity<FugueWorkspace>,
     start: Rc<std::cell::Cell<gpui::Point<Pixels>>>,
     grip: gpui::Point<Pixels>,
@@ -312,13 +311,11 @@ impl TabDrag {
         cx: &Context<FugueWorkspace>,
         session: Uuid,
         tab: Uuid,
-        title: String,
         width: f32,
     ) -> Self {
         Self {
             session,
             tab,
-            title,
             width,
             height: 30.,
             owner: cx.weak_entity(),
@@ -517,9 +514,8 @@ impl TabDrag {
         let frozen = self.snapshot.image();
         let sidebar = owner.prefs.tab_style.is_sidebar();
         let h = self.height;
-        let ((slot, badges), working, path, reveal_path) = if let Some(card) = retiring {
-            (owner.retiring_badges(self.tab, card, sidebar, t), card.working,
-                card.path.clone(), card.reveal_path)
+        let ((slot, badges), caption) = if let Some(card) = retiring {
+            (owner.retiring_badges(self.tab, card, sidebar, t), card.caption.clone())
         } else {
             let Some(session) = owner.sessions.iter().find(|s| s.id == self.session) else {
                 return div();
@@ -527,15 +523,11 @@ impl TabDrag {
             let Some(tab) = session.tabs.iter().find(|a| a.id == self.tab) else {
                 return div();
             };
-            let path = session.panes.get(&tab.focused_pane)
-                .map(|p| p.title_directory()).unwrap_or_default();
-            let reveal = if sidebar { tab.label.is_some() } else { tab.pane_ids().len() > 1 };
-            (owner.lift_badges(tab, sidebar, session, t), owner.tab_status(session, tab).working(), path, reveal)
+            (owner.lift_badges(tab, sidebar, session, t), owner.lift_caption(session, tab))
         };
+        let working = caption.working;
         let header = lift::Header::at(t, sidebar, compact, h, slot.spacing, working);
-        let path_alpha = if reveal_path {
-            t
-        } else { 1. };
+        let detail_alpha = if caption.reveal_detail { t } else { 1. };
         // GPUI lays the drag view out as a root, ignoring its outer margins.
         // Keep the original grab point and expand around the capsule centre.
         div().relative().w(px(self.width)).h(px(h)).child(
@@ -566,7 +558,7 @@ impl TabDrag {
                         .child(badges)
                         .child(div().flex_1().min_w_0().overflow_hidden().h(px(17.))
                             .child(tab_attention::lift_caption(
-                                self.title.clone(), path, path_alpha, sidebar, t, theme.foreground,
+                                caption.title, caption.detail, detail_alpha, sidebar, t, theme.foreground,
                             )))
                         .when(working && t < 1., |d| d.child(
                             div().absolute().right(px(header.dots_right))

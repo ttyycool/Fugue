@@ -7,9 +7,20 @@ pub(super) struct Header {
     pub(super) edit: Option<composer::Draft>,
     blink: settings_line::CaretTimer,
     restore_prompt: bool,
-    active: bool,
+    focused: bool,
     #[cfg(feature = "visual-tests")]
     hit: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<Pixels>>>>,
+}
+
+fn rename_hint(zh: bool, group: bool, pending: bool) -> &'static str {
+    match (zh, group, pending) {
+        (true, true, _) => "Session 名称",
+        (false, true, _) => "Session name",
+        (true, false, true) => "标签名称",
+        (false, false, true) => "Tab name",
+        (true, false, false) => "对话标题",
+        (false, false, false) => "Conversation title",
+    }
 }
 
 fn normalized(text: &str, group: bool) -> Option<String> {
@@ -20,7 +31,9 @@ fn normalized(text: &str, group: bool) -> Option<String> {
 
 fn directory(title: &str, cwd: &str, short: &str, host: &str) -> String {
     let (title, cwd, short, host) = (title.trim(), cwd.trim(), short.trim(), host.trim());
-    let path = if short.is_empty() { cwd } else { short };
+    let path =
+        activity::abbreviated_path(if short.is_empty() { cwd } else { short }, !host.is_empty());
+    let path = path.as_ref();
     if cwd.is_empty()
         || title == cwd
         || title == path
@@ -161,7 +174,50 @@ impl Agents {
         }
     }
 
+    pub(super) fn activate_rename(&mut self, active: bool) {
+        if self.header.edit.is_none() {
+            return;
+        }
+        if active {
+            if let Some(d) = &self.header.edit {
+                d.line.restart_blink();
+            }
+        } else {
+            self.header.blink.stop();
+            self.cover_editor();
+        }
+    }
+
+    pub(super) fn drop_rename_input(&mut self) {
+        if self.header.edit.is_some() {
+            self.cover_editor();
+        }
+        self.header.edit = None;
+        self.header.focused = false;
+        self.header.blink.stop();
+    }
+
+    // The sidebar is painted before the conversation title. Both editors
+    // must use the current focus state and share exactly one blink timer.
+    pub(super) fn prepare_rename(&mut self, w: &Window, cx: &mut Context<Self>) {
+        self.header.focused = self.header.edit.is_some()
+            && !self.thread.child.open()
+            && !self.gallery.showing()
+            && !self.folder_sheet_visible()
+            && !self.permission_menu_open()
+            && self.side.filter_editor().is_none();
+        let next = self
+            .header
+            .edit
+            .as_ref()
+            .filter(|_| self.header.focused && w.is_window_active())
+            .and_then(|d| d.line.caret_phase().1);
+        self.header.blink.schedule(next, cx);
+    }
+
     pub(super) fn start_rename(&mut self, title: String, w: &mut Window, cx: &mut Context<Self>) {
+        self.cover_editor();
+        self.dismiss_footer();
         self.pending.cancel_check();
         self.header.restore_prompt = self.composer.focused;
         self.composer.blur();
@@ -182,10 +238,18 @@ impl Agents {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let d = self.header.edit.as_ref().unwrap();
-        let theme = self.theme;
+        let theme = p.editor_theme(self.theme);
         let focus = self.focus.clone();
         let target = cx.entity();
         let group = width.is_none() && self.renaming_session();
+        let hint = if width.is_none() {
+            let pending = self
+                .rename_target()
+                .is_some_and(|(row, _)| self.pending.contains(row.key));
+            rename_hint(self.language.is_chinese(), group, pending)
+        } else {
+            ""
+        };
         let size = if group {
             11.
         } else if width.is_none() {
@@ -207,7 +271,8 @@ impl Agents {
                     .bg(p.card())
             })
             .when(width.is_none(), |b| b.flex_1().min_w_0())
-            .h(px(24.))
+            .when(group, |b| b.font_weight(FontWeight::MEDIUM))
+            .h(px(if group { 18. } else { 24. }))
             .flex()
             .items_center()
             .cursor_text()
@@ -217,10 +282,15 @@ impl Agents {
                     .flex_1()
                     .min_w_0()
                     .h(px(18.))
-                    .child(
-                        d.line
-                            .field(&d.text, "", self.header.active, false, false, size, theme),
-                    )
+                    .child(d.line.field(
+                        &d.text,
+                        hint,
+                        self.header.focused,
+                        false,
+                        false,
+                        size,
+                        theme,
+                    ))
                     .child(
                         gpui::canvas(
                             |_, _, _| (),
@@ -343,7 +413,6 @@ impl Agents {
         w: &Window,
         cx: &mut Context<Self>,
     ) -> (gpui::Div, gpui::Div) {
-        self.header.active = w.is_window_active();
         let left = (width + 10.).max(134.);
         let room = (total - right - left - 23. - 10. - 22. - 7.).max(0.);
         let mut bar = div()
@@ -358,17 +427,9 @@ impl Agents {
             .text_color(p.ink)
             .font_weight(FontWeight::NORMAL);
         let mut tools = div().absolute().right(px(right + 7.)).top(px(14.));
-        let next = self
-            .header
-            .edit
-            .as_ref()
-            .filter(|_| w.is_window_active())
-            .and_then(|d| d.line.caret_phase().1);
-        self.header.blink.schedule(next, cx);
         let Some(row) = self.current() else {
             return (bar, tools);
         };
-        let theme = self.theme;
         bar = bar.child(self.conversation_tile(row, true, p));
         if self.header.edit.is_some() && !self.side_renaming() {
             bar = bar.child(self.rename_editor(Some((room + 6.).min(292.)), p, cx));
@@ -443,7 +504,7 @@ impl Agents {
                                 .child(caption::middle_label(w, &path, 11., second)),
                         )
                     })
-                    .tooltip(move |_, cx| update_notice::detail(help.clone(), theme, cx)),
+                    .deck_help(help.clone()),
             );
         }
         let zh = self.language.is_chinese();
@@ -487,7 +548,7 @@ impl Agents {
                                 if pending { 18. } else { 14. },
                             )),
                     )
-                    .tooltip(move |_, cx| update_notice::detail(help, theme, cx))
+                    .deck_help(help)
                     .on_click(cx.listener(move |v, _, _, cx| {
                         if pending {
                             v.close_current_pending(cx)
@@ -499,6 +560,28 @@ impl Agents {
         }
         (bar, tools)
     }
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    pub(in crate::workspace_view) fn rename_sample(
+        &self,
+        w: &Window,
+    ) -> (String, std::ops::Range<usize>, f32, f32, bool) {
+        let d = self.header.edit.as_ref().expect("rename field is open");
+        let rect = d.line.label_rect(1, false);
+        let range = d.line.platform_selection(&d.text).range;
+        assert!(self.header.focused && self.side.filter_editor().is_none());
+        assert_eq!(
+            self.header.blink.armed(),
+            w.is_window_active() && d.line.caret_phase().1.is_some()
+        );
+        (
+            d.text.clone(),
+            range,
+            rect.left().into(),
+            rect.center().y.into(),
+            w.is_window_active(),
+        )
+    }
+
     #[cfg(feature = "visual-tests")]
     pub(in crate::workspace_view) fn header_sample(
         &self,
@@ -519,6 +602,31 @@ impl Agents {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn remote_header_uses_the_same_home_as_the_sidebar() {
+        assert_eq!(
+            directory("Code", "/home/a/src", "/home/a/src", "Lab"),
+            "Lab:~/src"
+        );
+        assert_eq!(
+            directory("Code ~/src", "/home/a/src", "/home/a/src", "Lab"),
+            "Lab"
+        );
+        assert_eq!(directory("Code", "/root/src", "", ""), "/root/src");
+    }
+
+    #[test]
+    fn inline_placeholders_follow_the_rename_target_and_language() {
+        for pending in [true, false] {
+            assert_eq!(rename_hint(true, true, pending), "Session 名称");
+            assert_eq!(rename_hint(false, true, pending), "Session name");
+        }
+        assert_eq!(rename_hint(true, false, false), "对话标题");
+        assert_eq!(rename_hint(true, false, true), "标签名称");
+        assert_eq!(rename_hint(false, false, false), "Conversation title");
+        assert_eq!(rename_hint(false, false, true), "Tab name");
+    }
+
     #[test]
     fn remote_path_keeps_host_when_directory_repeats_title() {
         assert_eq!(

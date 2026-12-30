@@ -16,11 +16,12 @@ pub(crate) enum Jump {
     WebShell = 7,
     Feishu = 8,
     Agents = 9,
+    AgentCommands = 10,
 }
 
 impl Jump {
     // ServerSettingsPage.named also accepts the three pre-Integrations pages.
-    const PAGES: [(&'static str, Self); 7] = [
+    const PAGES: [(&'static str, Self); 8] = [
         ("server", Self::Server),
         ("integrations", Self::Integrations),
         ("schedules", Self::Schedules),
@@ -28,6 +29,7 @@ impl Jump {
         ("webShell", Self::WebShell),
         ("feishu", Self::Feishu),
         ("agents", Self::Agents),
+        ("agentCommands", Self::AgentCommands),
     ];
 
     pub(crate) fn named(name: &str) -> Option<Self> {
@@ -47,6 +49,7 @@ impl Jump {
             Self::Relay => (RemoteHosts, Some("remote-hosts-relay")),
             Self::Server => (Server, None),
             Self::Integrations => (Integrations, None),
+            Self::AgentCommands => (SettingsTab::AgentCommands, None),
             Self::Schedules => (Schedules, None),
             Self::RemoteHosts => (RemoteHosts, None),
             Self::WebShell => (Integrations, Some("web-shell")),
@@ -62,6 +65,7 @@ fn settings_entry_points_match_mac_pages_and_tray_requests() {
     for (name, page, section) in [
         ("server", Server, None),
         ("integrations", Integrations, None),
+        ("agentCommands", AgentCommands, None),
         ("schedules", Schedules, None),
         ("remoteHosts", RemoteHosts, None),
         ("webShell", Integrations, Some("web-shell")),
@@ -227,20 +231,36 @@ pub(super) fn agents_handle(cx: &gpui::App) -> Option<gpui::WindowHandle<Setting
 }
 
 pub(super) fn show_agents(window: &mut Window, cx: &mut Context<deck::Agents>) {
+    show_agents_page(window, None, cx)
+}
+
+pub(super) fn show_agents_page(window: &mut Window, page: Option<Jump>, cx: &mut Context<deck::Agents>) {
     let Some(parent) = window.window_handle().downcast::<deck::Agents>() else { return };
     window.defer(cx, move |_, cx| {
         if let Some(settings) = agents_handle(cx) {
             if settings.update(cx, |v, w, cx| {
                 v.agents_parent = Some(parent);
+                if let (Some(page), Some(owner)) = (page, &v.standalone) {
+                    owner.update(cx, |v, cx| { jump(v, page); cx.notify(); });
+                    cx.notify();
+                }
                 hotkey::show(w, cx);
                 v.focus.focus(w);
             }).is_ok() {
                 return;
             }
         }
-        let args = LaunchArgs { server_settings: true, ..Default::default() };
+        let args = LaunchArgs { server_settings: true, server_jump: page, ..Default::default() };
         let result = cx.open_window(options("Fugue Agents Settings", cx), move |w, cx| {
-            let owner = cx.new(|cx| FugueWorkspace::new_view(w, args, None, None, None, cx));
+            let owner = cx.new(|cx| {
+                let mut v = FugueWorkspace::new_view(w, args, None, None, None, cx);
+                v.search.agents = Some(SendShortcut::load());
+                if page.is_none() {
+                    // General is the initial route, not a visit after Server.
+                    v.settings_page = SettingsTab::AgentsGeneral;
+                }
+                v
+            });
             cx.new(|cx| {
                 let mut settings = SettingsWindow::new(&owner, w, cx);
                 settings.standalone = Some(owner);
@@ -301,12 +321,34 @@ pub(super) fn start(args: LaunchArgs, cx: &mut gpui::App) {
             {
                 exercise(handle, cx);
             }
+            #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+            if std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some()
+                && std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agent-commands") {
+                exercise_commands(handle, cx);
+            }
         }
         Err(e) => {
             tracing::error!("Cannot open server settings: {e}");
             cx.quit();
         }
     }
+}
+
+#[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+fn exercise_commands(handle: gpui::WindowHandle<SettingsWindow>, cx: &mut gpui::App) {
+    cx.spawn(async move |cx| {
+        let (owner,hwnd)=handle.update(cx,|s,w,_|(s.standalone.clone().unwrap(),visual_tests::own_handle(w))).unwrap();
+        cx.background_executor().timer(Duration::from_millis(420)).await;
+        for stage in ["unsupported","empty","new","menu","checked","saved","details","duplicate","cancelled","mismatch","updated","remove","removed"] {
+            owner.update(cx, |v,cx|v.command_frame(stage,cx)).unwrap();
+            cx.background_executor().timer(Duration::from_millis(370)).await;
+            cx.background_executor().spawn(async move {visual_tests::capture(hwnd,&format!("commands-{stage}"))}).await;
+        }
+        handle.update(cx,|_,w,cx|{
+            std::fs::write(FuguePreferences::config_path().with_file_name("passed.txt"),"ok").unwrap();
+            close_native(w,cx);
+        }).unwrap();
+    }).detach();
 }
 
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]

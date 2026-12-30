@@ -12,6 +12,10 @@ const STARTUP_GRACE: Duration = Duration::from_secs(10);
 pub(crate) struct SavedAgent {
     agent: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    command_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    permission_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     thread: Option<Uuid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
@@ -34,6 +38,9 @@ fn usable_title(name: &str, text: &str) -> Option<String> {
 impl SavedAgent {
     pub(crate) fn valid(&self) -> bool {
         known_agent(&self.agent).is_some()
+            && self.command_id.as_ref().is_none_or(|id| {
+                !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            })
             && !self.thread.is_some_and(|id| id.is_nil())
             && self.title.as_ref().is_none_or(|t| {
                 self.thread.is_some() && usable_title(&self.agent, t).as_ref() == Some(t)
@@ -57,13 +64,34 @@ impl SavedAgent {
         let title = thread.and_then(|_| usable_title(name, title?));
         let record = Self {
             agent: name.into(),
+            command_id: None,
+            permission_mode: None,
             thread,
             title,
         };
         record.valid().then_some(record)
     }
 
+    // Registered commands are resolved only by the owning server. Never
+    // reconstruct their shell command or fall back to the regular account.
+    fn registered_launch(&self, block: &str) -> Option<serde_json::Value> {
+        let id = self.command_id.as_ref()?;
+        if block.is_empty() || !self.valid() { return None; }
+        let mut request = serde_json::json!({
+            "command_id": id, "agent": self.agent, "wait": false,
+            "target": {"kind": "block", "block_id": block},
+        });
+        if let Some(thread) = self.thread {
+            request["resume_id"] = serde_json::json!(thread);
+        }
+        if self.permission_mode.as_deref() == Some("bypass") {
+            request["permission_mode"] = serde_json::json!("bypass");
+        }
+        Some(request)
+    }
+
     fn local_line(&self) -> Option<String> {
+        if self.command_id.is_some() { return None; }
         let agent = known_agent(&self.agent)?;
         let exe = agent.launch_executable();
         Some(match (agent, self.thread) {
@@ -71,7 +99,6 @@ impl SavedAgent {
             (Agent::Codex | Agent::Traex, Some(id)) => format!("{exe} resume {id}"),
             (Agent::Claude | Agent::Cursor, Some(id)) => format!("{exe} --resume {id}"),
             (Agent::Agy, Some(id)) => format!("{exe} --conversation {id}"),
-            _ => return None,
         })
     }
 }
@@ -133,7 +160,26 @@ impl TerminalPane {
         if self.exit.finished() {
             return None;
         }
-        self.title.lock().ok()?.restore.record()
+        let title = self.title.lock().ok()?;
+        // A failed reopen leaves a shell in front. Retain the original
+        // conversation for a subsequent restore even after the notice closes.
+        if let Some(run) = title.command.as_ref().filter(|run| run.state == "failed") {
+            let record = SavedAgent {
+                agent: run.agent.clone()?,
+                command_id: Some(run.id.clone()),
+                permission_mode: run.permission_mode.clone().filter(|m| m == "bypass"),
+                thread: run.resume_id.as_deref().map(Uuid::parse_str).transpose().ok()?,
+                title: None,
+            };
+            return record.valid().then_some(record);
+        }
+        let mut record = title.restore.record()?;
+        if let Some(run) = &title.command {
+            record.command_id = Some(run.id.clone());
+        } else if title.own_account && record.command_id.is_none() {
+            return None;
+        }
+        record.valid().then_some(record)
     }
 
     // Used once, after the complete layout has been accepted. Do not retain
@@ -150,6 +196,9 @@ impl TerminalPane {
         {
             return;
         }
+        if record.command_id.is_some() && (client.is_none() || self.block_id.is_none()) {
+            return;
+        }
         let cwd = self.cwd.lock().unwrap().clone();
         let mut pending = record.clone();
         if let Some(agent) = known_agent(&pending.agent) {
@@ -162,7 +211,19 @@ impl TerminalPane {
         let client = client.cloned();
         let record = record.clone();
         crate::remote::runtime().spawn(async move {
-            let line = if let Some(client) = client {
+            let mut sent = false;
+            let line = if record.command_id.is_some() {
+                if let Some(client) = client {
+                    let supports = client.settings_features().await.is_ok_and(|features|
+                        features.iter().any(|f| f == crate::server_settings::commands::FEATURE));
+                    let request = weak.upgrade().filter(|p| supports && p.input_epoch() == 0 && p.accepts_input())
+                        .and_then(|p| record.registered_launch(p.block_id.as_deref()?));
+                    if let Some(request) = request {
+                        sent = client.call_rpc_async("agent.launch", request).await.is_ok();
+                    }
+                }
+                None
+            } else if let Some(client) = client {
                 client.call_rpc_async("agent.launch", serde_json::json!({
                     "agent": record.agent, "cwd":cwd, "dry_run":true, "resume_id":record.thread,
                 })).await.ok().and_then(|reply| {
@@ -172,7 +233,6 @@ impl TerminalPane {
             } else {
                 record.local_line()
             };
-            let mut sent = false;
             if let Some(line) = line {
                 let deadline = Instant::now() + STARTUP_GRACE;
                 while Instant::now() < deadline {
@@ -203,9 +263,35 @@ mod tests {
     fn seed() -> SavedAgent {
         SavedAgent {
             agent: "codex".into(),
+            command_id: None,
+            permission_mode: None,
             thread: Some(Uuid::new_v4()),
             title: Some("移动端标题".into()),
         }
+    }
+
+    #[test]
+    fn command_restores_by_id_on_the_new_block_without_a_shell_fallback() {
+        let mut saved = seed();
+        let old = serde_json::to_value(&saved).unwrap();
+        assert!(old.get("command_id").is_none());
+        assert!(saved.registered_launch("block:1").is_none());
+        saved.command_id = Some("cmd_0123".into());
+        let saved: SavedAgent = serde_json::from_value(serde_json::to_value(saved).unwrap()).unwrap();
+        let params = saved.registered_launch("block:1").unwrap();
+        assert_eq!(params["target"], serde_json::json!({"kind":"block","block_id":"block:1"}));
+        assert_eq!(params["command_id"], "cmd_0123");
+        assert_eq!(params["resume_id"], saved.thread.unwrap().to_string());
+        assert_eq!(params["wait"], false);
+        assert!(saved.local_line().is_none());
+        let mut fresh = saved;
+        fresh.thread = None;
+        fresh.title = None;
+        assert!(fresh.registered_launch("b").unwrap().get("resume_id").is_none());
+        fresh.command_id = Some(String::new());
+        assert!(!fresh.valid());
+        assert!(fresh.local_line().is_none());
+        assert!(fresh.registered_launch("b").is_none());
     }
 
     #[test]
@@ -303,6 +389,48 @@ mod tests {
             ..Default::default()
         };
         assert!(unstarted.expire() && unstarted.record().is_none());
+    }
+
+    #[test]
+    fn snapshot_records_the_server_id_and_never_the_registration_text() {
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        {
+            let mut title = pane.title.lock().unwrap();
+            title.restore.live = Some(seed());
+            title.set_own_account(true);
+        }
+        assert!(pane.saved_agent().is_none());
+        pane.title.lock().unwrap().set_command(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_team".into(), name: "Work".into(), state: "running".into(), ..Default::default()
+        }));
+        let saved = pane.saved_agent().unwrap();
+        assert_eq!(saved.command_id.as_deref(), Some("cmd_team"));
+        assert!(!serde_json::to_string(&saved).unwrap().contains("Work"));
+        let (local, _wire) = TerminalPane::fixture_focus();
+        local.restore_agent(&saved, None);
+        assert!(local.saved_agent().is_none());
+    }
+
+    #[test]
+    fn failed_reopen_survives_snapshot_after_the_notice_was_closed() {
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        let id = Uuid::new_v4();
+        let mut run = fugue_protocol::AgentCommandRun {
+            id: "cmd_work".into(), agent: Some("codex".into()), state: "failed".into(),
+            resume_id: Some(id.to_string()), permission_mode: Some("bypass".into()),
+            ..Default::default()
+        };
+        pane.sample_run(Some(&run));
+        assert!(pane.dismiss_command(&pane.failed_command().unwrap().0));
+        let record = pane.saved_agent().unwrap();
+        let request = record.registered_launch("block:restored").unwrap();
+        assert_eq!(request["command_id"], "cmd_work");
+        assert_eq!(request["resume_id"], id.to_string());
+        assert_eq!(request["permission_mode"], "bypass");
+        assert!(record.local_line().is_none());
+        run.resume_id = Some("invalid".into());
+        pane.sample_run(Some(&run));
+        assert!(pane.saved_agent().is_none());
     }
 
     #[test]

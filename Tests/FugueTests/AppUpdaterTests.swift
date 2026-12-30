@@ -24,7 +24,7 @@ final class AppUpdaterTests: XCTestCase {
               <title>Version 0.2.0 (150)</title>
               <description>Faster startup and cursor shader polish.</description>
               <enclosure
-                url="https://lf3-cdn-tos.bytegoofy.com/obj/bucket/pid/sparkle/abc12345/Fugue-0.2.0.dmg"
+                url="https://updates.example.com/fugue/abc12345/Fugue-0.2.0.dmg"
                 sparkle:version="150"
                 sparkle:shortVersionString="0.2.0"
                 sparkle:edSignature="BASE64SIG=="
@@ -37,7 +37,7 @@ final class AppUpdaterTests: XCTestCase {
         let item = try XCTUnwrap(AppUpdateAppcastParser.parseFirstItem(from: Data(xml.utf8)))
         XCTAssertEqual(item.buildVersion, "150")
         XCTAssertEqual(item.shortVersion, "0.2.0")
-        XCTAssertEqual(item.downloadURL, "https://lf3-cdn-tos.bytegoofy.com/obj/bucket/pid/sparkle/abc12345/Fugue-0.2.0.dmg")
+        XCTAssertEqual(item.downloadURL, "https://updates.example.com/fugue/abc12345/Fugue-0.2.0.dmg")
         XCTAssertEqual(item.edSignature, "BASE64SIG==")
         XCTAssertEqual(item.length, 6_543_210)
         XCTAssertEqual(item.releaseSummary, "Faster startup and cursor shader polish.")
@@ -179,7 +179,7 @@ final class AppUpdaterTests: XCTestCase {
 
         let updater = FugueAppUpdater(
             defaults: defaults,
-            feedURLOverride: "https://lf3-cdn-tos.bytegoofy.com/obj/bucket/pid/sparkle/appcast.xml",
+            feedURLOverride: "https://updates.example.com/fugue/appcast.xml",
             publicKeyOverride: "TESTPUBLICKEY=="
         )
         XCTAssertTrue(updater.isConfigured)
@@ -411,7 +411,7 @@ final class AppUpdaterTests: XCTestCase {
 
         let updater = FugueAppUpdater(
             defaults: defaults,
-            feedURLOverride: "https://lf3-cdn-tos.bytegoofy.com/obj/bucket/pid/sparkle/appcast.xml",
+            feedURLOverride: "https://updates.example.com/fugue/appcast.xml",
             publicKeyOverride: "TESTPUBLICKEY=="
         )
 
@@ -460,8 +460,8 @@ final class AppUpdaterTests: XCTestCase {
         let defaults = try XCTUnwrap(TestDefaults.suite(suite))
         defer { defaults.removeTestSuite(named: suite) }
 
-        let stableFeed = "https://lf3-cdn-tos.bytegoofy.com/obj/fugue-cdn/fugue/sparkle/appcast.xml"
-        let betaFeed = "https://lf3-cdn-tos.bytegoofy.com/obj/fugue-cdn/fugue/sparkle/appcast-beta.xml"
+        let stableFeed = "https://updates.example.com/fugue/appcast.xml"
+        let betaFeed = "https://updates.example.com/fugue/appcast-beta.xml"
 
         let updater = FugueAppUpdater(
             defaults: defaults,

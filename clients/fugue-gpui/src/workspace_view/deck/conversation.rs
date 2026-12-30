@@ -130,16 +130,24 @@ impl Timeline {
         }
     }
     fn opacity(&self, row: usize, motion: Motion, w: &mut Window) -> f32 {
+        let (alpha, fading) = self.fade(row, motion);
+        if fading {
+            w.request_animation_frame();
+        }
+        alpha
+    }
+    /// The opacity now and whether it is still changing. Event handlers use this one:
+    /// an animation frame can only be requested while drawing.
+    fn fade(&self, row: usize, motion: Motion) -> (f32, bool) {
         let Some(&(start, from, on)) = self.hover.get(&row) else {
-            return 0.;
+            return (0., false);
         };
         let t = start.elapsed().as_secs_f32() / 0.12;
         let goal = if on { 1. } else { 0. };
         if t >= 1. || motion == Motion::Off || crate::config::reduce_motion() {
-            return goal;
+            return (goal, false);
         }
-        w.request_animation_frame();
-        from + (goal - from) * Motion::ease_in_out(t)
+        (from + (goal - from) * Motion::ease_in_out(t), true)
     }
 }
 
@@ -443,6 +451,22 @@ impl Agents {
             cx,
         )
     }
+    pub(super) fn side_markdown(
+        &self,
+        range: std::ops::Range<usize>,
+        p: Palette,
+        w: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let paint = Paint::new(p, self.theme.dark, self.language.is_chinese());
+        let mut body = div().w_full().flex().flex_col().gap(px(6.)).whitespace_normal();
+        for block in &self.thread.side_text.docs[0].blocks[range] {
+            body = body.child(div().w_full().flex_shrink_0().child(self.block(
+                Origin::Side, block, paint, w, cx,
+            )));
+        }
+        body
+    }
     pub(super) fn dialog_detail(&self, p: Palette, cx: &mut Context<Self>) -> gpui::AnyElement {
         self.rich_text(
             Origin::Dialog,
@@ -576,9 +600,9 @@ impl Agents {
                 !piece.links.is_empty()
                     || matches!(origin, Origin::Reply(_)) && state.selection.is_some(),
                 |s| {
-                    s.on_mouse_down(
-                        MouseButton::Right,
+                    s.capture_any_mouse_down(
                         cx.listener(move |v, e: &MouseDownEvent, _, cx| {
+                            if !links::context_click(e) { return; }
                             let Ok(at) = context.index_for_position(e.position) else {
                                 return;
                             };
@@ -592,7 +616,7 @@ impl Agents {
                                 piece.links.iter().find(|(range, _)| range.contains(&at))
                             {
                                 cx.stop_propagation();
-                                v.open_link_menu(origin.resolve(dest.clone(), v), e.position, cx);
+                                v.open_link_menu(origin.resolve(dest.clone(), v), e, cx);
                             } else if matches!(origin, Origin::Reply(_))
                                 && timeline
                                     .selected(row, n, piece.text.len())
@@ -600,7 +624,7 @@ impl Agents {
                             {
                                 if let Some(text) = timeline.selection_text(None) {
                                     cx.stop_propagation();
-                                    v.open_selection_menu(text, e.position, cx);
+                                    v.open_selection_menu(text, e, cx);
                                 }
                             }
                         }),
@@ -765,7 +789,7 @@ impl Agents {
                     else {
                         return;
                     };
-                    v.follow_link(origin.resolve(dest.clone(), v), e.modifiers.control, cx);
+                    v.follow_link(origin.resolve(dest.clone(), v), e.modifiers.platform, cx);
                 }),
             )
             .relative()
@@ -806,7 +830,6 @@ impl Agents {
             .copied
             .get(&(row, code))
             .is_some_and(|until| *until > Instant::now());
-        let theme = self.theme;
         let help = match (origin, c.zh) {
             (Origin::Reply(_), zh)
                 if self.thread.messages.get(row).is_some_and(Message::is_user) =>
@@ -839,7 +862,7 @@ impl Agents {
                 format!("agents-copy-{origin:?}-{code:?}").into(),
             ))
             .when(code.is_none(), |s| {
-                s.tooltip(move |_, cx| super::super::update_notice::detail(help, theme, cx))
+                s.deck_help(help)
             })
             .flex()
             .gap(px(4.))
@@ -1222,9 +1245,9 @@ impl Agents {
             .whitespace_normal()
             .line_height(px(21.))
             .gap(px(if user { 4. } else { 10. }))
-            .on_hover(cx.listener(move |v, inside: &bool, w, cx| {
+            .on_hover(cx.listener(move |v, inside: &bool, _, cx| {
                 let t = &mut v.thread.timeline;
-                let start = t.opacity(row, v.motion, w);
+                let (start, _) = t.fade(row, v.motion);
                 t.hover.insert(row, (Instant::now(), start, *inside));
                 cx.notify();
             }));
@@ -1300,7 +1323,6 @@ impl Agents {
             .opacity(opacity)
             .when(user, |s| s.justify_end());
         if !user {
-            let theme = self.theme;
             if let Some(seq) = self.thread.messages[row].sequence() {
                 buttons = buttons.child(
                     div()
@@ -1331,16 +1353,10 @@ impl Agents {
                         };
                         button
                     })
-                    .tooltip(move |_, cx| {
-                        super::super::update_notice::detail(
-                            if c.zh {
-                                "引用到下一条消息（选中了文字时只引用选中的部分）"
-                            } else {
-                                "Quote this reply or the selected text in your next message"
-                            },
-                            theme,
-                            cx,
-                        )
+                    .deck_help(if c.zh {
+                        "引用到下一条消息（选中了文字时只引用选中的部分）"
+                    } else {
+                        "Quote this reply or the selected text in your next message"
                     })
                     .flex()
                     .items_center()
@@ -1419,6 +1435,21 @@ mod tests {
         assert_eq!(terminal_spans(&spans, None, blue), spans);
         assert_eq!(terminal_spans(&spans, Some(4..4), blue), spans);
         assert_eq!(terminal_spans(&[], Some(0..text.len()), blue)[0].0, 0..text.len());
+    }
+
+    #[test]
+    fn hover_fade_can_be_read_outside_drawing() {
+        let mut t = Timeline::default();
+        assert_eq!(t.fade(0, Motion::Snappy), (0., false));
+        // Started in the future, the fade is still at its first frame.
+        let start = Instant::now() + Duration::from_secs(60);
+        t.hover.insert(0, (start, 0.25, true));
+        if !crate::config::reduce_motion() {
+            assert_eq!(t.fade(0, Motion::Snappy), (0.25, true));
+        }
+        assert_eq!(t.fade(0, Motion::Off), (1., false));
+        t.hover.insert(0, (start, 0.25, false));
+        assert_eq!(t.fade(0, Motion::Off), (0., false));
     }
 
     #[test]

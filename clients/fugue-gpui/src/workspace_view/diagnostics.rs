@@ -58,6 +58,24 @@ impl Action {
     }
 }
 
+// Like FugueServerRuntime, bring up the server on app launch or when
+// explicitly asked for a terminal. Status polling only ever connects.
+pub(super) fn connect_for_launch() -> anyhow::Result<Arc<FugueClient>> {
+    #[cfg(windows)]
+    {
+        let tools = Installation::inspect(&std::env::current_exe()?, String::new());
+        let service = Service::new(tools.server);
+        anyhow::ensure!(!service.isolated, "Isolated workspace");
+        let (client, launched) = service.connect_or_start()?;
+        if !launched {
+            server_window::ensure_tray();
+        }
+        Ok(client)
+    }
+    #[cfg(not(windows))]
+    FugueClient::connect_local().map(|(client, _)| client)
+}
+
 /// Start only the companion belonging to this desktop's default local
 /// endpoint. A separately managed daemon may use other launch options.
 #[cfg(windows)]

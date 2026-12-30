@@ -11,22 +11,96 @@ pub(super) struct Host {
     pub(super) connecting: bool,
     pub(super) status: String,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Choice {
+    Host(Option<Uuid>),
+    Connect,
+}
+
+const PANEL: f32 = 220.;
+
+fn placement(sidebar: f32, filtering: bool, window: f32) -> (f32, f32) {
+    // The remote button goes away while the session list is filtered.
+    let anchor = sidebar - if filtering { 24. } else { 60. };
+    let left = (anchor - PANEL / 2.).clamp(8., (window - PANEL - 8.).max(8.));
+    (left, (anchor - left).clamp(26., PANEL - 26.))
+}
+
 struct Chooser {
     hosts: Vec<Host>,
     scroll: ScrollHandle,
-    selected: Option<usize>,
+    selected: Option<Choice>,
+    pressed: Option<Choice>,
+    keyboard: bool,
     last: Point<Pixels>,
+    open: bool,
+    filtering: bool,
+    opacity: f32,
+    transition: transition::Expansion,
 }
 impl Chooser {
+    fn new(hosts: Vec<Host>, filtering: bool, last: Point<Pixels>, from: f32) -> Self {
+        Self {
+            hosts,
+            scroll: ScrollHandle::new(),
+            selected: None,
+            pressed: None,
+            keyboard: false,
+            last,
+            open: true,
+            filtering,
+            opacity: from,
+            transition: transition::Expansion::start(from, 0.15),
+        }
+    }
+
+    fn close(&mut self) {
+        if self.open {
+            self.open = false;
+            self.transition = transition::Expansion::start(self.opacity, 0.12);
+        }
+    }
+
+    fn choice(&self, i: usize) -> Choice {
+        self.hosts
+            .get(i)
+            .map_or(Choice::Connect, |h| Choice::Host(h.id))
+    }
+
+    fn index(&self) -> Option<usize> {
+        match self.selected? {
+            Choice::Connect => Some(self.hosts.len()),
+            Choice::Host(id) => self.hosts.iter().position(|h| h.id == id),
+        }
+    }
+
+    fn refresh(&mut self, hosts: &[Host]) {
+        if !self.open || self.hosts == hosts {
+            return;
+        }
+        let previous = self.index();
+        self.hosts = hosts.to_vec();
+        if self.index() != previous {
+            // A reordered or removed row must not redirect a held click.
+            self.pressed = None;
+            if let Some(i) = self.index().filter(|_| self.keyboard) {
+                self.scroll.scroll_to_item(i);
+            } else {
+                self.selected = None;
+            }
+        }
+    }
+
     fn step(&mut self, key: &str) {
         let count = self.hosts.len() + 1;
         let i = match key {
             "home" => 0,
             "end" => count - 1,
-            "up" => (self.selected.unwrap_or(0) + count - 1) % count,
-            _ => (self.selected.unwrap_or(count - 1) + 1) % count,
+            "up" => (self.index().unwrap_or(0) + count - 1) % count,
+            _ => (self.index().unwrap_or(count - 1) + 1) % count,
         };
-        self.selected = Some(i);
+        self.keyboard = true;
+        self.selected = Some(self.choice(i));
         self.scroll.scroll_to_item(i);
     }
 }
@@ -89,6 +163,16 @@ pub(super) fn matches(query: &str, group: &str, title: &str, directory: &str) ->
             .any(|s| s.to_lowercase().contains(query))
 }
 impl State {
+    pub(super) fn sync_choices(&mut self, hosts: &[Host]) {
+        if let Some(picker) = &mut self.chooser {
+            picker.refresh(hosts);
+        }
+    }
+    fn close_chooser(&mut self) {
+        if let Some(picker) = &mut self.chooser {
+            picker.close();
+        }
+    }
     pub(super) fn query(&self) -> String {
         self.field.text.trim().to_lowercase()
     }
@@ -118,9 +202,20 @@ impl State {
                 scroll.set_offset(gpui::point(px(0.), px(0.)));
             }
         }
+        let animate = motion != Motion::Off && !crate::config::reduce_motion();
+        if let Some(picker) = &mut self.chooser {
+            let (opacity, running) =
+                transition::Expansion::frame(Some(picker.transition), picker.open, animate);
+            picker.opacity = opacity;
+            if running {
+                w.request_animation_frame();
+            } else if !picker.open && opacity == 0. {
+                self.chooser = None;
+            }
+        }
         if self.expansion.update(
             self.focused || self.hover || self.active(),
-            motion != Motion::Off && !crate::config::reduce_motion(),
+            animate,
             Instant::now(),
         ) {
             w.request_animation_frame();
@@ -147,10 +242,32 @@ fn filter_width(sidebar: f32, active: bool, progress: f32) -> f32 {
     30. + (max - 30.).max(0.) * progress
 }
 impl Agents {
+    pub(in crate::workspace_view::deck) fn activate_footer(&mut self, active: bool) {
+        if !active {
+            self.side.footer.close_chooser();
+        }
+        if !self.side.footer.focused {
+            return;
+        }
+        if active {
+            self.side.footer.field.line.restart_blink();
+        } else {
+            self.side.footer.blink.stop();
+            self.cover_editor();
+        }
+    }
+
+    fn blur_filter(&mut self) {
+        if self.side.footer.focused {
+            self.cover_editor();
+            self.side.footer.blur();
+        }
+    }
+
     pub(in crate::workspace_view::deck) fn dismiss_footer(&mut self) {
-        self.side.footer.blur();
+        self.blur_filter();
         self.side.footer.hover = false;
-        self.side.footer.chooser = None;
+        self.side.footer.close_chooser();
     }
     fn focus_filter(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.pending.end_edit();
@@ -251,26 +368,24 @@ impl Agents {
         if hosts.len() == 1 {
             self.create_on(hosts.remove(0), cx);
         } else {
-            self.side.footer.chooser = Some(Chooser {
-                hosts,
-                scroll: ScrollHandle::new(),
-                selected: None,
-                last: w.mouse_position(),
-            });
+            let f = &mut self.side.footer;
+            let from = f.chooser.as_ref().map_or(0., |picker| picker.opacity);
+            f.chooser = Some(Chooser::new(hosts, f.active(), w.mouse_position(), from));
         }
         cx.notify();
     }
-    fn choose_host(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(picker) = self.side.footer.chooser.take() else {
+    fn choose_host(&mut self, choice: Choice, cx: &mut Context<Self>) {
+        let Some(picker) = self.side.footer.chooser.as_mut().filter(|m| m.open) else {
             return;
         };
-        if let Some(item) = picker.hosts.get(index) {
-            // Resolve by identity at release, even if the host list was edited meanwhile.
-            if let Some(host) = self.host_choices(cx).into_iter().find(|h| h.id == item.id) {
-                self.create_on(host, cx);
+        picker.close();
+        match choice {
+            Choice::Host(id) => {
+                if let Some(host) = self.host_choices(cx).into_iter().find(|h| h.id == id) {
+                    self.create_on(host, cx);
+                }
             }
-        } else if index == picker.hosts.len() {
-            self.add_remote_host(cx);
+            Choice::Connect => self.add_remote_host(cx),
         }
         cx.notify();
     }
@@ -282,13 +397,13 @@ impl Agents {
     ) -> bool {
         let k = &e.keystroke;
         let key = k.key.as_str();
-        if let Some(picker) = &mut self.side.footer.chooser {
+        if let Some(picker) = self.side.footer.chooser.as_mut().filter(|m| m.open) {
             match key {
                 "escape" => self.dismiss_footer(),
                 "up" | "down" | "home" | "end" => picker.step(key),
                 "enter" | "space" if !e.is_held => {
-                    if let Some(i) = picker.selected {
-                        self.choose_host(i, cx)
+                    if let Some(choice) = picker.selected {
+                        self.choose_host(choice, cx)
                     }
                 }
                 _ => {}
@@ -339,6 +454,18 @@ impl Agents {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let zh = self.language.is_chinese();
+        // The local host is always available. Avoid building the full host
+        // menu (including connection status) just to label this button.
+        let choose_host = self
+            .workspace_window(cx)
+            .and_then(|window| window.read(cx).ok())
+            .is_some_and(|view| {
+                !view.remote_hosts.is_empty()
+                    || view
+                        .sessions
+                        .iter()
+                        .any(|session| session.remote_host_id.is_some())
+            });
         let f = &mut self.side.footer;
         let active = f.active();
         let progress = f.expansion.value;
@@ -354,6 +481,7 @@ impl Agents {
         let filter = div()
             .id("agents-filter")
             .relative()
+            .overflow_hidden()
             .flex()
             .items_center()
             .w(px(filter_width(width, active, progress)))
@@ -361,7 +489,16 @@ impl Agents {
             .rounded_full()
             .bg(p.ink.opacity(0.05 * progress))
             .when(active, |s| {
-                s.border_1().border_color(p.accent().opacity(0.45))
+                // The stroke overlays the capsule. Its appearance must
+                // not move the glyph, text, caret or IME candidate anchor.
+                s.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(p.accent().opacity(0.45)),
+                )
             })
             .on_hover(cx.listener(|v, over: &bool, _, cx| {
                 v.side.footer.hover = *over && v.sidebar;
@@ -376,13 +513,15 @@ impl Agents {
             )
             .on_mouse_down_out(cx.listener(|v, _, _, cx| {
                 if v.side.footer.focused {
-                    v.side.footer.blur();
+                    v.blur_filter();
                     cx.notify();
                 }
             }))
             .child(
                 div()
-                    .w(px(if active { 29. } else { 30. }))
+                    .id("agents-filter-glyph")
+                    .deck_help(if zh { "筛选" } else { "Filter" })
+                    .size(px(30.))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
@@ -411,11 +550,13 @@ impl Agents {
                         .child(d.line.field(
                             &d.text,
                             if zh { "筛选" } else { "Filter" },
-                            editing,
+                            // The line paints an inactive selection and
+                            // keeps the same horizontal viewport on blur.
+                            f.focused,
                             false,
                             false,
                             12.,
-                            self.theme,
+                            p.editor_theme(self.theme),
                         ))
                         .when(f.focused, |s| {
                             s.child(
@@ -447,7 +588,9 @@ impl Agents {
                     s.child(
                         div()
                             .id("agents-filter-clear")
+                            .deck_help(if zh { "清除筛选" } else { "Clear filter" })
                             .size(px(20.))
+                            .ml(px(4.))
                             .mr(px(3.))
                             .flex_shrink_0()
                             .flex()
@@ -464,13 +607,16 @@ impl Agents {
                                 false,
                             ))
                             .on_click(cx.listener(|v, _, _, cx| {
+                                if v.side.footer.focused {
+                                    v.cover_editor();
+                                }
                                 v.side.footer.clear();
                                 cx.notify();
                                 cx.stop_propagation();
                             })),
                     )
                 })
-                .when(!active, |s| s.pr(px(5.)))
+                .when(!active, |s| s.pr(px(9.)))
             });
         let button = |id: &'static str, icon| {
             div()
@@ -493,11 +639,22 @@ impl Agents {
             .child(div().flex_1())
             .child(
                 button("agents-footer-session", "session-plus")
+                    .deck_help(match (choose_host, zh) {
+                        (true, true) => "新建 Session（选择主机） (Ctrl+Shift+N)",
+                        (false, true) => "新建 Session (Ctrl+Shift+N)",
+                        (true, false) => "New Session (Choose Host) (Ctrl+Shift+N)",
+                        (false, false) => "New Session (Ctrl+Shift+N)",
+                    })
                     .on_click(cx.listener(|v, _, w, cx| v.new_session_button(w, cx))),
             )
             .when(!active, |s| {
                 s.child(
                     button("agents-footer-remote", "globe-plus")
+                        .deck_help(if zh {
+                            "连接远端 Fugue Server (Ctrl+Shift+K)"
+                        } else {
+                            "Connect to Fugue Server (Ctrl+Shift+K)"
+                        })
                         .ml(px(6.))
                         .on_click(cx.listener(|v, _, _, cx| {
                             v.dismiss_footer();
@@ -549,12 +706,19 @@ impl Agents {
                 }
                 .into()
             });
-            let symbol = match host {
-                Some(h) if h.id.is_none() => "computer",
-                Some(_) => "globe",
-                None => "globe-plus",
+            let choice = picker.choice(i);
+            let tint = if offline { ink } else { p.muted };
+            let icon = match choice {
+                Choice::Host(id) => crate::chrome::pane_symbol(
+                    if id.is_none() { "computer" } else { "globe" },
+                    tint,
+                )
+                .into_any_element(),
+                Choice::Connect => {
+                    crate::chrome::toolbar::sized_glyph("deck-network", tint, false, 13.)
+                        .into_any_element()
+                }
             };
-            let icon = crate::chrome::pane_symbol(symbol, if offline { ink } else { p.muted });
             let row = div()
                 .id(("agents-session-host", i))
                 .h(px(28.))
@@ -566,7 +730,7 @@ impl Agents {
                 .text_size(px(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(ink)
-                .when(picker.selected == Some(i), |s| s.bg(p.hover))
+                .when(picker.selected == Some(choice), |s| s.bg(p.hover))
                 .child(
                     div()
                         .w(px(15.))
@@ -585,18 +749,43 @@ impl Agents {
                     )
                 })
                 .on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
-                    if let Some(m) = &mut v.side.footer.chooser {
+                    if let Some(m) = v.side.footer.chooser.as_mut().filter(|m| m.open) {
                         if m.last != e.position {
                             m.last = e.position;
-                            if m.selected != Some(i) {
-                                m.selected = Some(i);
+                            m.keyboard = false;
+                            if m.selected != Some(choice) {
+                                m.selected = Some(choice);
                                 cx.notify();
                             }
                         }
                     }
                 }))
+                .on_hover(cx.listener(move |v, over: &bool, _, cx| {
+                    if let Some(m) = v.side.footer.chooser.as_mut().filter(|m| m.open) {
+                        if !*over && !m.keyboard && m.selected == Some(choice) {
+                            m.selected = None;
+                            cx.notify();
+                        }
+                    }
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |v, _, _, _| {
+                        if let Some(m) = v.side.footer.chooser.as_mut().filter(|m| m.open) {
+                            m.pressed = Some(choice);
+                        }
+                    }),
+                )
                 .on_click(cx.listener(move |v, _, _, cx| {
-                    v.choose_host(i, cx);
+                    let pressed = v
+                        .side
+                        .footer
+                        .chooser
+                        .as_mut()
+                        .and_then(|m| m.pressed.take());
+                    if pressed == Some(choice) {
+                        v.choose_host(choice, cx);
+                    }
                     cx.stop_propagation();
                 }));
             rows = rows.child(
@@ -607,7 +796,8 @@ impl Agents {
                         s.child(
                             div()
                                 .mx(px(6.))
-                                .my(px(4.))
+                                .mt(px(4.))
+                                .mb(px(6.))
                                 .h(px(1.))
                                 .bg(p.ink.opacity(0.13)),
                         )
@@ -615,24 +805,28 @@ impl Agents {
                     .child(row),
             );
         }
+        let (left, tip) = placement(width, picker.filtering, w.viewport_size().width.into());
         let panel = div()
             .id("agents-session-hosts")
             .absolute()
-            .left(px((width - 229.).max(6.)))
-            .bottom(px(44.))
-            .w(px(220.))
+            .left(px(left))
+            .bottom(px(50. - 4. * (1. - picker.opacity)))
+            .w(px(PANEL))
             .rounded(px(12.))
-            .p(px(6.))
+            .p(px(5.))
             .border_1()
-            .border_color(self.theme.border_alpha(0.6))
-            .bg(p.card())
-            .shadow(self.theme.palette_shadow())
+            .border_color(p.card_border())
+            .bg(p.raised())
+            .shadow_lg()
+            .opacity(picker.opacity)
+            .child(popover_tip(tip, true, p.raised(), p.card_border()))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
                     .px(px(10.))
                     .py(px(4.))
                     .text_size(px(11.))
+                    .line_height(px(13.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.tertiary())
                     .child(if zh {
@@ -642,12 +836,58 @@ impl Agents {
                     }),
             )
             .child(rows);
-        Some(overlay.child(panel).into_any_element())
+        // The fading copy must release keyboard and pointer ownership as
+        // soon as the user closes it, including during a quick reopen.
+        Some(if picker.open {
+            overlay.child(panel).into_any_element()
+        } else {
+            transition::layer(panel, false)
+        })
     }
 }
 
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
 impl Agents {
+    pub(in crate::workspace_view) fn chooser_sample(&self) -> (bool, Option<usize>, f32) {
+        let m = self.side.footer.chooser.as_ref().expect("visible chooser");
+        (m.open, m.index(), m.opacity)
+    }
+
+    pub(in crate::workspace_view) fn step_chooser(
+        &mut self,
+        phase: f32,
+        close: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if close {
+            self.dismiss_footer();
+        }
+        let m = self.side.footer.chooser.as_mut().expect("visible chooser");
+        m.transition.pin(Some(phase));
+        cx.notify();
+    }
+
+    pub(in crate::workspace_view) fn filter_sample(
+        &self,
+        w: &Window,
+    ) -> (std::ops::Range<usize>, f32, f32, bool, bool) {
+        let f = &self.side.footer;
+        let d = &f.field;
+        let rect = d.line.label_rect(1, false);
+        assert!(f.focused);
+        assert_eq!(
+            f.blink.armed(),
+            w.is_window_active() && d.line.caret_phase().1.is_some()
+        );
+        (
+            d.line.platform_selection(&d.text).range,
+            rect.left().into(),
+            rect.right().into(),
+            w.is_window_active(),
+            d.line.composition_id().is_some(),
+        )
+    }
+
     pub(in crate::workspace_view) fn footer_probe(
         &self,
     ) -> (
@@ -669,7 +909,7 @@ impl Agents {
                 .iter()
                 .map(|(_, rows)| rows.len())
                 .sum(),
-            f.chooser.as_ref().map(|m| m.hosts.len()),
+            f.chooser.as_ref().filter(|m| m.open).map(|m| m.hosts.len()),
             self.selection
                 .filter(|k| self.pending.contains(*k))
                 .map(|k| k.host),
@@ -682,6 +922,80 @@ impl Agents {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chooser_arrow_follows_new_session_with_and_without_filter() {
+        for (width, filtered, expected) in
+            [(264., false, 204.), (264., true, 240.), (220., false, 160.)]
+        {
+            let (x, arrow) = placement(width, filtered, 1380.);
+            assert_eq!(x + arrow, expected);
+            assert_eq!(arrow, PANEL / 2.);
+        }
+        let (left, tip) = placement(320., true, 360.);
+        assert_eq!(left + PANEL, 352.);
+        assert_eq!(left + tip, 296.);
+    }
+
+    #[test]
+    fn keyboard_tracks_identity_but_a_moved_pressed_target_cannot_be_chosen() {
+        let host = |id| Host {
+            id,
+            name: String::new(),
+            status: String::new(),
+            connected: true,
+            connecting: false,
+        };
+        let a = host(Some(Uuid::new_v4()));
+        let b = host(Some(Uuid::new_v4()));
+        let local = host(None);
+        let mut m = Chooser::new(
+            vec![local.clone(), a.clone(), b.clone()],
+            false,
+            Default::default(),
+            0.,
+        );
+        m.step("up");
+        assert_eq!(m.selected, Some(Choice::Connect));
+        m.step("down");
+        assert_eq!(m.selected, Some(Choice::Host(None)));
+        m.step("down");
+        m.pressed = m.selected;
+        m.refresh(&[local.clone(), b.clone(), a.clone()]);
+        assert_eq!(m.index(), Some(2));
+        assert_eq!(m.selected, Some(Choice::Host(a.id)));
+        assert!(m.pressed.is_none());
+        m.refresh(&[local, b]);
+        assert!(m.selected.is_none());
+        m.step("end");
+        m.refresh(&[a]);
+        assert_eq!(m.index(), Some(1));
+        assert_eq!(m.selected, Some(Choice::Connect));
+    }
+
+    #[test]
+    fn dismissing_freezes_rows_and_releases_input_even_during_opening() {
+        let mut m = Chooser::new(vec![], false, Default::default(), 0.45);
+        m.close();
+        assert!(!m.open);
+        assert_eq!(
+            transition::Expansion::frame(Some(m.transition), false, false),
+            (0., false)
+        );
+        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+        {
+            m.transition.pin(Some(0.));
+            assert_eq!(
+                transition::Expansion::frame(Some(m.transition), false, true).0,
+                0.45
+            );
+            m.transition.pin(Some(1.));
+            assert_eq!(
+                transition::Expansion::frame(Some(m.transition), false, true).0,
+                0.
+            );
+        }
+    }
+
     #[test]
     fn filtering_matches_whole_sessions_and_individual_titles() {
         let mut state = State::default();
@@ -698,6 +1012,34 @@ mod tests {
         assert!(!state.active());
         assert!(matches(&state.query(), "", "", ""));
     }
+    #[test]
+    fn fields_keep_agents_ink_and_selection_with_a_custom_terminal_theme() {
+        for dark in [false, true] {
+            let p = palette(dark);
+            let mut theme = crate::theme::FugueTheme::resolve(dark, "", "").colors;
+            theme.foreground = rgb(0x00ff00).into();
+            theme.accent_solid = rgb(0xff0000).into();
+            let field = p.editor_theme(theme);
+            assert_eq!(field.foreground, p.ink);
+            assert_eq!(field.accent_solid, p.accent());
+            assert_eq!(field.dark, dark);
+        }
+    }
+
+    #[test]
+    fn clearing_resets_selection_without_blurring() {
+        let mut state = State::default();
+        state.focused = true;
+        state.field.text = "Review".into();
+        state.field.line.start_edit(&state.field.text);
+        state.clear();
+        assert!(state.focused && !state.active());
+        assert_eq!(
+            state.field.line.platform_selection(&state.field.text).range,
+            0..0
+        );
+    }
+
     #[test]
     fn capsule_keeps_the_same_origin_and_claims_the_remote_button_only_when_filtering() {
         assert_eq!(filter_width(264., false, 0.), 30.);

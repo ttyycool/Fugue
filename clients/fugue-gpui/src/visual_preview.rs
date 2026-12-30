@@ -459,6 +459,67 @@ pub(super) async fn verify(
                 .await;
         }};
     }
+    // An interrupted drag must neither mute nor select the background tab.
+    let cancel = || target.send(windows_sys::Win32::UI::WindowsAndMessaging::WM_CANCELMODE, 0., 0., false);
+    target.control_down(110., 123.);
+    wait!(175);
+    mv(190., 165.);
+    wait!(110);
+    update(cx, &|v| assert!(matches!(&v.overlay, ActiveOverlay::TabMenu(m)
+        if m.selected_title() == Some("Mute Tab"))));
+    cancel();
+    target.left_up(190., 165.);
+    wait!(180);
+    update(cx, &|v| {
+        assert!(matches!(v.overlay, ActiveOverlay::None));
+        let s = v.active_session().unwrap();
+        assert!(!s.tabs[1].muted);
+        assert_eq!(s.selected_tab, ids[0]);
+    });
+
+    // Release Control before the mouse. The original physical button
+    // should still commit the highlighted command on the background tab.
+    target.control_down(110., 123.);
+    wait!(175);
+    mv(190., 165.);
+    menu_shot!("control-drag");
+    target.left_up(190., 165.);
+    wait!(180);
+    update(cx, &|v| {
+        assert!(matches!(v.overlay, ActiveOverlay::None));
+        let s = v.active_session().unwrap();
+        assert!(s.tabs[1].muted);
+        assert_eq!(s.selected_tab, ids[0]);
+    });
+
+    // Keyboard navigation cancels the opening right drag, even if the
+    // mouse is released over the newly highlighted item.
+    mv(110., 123.);
+    target.send(WM_RBUTTONDOWN, 110., 123., false);
+    wait!(180);
+    mv(190., 165.);
+    wait!(90);
+    key(cx, "home");
+    key(cx, "down");
+    cancel();
+    target.send(WM_RBUTTONUP, 190., 165., false);
+    menu_shot!("key-takeover");
+    update(cx, &|v| {
+        assert!(matches!(&v.overlay, ActiveOverlay::TabMenu(m) if m.selected_title() == Some("Unmute Tab")));
+        assert!(v.active_session().unwrap().tabs[1].muted);
+    });
+    // A subsequent primary press can slide from Rename to Unmute.
+    target.left_down(190., 140.);
+    mv(190., 165.);
+    wait!(85);
+    target.left_up(190., 165.);
+    wait!(190);
+    update(cx, &|v| {
+        assert!(matches!(v.overlay, ActiveOverlay::None));
+        let s = v.active_session().unwrap();
+        assert!(!s.tabs[1].muted);
+        assert_eq!(s.selected_tab, ids[0]);
+    });
     right(110., 123.);
     menu_shot!("split");
     update(cx, &|v| {
@@ -606,6 +667,27 @@ pub(super) async fn verify(
         v.prefs.dark_mode = false;
     });
     wait!(310);
+    // The narrow gap after the traffic lights moves the window on a
+    // primary drag. A native caption right click still opens the strip menu.
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{HTCAPTION, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP};
+        target.expect_hit(79., 23., true, cx).await;
+        let pos = cursor_roundtrip::screen_point(target, 79., 23.);
+        unsafe {
+            SendMessageW(hwnd as _, WM_NCRBUTTONDOWN, HTCAPTION as _, pos);
+            SendMessageW(hwnd as _, WM_NCRBUTTONUP, HTCAPTION as _, pos);
+        }
+        wait!(175);
+        key(cx, "home");
+        key(cx, "down");
+        menu_shot!("caption");
+        update(cx, &|v| {
+            assert!(matches!(&v.overlay, ActiveOverlay::TabMenu(m) if m.selected_title() == Some("New Session")));
+            assert_eq!(v.active_session().unwrap().selected_tab, ids[0]);
+        });
+        key(cx, "escape");
+        wait!(180);
+    }
     let center = view
         .update_in(cx, |v, _, _| {
             v.close_anchors.frame(ids[1]).unwrap().center()

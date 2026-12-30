@@ -215,6 +215,21 @@ impl Scratch {
         holder_pids_under(&self.dir)
     }
 
+    /// Fails unless exactly `expected` (in order) are the holders of this directory within a few
+    /// seconds. Not at once: a program just started in a terminal is a copy of its host, with the
+    /// host's arguments, until it runs its own file, and its start is reported before that.
+    pub fn assert_holders(&self, expected: &[i32]) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let running = self.holder_pids();
+            if running == expected {
+                return;
+            }
+            assert!(Instant::now() < deadline, "holders of {}: {running:?}, not {expected:?}", self.dir.display());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// Fails unless no holder of this directory runs within `within`.
     pub fn assert_no_holders(&self, within: Duration) {
         let deadline = Instant::now() + within;

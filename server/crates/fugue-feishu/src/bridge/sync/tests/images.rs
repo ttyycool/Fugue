@@ -52,6 +52,11 @@ fn last_patch(fx: &Fx, card: &str) -> String {
     fx.feishu.patches_of(card).last().cloned().expect("the card was updated")
 }
 
+/// Whether a card sent, which is JSON, has `text` in it (a Windows path's `\` is written `\\` there).
+fn says(card: &str, text: &str) -> bool {
+    card.contains(json!(text).to_string().trim_matches('"'))
+}
+
 fn write(path: &Path, bytes: &[u8]) -> String {
     std::fs::write(path, bytes).unwrap();
     path.to_string_lossy().into_owned()
@@ -67,7 +72,7 @@ async fn an_image_a_reply_names_shows_in_its_card_and_is_uploaded_once() {
     replies(&fx, &format!("Saved to {shot}.")).await;
     let sent = last_patch(&fx, &card);
     assert_eq!(images_of(&sent), ["img_1 278px 174px"]);
-    assert!(sent.contains(&format!("Saved to {shot}.")), "its path stays: {sent}");
+    assert!(says(&sent, &format!("Saved to {shot}.")), "its path stays: {sent}");
     assert_eq!(*fx.feishu.uploads.lock(), [("cli_sync".to_string(), "image.png".to_string(), bytes)]);
 
     // The turn goes on, and ends.
@@ -113,7 +118,7 @@ async fn an_image_feishu_does_not_get_stays_a_path_and_is_not_tried_with_every_u
     for reply in ["One.", "One. Two.", "One. Two. Three."] {
         replies(&fx, &format!("See {shot}\n\n{reply}")).await;
         let sent = last_patch(&fx, &card);
-        assert!(images_of(&sent).is_empty() && sent.contains(&shot) && sent.contains(reply), "{sent}");
+        assert!(images_of(&sent).is_empty() && says(&sent, &shot) && says(&sent, reply), "{sent}");
     }
     assert_eq!(fx.feishu.uploads.lock().len(), 1);
     fx.feishu.clear();
@@ -136,7 +141,7 @@ async fn a_slow_upload_does_not_hold_the_reply_and_its_image_is_added_once() {
     replies(&fx, &format!("See {shot}")).await;
     assert!(started.elapsed() < Duration::from_secs(5), "the reply waited {:?}", started.elapsed());
     let sent = last_patch(&fx, &card);
-    assert!(images_of(&sent).is_empty() && sent.contains(&shot), "{sent}");
+    assert!(images_of(&sent).is_empty() && says(&sent, &shot), "{sent}");
 
     // Nothing more goes out while it is on its way, whatever time that takes.
     fx.feishu.clear();
@@ -321,7 +326,7 @@ async fn only_files_that_are_images_are_uploaded() {
     let gone = fx.dir.join("gone.png");
     replies(&fx, &format!("{key} {empty} {} {}", folder.display(), gone.display())).await;
     let sent = last_patch(&fx, &card);
-    assert!(images_of(&sent).is_empty() && sent.contains(&key), "{sent}");
+    assert!(images_of(&sent).is_empty() && says(&sent, &key), "{sent}");
     assert!(fx.feishu.uploads.lock().is_empty());
 
     // The same picture under two names is one, and one that is no image takes no place.
@@ -360,7 +365,7 @@ async fn a_card_refused_with_its_image_goes_out_once_more_as_it_was() {
     replies(&fx, &format!("![Shot]({shot})")).await;
     assert_eq!((fx.feishu.attempts(&card) - before, *fx.feishu.refusing_images.lock()), (2, Some(1)));
     let sent = last_patch(&fx, &card);
-    assert!(images_of(&sent).is_empty() && sent.contains(&format!("![Shot]({shot})")), "what `card_images` makes text of: {sent}");
+    assert!(images_of(&sent).is_empty() && says(&sent, &format!("![Shot]({shot})")), "what `card_images` makes text of: {sent}");
 
     // Nor is it tried again with the updates after.
     replies(&fx, &format!("![Shot]({shot})\n\nDone.")).await;

@@ -129,6 +129,10 @@ impl PtyHandle {
     pub fn spawn(req: SpawnRequest) -> Result<Self, PtyError> {
         let SpawnedPty { master, reader, child, pid } = SpawnedPty::spawn(req)?;
         let writer = master.take_writer().map_err(|e| PtyError::Open(e.to_string()))?;
+        // So that letting go of them closes the terminal at any moment, without a wait (`console`).
+        #[cfg(windows)]
+        let (master, writer): (Box<dyn MasterPty + Send>, Box<dyn Write + Send>) =
+            (Box::new(crate::console::ConsoleMaster::new(master)), Box::new(crate::console::ConsoleInput::new(writer)));
         Ok(Self { master, reader, writer, child, pid })
     }
 }
@@ -278,7 +282,7 @@ impl PtyHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Read;
+    use std::io::{Read, Write};
 
     #[test]
     fn spawns_command_and_reads_output() {
@@ -318,12 +322,50 @@ mod tests {
                     if collected.contains("FUGUE_PTY_OK") {
                         break;
                     }
+                    // Windows' console asks where the cursor is and waits for the terminal's answer.
+                    if cfg!(windows) && collected.ends_with("\x1b[6n") {
+                        handle.writer.write_all(b"\x1b[1;1R").unwrap();
+                        handle.writer.flush().unwrap();
+                    }
                 }
                 Err(_) => break,
             }
         }
         assert!(collected.contains("FUGUE_PTY_OK"), "got: {collected:?}");
         let _ = handle.child.wait();
+    }
+
+    /// On Windows also before its console was told where the cursor is (`console`): this used to hang.
+    #[test]
+    fn a_terminal_can_be_closed_as_soon_as_it_is_open() {
+        let (tell, closed) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let program = if cfg!(windows) { "cmd.exe" } else { "/bin/cat" };
+            let PtyHandle { master, mut reader, writer, mut child, .. } = PtyHandle::spawn(SpawnRequest {
+                command: Some(vec![program.to_string()]),
+                cwd: std::env::temp_dir(),
+                cols: 80,
+                rows: 24,
+                cell_width: 9,
+                cell_height: 20,
+                ..Default::default()
+            })
+            .unwrap();
+            // Its output is read to the end, as the server does. On Windows that is when the
+            // console's host process has ended.
+            let output = std::thread::spawn(move || while matches!(reader.read(&mut [0u8; 4096]), Ok(n) if n > 0) {});
+            drop(writer);
+            drop(master);
+            tell.send("let go").unwrap();
+            let _ = child.kill();
+            let _ = child.wait();
+            tell.send("its program ended").unwrap();
+            output.join().unwrap();
+            tell.send("its output ended").unwrap();
+        });
+        for step in ["let go", "its program ended", "its output ended"] {
+            assert_eq!(closed.recv_timeout(std::time::Duration::from_secs(30)), Ok(step), "waiting for: {step}");
+        }
     }
 
     #[cfg(unix)]

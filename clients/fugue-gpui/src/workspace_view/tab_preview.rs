@@ -1061,7 +1061,9 @@ impl FugueWorkspace {
                 // Hover cards use displayPath, even when an OSC title
                 // suppresses the directory in the compact pane header.
                 path: p.short_cwd(),
-                program: crate::program::for_pane(p),
+                // TabHoverPaneRow describes the process that is actually in
+                // the pane, even before a registered agent has launched.
+                program: pane_program(p),
                 phase,
                 status: label,
             });
@@ -1475,6 +1477,10 @@ fn todo_weight(state: TodoStatus) -> FontWeight {
     }
 }
 
+fn pane_program(pane: &TerminalPane) -> usize {
+    crate::program::program(&pane.program_name.lock().unwrap())
+}
+
 fn preview_icon(program: usize, ink: Hsla) -> impl IntoElement {
     crate::program::header(program, ink)
         .size(px(12.))
@@ -1485,6 +1491,24 @@ fn preview_icon(program: usize, ink: Hsla) -> impl IntoElement {
 mod tests {
     use super::*;
     use fugue_protocol::{TodoItem, TodoSource};
+
+    #[test]
+    fn split_rows_follow_the_process_while_the_tab_advertises_the_command() {
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        *pane.program_name.lock().unwrap() = "pwsh.exe".into();
+        pane.sample_run(Some(&fugue_protocol::AgentCommandRun {
+            id: "cmd_studio".into(),
+            name: "Studio".into(),
+            agent: Some("codex".into()),
+            state: "starting".into(),
+            ..Default::default()
+        }));
+        assert!(crate::program::shell(pane_program(&pane)));
+        assert_eq!(crate::program::for_pane(&pane), crate::program::program("codex"));
+        *pane.program_name.lock().unwrap() = "codex.exe".into();
+        assert_eq!(pane_program(&pane), crate::program::program("codex"));
+    }
+
     fn reports(rows: &[(&str, i32, &str)]) -> crate::remote::Reports {
         rows.iter()
             .map(|&(id, state, text)| {

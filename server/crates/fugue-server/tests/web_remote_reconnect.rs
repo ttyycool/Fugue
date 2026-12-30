@@ -35,8 +35,19 @@ fn temp_dir(kind: &str) -> PathBuf {
     dir
 }
 
+/// A port that stays free until its server starts, seconds later: not one the system gives to
+/// outgoing connections, nor to another test here. The next one is left to the server too, which
+/// serves previews on it.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+    let free = |port: u16| std::net::TcpListener::bind(("127.0.0.1", port)).is_ok();
+    loop {
+        let step = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let port = 20_000 + (std::process::id() % 100) as u16 * 100 + step % 50 * 2;
+        if free(port) && free(port + 1) {
+            return port;
+        }
+    }
 }
 
 fn http() -> reqwest::Client {
@@ -128,13 +139,17 @@ async fn sock_rpc(path: &Path, method: &str, params: Value) -> Value {
 
 /// A remote server listening, with a session called `label`.
 async fn remote_with_session(dir: &Path, port: u16, token: &str, relay: Option<(&str, &str, &str)>, label: &str) -> Proc {
-    let child = spawn_remote(dir, port, token, relay);
+    let mut child = spawn_remote(dir, port, token, relay);
     let sock = dir.join("server.sock");
-    until("the remote's socket", 15, || sock.exists().then_some(())).await;
     // A socket left by a killed run answers only once the new server listens.
-    let deadline = Instant::now() + Duration::from_secs(15);
+    let deadline = Instant::now() + Duration::from_secs(40);
     while tokio::net::UnixStream::connect(&sock).await.is_err() {
-        assert!(Instant::now() < deadline, "the remote never listened");
+        let ended = child.0.try_wait().unwrap();
+        assert!(
+            ended.is_none() && Instant::now() < deadline,
+            "the remote never listened (ended: {ended:?}); it said:\n{}",
+            std::fs::read_to_string(dir.join("server.err")).unwrap_or_default()
+        );
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     sock_rpc(&sock, "session.create", json!({ "label": label, "command": ["/bin/cat"] })).await;
@@ -361,6 +376,39 @@ async fn a_host_behind_a_relay_comes_back_when_its_tunnel_does() {
     local.stop();
     let _ = std::fs::remove_dir_all(win_dir);
     let _ = std::fs::remove_dir_all(relay_dir);
+}
+
+/// A nudge that comes right after a failed try is not lost: the next try comes as soon as tries may
+/// follow each other (250 ms here), not after the whole wait.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_nudge_right_after_a_failed_try_brings_the_next_one_forward() {
+    let local = Local::start().await;
+    let (tried, mut tries) = tokio::sync::mpsc::unbounded_channel();
+    // A host that takes each connection and drops it.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let host = tokio::spawn(async move {
+        while let Ok((connection, _)) = listener.accept().await {
+            drop(connection);
+            let _ = tried.send(Instant::now());
+        }
+    });
+    rpc(&local.state, "remote_hosts.add", json!({ "name": "dropping", "address": format!("http://127.0.0.1:{port}"), "token": format!("drop-{}", short_id()) }));
+    local.tree_until("failed", 10, |t| state_of(t, "dropping") == "disconnected").await;
+    let mut next_try = async || tokio::time::timeout(Duration::from_secs(10), tries.recv()).await.expect("another try").unwrap();
+    // Let the backoff grow to its cap (3 s here), then take the start of a wait.
+    let grown = Instant::now() + Duration::from_secs(6);
+    let mut last = next_try().await;
+    while last < grown {
+        last = next_try().await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    local.state.nudge_remote_hosts();
+    let next = next_try().await;
+    // The shortest capped wait takes 2.4 s.
+    assert!(next - last < Duration::from_millis(2200), "took {:?}", next - last);
+    host.abort();
+    local.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

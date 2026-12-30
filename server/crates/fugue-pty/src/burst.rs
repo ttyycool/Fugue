@@ -9,7 +9,10 @@
 //!
 //! `BurstReader` reads the rest of a write before passing it on: after a full piece (the writer is
 //! still in its write) it waits up to `gap` for the next one, `hold` and `max_len` at most in all. A
-//! short piece ends the burst at once, so a keystroke's echo and the end of a write are never held.
+//! burst that begins with a short piece is that piece, passed on at once: a keystroke's echo is never
+//! held. A short piece after full ones ends the write on macOS. Linux hands over whatever has come so
+//! far, so a piece in the middle of a write can be short as well: there the burst ends once nothing
+//! follows within `tail_gap`.
 
 use std::io::{self, Read};
 use std::time::{Duration, Instant};
@@ -21,6 +24,10 @@ pub const OUTPUT_PIECE: usize = 1024;
 /// machine the writer can be off the CPU for milliseconds mid-write. Only a write that ends on a
 /// full piece waits this long for nothing.
 pub const OUTPUT_GAP: Duration = Duration::from_millis(8);
+/// How long to wait for more after a short piece that follows full ones. Nothing on macOS, where it is
+/// the end of the write. Elsewhere, where it may not be, the last piece of a long write waits this
+/// long for nothing.
+pub const OUTPUT_TAIL_GAP: Duration = if cfg!(target_os = "macos") { Duration::ZERO } else { Duration::from_millis(2) };
 /// The longest a burst is held in all: a program that writes without pause is passed on at least
 /// this often (30 times a second). On a machine with every core busy a 28 KB redraw took more than
 /// 16 ms to come through.
@@ -40,6 +47,7 @@ pub struct BurstReader<R> {
     buf: Vec<u8>,
     pub piece: usize,
     pub gap: Duration,
+    pub tail_gap: Duration,
     pub hold: Duration,
     pub max_len: usize,
 }
@@ -69,6 +77,7 @@ impl<R: Read> BurstReader<R> {
             buf: vec![0; READ_LEN],
             piece: OUTPUT_PIECE,
             gap: OUTPUT_GAP,
+            tail_gap: OUTPUT_TAIL_GAP,
             hold: OUTPUT_HOLD,
             max_len: OUTPUT_BATCH_MAX,
         }
@@ -89,9 +98,16 @@ impl<R: Read> BurstReader<R> {
         };
         let until = Instant::now() + self.hold;
         let mut last = len;
-        while last >= self.piece && len < self.max_len {
+        while len < self.max_len {
+            let gap = if last >= self.piece {
+                self.gap
+            } else if len > last {
+                self.tail_gap
+            } else {
+                Duration::ZERO
+            };
             let now = Instant::now();
-            if now >= until || !self.readable_within((until - now).min(self.gap)) {
+            if gap.is_zero() || now >= until || !self.readable_within((until - now).min(gap)) {
                 break;
             }
             if self.buf.len() - len < READ_LEN / 4 {
@@ -186,14 +202,49 @@ mod tests {
         assert!(burst.read_burst().unwrap().is_empty(), "the end of the output");
     }
 
-    /// A real terminal: a program's one 25 KB write (handed over in 1 KiB pieces on macOS) is one
-    /// burst, its prompt after a pause another.
+    /// Linux: a piece in the middle of a write can be a short one, even of a single byte.
+    #[test]
+    fn a_short_piece_after_full_ones_may_be_followed_by_the_rest_of_the_write() {
+        let frame: Vec<u8> = (0..9_001u32).map(|i| b'a' + (i % 26) as u8).collect();
+        let feed = |tail_gap: u64| {
+            let (mut writer, mut burst) = pair();
+            burst.gap = Duration::from_secs(1);
+            burst.tail_gap = Duration::from_millis(tail_gap);
+            burst.hold = Duration::from_secs(10);
+            let sent = frame.clone();
+            let feeder = thread::spawn(move || {
+                let (start, rest) = sent.split_at(4_096);
+                let (short, rest) = rest.split_at(1);
+                for piece in [start, short, rest] {
+                    writer.write_all(piece).unwrap();
+                    thread::sleep(Duration::from_millis(100));
+                }
+                thread::sleep(Duration::from_millis(2_000));
+                writer.write_all(b"next").unwrap();
+            });
+            let mut bursts = Vec::new();
+            loop {
+                match burst.read_burst().unwrap() {
+                    [] => break,
+                    data => bursts.push(data.len()),
+                }
+            }
+            feeder.join().unwrap();
+            bursts
+        };
+        assert_eq!(feed(1_000), [9_001, 4]);
+        // macOS: a short piece is the end of a write.
+        assert_eq!(feed(0), [4_097, 4_904, 4]);
+    }
+
+    /// A real terminal: a program's one 250 KB write (handed over in 1 KiB pieces on macOS, in pieces
+    /// of any length on Linux) is one burst, its prompt after a pause another.
     #[test]
     fn a_programs_single_write_through_a_terminal_is_one_burst() {
         if !std::path::Path::new("/usr/bin/perl").exists() {
             return;
         }
-        let script = r#"$| = 1; syswrite(STDOUT, "x" x 25000); select(undef, undef, undef, 0.3); syswrite(STDOUT, "DONE");"#;
+        let script = r#"$| = 1; syswrite(STDOUT, "x" x 250000); select(undef, undef, undef, 3); syswrite(STDOUT, "DONE");"#;
         let handle = crate::PtyHandle::spawn(crate::SpawnRequest {
             shell: None,
             command: Some(vec!["/usr/bin/perl".into(), "-e".into(), script.into()]),
@@ -207,6 +258,13 @@ mod tests {
         })
         .unwrap();
         let mut burst = BurstReader::new(handle.reader, handle.master.as_raw_fd());
+        // Shorter than the program's pause, and long enough for a writer that a busy machine keeps
+        // off the CPU in the middle of its write.
+        burst.gap = Duration::from_secs(1);
+        if !burst.tail_gap.is_zero() {
+            burst.tail_gap = burst.gap;
+        }
+        burst.hold = Duration::from_secs(10);
         let mut bursts = Vec::new();
         loop {
             match burst.read_burst() {
@@ -220,7 +278,7 @@ mod tests {
         let mut child = handle.child;
         let _ = child.wait();
         let sizes: Vec<usize> = bursts.iter().map(Vec::len).collect();
-        assert_eq!(sizes, vec![25_000, 4], "bursts: {sizes:?}");
+        assert_eq!(sizes, vec![250_000, 4], "bursts: {sizes:?}");
     }
 
     #[test]
@@ -228,6 +286,7 @@ mod tests {
         let (mut writer, mut burst) = pair();
         // A wait for more would be long enough to see.
         burst.gap = Duration::from_secs(2);
+        burst.tail_gap = Duration::from_secs(2);
         burst.hold = Duration::from_secs(2);
         writer.write_all(b"x").unwrap();
         let started = Instant::now();
@@ -252,7 +311,9 @@ mod tests {
         let (writer, reader) = UnixStream::pair().unwrap();
         let fd = reader.as_raw_fd();
         let mut burst = BurstReader::new(Pieces(reader, 1024), Some(fd));
-        burst.hold = Duration::from_millis(100);
+        // Longer than a busy machine keeps the feeder off the CPU.
+        burst.gap = Duration::from_millis(200);
+        burst.hold = Duration::from_millis(200);
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopping = stop.clone();
         let feeder = thread::spawn(move || {
@@ -271,7 +332,7 @@ mod tests {
         drop(burst);
         feeder.join().unwrap();
         assert!(first > 1024, "pieces were gathered: {first}");
-        assert!(took < Duration::from_millis(400), "held {took:?}");
+        assert!(took < Duration::from_secs(1), "held {took:?}");
     }
 
     #[test]

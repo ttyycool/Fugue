@@ -3,6 +3,9 @@
 use super::*;
 use crate::terminal::agent_prompt::side::{unwrap, Panel};
 use std::collections::VecDeque;
+use crate::terminal::agent_prompt::side::server::{Card, Reply, Request, Route};
+mod remote;
+mod chat;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum State {
@@ -13,6 +16,8 @@ enum State {
 }
 
 struct Item {
+    server: Option<Card>,
+    awaiting_server: bool,
     id: Uuid,
     question: String,
     asked: Instant,
@@ -30,6 +35,8 @@ struct Item {
 impl Item {
     fn new(question: String, readable: bool) -> Self {
         Self {
+            server: None,
+            awaiting_server: false,
             id: Uuid::new_v4(),
             question,
             asked: Instant::now(),
@@ -87,6 +94,10 @@ impl Item {
 
 #[derive(Default)]
 pub(super) struct Questions {
+    remote: remote::Remote,
+    follow: Option<Box<Draft>>,
+    focused: bool,
+    blink: settings_line::CaretTimer,
     list: VecDeque<Item>,
     ignored: Option<String>,
     closing: Option<Instant>,
@@ -94,6 +105,8 @@ pub(super) struct Questions {
 }
 impl Questions {
     pub(super) fn asked(&mut self, q: String, readable: bool) {
+        self.remote = Default::default();
+        self.blur();
         self.ignored = None;
         self.last_panel = None;
         self.closing = None;
@@ -104,6 +117,14 @@ impl Questions {
             self.list.pop_front();
         }
         self.list.push_back(Item::new(q, readable))
+    }
+    pub(super) fn submitted(&mut self, q: String, remote: bool, local: bool) {
+        self.asked(q, remote || local);
+        if remote {
+            let sent = self.list.back_mut().unwrap();
+            sent.awaiting_server = true;
+            sent.open = false;
+        }
     }
     fn tick(&mut self, panel: Option<Panel>, pending: bool) -> bool {
         let Some(panel) = panel else {
@@ -165,20 +186,29 @@ impl Questions {
 
 impl Agents {
     fn refresh_side_text(&mut self) {
-        let Some(item) = self.composer.draft().and_then(|d| d.side.list.back()) else {
+        self.thread.side_rows.clear();
+        let Some((side, item)) = self.composer.draft().and_then(|d| Some((&d.side, d.side.list.back()?))) else {
             self.thread.side_text = Default::default();
             return;
         };
-        self.thread.side_text = conversation::Timeline::document(markdown::Document {
-            pieces: [&item.question, &item.answer]
-                .into_iter()
-                .map(|s| markdown::Piece {
-                    text: s.clone(),
-                    ..Default::default()
-                })
-                .collect(),
-            ..Default::default()
-        });
+        let mut doc = markdown::Document::default();
+        for (question, _, answer) in side.exchanges(item) {
+            let index = doc.pieces.len();
+            doc.pieces.push(markdown::Piece::plain(question));
+            let range = if item.server.as_ref().is_some_and(|c| c.markdown || c.chat) {
+                doc.append(answer)
+            } else {
+                doc.pieces.push(markdown::Piece::plain(answer));
+                let n = doc.blocks.len();
+                doc.blocks.push(markdown::Block::Text(index + 1));
+                n..n+1
+            };
+            self.thread.side_rows.push((index, range));
+        }
+        if item.chat() {
+            item.scroll.scroll_to_top_of_item(self.thread.side_rows.len().saturating_sub(1));
+        }
+        self.thread.side_text = conversation::Timeline::document(doc);
     }
 
     pub(in crate::workspace_view::deck) fn sync_side(
@@ -192,15 +222,24 @@ impl Agents {
             self.thread.side_panel = false;
             self.thread.side_id = None;
         }
-        let Some(dest) = self.composer.active.as_ref() else {
+        let Some(dest) = self.composer.active.clone() else {
             return;
         };
+        if self.thread.snapshot.hosted.is_none() {
+            if let Some(route) = dest.agent.as_ref().and_then(|a| pane.side_route(a)) {
+                self.poll_side(dest, route, changed, cx);
+                return;
+            }
+        }
         let Some(agent) = dest
             .agent
             .as_ref()
             .filter(|a| crate::terminal::agent_prompt::commands::cli(&a.program) == "claude")
             .cloned()
         else {
+            if self.thread.side_id != self.composer.draft().and_then(|d| d.side.list.back()).map(|i| i.id) {
+                self.refresh_remote_side(cx);
+            }
             return;
         };
         let local = dest.key.host.is_none();
@@ -230,6 +269,10 @@ impl Agents {
         let Some(agent) = self.composer.active.as_ref().and_then(|d| d.agent.clone()) else {
             return;
         };
+        if let Some(route) = pane.side_route(&agent) {
+            self.dismiss_remote_side(id, route, cx);
+            return;
+        }
         let Some(d) = self.composer.draft_mut() else {
             return;
         };
@@ -338,6 +381,9 @@ impl Agents {
         else {
             return (0., None);
         };
+        if item.server.is_some() || item.awaiting_server || item.state == State::TerminalOnly {
+            return self.server_card(item, width, p, w, cx);
+        }
         let zh = self.language.is_chinese();
         let dark = self.theme.dark;
         let id = item.id;
@@ -396,6 +442,12 @@ impl Agents {
         header = header.child(
             div()
                 .id("btw-dismiss")
+                .deck_help(match (item.open, zh) {
+                    (true, true) => "关闭，终端里的也一起关闭",
+                    (false, true) => "移除这张卡片",
+                    (true, false) => "Close here and in the terminal",
+                    (false, false) => "Remove this card",
+                })
                 .size(px(18.))
                 .flex_shrink_0()
                 .cursor_pointer()

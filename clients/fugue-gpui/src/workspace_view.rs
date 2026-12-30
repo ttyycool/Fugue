@@ -30,6 +30,7 @@ mod pane_material;
 mod shortcut_tip;
 use shortcut_tip::ChromeControl;
 mod update_notice;
+mod command_notice;
 mod window_menu;
 use crate::model::Direction;
 use pane_actions::PaneActions;
@@ -48,6 +49,8 @@ pub(crate) mod desktop;
 mod shared_preferences;
 mod developer_ui;
 mod diagnostics;
+mod agents_settings;
+use agents_settings::{ReturnAction, SendShortcut};
 mod deck;
 pub(crate) use diagnostics::ProcessLog;
 mod find;
@@ -133,6 +136,79 @@ fn header_context_click(e: &MouseDownEvent) -> bool {
     e.button == MouseButton::Right || (e.button == MouseButton::Left && e.modifiers.control)
 }
 
+// NSMenu tracks the button that opened the menu, even after Control is
+// released. A later primary press inside the menu starts a new gesture.
+#[derive(Clone, Default, PartialEq, Eq)]
+enum MenuPress {
+    #[default]
+    Idle,
+    Context(MouseButton, Option<std::rc::Rc<std::cell::Cell<bool>>>),
+    Primary,
+}
+
+impl MenuPress {
+    fn workspace_context(
+        button: MouseButton,
+        window: &Window,
+        cx: &mut Context<FugueWorkspace>,
+    ) -> Self {
+        #[cfg(windows)]
+        if let Some(hwnd) = crate::app_icon::native::hwnd(window) {
+            let mut live = None;
+            if let Some(cancelled) = crate::chrome::capture_buttons(hwnd, button, &mut live) {
+                cx.spawn(async move |owner, cx| {
+                    if cancelled.await.is_ok() {
+                        let _ = owner.update(cx, |v, cx| {
+                            // A key, a new row press or another menu may now own input.
+                            let interrupted = match &v.overlay {
+                                ActiveOverlay::TabMenu(m) => m.press.interrupted(),
+                                ActiveOverlay::PaneMenu(m) => m.press.interrupted(),
+                                _ => false,
+                            };
+                            if interrupted {
+                                v.dismiss_app_menu(true);
+                                cx.notify();
+                            }
+                        });
+                    }
+                }).detach();
+            }
+            return Self::Context(button, live);
+        }
+        #[cfg(not(windows))]
+        let _ = (window, cx);
+        Self::Context(button, None)
+    }
+
+    fn interrupted(&self) -> bool {
+        matches!(self, Self::Context(_, Some(live)) if !live.get())
+    }
+
+    fn finish(&mut self, button: MouseButton) -> Self {
+        let expected = match *self {
+            Self::Idle => return Self::Idle,
+            Self::Primary => MouseButton::Left,
+            // A queued up can arrive before the cancellation task. Leave
+            // the interrupted press in place for that task to dismiss.
+            Self::Context(..) if self.interrupted() => return Self::Idle,
+            Self::Context(button, _) => button,
+        };
+        if button == expected { std::mem::take(self) } else { Self::Idle }
+    }
+
+    fn release(&mut self, button: MouseButton, position: Point<Pixels>, anchor: Point<Pixels>) -> bool {
+        match self.finish(button) {
+            Self::Idle => false,
+            Self::Primary => true,
+            Self::Context(..) => {
+                // A menu clamped against a window edge can open under the cursor.
+                let delta = position - anchor;
+                f32::from(delta.x).hypot(f32::from(delta.y)) > 4.
+            }
+        }
+    }
+}
+
 // Only matching primary down/up events activate these controls. GPUI's
 // generic click can otherwise complete a left press on a middle release.
 trait PrimaryAction {
@@ -196,6 +272,7 @@ impl PrimaryAction for gpui::Stateful<gpui::Div> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsTab {
+    AgentsGeneral,
     Server,
     Search,
     PaneBehavior,
@@ -205,6 +282,7 @@ pub enum SettingsTab {
     AdvancedFont,
     RemoteHosts,
     Integrations,
+    AgentCommands,
     Schedules,
     Shortcuts,
     Developer,
@@ -226,11 +304,12 @@ impl SettingsTab {
     ];
 
     fn server_page(self) -> bool {
-        matches!(self, Self::Server | Self::Integrations | Self::Schedules | Self::RemoteHosts)
+        matches!(self, Self::Server | Self::Integrations | Self::AgentCommands | Self::Schedules | Self::RemoteHosts)
     }
 
     fn label(self) -> &'static str {
         match self {
+            SettingsTab::AgentsGeneral => "General",
             SettingsTab::Server => "Server",
             SettingsTab::Search => "Search",
             SettingsTab::PaneBehavior => "Pane Behavior",
@@ -240,6 +319,7 @@ impl SettingsTab {
             SettingsTab::AdvancedFont => "Advanced Font Settings",
             SettingsTab::RemoteHosts => "Remote Hosts",
             SettingsTab::Integrations => "Integrations",
+            SettingsTab::AgentCommands => "Agent Commands",
             SettingsTab::Schedules => "Scheduled Tasks",
             SettingsTab::Shortcuts => "Shortcuts",
             SettingsTab::Notifications => "Notifications",
@@ -426,6 +506,17 @@ pub struct LaunchArgs {
     pub new_session: bool,
 }
 
+// A release build on Windows must never turn a persistent terminal into
+// a child of this GUI. The macOS debug build keeps the direct PTY fallback.
+fn allows_direct_pty() -> bool {
+    !cfg!(windows) || cfg!(debug_assertions)
+}
+
+fn local_pty_forced() -> bool {
+    cfg!(windows) && cfg!(debug_assertions)
+        && std::env::var_os("FUGUE_USE_LOCAL_PTY").is_some_and(|s| s == "1")
+}
+
 impl LaunchArgs {
     // Showing the app should reuse an existing session. The tray's New
     // commands request exactly one fresh session, even on the first window.
@@ -447,12 +538,10 @@ impl LaunchArgs {
         }
         if !restoring && (sessions.is_empty() || self.new_session) {
             let name = sessions.is_empty().then_some("Local");
-            if let Ok(created) = client.create_session(name, None, 100, 30) {
-                if let Ok(sess) = SessionModel::from_server_snapshot(&created, client.clone()) {
-                    created_session = Some(sess.id);
-                    sessions.push(sess);
-                }
-            }
+            let created = client.create_session(name, None, 100, 30)?;
+            let sess = SessionModel::from_server_snapshot(&created, client.clone())?;
+            created_session = Some(sess.id);
+            sessions.push(sess);
         }
         Ok(created_session)
     }
@@ -649,6 +738,7 @@ pub struct FugueWorkspace {
     close_anchors: close_prompt::Anchors,
     close_controls: close_prompt::Anchors,
     update_notice: update_notice::Transition,
+    command_notice: command_notice::Notice,
     recovery: restore::restart::Notice,
     status_toast: Option<(String, std::time::Instant)>,
 }
@@ -1010,8 +1100,8 @@ impl FugueWorkspace {
         let mut mirrors = mirrors::Group::default();
         let mut structures = session_sync::Updates::default();
 
-        // 1. Try connecting to local `fugue-server` (Windows Named Pipe or Unix UDS).
-        //    If not running, fall back cleanly to built-in local ConPTY / PTY sessions!
+        // Reuse the local server before restoring sessions. A settings-only
+        // process, a mirror and a reveal must not create another terminal.
         let mut local_server = None;
         let mut local_server_info = None;
         let mut sessions = Vec::new();
@@ -1019,6 +1109,8 @@ impl FugueWorkspace {
         let isolated = cfg!(debug_assertions) && std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some();
         let mut created_session = None;
         let mut launch_error = None;
+        let mut server_error = None;
+        let use_server = !isolated && !local_pty_forced();
         if let Some(session) = adopted {
             // A tray-only reveal already has a live session. Do not enumerate
             // unrelated sessions or create another shell on this path.
@@ -1027,29 +1119,33 @@ impl FugueWorkspace {
                 local_server = Some(client.clone());
             }
             sessions.push(session);
-        } else if let Some((client, events)) = (!isolated && !is_mirror && !launch.server_settings)
-            .then(FugueClient::connect_local)
-            .and_then(Result::ok)
+        } else if let Some(client) = (use_server && !is_mirror && !launch.server_settings)
+            .then(diagnostics::connect_for_launch)
+            .and_then(|result| result.map_err(|e| server_error = Some(e)).ok())
         {
+            let events = client.subscribe_events();
             if let Ok(info) = client.fetch_info() {
                 local_server_info = Some(info);
             }
             match launch.attach_sessions(&client, &mut sessions, restoring.is_some()) {
                 Ok(selected) => created_session = selected,
                 Err(error) => {
-                    tracing::warn!("Cannot enumerate local sessions: {error}");
+                    server_error = Some(error);
                     if let Some(saved) = restoring.take() {
-                        restore::opened(saved, cx);
+                        restore::defer_startup(saved, cx);
                     }
                 }
             }
             forward_events(None, events, async_tx.clone(), Arc::downgrade(&client));
             ui_requests::attach(&client, cx);
-            #[cfg(windows)]
-            server_window::ensure_tray();
             local_server = Some(client);
         }
 
+        if local_server.is_none() && !allows_direct_pty() {
+            if let Some(saved) = restoring.take() {
+                restore::defer_startup(saved, cx);
+            }
+        }
         if let Some(snapshot) = restoring.as_mut() {
             if snapshot.recover(&mut sessions, local_server.as_ref()) > 0 {
                 restore::opened(snapshot.clone(), cx);
@@ -1057,7 +1153,7 @@ impl FugueWorkspace {
                 restoring = None;
             }
         }
-        if sessions.is_empty() && !is_mirror && !launch.server_settings {
+        if sessions.is_empty() && !is_mirror && !launch.server_settings && allows_direct_pty() {
             let host_name = std::env::var("COMPUTERNAME")
                 .or_else(|_| std::env::var("USER"))
                 .or_else(|_| std::env::var("USERNAME"))
@@ -1378,6 +1474,7 @@ impl FugueWorkspace {
             close_anchors: Default::default(),
             close_controls: Default::default(),
             update_notice: Default::default(),
+            command_notice: Default::default(),
             recovery: Default::default(),
             status_toast: None,
         };
@@ -1414,6 +1511,12 @@ impl FugueWorkspace {
                 ws.status_toast = Some((message.to_string(), std::time::Instant::now()));
             }
         }
+        if let Some(error) = server_error {
+            tracing::warn!("Local server launch failed: {error:#}");
+            if !allows_direct_pty() || !ws.sessions.is_empty() && ws.local_server.is_some() {
+                ws.server_launch_error();
+            }
+        }
         if let Some(err) = launch_error {
             ws.terminal_launch_error(err);
             ws.overlay = ActiveOverlay::Settings(Some(SettingsTab::Terminal));
@@ -1434,9 +1537,15 @@ impl FugueWorkspace {
         if cfg!(windows) && !isolated && !launch.server_settings {
             diagnostics::observe_updates(window, cx);
         }
-        if !isolated && ws.mirrors.borrow().len() == 1 {
+        if use_server && ws.mirrors.borrow().len() == 1 {
             local_reconnect::observe(
-                &ws, cx, || FugueClient::connect_local().map(|(client, _)| client),
+                &ws, cx, |requested| {
+                    if requested {
+                        diagnostics::connect_for_launch()
+                    } else {
+                        FugueClient::connect_local().map(|(client, _)| client)
+                    }
+                },
                 diagnostics::start_after_loss,
             );
         }
@@ -2082,6 +2191,13 @@ impl FugueWorkspace {
         self.create_local_session(false);
     }
 
+    fn server_launch_error(&mut self) {
+        self.status_toast = Some((
+            self.tr("Could not open a terminal in Fugue Server. Check the server in Diagnostics.").into(),
+            std::time::Instant::now(),
+        ));
+    }
+
     fn terminal_launch_error(&mut self, err: anyhow::Error) {
         let text = err.to_string();
         let message = crate::terminal::launch::parse(&self.prefs.startup_command)
@@ -2106,6 +2222,10 @@ impl FugueWorkspace {
             .or_else(|| self.local_server.clone().filter(|c| c.is_connected()))
         {
             self.queue_session(client, name, cwd, new_window, None);
+            return;
+        }
+        if !allows_direct_pty() {
+            self.wait_for_local_session(name, cwd, new_window);
             return;
         }
         let name = name.unwrap_or_else(|| format!("Session {idx}"));
@@ -2225,7 +2345,7 @@ impl FugueWorkspace {
             AppCommand::ShowActivityBySession => self.show_activity(Some(sidebar_activity::Mode::Session),window,cx),
             AppCommand::ShowActivityByPriority => self.show_activity(Some(sidebar_activity::Mode::Priority),window,cx),
             AppCommand::DismissNotice => {
-                if !self.cancel_link() && !update_notice::dismiss(cx) && !self.dismiss_recovery(cx) {
+                if !self.cancel_link() && !self.dismiss_command_notice() && !update_notice::dismiss(cx) && !self.dismiss_recovery(cx) {
                     self.status_toast = None;
                 }
                 self.focus_handle.focus(window);
@@ -3039,9 +3159,6 @@ impl FugueWorkspace {
             self.update_resize(ev, window, cx);
             return;
         }
-        if self.toolbar.motion(ev.position) {
-            cx.notify();
-        }
         self.cancel_interrupted_terminal();
         if !self.aux_motion(ev)
             && !self.drag_selection(ev, cx)
@@ -3077,6 +3194,14 @@ impl FugueWorkspace {
             self.workspace_host_key(&ev.keystroke, cx);
             cx.stop_propagation();
             return;
+        }
+        if self.toolbar.interrupt_press() {
+            cx.notify();
+            if ev.keystroke.key == "escape" {
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
         }
         if self.tab_input.pending() && ev.keystroke.key == "escape" {
             self.tab_input.cancel_press();
@@ -4581,7 +4706,6 @@ impl FugueWorkspace {
                         let sess_id = sess.id;
                         let tab = &sess.tabs[entry.tab];
                         let tab_id = tab.id;
-                        let title = tab.display_title(&sess.panes);
                         let is_selected = tab_id == sess.selected_tab && sess_id == self.active_session;
                         let travel = layout.glide.filter(|g|g.id == tab_id);
                         let detail = travel.map(|g|g.detail).unwrap_or(entry.detail);
@@ -4595,13 +4719,10 @@ impl FugueWorkspace {
                         if is_selected && tilt.active() {
                             selected_center = Some(center);
                         }
-                        let mut path = String::new();
+                        let (title, path) = self.tab_caption(sess, tab, detail.is_some(), tab.label.is_none());
                         let caption = if let Some(detail) = detail {
-                            self.activity_caption(detail,sess,title.clone(),is_selected,working)
+                            self.activity_caption(detail,sess,title.clone(),path.clone(),is_selected,working)
                         } else {
-                            path = sess.panes.get(&tab.focused_pane)
-                                .filter(|_| tab.label.is_none())
-                                .map(|pane| pane.title_directory()).unwrap_or_default();
                             // Sidebar captions start 11 points inside the row. Keep
                             // the program artwork and the trailing edge stationary.
                             frame.label(title.clone(),path.clone(),self.sidebar_size(),tilt,21.+slot.width+slot.spacing,
@@ -4647,7 +4768,6 @@ impl FugueWorkspace {
                                     cx,
                                     sess_id,
                                     tab_id,
-                                    title.clone(),
                                     self.prefs.sidebar_width - 20.,
                                 ),
                                 TabDrag::start,
@@ -4896,13 +5016,7 @@ impl FugueWorkspace {
                     .is_some_and(|next| next.id!=sess.selected_tab && hovered!=Some(next.id));
                 let (slot, badges, icons) = self.tab_badges(tab, false, selected, sess, window, Default::default());
                 let frame = self.tab_frame(id, self.tab_status(sess, tab), selected, false);
-                let title = tab.display_title(&sess.panes);
-                let path = sess
-                    .panes
-                    .get(&tab.focused_pane)
-                    .filter(|_| !selected || tab.pane_ids().len() == 1)
-                    .map(|pane| pane.title_directory())
-                    .unwrap_or_default();
+                let (title, path) = self.tab_caption(sess, tab, false, !selected || tab.pane_ids().len() == 1);
                 // NativeTabStrip gives the selected tab the shared point.
                 // Keep paint, menu anchors and drag geometry at full width.
                 let trim = tab_input::leading_trim(
@@ -4945,7 +5059,7 @@ impl FugueWorkspace {
                             }),
                         )
                         .on_drag(
-                            TabDrag::new(self, cx, session_id, id, title.clone(), width),
+                            TabDrag::new(self, cx, session_id, id, width),
                             TabDrag::start,
                         )
                         .child(self.tab_hover_region(session_id, id, cx))
@@ -5496,10 +5610,11 @@ impl FugueWorkspace {
                 let (controls_width, buttons, mut header) = self.header_controls(
                     pane_id, theme, is_focused, floating, zoomed, can_close, can_zoom, can_float, opacity, scale, cx,
                 );
+                let (title, cwd) = pane.header_caption(self.prefs.language);
                 let label = pane_header::Label {
                     program: crate::program::for_pane(&pane),
-                    title: pane.display_title(),
-                    cwd: pane.title_directory(),
+                    title,
+                    cwd,
                     exit_label: pane_header::exit_label(pane.exit.code(), self.tr("Exited")),
                     remote: self.active_session().and_then(|s| s.remote_host_name.clone())
                         .or_else(|| pane.remote_host_name.clone()),
@@ -5574,7 +5689,7 @@ impl FugueWorkspace {
                                 cx.stop_propagation();
                                 this.pane_drag.action = None;
                                 if this.header_layout_current() {
-                                    this.open_pane_menu(pane_id, event.position, window, cx);
+                                    this.pane_context_down(pane_id, event, window, cx);
                                 }
                             }
                         }))
@@ -6490,6 +6605,7 @@ impl FugueWorkspace {
             "Segoe UI Variable Small"
         };
         let content: gpui::AnyElement = match tab {
+            SettingsTab::AgentsGeneral => self.agents_general(cx).into_any_element(),
             SettingsTab::Search => self.search_results(cx),
             SettingsTab::PaneBehavior => self.pane_behavior(cx),
             SettingsTab::Interface => self.render_settings_interface(cx).into_any_element(),
@@ -6498,7 +6614,7 @@ impl FugueWorkspace {
             SettingsTab::AdvancedFont => self.advanced_font(cx).into_any_element(),
             SettingsTab::Server | SettingsTab::RemoteHosts => self.server_page(cx),
             SettingsTab::Shortcuts => self.shortcut_settings(cx),
-            SettingsTab::Integrations | SettingsTab::Schedules => self.server_page(cx),
+            SettingsTab::Integrations | SettingsTab::AgentCommands | SettingsTab::Schedules => self.server_page(cx),
             SettingsTab::Notifications => self.render_notifications(None, cx),
             SettingsTab::Activity(s) => self.render_notifications(Some(s), cx),
             SettingsTab::Developer => self.developer_page(cx),
@@ -6559,6 +6675,7 @@ impl FugueWorkspace {
                             .flex_col()
                             .children(self.search.sidebar().into_iter().map(|(t, gap)| {
                                 let sel = t == tab
+                                    || (t == SettingsTab::Integrations && tab == SettingsTab::AgentCommands)
                                     || (t == SettingsTab::Interface
                                         && tab == SettingsTab::PaneBehavior)
                                     || (t == SettingsTab::Terminal
@@ -6822,6 +6939,7 @@ impl FugueWorkspace {
                                 matches!(
                                     tab,
                                     SettingsTab::Server | SettingsTab::Integrations
+                                        | SettingsTab::AgentCommands
                                         | SettingsTab::Schedules
                                         | SettingsTab::RemoteHosts
                                 ),
@@ -6851,7 +6969,7 @@ impl FugueWorkspace {
             .when(tab == SettingsTab::RemoteHosts && !self.services.unavailable(), |d| {
                 d.children(self.host_context(cx))
             })
-            .when(matches!(tab, SettingsTab::Interface | SettingsTab::Activity(_)), |d| {
+            .when(matches!(tab, SettingsTab::Interface | SettingsTab::AgentsGeneral | SettingsTab::Activity(_)), |d| {
                 d.children(self.interface_menu(cx))
             })
             .when(tab == SettingsTab::Shortcuts, |d| {
@@ -7170,6 +7288,14 @@ impl FugueWorkspace {
 
     fn finish_control_capture(&mut self, cx: &mut Context<Self>) {
         if self.control_capture.take().is_some_and(|live| !live.get()) {
+            self.toolbar.cancel();
+            // A held + transfers its original press into the menu. A key
+            // takes it back, so a late cancellation must spare keyboard menus.
+            if matches!(&self.overlay, ActiveOverlay::TabMenu(m) if m.press == MenuPress::Primary)
+                || matches!(&self.overlay, ActiveOverlay::PaneMenu(m) if m.press == MenuPress::Primary)
+            {
+                self.dismiss_app_menu(true);
+            }
             self.chrome_press = None;
             self.pane_drag.action = None;
             self.tips.end_lost_press();
@@ -7670,6 +7796,9 @@ impl Render for FugueWorkspace {
                 v.chrome_press = None;
                 #[cfg(windows)]
                 { v.control_capture = None; }
+                if v.toolbar.interrupt_press() {
+                    cx.notify();
+                }
                 if v.pane_drag.action.take().is_some() {
                     cx.notify();
                 }
@@ -7684,6 +7813,10 @@ impl Render for FugueWorkspace {
         // the occluding tab strip or a moving pane. Install this even before
         // mouse-down so a fast first move cannot escape the original handle.
         let track_handle = cx.listener(|v, e: &MouseMoveEvent, w, cx| {
+            // Track through occluding controls as well as the strip itself.
+            if v.toolbar.motion(e.position) {
+                cx.notify();
+            }
             if v.tab_input.capture_lost() {
                 v.abort_tab_gesture(w, cx);
             }
@@ -7721,6 +7854,17 @@ impl Render for FugueWorkspace {
             if v.handle_motion(e, w, cx) {
                 cx.stop_propagation();
             }
+        });
+        // Rows consume their own releases first. Finish any remaining press
+        // even over a separator, outside the window, or before the first
+        // menu frame has installed its hitboxes.
+        let finish_menu_press = cx.listener(|v, e: &MouseUpEvent, _, _| {
+            let press = match &mut v.overlay {
+                ActiveOverlay::PaneMenu(menu) => &mut menu.press,
+                ActiveOverlay::TabMenu(menu) => &mut menu.press,
+                _ => return,
+            };
+            press.finish(e.button);
         });
         let finish_handle = cx.listener(|v, e: &MouseUpEvent, w, cx| {
             #[cfg(windows)]
@@ -7778,6 +7922,8 @@ impl Render for FugueWorkspace {
                     w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                         if phase.capture() && e.button == MouseButton::Left {
                             finish_handle(e, w, cx);
+                        } else if phase.bubble() {
+                            finish_menu_press(e, w, cx);
                         }
                     });
                 },
@@ -7998,6 +8144,9 @@ impl SettingsWindow {
         let _ = self.owner.update(cx, |owner, cx| {
             if owner.imports.alert(true) || owner.shortcut_alert_visible()
                 || owner.themes.menu_visible() || owner.settings_editor.menu_visible() { return; }
+            if owner.release_task_menu(e.position, cx) {
+                return;
+            }
             // A popup occludes the root, so GPUI delivers the root's
             // mouse-up-out in capture, before the option's bubble handler.
             // Let that handler consume the press before cancelling an
@@ -8031,7 +8180,13 @@ impl SettingsWindow {
             owner.release_web_text();
             owner.services.release_local_text();
             owner.services.release_host_text();
-            if let Some((line, _, _)) = owner.active_settings_line() {
+            if let Some((line, value, _)) = owner.active_settings_line() {
+                // A sheet occludes the root, so mouse-up-out can arrive here
+                // before the field sees its up. Windows may have coalesced
+                // the last move. Commit its position before clearing the drag.
+                if line.drag_to(value, e.position) {
+                    cx.notify();
+                }
                 line.release();
             }
         });
@@ -8172,7 +8327,7 @@ impl Render for SettingsWindow {
                 owner.search.restore_server_target(page, editing);
             }
             owner.load_settings_if_needed(cx);
-            owner.services.animate(window, owner.prefs.motion);
+            owner.services.animate(window, owner.prefs.motion, cx);
             owner
                 .interface
                 .animate(window, owner.prefs.motion, owner.settings_page, owner.font_ui.picker_open());
@@ -8195,6 +8350,7 @@ impl Render for SettingsWindow {
                 SettingsTab::Shortcuts => owner.shortcut_alert(cx).or_else(|| owner.shortcut_popover()),
                 _ if owner.services.unavailable() => None,
                 SettingsTab::Integrations => owner.routing_sheet(cx).or_else(|| owner.task_popup(cx)),
+                SettingsTab::AgentCommands => owner.command_sheet(cx),
                 SettingsTab::Schedules => owner.task_sheet(cx),
                 SettingsTab::RemoteHosts => owner.host_sheet(cx),
                 _ => None,

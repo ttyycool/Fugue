@@ -2231,9 +2231,9 @@ pub fn subagent_view(path: &Path, running_ids: &[String]) -> Value {
 /// Whether `candidate` is a subagent log of the conversation logged at `log`: its session's
 /// `subagents/agent-<id>.jsonl`, the id without a path in it.
 pub fn is_subagent_log_of(log: &Path, candidate: &str) -> bool {
-    let session = log.with_extension("");
-    let Some(name) = candidate.strip_prefix(&format!("{}/subagents/", session.display())) else { return false };
-    name.starts_with("agent-") && name.ends_with(".jsonl") && !name.contains('/') && !name.contains("..")
+    let candidate = Path::new(candidate);
+    let Some(name) = candidate.file_name().and_then(|name| name.to_str()) else { return false };
+    candidate.parent() == Some(&log.with_extension("").join("subagents")) && name.starts_with("agent-") && name.ends_with(".jsonl") && !name.contains("..")
 }
 
 type GoalFound = Option<Option<(String, &'static str)>>;

@@ -27,6 +27,7 @@ use super::{
     append_or_merge_assistant_steps, cached, earlier, empty_result, finished, read_window, step, summarize_dictionary_input,
     truncate, truncate_message, FileChange, ParsedLog, Step, Todo, Tool, Turn, Window, TAIL_BYTES, WINDOW_QUANTUM,
 };
+use crate::named_images::path_of_url;
 use crate::turn_images::TurnImage;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
@@ -209,7 +210,7 @@ fn fold(object: Option<&Value>, offset: u64, st: &mut State) {
                     return None;
                 }
                 let path = if uri.starts_with("file://") { file_uri_path(uri) } else { uri.to_string() };
-                if !path.starts_with('/') {
+                if !Path::new(&path).is_absolute() {
                     return None;
                 }
                 file_image(&path, mime)
@@ -586,7 +587,8 @@ pub(crate) fn agy_tool(name: &str, args: Option<&Value>, raw: bool) -> Tool {
 
 // MARK: - Images
 
-/// `URL(string:).path` of a `file://` URI: the path after the host, percent-decoded.
+/// `URL(string:).path` of a `file://` URI: the path after the host, percent-decoded. On Windows
+/// without the `/` before its drive.
 fn file_uri_path(uri: &str) -> String {
     let rest = &uri["file://".len()..];
     let rest = rest.split(['?', '#']).next().unwrap_or("");
@@ -613,9 +615,9 @@ fn file_uri_path(uri: &str) -> String {
         out.push(bytes[i]);
         i += 1;
     }
-    String::from_utf8(out).unwrap_or_default()
+    let path = String::from_utf8(out).unwrap_or_default();
+    path_of_url(&path, cfg!(windows)).to_string()
 }
-
 
 /// An image file on this machine (`DeckTurnImages.image(file:mediaType:)`): its hash, type and
 /// size. None when it is not a regular, non-empty file of at most 64 MB holding a PNG, JPEG, GIF
@@ -666,6 +668,12 @@ pub(crate) mod tests {
         assert_eq!(without_board_hint("Line one\nLine two"), "Line one\nLine two");
     }
 
+    /// The `file://` URI of `path`: `/tmp/a.png` is `file:///tmp/a.png`, `C:\a.png` is `file:///C:/a.png`.
+    fn file_uri(path: &Path) -> String {
+        let path = path.to_string_lossy();
+        if cfg!(windows) { format!("file:///{}", path.replace('\\', "/")) } else { format!("file://{path}") }
+    }
+
     /// A realistic Antigravity session (the same one `scripts/web-deck-fixtures/agy.py` writes):
     /// every record type, edits, a new file, to-dos, a background build finished later, a retried
     /// error, an image, MCP, a subagent, plan mode, the final result, an older record, a last error.
@@ -679,8 +687,8 @@ pub(crate) mod tests {
         let records = vec![
             json!({"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE",
                    "content": "<USER_REQUEST>\n修复登录测试，看看截图\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-15T10:00:00+08:00.\n</ADDITIONAL_METADATA>",
-                   "media": [{"uri": format!("file://{}", image.display()), "mime_type": "image/png"},
-                             {"uri": format!("file://{}", brain.join("notes.pdf").display()), "mime_type": "application/pdf"},
+                   "media": [{"uri": file_uri(&image), "mime_type": "image/png"},
+                             {"uri": file_uri(&brain.join("notes.pdf")), "mime_type": "application/pdf"},
                              {"uri": "relative.png"}]}),
             json!({"step_index": 1, "type": "ERROR_MESSAGE", "status": "DONE", "error": "API error (attempt 1): HTTP 503 Service Unavailable"}),
             json!({"step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "model": "gemini-3-pro",

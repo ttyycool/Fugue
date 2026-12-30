@@ -269,7 +269,10 @@ impl FeishuFeatures {
     }
 }
 
+pub(crate) mod commands;
+
 pub struct Report {
+    pub commands: Result<Option<commands::Registry>>,
     pub agent_launch: bool,
     pub features: FeishuFeatures,
     pub collaborators: Result<Collaborators>,
@@ -308,7 +311,7 @@ impl Report {
         let features = FeishuFeatures::read(advertised);
         let agent_launch = advertised.iter().any(|name| name == "agent_launch.v1");
         let call = |method| client.call_rpc_async(method, json!({}));
-        let (agents, web, cfg, status, schedule, grants) = tokio::join!(
+        let (agents, web, cfg, status, schedule, grants, commands) = tokio::join!(
             async {
                 if !agent_launch {
                     return Ok(Agents { harnesses: Vec::new() });
@@ -326,11 +329,16 @@ impl Report {
             async {
                 if !features.grants { return Ok(Collaborators::default()); }
                 call("feishu.grants.list").await.and_then(|v| Ok(serde_json::from_value(v)?))
+            },
+            async {
+                if !advertised.iter().any(|f| f == commands::FEATURE) { return Ok(None); }
+                Ok(Some(serde_json::from_value(call("agent.commands.list").await?)?))
             }
         );
         Ok(Self {
             agent_launch,
             features,
+            commands,
             collaborators: grants,
             agents,
             web: web.and_then(|v| Ok(serde_json::from_value(v)?)),
@@ -341,6 +349,7 @@ impl Report {
     #[cfg(any(test, feature = "visual-tests"))]
     pub fn empty() -> Self {
         Self {
+            commands: Ok(None),
             agent_launch: true,
             features: FeishuFeatures {
                 schedules: true, registration: true, grants: true,
@@ -839,7 +848,8 @@ mod tests {
                         }
                         let reply = match req.method.as_str() {
                             "server.version" => {
-                                let mut features = vec!["agent_launch.v10"];
+                                let mut features = vec!["agent_launch.v10", "agent_commands.v10"];
+                                if modern && agents { features.push(commands::FEATURE); }
                                 if modern {
                                     features.extend(["feishu_schedules.v1", "feishu_grants.v1", "feishu_config_patch.v1"]);
                                 }
@@ -850,6 +860,7 @@ mod tests {
                             }
                             "feishu.schedule.state" if modern => json!({"tasks":[]}),
                             "feishu.grants.list" if modern => json!({"grants":[]}),
+                            "agent.commands.list" if modern && agents => json!({"commands":[],"config_dir_checked":["claude"]}),
                             "agent.integrations.status" if agents => json!({"harnesses":[]}),
                             "webshell.status" | "feishu.status" => json!({}),
                             "feishu.get_config" => json!({"enabled":false, "revision":calls.len()}),
@@ -877,6 +888,7 @@ mod tests {
                     let reports = tokio::join!(Report::load(&client), Report::load(&client));
                     for r in [reports.0.unwrap(), reports.1.unwrap()] {
                         assert_eq!(r.agent_launch, agents);
+                        assert_eq!(r.commands.unwrap().is_some(), modern && agents);
                         assert!(r.agents.unwrap().harnesses.is_empty());
                         assert_eq!(r.features.schedules, modern);
                         assert_eq!(r.features.grants, modern);
@@ -892,6 +904,7 @@ mod tests {
                 // One failed attempt, then one shared successful retry.
                 assert_eq!(count("server.version"), 2);
                 assert_eq!(count("agent.integrations.status"), if agents { 2 } else { 0 });
+                assert_eq!(count("agent.commands.list"), if modern && agents { 2 } else { 0 });
                 assert_eq!(count("feishu.get_config"), if modern { 2 } else { 3 });
                 assert_eq!(count(if modern { "feishu.update_config" } else { "feishu.set_config" }), 1);
                 for key in ["feishu.schedule.state", "feishu.grants.list"] {

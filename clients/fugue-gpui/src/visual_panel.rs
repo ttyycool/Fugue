@@ -751,6 +751,31 @@ pub(super) async fn verify(
         cx.notify();
     }).unwrap();
     shot!("renamed-split");
+    // The row advertises the registered command, but its hover card
+    // continues to describe the two actual processes.
+    t.send(WM_MOUSEMOVE, 1100., 104., false);
+    wait!(850);
+    shot!("process-card");
+    assert!(inspect!(|v: &mut FugueWorkspace| v.tab_preview.visible().is_some()));
+    let mut run = fugue_protocol::AgentCommandRun {
+        id: "cmd_studio".into(),
+        name: "Studio".into(),
+        agent: Some("codex".into()),
+        state: "starting".into(),
+        ..Default::default()
+    };
+    for name in ["Studio", "Build", ""] {
+        run.name = name.into();
+        panes[1].sample_run((!name.is_empty()).then_some(&run));
+        view.update_in(cx, |_, _, cx| cx.notify()).unwrap();
+        match name {
+            "Studio" => shot!("command-studio"),
+            "Build" => shot!("command-build"),
+            _ => shot!("command-cleared"),
+        }
+        assert_eq!(selected!(), Some(activity_panel::Id::Tab(owners[1])));
+        assert!(inspect!(|v: &mut FugueWorkspace| v.tab_preview.visible().is_some()));
+    }
     assert_eq!(inspect!(|v: &mut FugueWorkspace| v.focused_pane().unwrap().id), panes[2].id);
     key!("enter");
     assert!(!inspect!(|v: &mut FugueWorkspace| v.panel_open()));

@@ -147,6 +147,7 @@ pub(in crate::workspace_view::server_ui) struct Dialog {
     transition: Option<(Instant, f32)>,
     rows: Vec<Record>,
     scroll: gpui::ScrollHandle,
+    indicator: scroll::Indicator,
     selection: Option<DetailSelection>,
     poll: Option<gpui::Task<()>>,
 }
@@ -169,6 +170,7 @@ impl Dialog {
             transition: Some((Instant::now(), 0.)),
             rows,
             scroll: Default::default(),
+            indicator: Default::default(),
             selection: None,
             poll: None,
         })
@@ -183,6 +185,7 @@ impl Dialog {
         if self.closing {
             return;
         }
+        self.indicator.cancel();
         self.closing = true;
         self.poll = None;
         self.transition = Some((Instant::now(), self.progress));
@@ -212,6 +215,8 @@ impl Dialog {
                 }
             }
         }
+        // A changed card can alter both the thumb length and the scroll range.
+        self.indicator.cancel();
         self.rows = rows;
         true
     }
@@ -223,10 +228,14 @@ impl State {
         window: &Window,
         now: Instant,
         animate: bool,
+        cx: &mut Context<FugueWorkspace>,
     ) {
         let Some(d) = self.dialog.as_mut() else {
             return;
         };
+        if !d.deleting && !d.closing {
+            d.indicator.advance(&d.scroll, window, now, animate, cx);
+        }
         if integrations::disclosure(
             &mut d.transition,
             &mut d.progress,
@@ -351,6 +360,7 @@ impl FugueWorkspace {
                 }
             }
             "home" | "end" | "up" | "down" | "pageup" | "pagedown" if !d.deleting => {
+                d.indicator.cancel();
                 let mut offset = d.scroll.offset();
                 let page = d.scroll.bounds().size.height;
                 offset.y = match key.key.as_str() {
@@ -498,9 +508,7 @@ impl FugueWorkspace {
             );
         let body = div()
             .id("schedule-history")
-            .flex_1()
-            .min_h_0()
-            .w_full()
+            .size_full()
             .overflow_y_scroll()
             .track_scroll(&d.scroll)
             .when(d.rows.is_empty(), |v| {
@@ -527,7 +535,11 @@ impl FugueWorkspace {
             .flex()
             .flex_col()
             .child(heading)
-            .child(body)
+            .child(
+                div().relative().flex_1().min_h_0().w_full().overflow_hidden()
+                    .child(body)
+                    .children(d.indicator.render(&d.scroll, t.foreground)),
+            )
             .child(
                 div()
                     .flex_shrink_0()
@@ -584,9 +596,14 @@ impl FugueWorkspace {
                 .bg(gpui::black().opacity(0.24 * d.progress))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|v, _, _, cx| {
+                    cx.listener(|v, e: &MouseDownEvent, w, cx| {
                         if let Some(d) = &mut v.services.dialog {
-                            if d.selection.take().is_some() {
+                            if d.closing { return; }
+                            if !d.deleting && d.indicator.down(&d.scroll, e.position, w, cx) {
+                                if let Some(sel) = &mut d.selection { sel.drag = None; }
+                                cx.stop_propagation();
+                                cx.notify();
+                            } else if d.selection.take().is_some() {
                                 cx.notify();
                             }
                         }
@@ -596,6 +613,13 @@ impl FugueWorkspace {
                     let Some(d) = &mut v.services.dialog else {
                         return;
                     };
+                    if d.closing || d.deleting { return; }
+                    if e.pressed_button != Some(MouseButton::Left) {
+                        d.indicator.cancel();
+                    }
+                    if d.indicator.pointer(&d.scroll, e.position, false) {
+                        cx.notify();
+                    }
                     let Some(sel) = &mut d.selection else { return };
                     if e.pressed_button != Some(MouseButton::Left) {
                         sel.drag = None;
@@ -611,6 +635,10 @@ impl FugueWorkspace {
                     MouseButton::Left,
                     cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| {
                         let Some(d) = &mut v.services.dialog else { return };
+                        if d.closing || d.deleting { return; }
+                        if d.indicator.pointer(&d.scroll, e.position, true) {
+                            cx.notify();
+                        }
                         let Some(sel) = &mut d.selection else { return };
                         if let Some(drag) = sel.drag.take() {
                             if drag.extend(&d.rows[sel.row].detail, e.position, &mut sel.anchor, &mut sel.head) {
@@ -619,6 +647,13 @@ impl FugueWorkspace {
                         }
                     }),
                 )
+                .on_mouse_up_out(MouseButton::Left, cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| {
+                    let Some(d) = &mut v.services.dialog else { return };
+                    if !d.closing && d.indicator.held() {
+                        d.indicator.pointer(&d.scroll, e.position, true);
+                        cx.notify();
+                    }
+                }))
                 .child(
                     card.relative()
                         .bottom(px(18. * (1. - d.progress)))
@@ -659,6 +694,16 @@ impl FugueWorkspace {
             assert!(d.poll.is_some());
         }
     }
+    pub(in crate::workspace_view) fn history_scroll_probe(&self, held: bool) -> (f32, f32, f32) {
+        let d = self.services.dialog.as_ref().unwrap();
+        assert_eq!(d.indicator.held(), held);
+        let b = d.scroll.bounds();
+        let limit = f32::from(d.scroll.max_offset().height);
+        assert!(limit > 0., "Expected long run history, viewport {b:?}");
+        self.check_schedule_dialog("settings-schedules-runs-range");
+        (f32::from(b.right()) - 6., f32::from(b.top()) + 12., -f32::from(d.scroll.offset().y) / limit)
+    }
+
     pub(in crate::workspace_view) fn schedule_dialog_closed(&self) -> bool {
         self.services.dialog.is_none()
     }

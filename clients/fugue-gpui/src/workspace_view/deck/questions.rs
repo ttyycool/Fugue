@@ -349,6 +349,7 @@ impl Agents {
         #[cfg(windows)]
         crate::terminal::ime::finish_if_ended(self, w, cx);
         let k = &e.keystroke;
+        let shortcut = self.send_shortcut;
         let Some(f) = self.current_form_mut() else {
             return false;
         };
@@ -364,8 +365,12 @@ impl Agents {
         }
         match k.key.as_str() {
             "enter" => {
-                if !e.is_held && (!d.text.trim().is_empty() || f.request.picker.is_some()) {
-                    self.send_answers(instance, cx);
+                match shortcut.action(k.modifiers, true) {
+                    ReturnAction::Submit if !e.is_held && (!d.text.trim().is_empty() || f.request.picker.is_some()) => {
+                        self.send_answers(instance, cx);
+                    }
+                    ReturnAction::Pass => return false,
+                    _ => {}
                 }
             }
             "escape" => {
@@ -951,6 +956,7 @@ impl Agents {
             (false, true) => "提交回复",
             (false, false) => "Submit reply",
         };
+        let help = format!("{label} ({})", self.send_shortcut.key());
         let button = div()
             .id(gpui::ElementId::Name(
                 format!("question-submit-{instance}").into(),
@@ -967,6 +973,7 @@ impl Agents {
             .text_color(rgb(fg))
             .bg(rgb(bg))
             .child(label)
+            .when(!busy, |s| s.deck_help(help.clone()))
             .when(!ready, |s| s.opacity(if busy { 0.55 } else { 0.45 }))
             .when(ready, |s| {
                 s.cursor_pointer()

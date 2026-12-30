@@ -1,6 +1,7 @@
 //! The Agents window reads open panes without owning their terminals. The
 //! window can outlive its original workspace and follow tabs across windows.
 use super::*;
+use super::shortcut_tip::DeckHelp;
 mod activity;
 mod approval;
 mod background;
@@ -186,8 +187,9 @@ fn rows(cx: &App, preferred: Option<gpui::WindowId>, launches: &mut visibility::
                     let title = tab.label.as_deref().map(str::trim).filter(|s| !s.is_empty())
                         .map(str::to_owned).unwrap_or_else(|| pane.display_title());
                     let (phase, mut details) = activity::report(pane, tab.muted);
+                    let directory = pane.short_cwd();
                     if tab.label.as_deref().is_none_or(|name| name.trim().is_empty()) {
-                        details.path = activity::title_path(pane, &title);
+                        details.path = activity::title_path(pane, &title, &directory, key.host.is_some());
                     }
                     rows.push(Row {
                         key,
@@ -200,7 +202,7 @@ fn rows(cx: &App, preferred: Option<gpui::WindowId>, launches: &mut visibility::
                         session_dir: Some(s.cwd.clone()),
                         split: (ids.len() > 1).then_some((n + 1, ids.len())),
                         title,
-                        directory: pane.short_cwd(),
+                        directory,
                         icon: crate::program::for_pane(pane),
                         phase,
                         details,
@@ -225,6 +227,7 @@ struct Conversation {
     dialog_rev: Option<u64>,
     dialog_text: conversation::Timeline,
     side_text: conversation::Timeline,
+    side_rows: Vec<(usize, std::ops::Range<usize>)>,
     opening: empty::Opening,
     side_id: Option<Uuid>,
     side_panel: bool,
@@ -250,6 +253,8 @@ pub(super) struct Agents {
     choice: crate::app_icon::Choice,
     theme: crate::theme::ThemeColors,
     language: Language,
+    pub(super) send_shortcut: SendShortcut,
+    pub(super) tips: shortcut_tip::Tips,
     motion: Motion,
     rows: Vec<Row>,
     selection: Option<Key>,
@@ -265,6 +270,7 @@ pub(super) struct Agents {
     column: column::Column,
     forms: std::collections::HashMap<Key, questions::Form>,
     link_menu: Option<links::Menu>,
+    closing_link_menu: Option<links::Menu>,
     composer: composer::Composer,
     #[cfg(windows)]
     native_drop: paste_ui::drop_target::Site,
@@ -307,12 +313,16 @@ impl Agents {
         }
         w.set_window_title("Fugue Agents");
         cx.on_release(|v, cx| {
+            #[cfg(windows)]
+            v.tips.close_popup(cx);
             v.gallery.reset(cx);
             v.inspector.dispose_previews(cx)
         })
         .detach();
         cx.observe_window_activation(w, |v, w, cx| {
             v.composer.activate(w.is_window_active());
+            v.activate_rename(w.is_window_active());
+            v.activate_footer(w.is_window_active());
             if let Some(d) = v.question_editor_mut() {
                 d.line.release();
                 if w.is_window_active() {
@@ -320,11 +330,17 @@ impl Agents {
                 }
             }
             if !w.is_window_active() {
+                v.tips.interrupt(None);
+                #[cfg(windows)]
+                v.tips.close_popup(cx);
                 v.cancel_editor_selection();
+                v.cancel_session_drag(cx);
                 v.cancel_sidebar_tab(cx);
                 v.todos.dismiss_history();
                 v.dismiss_permissions();
                 v.link_menu = None;
+                v.closing_link_menu = None;
+                v.side.reset_menu();
                 v.lights.reset();
                 v.finish_resize();
                 v.inspector.deactivate();
@@ -347,19 +363,20 @@ impl Agents {
                 .await;
             if weak
                 .update_in(cx, |v, w, cx| {
-                    if w.is_window_active() || v.rows.is_empty() {
-                        v.sync(cx);
-                    } else {
-                        // Settings may be changed in the main window while
-                        // this window is visible but inactive.
-                        v.sync_appearance(cx);
+                    // Keep status and unread indicators live behind other windows.
+                    // Defer expensive conversation reads until the window is active.
+                    let foreground = w.is_window_active() || v.rows.is_empty();
+                    v.sync_rows(foreground, cx);
+                    if foreground {
+                        v.sync_quota(cx);
+                        v.sync_commands(cx);
                     }
                     if std::mem::take(&mut v.memory.reveal) {
                         // The first render measures the scroll viewport.
                         v.show_selection(cx);
                         cx.notify();
                     }
-                    if v.side.attention.due() {
+                    if v.tips.refresh_quota() {
                         cx.notify();
                     }
                     #[cfg(windows)]
@@ -386,6 +403,8 @@ impl Agents {
             choice: workspace.prefs.app_icon,
             theme: workspace.theme(),
             language: workspace.prefs.language,
+            send_shortcut: SendShortcut::load(),
+            tips: shortcut_tip::Tips::default(),
             motion: workspace.prefs.motion,
             rows: vec![],
             selection,
@@ -401,6 +420,7 @@ impl Agents {
             column: Default::default(),
             forms: Default::default(),
             link_menu: None,
+            closing_link_menu: None,
             composer: Default::default(),
             #[cfg(windows)]
             native_drop: Default::default(),
@@ -468,6 +488,10 @@ impl Agents {
         })
     }
     fn sync(&mut self, cx: &mut Context<Self>) {
+        self.sync_rows(true, cx);
+    }
+
+    fn sync_rows(&mut self, read_conversation: bool, cx: &mut Context<Self>) {
         let preferred = self.sync_appearance(cx);
         let mut next = rows(cx, preferred, &mut self.launches);
         activity::update_ages(&self.rows, &mut next);
@@ -490,10 +514,10 @@ impl Agents {
             || !next.iter().zip(&self.rows).all(|(a, b)| a.same(b))
         {
             let same = next.iter().find(|r| Some(r.key) == self.selection);
-            if !same
+            let replaced = !same
                 .zip(self.current())
-                .is_some_and(|(a, b)| a.pane.ptr_eq(&b.pane))
-            {
+                .is_some_and(|(a, b)| a.pane.ptr_eq(&b.pane));
+            if replaced {
                 self.leave_questions();
                 self.revision = None;
                 self.thread = Conversation::default();
@@ -508,11 +532,11 @@ impl Agents {
             self.reconcile_sidebar_menu();
             if follow.is_some() {
                 self.select(key, cx);
-            } else {
+            } else if read_conversation || replaced || self.selection != key {
                 self.apply_selection(key, cx);
             }
             cx.notify();
-        } else {
+        } else if read_conversation {
             self.read_current(cx);
         }
     }
@@ -636,7 +660,11 @@ impl Agents {
         transition::sidebar(self.sidebar, self.motion, clock.elapsed())
     }
     fn toggle(&mut self, cx: &mut Context<Self>) {
+        if self.side_renaming() {
+            self.clear_rename();
+        }
         self.dismiss_footer();
+        self.side.reset_menu();
         self.finish_resize();
         self.slide = self.sidebar.then(transition::Clock::start);
         self.sidebar = !self.sidebar;
@@ -664,17 +692,18 @@ impl Agents {
         // Match the stacking order. A parked sidebar filter or tab rename
         // must not consume Escape or Enter intended for the topmost sheet.
         if self.photo_key(e, cx)
+            || self.menu_key(e, w, cx)
             || self.subagent_key(e, cx)
             || (self.folder_sheet_visible() && self.directory_key(e, w, cx))
             || self.permission_key(e, cx)
             || self.attachment_key(e, w, cx)
+            || (e.keystroke.key == "escape" && self.cancel_session_drag(cx))
             || self.sidebar_menu_key(e, w, cx)
             || self.footer_key(e, w, cx)
             || (e.keystroke.key == "escape" && self.cancel_sidebar_tab(cx))
             || self.header_key(e, w, cx)
             || self.directory_key(e, w, cx)
             || self.todo_key(e, cx)
-            || self.menu_key(e, cx)
             || self.model_key(e, w, cx)
             || self.command_key(e, w, cx)
         {
@@ -692,7 +721,8 @@ impl Agents {
             cx.stop_propagation();
             return;
         }
-        if self.question_key(e, w, cx)
+        if self.follow_key(e, w, cx)
+            || self.question_key(e, w, cx)
             || (self.pending_tab().is_none() && self.drawer_key(e, w, cx))
             || self.inspector_key(e, w, cx)
             || self.prompt_key(e, w, cx)
@@ -832,6 +862,15 @@ struct Palette {
     bubble: Hsla,
 }
 impl Palette {
+    // Plain Agents fields use DeckPalette even when the terminal theme
+    // supplies its own foreground and selection colors.
+    fn editor_theme(self, mut theme: crate::theme::ThemeColors) -> crate::theme::ThemeColors {
+        theme.foreground = self.ink;
+        theme.secondary = self.tertiary();
+        theme.accent_solid = self.accent();
+        theme
+    }
+
     fn pill(self) -> Hsla {
         if self.canvas.l < 0.5 {
             hsla(0., 0., 1., 0.06)
@@ -890,6 +929,40 @@ fn inline_icon_at(id: usize, dark: bool, size: f32) -> impl IntoElement {
         .child(crate::program::header(id, ink).size(px(size * 0.84)))
 }
 
+fn popover_tip(at: f32, above: bool, fill: Hsla, border: Hsla) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| (),
+        move |b, _, w, _| {
+            let point = |x, y| b.origin + gpui::point(px(x), px(if above { y } else { 10. - y }));
+            for outline in [false, true] {
+                let mut shape = if outline {
+                    gpui::PathBuilder::stroke(px(1.))
+                } else {
+                    gpui::PathBuilder::fill()
+                };
+                shape.move_to(point(0., 0.));
+                shape.curve_to(point(6., 3.), point(3., 0.));
+                shape.line_to(point(11., 8.));
+                shape.curve_to(point(17., 8.), point(14., 11.));
+                shape.line_to(point(22., 3.));
+                shape.curve_to(point(28., 0.), point(25., 0.));
+                if !outline {
+                    shape.close();
+                }
+                if let Ok(path) = shape.build() {
+                    w.paint_path(path, if outline { border } else { fill });
+                }
+            }
+        },
+    )
+    .absolute()
+    .w(px(28.))
+    .h(px(10.))
+    .left(px(at - 15.))
+    .when(above, |s| s.bottom(px(-10.)))
+    .when(!above, |s| s.top(px(-10.)))
+}
+
 fn palette(dark: bool) -> Palette {
     let color = |light, night| Hsla::from(rgb(if dark { night } else { light }));
     Palette {
@@ -918,11 +991,14 @@ impl Render for Agents {
         self.icon.sync(self.choice, w, cx);
         let p = palette(self.theme.dark);
         self.side.tick(self.motion, w);
+        self.tick_link_menu(w);
+        self.prepare_rename(w, cx);
         if w.is_window_active() {
             self.mark_conversation_shown(cx);
         }
         self.directory_blink(w, cx);
         self.question_blink(w, cx);
+        self.follow_blink(w, cx);
         self.advance_commands(w);
         let fraction = self.fraction();
         if fraction == if self.sidebar { 1. } else { 0. } {
@@ -975,14 +1051,12 @@ impl Render for Agents {
                     .w(px(sidebar))
                     .h_full()
                     .bg(p.sidebar)
-                    .child(self.list(p, sidebar, cx))
+                    .child(self.list(p, sidebar, w, cx))
                     .child(self.sidebar_footer(p, sidebar, w, cx)),
             );
         }
 
-        if self.side.attention.due() {
-            w.request_animation_frame();
-        }
+        self.side.schedule_attention(w, cx);
         let (title, tools) = self.draw_header(total, width, right, p, w, cx);
         let folders = self.folder_overlay(p, w, cx);
         let controls = if self.sheet_visible() {
@@ -1002,11 +1076,16 @@ impl Render for Agents {
             .text_size(px(13.))
             .line_height(px(18.))
             .track_focus(&self.focus)
+            .child(self.context_menu_release(cx))
+            .capture_key_down(cx.listener(|v, _: &KeyDownEvent, _, cx| {
+                if v.tips.interrupt(None) { cx.notify(); }
+            }))
             .on_key_down(cx.listener(Self::on_key))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 if e.pressed_button == Some(MouseButton::Left) {
-                    if v.update_sidebar_tab(e.position, cx) { return; }
+                    if v.update_session_drag(e.position, cx) || v.update_sidebar_tab(e.position, cx) { return; }
                 } else {
+                    v.cancel_session_drag(cx);
                     v.cancel_sidebar_tab(cx);
                 }
                 if v.resize.is_some() {
@@ -1048,6 +1127,10 @@ impl Render for Agents {
                     }
                     return;
                 }
+                if let Some(d) = v.follow_editor_mut() {
+                    if d.line.drag(&d.text, e) { cx.notify(); }
+                    return;
+                }
                 if let Some(d) = v.question_editor_mut() {
                     if d.line.drag(&d.text, e) {
                         cx.notify();
@@ -1061,7 +1144,7 @@ impl Render for Agents {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| {
-                    if v.finish_sidebar_tab(e.position, cx) {
+                    if v.finish_session_drag(e.position, cx) || v.finish_sidebar_tab(e.position, cx) {
                         cx.stop_propagation();
                         return;
                     }
@@ -1084,6 +1167,7 @@ impl Render for Agents {
                     if let Some(d) = v.question_editor_mut() {
                         d.line.release();
                     }
+                    if let Some(d) = v.follow_editor_mut() { d.line.release(); }
                     v.composer.release(cx);
                     v.inspector.release();
                     v.inspector.preview.file_text.release();
@@ -1174,6 +1258,12 @@ impl Render for Agents {
             .child(
                 div()
                     .id("agents-sidebar")
+                .deck_help(match (self.sidebar, self.language.is_chinese()) {
+                    (true, true) => "隐藏侧边栏 (Ctrl+B)",
+                    (false, true) => "显示侧边栏 (Ctrl+B)",
+                    (true, false) => "Hide Sidebar (Ctrl+B)",
+                    (false, false) => "Show Sidebar (Ctrl+B)",
+                })
                     .occlude()
                     .absolute()
                     .top(px(12.))
@@ -1224,9 +1314,11 @@ impl Render for Agents {
             })
             .child(self.selection_capture(cx))
             .children(self.sidebar_drag_overlay(p, sidebar, cx))
+            .children(self.session_drag_capture(cx))
             .children(self.sidebar_menu(right, w, cx))
             .children(self.footer_popup(p, sidebar, w, cx))
             .children(self.photo_viewer(w, cx))
+            .child(self.tips.layer(w, self.theme, shortcut_tip::Scope::Agents, cx))
     }
 }
 
@@ -1257,6 +1349,9 @@ impl Agents {
     }
     pub(super) fn selection_menu_open(&self) -> bool {
         self.link_menu.is_some()
+    }
+    pub(super) fn toolbar_width(&self) -> f32 {
+        self.inspector.left
     }
     pub(super) fn selection_scroll(&self) -> f32 {
         self.thread.scroll.offset().y.into()

@@ -13,23 +13,42 @@ pub(in crate::workspace_view::deck) enum Copied {
     Terminal,
     Link,
 }
-#[derive(Clone, Copy)]
 enum Notice {
+    Download(String, bool),
+    DownloadFailed(&'static str),
     Copied(Copied),
     LocalAttachments,
     RemoteDrop,
     MoveFailed,
     PinFailed,
+    Side(&'static str),
 }
 pub(super) struct Toast {
     start: Instant,
     kind: Notice,
+    hold: Duration,
 }
-fn fraction(age: Duration, animated: bool) -> f32 {
-    if !animated {
-        return if age < HOLD { 1. } else { 0. };
+impl Toast {
+    fn next(previous: Option<&Toast>, kind: Notice, now: Instant) -> Self {
+        let interval = match kind {
+            Notice::Download(_, true) => Duration::from_secs(60),
+            Notice::Download(_, false) => Duration::from_secs(4),
+            Notice::DownloadFailed(_) => Duration::from_secs(5),
+            _ => HOLD,
+        };
+        let start = previous.filter(|t| {
+            matches!(t.kind, Notice::Download(_, true))
+                && matches!(kind, Notice::Download(..) | Notice::DownloadFailed(_))
+                && now < t.start + t.hold
+        }).map_or(now, |t| t.start);
+        Self { start, hold: now.duration_since(start) + interval, kind }
     }
-    let t = age.min((HOLD + FADE).saturating_sub(age));
+}
+fn fraction(age: Duration, hold: Duration, animated: bool) -> f32 {
+    if !animated {
+        return if age < hold { 1. } else { 0. };
+    }
+    let t = age.min((hold + FADE).saturating_sub(age));
     Motion::ease_in_out((t.as_secs_f32() / FADE.as_secs_f32()).min(1.))
 }
 
@@ -77,14 +96,26 @@ impl Agents {
     pub(in crate::workspace_view::deck) fn move_failed(&mut self, cx: &mut Context<Self>) {
         self.notify_deck(Notice::MoveFailed, cx);
     }
+    pub(in crate::workspace_view::deck) fn side_warning(&mut self, text: &'static str, cx: &mut Context<Self>) {
+        self.notify_deck(Notice::Side(text), cx);
+    }
+    pub(in crate::workspace_view::deck) fn download_notice(&mut self, message: String, running: bool, cx: &mut Context<Self>) {
+        self.notify_deck(Notice::Download(message, running), cx);
+    }
+    pub(in crate::workspace_view::deck) fn download_failed(&mut self, text: &'static str, cx: &mut Context<Self>) {
+        self.notify_deck(Notice::DownloadFailed(text), cx);
+    }
     fn notify_deck(&mut self, kind: Notice, cx: &mut Context<Self>) {
-        let start = Instant::now();
-        self.inspector.toast = Some(Toast { start, kind });
+        let now = Instant::now();
+        let toast = Toast::next(self.inspector.toast.as_ref(), kind, now);
+        let deadline = toast.start + toast.hold;
+        let hold = deadline.duration_since(now);
+        self.inspector.toast = Some(toast);
         cx.notify();
         cx.spawn(async move |weak, cx| {
-            cx.background_executor().timer(HOLD).await;
+            cx.background_executor().timer(hold).await;
             let _ = weak.update(cx, |v, cx| {
-                if v.inspector.toast.as_ref().is_some_and(|t| t.start == start) {
+                if v.inspector.toast.as_ref().is_some_and(|t| t.start + t.hold == deadline) {
                     cx.notify();
                 }
             });
@@ -99,16 +130,18 @@ impl Agents {
         let toast = self.inspector.toast.as_ref()?;
         let animated = self.motion != Motion::Off && !crate::config::reduce_motion();
         let age = toast.start.elapsed();
-        if age >= HOLD + if animated { FADE } else { Duration::ZERO } {
+        if age >= toast.hold + if animated { FADE } else { Duration::ZERO } {
             self.inspector.toast = None;
             return None;
         }
-        if animated && (age < FADE || age >= HOLD) {
+        if animated && (age < FADE || age >= toast.hold) {
             w.request_animation_frame();
         }
-        let amount = fraction(age, animated);
+        let amount = fraction(age, toast.hold, animated);
         let zh = self.language.is_chinese();
-        let label = match toast.kind {
+        let label: &str = match &toast.kind {
+            Notice::Download(message, _) => message.as_str(),
+            Notice::Side(text) | Notice::DownloadFailed(text) => text,
             Notice::PinFailed if zh => "无法保存置顶设置",
             Notice::PinFailed => "Could not save pinned tabs.",
             Notice::MoveFailed if zh => "标签页移动失败，请重试",
@@ -117,7 +150,7 @@ impl Agents {
             Notice::RemoteDrop => "Remote conversations don’t support attachments yet.",
             Notice::LocalAttachments if zh => "附件只能发给本机上的对话，请先移除附件",
             Notice::LocalAttachments => "Remove local attachments before sending to a remote host.",
-            Notice::Copied(kind) => match (kind, zh) {
+            Notice::Copied(kind) => match (*kind, zh) {
                 (Copied::Picture, true) => "已复制图片",
                 (Copied::Picture, false) => "Image copied",
                 (Copied::File, true) => "已复制文件内容",
@@ -132,7 +165,7 @@ impl Agents {
                 (Copied::Link, false) => "Link copied",
             },
         };
-        let local_only = matches!(toast.kind, Notice::LocalAttachments | Notice::RemoteDrop | Notice::MoveFailed | Notice::PinFailed);
+        let local_only = matches!(toast.kind, Notice::DownloadFailed(_) | Notice::Side(_) | Notice::LocalAttachments | Notice::RemoteDrop | Notice::MoveFailed | Notice::PinFailed);
         let dark = self.theme.dark;
         let c = colors(dark);
         Some(
@@ -184,9 +217,9 @@ impl Agents {
                                 .text_color(gpui::white())
                                 .text_size(px(10.))
                                 .line_height(px(12.))
-                                .child(if local_only { "!" } else { "✓" }),
+                                .child(if local_only { "!" } else if matches!(toast.kind, Notice::Download(_, true)) { "↓" } else { "✓" }),
                         )
-                        .child(label),
+                        .child(label.to_owned()),
                 )
                 .into_any_element(),
         )
@@ -200,13 +233,33 @@ impl Agents {
 mod tests {
     use super::*;
     #[test]
+    fn download_updates_do_not_restart_motion_and_keep_their_own_timeouts() {
+        let now = Instant::now();
+        let initial = Toast::next(None, Notice::Download("A".into(), true), now);
+        let update = Toast::next(Some(&initial), Notice::Download("A 30%".into(), true), now + Duration::from_secs(3));
+        assert_eq!(update.start, now);
+        assert_eq!(update.hold, Duration::from_secs(63));
+        for animated in [true, false] {
+            assert_eq!(fraction(Duration::from_secs(3), update.hold, animated), 1.);
+            assert_eq!(fraction(Duration::from_secs(62), update.hold, animated), 1.);
+        }
+        let end = now + Duration::from_secs(4);
+        let saved = Toast::next(Some(&update), Notice::Download("done".into(), false), end);
+        let failed = Toast::next(Some(&update), Notice::DownloadFailed("failed"), end);
+        assert_eq!(saved.start + saved.hold, end + Duration::from_secs(4));
+        assert_eq!(failed.start + failed.hold, end + Duration::from_secs(5));
+        assert_eq!(fraction(saved.hold, saved.hold, false), 0.);
+        assert_eq!(fraction(failed.hold + FADE, failed.hold, true), 0.);
+    }
+
+    #[test]
     fn copy_confirmation_enters_holds_exits_and_respects_reduced_motion() {
-        assert_eq!(fraction(Duration::ZERO, true), 0.);
-        assert!((fraction(FADE / 2, true) - 0.5).abs() < 0.01);
-        assert_eq!(fraction(HOLD, true), 1.);
-        assert!((fraction(HOLD + FADE / 2, true) - 0.5).abs() < 0.01);
-        assert_eq!(fraction(HOLD + FADE, true), 0.);
-        assert_eq!(fraction(Duration::ZERO, false), 1.);
-        assert_eq!(fraction(HOLD, false), 0.);
+        assert_eq!(fraction(Duration::ZERO, HOLD, true), 0.);
+        assert!((fraction(FADE / 2, HOLD, true) - 0.5).abs() < 0.01);
+        assert_eq!(fraction(HOLD, HOLD, true), 1.);
+        assert!((fraction(HOLD + FADE / 2, HOLD, true) - 0.5).abs() < 0.01);
+        assert_eq!(fraction(HOLD + FADE, HOLD, true), 0.);
+        assert_eq!(fraction(Duration::ZERO, HOLD, false), 1.);
+        assert_eq!(fraction(HOLD, HOLD, false), 0.);
     }
 }

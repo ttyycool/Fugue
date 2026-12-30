@@ -192,11 +192,19 @@ impl State {
     pub(in crate::workspace_view) fn activity_bounds(&self) -> Option<gpui::Bounds<Pixels>> {
         self.bounds.frame(Button::Tab(Activity).id())
     }
+    fn pressed_inside(&self, button: Button) -> bool {
+        self.press.as_ref().is_some_and(|p| p.button == button && p.frame.contains(&p.position))
+    }
+    pub(in crate::workspace_view) fn interrupt_press(&mut self) -> bool {
+        self.press.take().is_some()
+    }
     pub(in crate::workspace_view) fn motion(&mut self, position: Point<Pixels>) -> bool {
+        let mut changed = false;
         if let Some(p) = &mut self.press {
-            p.position = position
+            changed = p.frame.contains(&p.position) != p.frame.contains(&position);
+            p.position = position;
         }
-        self.update_hover(position)
+        self.update_hover(position) || changed
     }
     pub(in crate::workspace_view) fn begin(&mut self, position: Point<Pixels>) {
         // A palette can occlude the workspace's move handler while the
@@ -420,22 +428,32 @@ impl FugueWorkspace {
         rows.push(self.customize_item());
         self.filter_focused = false;
         self.focus_handle.focus(w);
-        self.toolbar_menu(rows, e.position, e.position, false);
+        self.context_menu(rows, e, w, cx);
         cx.notify();
     }
-    pub(super) fn toolbar_menu(
+    pub(super) fn context_menu(
+        &mut self,
+        rows: Vec<Row>,
+        e: &MouseDownEvent,
+        w: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let press = MenuPress::workspace_context(e.button, w, cx);
+        self.toolbar_menu(rows, e.position, e.position, press);
+    }
+    fn toolbar_menu(
         &mut self,
         root: Vec<Row>,
         anchor: Point<Pixels>,
         last: Point<Pixels>,
-        tracking_hold: bool,
+        press: MenuPress,
     ) {
         self.toolbar.cancel();
         self.tab_preview.clear();
         self.hovered_tab = None;
         self.remember_menu_find();
         self.overlay = ActiveOverlay::TabMenu(Menu {
-            tracking_hold,
+            press,
             nested: Default::default(),
             target: None,
             anchor,
@@ -482,7 +500,7 @@ impl FugueWorkspace {
         } else {
             self.sidebar_rows()
         };
-        self.toolbar_menu(rows, e.position, e.position, false);
+        self.context_menu(rows, e, w, cx);
         cx.notify();
     }
     fn toolbar_available(&self) -> bool {
@@ -520,9 +538,16 @@ impl FugueWorkspace {
         if self.toolbar.press.is_none() {
             return false;
         }
+        // The native callback invalidates the press before GPUI gets a
+        // chance to cancel it. A simultaneous 350 ms timeout must lose.
+        #[cfg(windows)]
+        if self.control_capture.as_ref().is_some_and(|token| !token.get()) {
+            self.toolbar.cancel();
+            return true;
+        }
         if !self.toolbar_available() || !self.window_active {
             self.toolbar.cancel();
-            return false;
+            return true;
         }
         if self.toolbar.cancel_if_session_changed(self.active_session) {
             return true;
@@ -535,7 +560,7 @@ impl FugueWorkspace {
         if !p.frame.contains(&p.position)
             || self.toolbar.bounds.frame(p.button.id()) != Some(p.frame)
         {
-            return false;
+            return true;
         }
         self.toolbar_menu(
             vec![
@@ -549,7 +574,7 @@ impl FugueWorkspace {
             ],
             p.anchor(),
             p.position,
-            true,
+            MenuPress::Primary,
         );
         true
     }
@@ -559,13 +584,22 @@ impl FugueWorkspace {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        #[cfg(windows)]
+        self.finish_control_capture(cx);
         if self.tick_toolbar(Instant::now()) {
+            // This up crossed the hold deadline before the next frame.
+            // Leave the menu open without arming the next release.
+            if let ActiveOverlay::TabMenu(m) = &mut self.overlay {
+                m.press = MenuPress::Idle;
+            }
             cx.notify();
             return;
         }
         let Some(p) = self.toolbar.press.take() else {
             return;
         };
+        // Restore the ordinary hover and shortcut tip even on drag-out.
+        cx.notify();
         if !p.frame.contains(&pos) || self.toolbar.bounds.frame(p.button.id()) != Some(p.frame) {
             return;
         }
@@ -587,7 +621,7 @@ impl FugueWorkspace {
                     })
                     .collect::<Vec<_>>();
                 if !rows.is_empty() {
-                    self.toolbar_menu(rows, p.anchor(), pos, false);
+                    self.toolbar_menu(rows, p.anchor(), pos, MenuPress::Idle);
                     cx.notify();
                 }
             }
@@ -598,6 +632,7 @@ impl FugueWorkspace {
         let activity = b == Button::Tab(Activity);
         let active = activity && self.activity_shown();
         let hovered = self.toolbar.hover == Some(b);
+        let pressed = self.toolbar.pressed_inside(b);
         let (mut title, icon, cmd, fallback) = match b {
             Button::Tab(tab) => tab.info(),
             Button::Sidebar => (
@@ -628,7 +663,7 @@ impl FugueWorkspace {
         } else {
             t.foreground
         });
-        let fg = ink.opacity(if hovered || active { 1. } else { 0.7 });
+        let fg = ink.opacity(if hovered || pressed || active { 1. } else { 0.7 });
         let diameter = match b {
             Button::Overflow => 26.,
             _ if top => 32.,
@@ -673,8 +708,10 @@ impl FugueWorkspace {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .when(active || hovered, |d| {
-                        d.bg(ink.opacity(if active {
+                    .when(active || hovered || pressed, |d| {
+                        d.bg(ink.opacity(if pressed {
+                            0.16
+                        } else if active {
                             0.12
                         } else if top {
                             0.05
@@ -725,6 +762,8 @@ impl FugueWorkspace {
                     if let Some(frame) = v.toolbar.bounds.frame(b.id()) {
                         v.filter_focused = false;
                         v.focus_handle.focus(w);
+                        #[cfg(windows)]
+                        v.watch_control_press(w, cx);
                         v.toolbar.press = Some(Press {
                             owner: v.active_session,
                             button: b,
@@ -885,6 +924,30 @@ mod tests {
             assert!(state.press.is_none());
         }
     }
+    #[test]
+    fn the_pressed_face_tracks_only_its_original_button_until_interrupted() {
+        let mut state = State::default();
+        let start = gpui::point(px(90.), px(12.));
+        let button = Button::Sidebar;
+        state.press = Some(Press {
+            owner: Uuid::new_v4(),
+            button,
+            start: Instant::now(),
+            position: start,
+            frame: gpui::Bounds::new(start, gpui::size(px(30.), px(26.))),
+        });
+        assert!(state.pressed_inside(button));
+        assert!(!state.pressed_inside(Button::Tab(NewTab)));
+        assert!(!state.motion(gpui::point(px(104.), px(20.))));
+        assert!(state.motion(gpui::point(px(141.), px(20.))));
+        assert!(!state.pressed_inside(button));
+        assert!(state.motion(start));
+        assert!(state.pressed_inside(button));
+        assert!(state.interrupt_press());
+        assert!(!state.interrupt_press());
+        assert!(!state.pressed_inside(button));
+    }
+
     #[test]
     fn only_plus_has_an_inclusive_hold_deadline() {
         let start = Instant::now();

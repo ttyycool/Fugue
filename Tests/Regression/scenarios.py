@@ -3621,6 +3621,18 @@ def windows_inspector_links(directory):
         raise AssertionError("Only file-like code spans should use the link color")
     if changes(links, shot("menu"), (285, 540, 600, 680)) < 400:
         raise AssertionError("File context menu did not appear in the transcript")
+    def selected_row(label):
+        im = shot(label)
+        rows = [y for y in range(580, 685)
+                if sum(b > r + 40 and b > g + 45
+                       for r, g, b in im.crop((296, y, 590, y + 1)).getdata()) > 95]
+        if not 16 <= len(rows) <= 26:
+            raise AssertionError(f"Expected a single highlighted link action in {label}")
+        return rows[0]
+
+    copied = selected_row("type")
+    if abs(selected_row("drag") - copied) > 1 or abs(selected_row("reveal") - copied - 25) > 1:
+        raise AssertionError("Drag, search and End disagree on local file actions")
     if changes(shot("found"), shot("cited"), (284, 680, 560, 772)) < 180:
         raise AssertionError("File citation missing from composer")
     if changes(shot("guide"), shot("sibling"), (945, 85, 1370, 220)) < 250:
@@ -3653,12 +3665,60 @@ def windows_agents_sidebar(directory):
         red, _, blue = frame(name).crop(rect).split()
         return sum(ImageChops.subtract(blue, red).histogram()[40:])
 
+    # Identical action labels in the top and bottom menus should trade
+    # enabled/disabled ink, despite three hidden terminal-only sessions.
+    def ink(name, top):
+        crop = frame(name).crop((100, top, 316, top + 24))
+        return sum(crop.convert("L").histogram()[:126])
+
+    if ink("moves-bottom", 231) < ink("moves-top", 135) + 25:
+        raise AssertionError("Move Session Up did not enable at the lower boundary")
+    if ink("moves-top", 160) < ink("moves-bottom", 256) + 25:
+        raise AssertionError("Move Session Down did not disable at the lower boundary")
+    if accent("moves-skip", (100, 161, 315, 184)) < 500 or accent("moves-skip", (100, 136, 315, 159)) > 50:
+        raise AssertionError("Keyboard navigation did not skip the disabled movement")
+    # The background split must stay unselected throughout pointer tracking
+    # and keyboard takeover. Only the highlighted menu row should move.
+    for name, y, other in (("control-pin", 337, 362), ("keyboard-copy", 362, 337)):
+        if (accent(name, (243, y - 9, 310, y + 9)) < 950
+                or accent(name, (243, other - 9, 310, other + 9)) > 50):
+            raise AssertionError(f"Wrong sidebar menu highlight in {name}")
+        if changed("split-menu", name, (14, 77, 248, 108)) > 20:
+            raise AssertionError(f"Tracking a menu changed the active conversation in {name}")
+    if changed("hover-child", "moves-child", (325, 264, 545, 401)) > 35:
+        raise AssertionError("Diagonal hover and Right must select the same destination")
+    if accent("moves-child", (328, 250, 540, 275)) < 500:
+        raise AssertionError("Right arrow did not select the first hovered submenu destination")
+    for top, bottom, dy in ((51, 201, 96), (211, 298, -160)):
+        settled = frame("moves-restored").crop((19, top, 177, bottom))
+        moved = frame("moves-swapped").crop((19, top + dy, 177, bottom + dy))
+        if sum(ImageChops.difference(settled, moved).convert("L").histogram()[28:]) > 24:
+            raise AssertionError("Session menu move changed a title, row or selection")
     if changed("split-menu", "destinations", (326, 220, 580, 375)) < 150:
         raise AssertionError("Missing destination submenu")
     if changed("pinned", "reordered", (12, 49, 245, 112)) < 120:
         raise AssertionError("The pinned section did not appear at the top")
     if changed("muted", "pinned", (102, 93, 323, 405)) < 900:
         raise AssertionError("Missing pinned tab menu")
+    # Renaming keeps the tile aligned with its resting position, including
+    # on the pinned copy. The border must not consume a point of padding.
+    for before, edit, y in (("moves-restored", "rename-empty", 187),
+                             ("pinned", "rename-pinned", 91)):
+        if changed(before, edit, (19, y - 10, 41, y + 10)) > 14:
+            raise AssertionError(f"Rename shifted the program tile in {edit}")
+        if accent(edit, (9, y - 16, 255, y + 16)) < 95:
+            raise AssertionError(f"Missing inline edit capsule in {edit}")
+        if min(frame(edit).getpixel((195, y))) < 253:
+            raise AssertionError(f"Wrong raised background in {edit}")
+    for name, rect in (("rename-empty", (53, 180, 170, 195)),
+                       ("session-empty", (29, 214, 119, 228)),
+                       ("draft-empty", (53, 308, 154, 322))):
+        if sum(frame(name).crop(rect).convert("L").histogram()[:209]) < 30:
+            raise AssertionError(f"Missing inline placeholder in {name}")
+    if changed("rename-empty", "rename-ime", (47, 177, 190, 198)) < 55:
+        raise AssertionError("Marked text did not replace the empty title prompt")
+    if accent("rename-filtered", (9, 75, 255, 107)) < 95:
+        raise AssertionError("Filtered title did not own the edit focus")
     if accent("rename", (12, 171, 246, 204)) < 80:
         raise AssertionError("Missing focused tab name editor")
     if changed("session-edit", "rename", (12, 209, 135, 237)) < 36:
@@ -3698,14 +3758,69 @@ def windows_agents_footer(directory):
         raise AssertionError("Unexpected rows below the no-match label")
     if changed("empty", "activity", (12, 49, 243, 119)) < 100:
         raise AssertionError("Activity did not use its own no-match state")
+    # Filter has a fixed 30 pt glyph slot. Neither the accent outline
+    # nor the clear affordance should displace the text or its selection.
+    start = (43, 827, 75, 843)
+    if changed("filter-empty", "filter-cleared", start) > 6:
+        raise AssertionError("Clearing the filter displaced the placeholder")
+    if changed("filter-selected", "filter-marked", (40, 826, 91, 845)) < 130:
+        raise AssertionError("Filter preedit did not replace the selected text")
+    if changed("filter-selected", "filter-marked", (10, 46, 255, 301)) > 25:
+        raise AssertionError("Uncommitted input changed the split results")
+    if changed("filter-long", "filter-long-inactive", (41, 827, 191, 843)) > 12:
+        raise AssertionError("The long filter jumped to its beginning on deactivation")
+
+    def selection(name):
+        pixels = frame(name).crop(start)
+        return sum(b > r + 22 and b > g + 8
+                   for r, g, b in zip(*[band.tobytes() for band in pixels.split()]))
+
+    if selection("filter-selected") < 230 or selection("filter-inactive") > 10:
+        raise AssertionError("The filter selection did not follow window activation")
+    # The inactive selection is grey. Compare its fill to the adjacent
+    # capsule, since the two selection colors can have similar luminance.
+    inactive = frame("filter-inactive").convert("L")
+    paper = inactive.getpixel((130, 835))
+    if sum(inactive.crop(start).histogram()[:paper - 14]) < 400:
+        raise AssertionError("The inactive filter lost its selection")
     if changed("direct", "collapsed", (10, 300, 255, 415)) < 100:
         raise AssertionError("The local draft session was not added")
-    if changed("hosts", "collapsed", (38, 638, 254, 815)) < 950:
+    panel = (94, 646, 314, 810)
+    if changed("hosts", "collapsed", panel) < 950:
         raise AssertionError("Missing local and remote host choices")
-    if darker("hosts-dark", (38, 658, 254, 803)) < 25000:
+    if darker("hosts-dark", panel) < 30000:
         raise AssertionError("Dark host popover did not adopt the workspace appearance")
-    if changed("hosts-dark", "remote", (40, 642, 252, 814)) < 570:
+    if changed("hosts-dark", "remote", panel) < 570:
         raise AssertionError("Host popover remained visible after selection")
+
+    def average(name, rect):
+        counts = frame(name).crop(rect).convert("L").histogram()
+        return sum(i * n for i, n in enumerate(counts)) / sum(counts)
+
+    for name, center in (("hosts-unhovered", 204), ("hosts-filtered", 240)):
+        # The arrow sits on the button axis. The title always starts 16 pt
+        # in from the left edge, including after the remote button hides.
+        tip = average(name, (center - 2, 811, center + 2, 816))
+        outside = average(name, (center - 26, 811, center - 22, 816))
+        if tip < outside + 5 or darker(name, (center - 96, 650, center + 28, 673)) < 70:
+            raise AssertionError(f"Popover detached from its button in {name}")
+
+    if changed("hosts", "hosts-reordered", (109, 705, 304, 760)) < 195:
+        raise AssertionError("The host chooser retained a stale snapshot")
+    for name, y in (("hosts", 719), ("hosts-reordered", 749), ("hosts-offline", 749)):
+        area = (217, y - 7, 249, y + 7)
+        if average("hosts-unhovered", area) - average(name, area) < 7:
+            raise AssertionError(f"Missing or sticky selected host highlight in {name}")
+
+    # The two middle frames come from the same transition in opposite
+    # directions. The panel and foreground both fade into the sidebar.
+    title = (108, 651, 237, 707)
+    rest = darker("hosts-unhovered", title)
+    for name in ("hosts-opening", "hosts-closing"):
+        if not 0 < darker(name, title) < rest:
+            raise AssertionError(f"Host popover skipped its transition in {name}")
+    if changed("hosts-opening", "hosts-closing", title) > 12:
+        raise AssertionError("Opening and closing do not share the same midpoint")
 
 
 def windows_agents_host_groups(directory):
@@ -3720,6 +3835,51 @@ def windows_agents_host_groups(directory):
         delta = ImageChops.difference(frame(a).crop(rect), frame(b).crop(rect))
         return sum(delta.convert("L").histogram()[28:])
 
+    def moved_content(name, rect, dy):
+        x0, y0, x1, y1 = rect
+        ref = frame("hosts-idle").crop(rect).convert("L")
+        current = frame(name).crop((x0, y0 + dy, x1, y1 + dy)).convert("L")
+        if sum(ImageChops.difference(ref, current).histogram()[32:]) > 24:
+            raise AssertionError(f"Session rows did not move as a unit in {name} by {dy}px")
+
+    # The two host-local groups have four and two rows. The lifted card
+    # follows the pointer. Siblings yield their slots before mouse-up.
+    first = (19, 77, 170, 224)
+    second = (19, 237, 170, 321)
+    moved_content("groups-lift", first, 24)
+    moved_content("groups-pass", first, 110)
+    moved_content("groups-pass", second, -160)
+    moved_content("groups-swapped", first, 96)
+    moved_content("groups-swapped", second, -160)
+    if changed("hosts-idle", "groups-cancel", (9, 73, 254, 323)) > 10:
+        raise AssertionError("Escape left the session drag card, a fold or a displaced row")
+    for name in ("groups-lift", "groups-pass", "groups-swapped"):
+        if changed("hosts-idle", name, (10, 335, 250, 412)) > 10:
+            raise AssertionError(f"Session drag disturbed another host in {name}")
+    if changed("hosts-idle", "hosts-offline", (187, 49, 258, 73)) < 10:
+        raise AssertionError("Local New Session button missing on hover")
+    if changed("hosts-idle", "hosts-offline", (10, 49, 62, 73)) > 5:
+        raise AssertionError("Hover moved the local host label")
+    # The local body is two headers, six rows and one gap. Its neighbour
+    # follows the spring even after the body has faded out.
+    def offline_y(name):
+        image = frame(name)
+        rows = [y for y in range(74, 370)
+                if any(r > g + 35 and r > b + 35
+                       for r, g, b in (image.getpixel((x, y)) for x in range(10, 27)))]
+        if not rows:
+            raise AssertionError(f"Missing offline host icon in {name}")
+        return (rows[-1] + rows[0]) / 2
+
+    start, end = offline_y("hosts-offline"), offline_y("hosts-folded")
+    if abs(start - end - 250) > 3:
+        raise AssertionError(f"Unexpected height of local host section {start - end}")
+    for name, height in (("hosts-closing", .494), ("hosts-reversed", .494), ("hosts-opening", .75)):
+        actual = offline_y(name)
+        if abs(actual - (end + (start - end) * height)) > 3:
+            raise AssertionError(f"Host position out of sync in {name} at {actual}")
+    if changed("hosts-closing", "hosts-reversed", (10, 49, 253, 296)) > 16:
+        raise AssertionError("Host content jumped on reversal")
     if changed("hosts-offline", "hosts-folded", (9, 73, 258, 390)) < 600:
         raise AssertionError("Folding the local host did not move the offline group")
     if changed("hosts-online", "hosts-offline", (10, 295, 253, 442)) < 90:
@@ -3805,6 +3965,13 @@ def windows_agents_activity_rows(directory):
 
     if changed("rows-all", "rows-dots", (226, 237, 246, 255)) < 2:
         raise AssertionError("The working dots did not animate")
+    # Only the edited row contracts from 46 to 32 points. The next
+    # program tile should move up by exactly that difference.
+    before = frame("rows-dots").crop((19, 166, 41, 186))
+    editing = frame("rows-rename").crop((19, 152, 41, 172))
+    if (sum(ImageChops.difference(before, editing).convert("L").histogram()[28:]) > 14
+            or changed("rows-dots", "rows-rename", (47, 79, 235, 116)) < 120):
+        raise AssertionError("Activity rename did not replace just one two-line row")
     if changed("rows-dots", "rows-hover", (226, 237, 246, 255)) < 8:
         raise AssertionError("Hover did not replace the dots with the close button")
     if changed("rows-dots", "rows-hover", (46, 233, 222, 274)) > 12:
@@ -3824,10 +3991,16 @@ def windows_agents_activity_rows(directory):
     if changed("rows-night", "rows-regroup", (12, 280, 252, 397)) < 350:
         raise AssertionError("The new server group did not move the row")
 
+    def color_count(name, rect, red=False):
+        pixels = frame(name).crop(rect)
+        rgb = zip(*[band.tobytes() for band in pixels.split()])
+        if red:
+            return sum(r > b + 45 and r > g + 30 for r, g, b in rgb)
+        return sum(b > r + 45 and b > g + 20 for r, g, b in rgb)
+
     def unread(name, y):
         # The blue dot sits on the top right of the program tile.
-        pixels = frame(name).crop((31, y - 11, 43, y + 1))
-        return sum(b > r + 45 and b > g + 20 for r, g, b in zip(*[band.tobytes() for band in pixels.split()]))
+        return color_count(name, (31, y - 11, 43, y + 1))
 
     if unread("rows-all", 300) < 5 or unread("rows-regroup", 378) < 5:
         raise AssertionError("Background work or regrouping swallowed unread completion")
@@ -3847,6 +4020,49 @@ def windows_agents_activity_rows(directory):
         raise AssertionError("A legacy question did not outrank background work")
     if changed("rows-question", "rows-idle", (14, 76, 250, 349)) < 350:
         raise AssertionError("Authoritative idle did not suppress stale status records")
+
+    def badge_center(name):
+        tile = frame(name).crop((32, 169, 43, 189))
+        ys = [y for y in range(tile.height) for x in range(tile.width)
+              for r, g, b in [tile.getpixel((x, y))] if b > r + 45 and b > g + 20]
+        if len(ys) < 5:
+            raise AssertionError(f"Missing unread completion mark in {name}")
+        return sum(ys) / len(ys)
+
+    start, peak, end = map(badge_center, ("rows-arrive", "rows-rise", "rows-settle"))
+    if not 3.5 <= start - peak <= 5.5 or abs(end - start) > 0.5:
+        raise AssertionError(f"Incorrect completion spring heights {start}, {peak}, {end}")
+    for state in ("rows-rise", "rows-settle"):
+        if changed("rows-arrive", state, (48, 177, 181, 197)) > 8:
+            raise AssertionError("The title moved with the bouncing icon")
+    if unread("rows-read", 187) > 2:
+        raise AssertionError("Reading a completion did not clear its badge")
+
+    # Release, Planning and Documentation must share the same clock even
+    # when the main terminal window has focus.
+    for name, peak in (("rows-back-first", 0), ("rows-back-next", 1)):
+        image = frame(name).convert("L")
+        for y in (187, 251, 283):
+            levels = [image.crop((x, y - 4, x + 4, y + 4)).getextrema()[0]
+                      for x in (228, 234, 240)]
+            if any(level - levels[peak] < 25 for i, level in enumerate(levels) if i != peak):
+                raise AssertionError(f"Wrong working dot in {name} at y={y}: {levels}")
+
+    eye = (181, 15, 195, 27)
+    tile = (31, 269, 43, 286)
+    if (color_count("rows-muted-error", tile, red=True) < 5
+            or color_count("rows-muted-wait", tile) < 5
+            or changed("rows-muted-error", "rows-muted-wait", (47, 273, 180, 293)) < 95):
+        raise AssertionError("Muted tab lost its error badge or waiting caption")
+    if (color_count("rows-muted-error", eye) < 5
+            or color_count("rows-muted-wait", eye) < 5
+            or color_count("rows-muted-list", eye) > 2
+            or color_count("rows-muted-read", eye) > 2
+            or color_count("rows-muted-read", tile) > 2):
+        raise AssertionError("The Activity eye or muted tab did not follow read state")
+    if (unread("rows-mixed", 91) < 5 or unread("rows-mixed-read", 91) > 2
+            or color_count("rows-mixed", eye) < 5 or color_count("rows-mixed-read", eye) > 2):
+        raise AssertionError("A running legacy task interfered with an unread completion")
 
 
 def windows_agents_visible_panes(directory):
@@ -3947,7 +4163,7 @@ def windows_agents_navigation(directory):
 
 
 def windows_agents_preferences(directory):
-    """Check the native Agents palette, settings window lifetime and return to the selected pane."""
+    """Check native Agents shortcut tips, settings lifetime and return to the selected pane."""
     from PIL import Image, ImageChops
 
     def frame(name, settings=False):
@@ -3967,7 +4183,32 @@ def windows_agents_preferences(directory):
     if difference(menu, frame("night"), (414, 94, 964, 475)) < 140000:
         raise AssertionError("Missing dark command palette")
     current = frame("current")
+    # Sidebar control is centred at x=106.75 and ends at y=38. Its help
+    # and separate shortcut keycap share a 28 pt panel after a 5 pt gap.
+    tip = frame("tip")
+    switched = frame("tip-switch")
+    if difference(current, tip, (36, 43, 177, 71)) < 450:
+        raise AssertionError("Missing sidebar tooltip")
+    if difference(current, tip, (119, 48, 166, 66)) < 55:
+        raise AssertionError("Missing Ctrl+B keycap")
+    if difference(current, switched, (170, 43, 310, 71)) < 450:
+        raise AssertionError("Moving to Command Palette lost its shortcut tip")
+    if difference(tip, switched, (44, 43, 133, 71)) < 320:
+        raise AssertionError("Previous tooltip did not move with the pointer")
+    dark_tip = frame("tip-night").convert("L")
+    if sum(dark_tip.crop((162, 43, 311, 71)).histogram()[95:]) < 60:
+        raise AssertionError("Dark mode New Tab shortcut is not visible")
     returned = frame("return")
+    waiting, ready, follow, gone = [frame(f"side-{name}") for name in ("wait", "ready", "draft", "gone")]
+    # The fixture has an unrelated multiline prompt below a two-turn side chat.
+    if difference(returned, ready, (280, 362, 921, 691)) < 2200:
+        raise AssertionError("Missing side chat above the prompt")
+    if difference(waiting, ready, (282, 460, 920, 710)) < 160:
+        raise AssertionError("Waiting for a turn did not change to an answer")
+    if difference(ready, follow, (282, 574, 920, 723)) < 350:
+        raise AssertionError("Follow-up editor or send control did not activate")
+    if difference(follow, gone, (282, 398, 920, 706)) < 2200:
+        raise AssertionError("Closed side chat is still visible")
     if difference(current, returned, (8, 49, 256, 326)) > 600:
         raise AssertionError("The sidebar changed while settings had focus")
     for image in (current, returned):
@@ -3977,11 +4218,23 @@ def windows_agents_preferences(directory):
     integrations = frame("integrations", True)
     reused = frame("reuse", True)
     content = (200, 50, 727, 551)
+    general = frame("general", True)
+    ctrl = frame("ctrl-enter", True)
+    if difference(general, frame("choices", True), (480, 48, 733, 221)) < 650:
+        raise AssertionError("Send Message menu did not open")
+    if difference(general, ctrl, (520, 80, 723, 122)) < 35:
+        raise AssertionError("Send Message selection did not change")
+    if difference(general, ctrl, (206, 134, 717, 208)) < 60:
+        raise AssertionError("Shortcut help did not update")
+    if difference(ctrl, frame("search", True), content) < 850:
+        raise AssertionError("Composer search did not show the General result")
+    if difference(general, server, content) < 4000:
+        raise AssertionError("General and Server pages should be distinct")
     if difference(server, integrations, content) < 4500:
         raise AssertionError("Settings page transition is missing")
     if difference(integrations, reused, content) > 1500:
         raise AssertionError("Reopening the current settings window reset the current page")
-    if difference(server, frame("reopened", True), content) < 160000:
+    if difference(ctrl, frame("reopened", True), content) < 160000:
         raise AssertionError("Missing dark settings page after close and reopen")
 
 
@@ -4273,6 +4526,42 @@ def windows_caption_contour(samples, *, restored, live_drag):
         signature = arc if restored else (rect, arc)
         if by_dpi.setdefault(dpi, signature) != signature:
             raise AssertionError(f"Window contour changed at {phase} ({dpi} dpi)")
+
+
+def windows_pane_context_tracking(frame):
+    """A context drag keeps the active row in place across input methods."""
+    def highlight(name, bounds):
+        return {i for i, (r, g, b) in enumerate(frame(name).crop(bounds).getdata())
+                if b - g > 58 and b - r > 38}
+
+    area = (99, 114, 316, 186)
+    expected = highlight("menu-link", area)
+    for name in ("menu-key-takeover", "menu-primary-drag"):
+        if len(expected) < 4000 or len(expected ^ highlight(name, area)) > 140:
+            raise AssertionError(f"Terminal Copy Link highlight shifted during {name}")
+
+    # The actual header context catcher starts at (54, 64). Ctrl-drag
+    # hovers Relay to Agent before the final up over Rename Pane.
+    if (len(highlight("menu-header-control", (61, 94, 253, 118))) < 3200
+            or len(highlight("menu-header-control", (61, 70, 253, 91))) > 180):
+        raise AssertionError("Pane header drag must highlight only the second command")
+
+
+def windows_tab_context_tracking(frames):
+    """Ctrl-drag and keyboard takeover should paint the same active row."""
+    def selection(name, area):
+        return {i for i, (r, g, b) in enumerate(frames[name].crop(area).getdata())
+                if b - g > 58 and b - r > 40}
+
+    # Compare the blank part of the row. The text and icon change between
+    # Mute and Unmute, but the background and corner positions stay fixed.
+    area = (252, 129, 415, 193)
+    expected = selection("selected", area)
+    for name in ("control-drag", "key-takeover"):
+        if len(expected) < 3000 or len(expected ^ selection(name, area)) > 120:
+            raise AssertionError(f"Tab menu highlight moved during {name}")
+    if len(selection("caption", (240, 55, 330, 78))) < 1500:
+        raise AssertionError("Caption right click did not select the second strip action")
 
 
 def windows_shortcut_menu_drag(add_key, add_drag, reset_key, reset_drag):
@@ -4615,6 +4904,34 @@ def windows_activity_reporting_pane(frame):
     if diff.convert("L").getextrema()[1] > 4:
         raise AssertionError("Renaming the pane changed the grouped Activity icon or program title")
 
+    # The process in the card has not changed. Only the launcher icon in
+    # the selected Activity row advertises the registered command.
+    plain, studio, build, cleared = (frame(key) for key in (
+        "process-card", "command-studio", "command-build", "command-cleared"))
+
+    def changes(first, last, area):
+        diff = ImageChops.difference(first.crop(area), last.crop(area))
+        return sum(diff.convert("L").histogram()[15:])
+
+    icon = (982, 91, 1011, 121)
+    if changes(plain, studio, icon) < 30 or changes(studio, build, icon) < 3:
+        raise AssertionError("Missing registered command icon or stale letter in Activity")
+    if changes(plain, cleared, icon) > 4:
+        raise AssertionError("Activity retained a command mark after removal")
+    # The gap above the letter must expose the selected row's accent,
+    # including at fractional DPI where its edges blend with the tile.
+    accent = studio.getpixel((1150, 103))
+    gap = max(sum(max(abs(a - b) for a, b in zip(studio.getpixel((x, y)), accent)) < 30
+                  for x in range(998, 1004)) for y in range(105, 108))
+    if gap < 3:
+        raise AssertionError("The command mark covers the activity selection with an opaque halo")
+    card = (691, 84, 967, 197)
+    if sum(plain.crop(card).getchannel("G").histogram()[:185]) < 70:
+        raise AssertionError("The split process card did not appear beside Activity")
+    for marked in (studio, build, cleared):
+        if changes(plain, marked, card) > 5 or changes(plain, marked, (1014, 86, 1200, 120)) > 5:
+            raise AssertionError("A launcher replaced the displayed process or split description")
+
 
 def windows_activity_session_question(frame, animated):
     """A session-grouped tab alternates the title with the question unless motion is disabled."""
@@ -4725,11 +5042,33 @@ def windows_tile_press(corner):
     # Compare the heading and both grid rows, excluding the surrounding shadow.
     box = (19, 43, 229, 132)
     for state, reference in (("tile-item-outside", "tile-menu"),
+                             ("tile-item-cross", "tile-menu"),
+                             ("tile-item-released", "tile-keyboard-over-pointer"),
                              ("tile-item-return", "tile-item-held")):
         current = corner(state).crop(box)
         expected = corner(reference).crop(box)
         if ImageChops.difference(current, expected).getbbox():
             raise AssertionError(f"{state} layout grid or heading changed from {reference}")
+
+    # Fill and Center share the same 16 by 12 screen outline. Their blue
+    # interiors have different dimensions but the same center of mass.
+    def center_of_ink(y):
+        mask = corner("tile-menu").crop((26, y - 6, 46, y + 6))
+        points = [(x, v) for x in range(mask.width) for v in range(mask.height)
+                  for r, g, b in [mask.getpixel((x, v))] if b - r > 100 and b - g > 45]
+        if not points:
+            raise AssertionError(f"Missing layout glyph at {y}")
+        return len(points), sum(x for x, _ in points) / len(points), sum(v for _, v in points) / len(points)
+
+    fill, center = center_of_ink(158), center_of_ink(185)
+    if not (0.32 < center[0] / fill[0] < 0.7 and abs(fill[1] - center[1]) < 0.7
+            and abs(fill[2] - center[2]) < 0.7):
+        raise AssertionError(f"Center icon does not match its window placement: {fill}, {center}")
+
+    for name, expected in (("tile-menu", (245, 245, 247)), ("tile-chinese", (43, 43, 46))):
+        surface = corner(name).getpixel((206, 52))
+        if max(abs(a - b) for a, b in zip(surface, expected)) > 5:
+            raise AssertionError(f"Window menu inherited the terminal theme in {name}: {surface}")
 
 
 def windows_tile_recovery(corner):
@@ -4772,6 +5111,133 @@ def windows_refused_terminal_input(directory):
             image = shot.convert("RGB").resize((1280, 800))
         if any(abs(image.getpixel(point)[1] - green) > 10 for point in ((20, 84), (40, 96), (50, 84))):
             raise AssertionError(f"Unexpected text selection after {state}")
+
+
+def windows_service_picker(frame):
+    """Pointer tracking and keyboard focus move the highlight, never the saved check."""
+    from PIL import ImageChops
+
+    def accent(image, box):
+        return sum(n for n, (r, g, b) in image.crop(box).getcolors(20000)
+                   if b - g > 65 and b - r > 40)
+
+    first = (524, 356, 713, 378)
+    second = (524, 382, 713, 404)
+    held = frame("platform-held")
+    if accent(held, first) < 3300 or accent(held, second) > 30:
+        raise AssertionError("Pressing the platform button did not open on Feishu")
+    for name in ("platform-drag", "platform-row-held"):
+        image = frame(name)
+        if accent(image, first) > 30 or accent(image, second) < 3300:
+            raise AssertionError(f"{name} did not track the second platform")
+        if image.crop((530, 360, 545, 374)).convert("L").getextrema()[0] > 130:
+            raise AssertionError(f"{name} prematurely removed the check from Feishu")
+    outside = frame("platform-outside")
+    if accent(outside, first) + accent(outside, second) > 30:
+        raise AssertionError("Dragging outside the platform popup left an active option")
+    if outside.crop((530, 360, 545, 374)).convert("L").getextrema()[0] > 130:
+        raise AssertionError("Dragging outside removed the platform checkmark")
+    # Cancel on release must restore the original control, including the
+    # draft's selected label, independently of other fields and the caret.
+    box = (526, 341, 710, 406)
+    diff = ImageChops.difference(frame("platform-cancel").crop(box),
+                                 frame("integrations-manual").crop(box))
+    if sum(diff.getchannel("G").histogram()[14:]) > 55:
+        raise AssertionError("Platform drag-out changed the saved choice or left its menu visible")
+
+
+def windows_agent_picker(frame):
+    """Typing cu selects Cursor while the task's actual agent stays Codex."""
+    for state, y in (("pickers", 214), ("picker-hover", 240), ("picker-prefix", 318)):
+        image = frame(state)
+        row = image.crop((238, y - 11, 426, y + 11))
+        if sum(n for n, (r, g, b) in row.getcolors(5000) if b - g > 65 and b - r > 40) < 3300:
+            raise AssertionError(f"{state} highlighted the wrong agent")
+    for state in ("picker-hover", "picker-prefix"):
+        after = frame(state)
+        if after.crop((243, 207, 257, 221)).convert("L").getextrema()[0] > 140:
+            raise AssertionError(f"{state} committed a different agent")
+
+
+def windows_schedule_editor(frame):
+    """The task form scrolls between the fixed sheet header and action row."""
+    from PIL import ImageChops
+
+    def changed(a, b, box):
+        delta = ImageChops.difference(a.crop(box), b.crop(box))
+        return sum(delta.getchannel("G").histogram()[12:])
+
+    def count(image, box, check):
+        return sum(n for n, rgb in image.crop(box).getcolors(10000) if check(*rgb))
+
+    for state in ("editor", "new-zh", "trigger-interval-dark"):
+        sheet = frame(state)
+        # The same 28 pt blue tile holds a pencil or a calendar glyph,
+        # independently of the settings accent.
+        tile = (91, 27, 119, 57)
+        blue = count(sheet, tile, lambda r, g, b: b > 210 and b - r > 120 and b - g > 86)
+        white = count(sheet, (96, 31, 114, 51), lambda r, g, b: min(r, g, b) > 200)
+        if blue < 550 or white < 8:
+            raise AssertionError(f"{state} missing sheet tile or symbol: {blue}, {white}")
+
+    initial, held, bottom, returned = [frame(name) for name in (
+        "selection", "editor-held", "editor-bottom", "editor-returned")]
+    # A blank strip just inside the left inset crosses two separate groups.
+    surface = initial.getpixel((85, 155))[1]
+    for y in (160, 265, 372, 406):
+        if not 4 <= surface - initial.getpixel((96, y))[1] <= 11:
+            raise AssertionError(f"Task card background missing at y={y}")
+    if initial.getpixel((96, 318))[1] != surface:
+        raise AssertionError("Task sections lost their vertical spacing")
+    for box in ((84, 18, 655, 72), (85, 516, 655, 553)):
+        if changed(initial, bottom, box) > 12:
+            raise AssertionError("Task editor title or actions scrolled with the form")
+    if changed(initial, held, (656, 76, 669, 508)) < 400:
+        raise AssertionError("No expanded task editor thumb")
+    if changed(initial, held, (85, 80, 653, 506)) > 12:
+        raise AssertionError("Grabbing the editor thumb moved the field selection")
+    if changed(initial, bottom, (98, 85, 641, 505)) < 1400:
+        raise AssertionError("Task editor stayed on the first card")
+    # The 20 pt outer padding precedes the first scroll item. Revealing that
+    # item aligns its heading with the viewport and focuses Model, not Name.
+    before = initial.crop((98, 95, 223, 286))
+    after = returned.crop((98, 75, 223, 266))
+    if sum(ImageChops.difference(before, after).getchannel("G").histogram()[12:]) > 12:
+        raise AssertionError("Tab did not reveal the complete execution card")
+    if count(returned, (230, 215, 460, 242), lambda r, g, b: b - g > 70 and b - r > 45) < 240:
+        raise AssertionError("Tab did not focus the Model input")
+    if count(initial, (289, 135, 324, 153), lambda r, g, b:
+             165 < g < 224 and b - g > 20 and b - r > 12) < 170:
+        raise AssertionError("Name drag omitted the final release position")
+
+
+def windows_schedule_history_scroll(frame):
+    """Only the run list scrolls. Its overlay thumb fades without moving the cards."""
+    from PIL import ImageChops
+
+    initial = frame("runs-range")
+    held, bottom, idle, home = [frame("history-scroll-" + state)
+                                for state in ("held", "bottom", "idle", "home")]
+
+    def changed(a, b, box):
+        diff = ImageChops.difference(a.crop(box), b.crop(box))
+        return sum(diff.getchannel("G").histogram()[12:])
+
+    rail = (615, 120, 629, 464)
+    cards = (128, 137, 610, 450)
+    expanded = changed(initial, held, rail)
+    resting = changed(bottom, idle, rail)
+    if resting < 100 or expanded < resting * 1.3:
+        raise AssertionError(f"History thumb did not expand or fade: {expanded}, {resting}")
+    if changed(initial, held, cards) > 12 or changed(bottom, idle, cards) > 12:
+        raise AssertionError("Grabbing or fading the history thumb moved a run card")
+    if changed(initial, bottom, cards) < 650 or changed(initial, home, cards) > 12:
+        raise AssertionError("History drag or Home failed to preserve the selected run")
+    if changed(initial, home, rail) < 100 or changed(idle, initial, rail) > 12:
+        raise AssertionError("History indicator did not hide at rest and reappear for Home")
+    for region in ((115, 66, 625, 115), (115, 473, 625, 502)):
+        if changed(initial, bottom, region) > 12:
+            raise AssertionError("Scrolling history also moved its title or Close button")
 
 
 def windows_schedule_history_button(frame, *, standalone):
@@ -4826,6 +5292,18 @@ def windows_schedule_refresh(frame):
         raise AssertionError("Pause was not replaced with Resume")
     if changed(original, paused, (245, 255, 705, 340)) > 20:
         raise AssertionError("Refreshing the first task changed the second row")
+
+
+def windows_requested_session(frame):
+    """An explicit New Session after Stop replaces the read-only terminal."""
+    from PIL import ImageChops
+    old, new = frame("crash"), frame("requested")
+    # Ignore transient banners and compare the terminal area above them.
+    width, height = old.size
+    change = ImageChops.difference(old, new).convert("L")
+    region = change.crop((0, height // 12, width, height * 3 // 4))
+    if sum(region.histogram()[26:]) < 100:
+        raise AssertionError("The requested server session still shows the stopped terminal")
 
 
 def windows_server_card_labels(metrics):
@@ -5045,7 +5523,30 @@ def windows_tab_context_click(frames):
 
 
 def windows_customize_view(frames):
-    """Check independent check, style icon and text columns at 1280 x 800."""
+    """Check the toolbar press sequence and Customize View at 1280 x 800."""
+    # The right drag selects Activity. After cancellation neither the
+    # selection nor any of the three menu labels should still be visible.
+    highlight = (305, 37, 370, 48)
+    if frames["context-drag"].getchannel("G").crop(highlight).getextrema()[1] > 175:
+        raise AssertionError("The opening drag did not highlight Activity")
+    # A shell prompt may occupy the first terminal row behind the menu.
+    # Compare the label bands away from the text cursor and the pane header.
+    cleared = frames["context-cancel"].getchannel("G")
+    for y in (42, 67, 92):
+        if cleared.crop((250, y - 3, 360, y + 3)).getextrema()[0] < 195:
+            raise AssertionError(f"The cancelled toolbar menu is still visible at {y}")
+    # Sample the wash above the command glyph. The hit area is 30 pt,
+    # while the resting, hover and held states draw within a 28 pt disc.
+    def wash(stage):
+        patch = frames[stage].crop((181, 13, 191, 17)).getchannel('G')
+        return sum(i * n for i, n in enumerate(patch.histogram())) / 40
+
+    rest, hover, pressed, returned, cancelled = map(wash, (
+        'press-outside', 'tip-dismissed', 'pressed', 'press-return', 'press-cancel'))
+    if not (rest > hover + 6 and hover > pressed + 7):
+        raise AssertionError(f'Indistinct titlebar button states {rest}, {hover}, {pressed}')
+    if abs(pressed - returned) > 3 or abs(cancelled - hover) > 3:
+        raise AssertionError('Reenter or cancellation left the wrong button state')
     for name, first, count, checked, selected in (
         ("styles-tabs", 158, 3, 0, 0),
         ("styles-tabs-right", 158, 3, 0, 2),
@@ -5822,6 +6323,90 @@ def windows_agent_folder_sheet(directory):
         delta = ImageChops.difference(a.crop(box), b.crop(box)).convert('L')
         return sum(delta.histogram()[level:])
 
+    # PrintWindow omits pixels owned by the WebView2 child. Inspect that
+    # surface separately, before and after changing the server-side CSS.
+    from io import BytesIO
+    from PIL import ImageCms
+    def webview_surface(stage):
+        with Image.open(directory / f'agents-live-switch-{stage}-content.png') as surface:
+            page = surface.convert('RGB')
+            # WebView2 saves device RGB. Transform the CSS reference samples
+            # into the embedded profile, including out-of-gamut clipping.
+            profile = surface.info.get('icc_profile')
+            transform = ImageCms.buildTransform(
+                ImageCms.createProfile('sRGB'), ImageCms.ImageCmsProfile(BytesIO(profile)),
+                'RGB', 'RGB') if profile else None
+        if page.width < 260 or page.height < 260:
+            raise AssertionError(f'{stage} has no usable WebView2 surface')
+        def matches(tile, expected):
+            if transform:
+                color = Image.new('RGB', (1, 1), expected)
+                expected = ImageCms.applyTransform(color, transform).getpixel((0, 0))
+            pixels = tile.width * tile.height
+            return sum(n for n, rgb in tile.getcolors(pixels)
+                       if all(abs(a - b) <= 4 for a, b in zip(rgb, expected))) / pixels
+        return page, matches
+
+    for stage, background in (('remote-page', (22, 74, 109)), ('remote-reload', (86, 47, 115))):
+        page, matches = webview_surface(stage)
+        if matches(page, background) < .70:
+            raise AssertionError(f'{stage} did not render the current remote stylesheet')
+        if matches(page.crop((10, 10, 95, 65)), (34, 128, 182)) < .97:
+            raise AssertionError(f'{stage} did not render the relative PNG resource')
+    if changes(shot('remote-page'), shot('remote-reload'), (900, 45, 1180, 81), 12) < 8:
+        raise AssertionError('Remote script did not update the visible preview heading')
+
+    svg, matches = webview_surface('remote-svg')
+    if (matches(svg.crop((0, 0, svg.width // 2, svg.height)), (40, 105, 200)) < .95 or
+            matches(svg.crop((svg.width // 2, 0, svg.width, svg.height)), (180, 68, 142)) < .95):
+        raise AssertionError('Remote SVG did not fill both halves of the browser')
+    pdf, _ = webview_surface('remote-pdf')
+    # PDF rasterizers may apply their own color management. Require both
+    # adjacent rectangles, in order, over a substantial fraction of the view.
+    red = green = 0
+    for y in range(pdf.height // 10, pdf.height, 4):
+        for x in range(0, pdf.width, 4):
+            r, g, b = pdf.getpixel((x, y))
+            red += x < pdf.width // 2 and r > 150 and r > g + 70 and r > b + 50
+            green += x >= pdf.width // 2 and g > 125 and g > r + 65 and g > b + 12
+    if min(red, green) * 16 < pdf.width * pdf.height * .055:
+        raise AssertionError('Remote PDF preview is missing its two-color page')
+    unsupported, hover, binary, missing = map(shot, (
+        'remote-unsupported', 'remote-button', 'remote-binary', 'remote-missing'))
+    if changes(unsupported, hover, (1070, 492, 1200, 540), 5) < 250:
+        raise AssertionError('Download to this computer did not highlight on hover')
+    pressed = shot('remote-pressed')
+    if changes(hover, pressed, (1070, 492, 1200, 540), 5) < 250:
+        raise AssertionError('Download button needs a distinct pressed state')
+    failed = shot('remote-failed').crop((460, 800, 918, 850))
+    if sum(n for n, (r, g, b) in failed.getcolors(failed.width * failed.height)
+           if r > g + 45 and g > b + 35 and r > 160) < 40:
+        raise AssertionError('Failed download did not show a warning')
+    if changes(binary, missing, (1070, 492, 1200, 540), 10) < 250:
+        raise AssertionError('Binary preview needs a download action, a missing file does not')
+    if changes(binary, unsupported, (975, 430, 1290, 500), 12) < 90:
+        raise AssertionError('Unsupported and binary files need distinct descriptions')
+    picture, download, saved = map(shot, ('remote-picture', 'remote-download', 'remote-saved'))
+    if sum(abs(r - 34) + abs(g - 128) + abs(b - 182) < 12
+           for r, g, b in picture.crop((760, 64, 1375, 810)).getdata()) < 200:
+        raise AssertionError('WebSocket image missing from inspector')
+    active = download.crop((345, 273, 505, 292))
+    if sum(b > r + 40 and b > g + 45 for r, g, b in active.getdata()) < 1500:
+        raise AssertionError('Download should be the second remote file action')
+    if changes(download, saved, (338, 237, 514, 327)) < 2000:
+        raise AssertionError('Remote file menu remained open after download')
+    notice = saved.crop((460, 800, 918, 850))
+    if sum(n for n, (r, g, b) in notice.getcolors(notice.width * notice.height)
+           if g > r + 60 and g > b + 16 and g > 140) < 40:
+        raise AssertionError('Missing download success indicator')
+    folder = directory / 'Downloads'
+    expected = (bytes(range(241)) * (750013 // 241 + 1))[:750013]
+    if ((folder / 'report.bin').read_bytes() != b'old' or
+            (folder / 'report 2.bin').read_bytes() != expected or
+            (folder / 'snapshot.bin').read_bytes() != b'unknown extension' or
+            len(list(folder.iterdir())) != 3):
+        raise AssertionError('Multi-part download changed data or leaked a temporary file')
+
     local, blocked, checking, edited = map(shot, (
         'local-attachment', 'blocked-attachment', 'checking', 'edited-before-reply'))
     # Only the remote submission produces the amber notice at the bottom.
@@ -6184,6 +6769,113 @@ def windows_agent_completion_scroll(directory):
         raise AssertionError('Fading the scrollbar displaced command rows')
 
 
+def windows_lift_command(directory):
+    """A held card keeps its picture and updates the command name and detail."""
+    from PIL import Image, ImageChops
+
+    def frame(key):
+        with Image.open(directory / f"lift-{key}.png") as image:
+            return image.convert("RGB").resize((1280, 800), Image.Resampling.LANCZOS)
+
+    def changed(a, b, area):
+        diff = ImageChops.difference(a.crop(area), b.crop(area))
+        return sum(diff.convert("L").histogram()[20:])
+
+    for strip, x, y in (("top", 476, 226), ("side", 505, 221)):
+        plain, running, failed = (frame(f"{strip}-{state}")
+                                  for state in ("card", "command", "failure"))
+        icon = (x + 10, y + 3, x + 37, y + 27)
+        title = (x + 44, y + 4, x + 80, y + 26)
+        detail = (x + 90, y + 4, x + 196, y + 26)
+        if changed(plain, running, icon) < 18 or changed(plain, running, title) < 35:
+            raise AssertionError(f"{strip} lift still shows the original program or title")
+        if changed(running, failed, detail) < 45 or changed(running, failed, title) > 8:
+            raise AssertionError(f"{strip} lift did not update only the command detail")
+        picture = (x + 10, y + 38, x + 248, y + 185)
+        if changed(plain, running, picture) or changed(running, failed, picture):
+            raise AssertionError(f"{strip} lift recaptured a live terminal while held")
+
+    held, updated = frame("pane-command"), frame("pane-updated")
+    if changed(held, updated, (36, 53, 260, 75)) < 40:
+        raise AssertionError("Pane header did not update during the drag")
+    if changed(held, updated, (752, 351, 1030, 381)) > 8:
+        raise AssertionError("Pane drag image changed after lift")
+    if held.crop((797, 355, 835, 377)).convert("L").getextrema()[0] > 120:
+        raise AssertionError("Missing command name in pane drag image")
+
+
+def windows_command_notice(directory):
+    """The terminal notice follows the focused pane, location, and launch outcome."""
+    from PIL import Image, ImageChops
+
+    def frame(name):
+        with Image.open(directory / f"run-{name}.png") as image:
+            return image.convert("RGB")
+
+    def changed(a, b, area):
+        diff = ImageChops.difference(frame(a), frame(b)).crop(area)
+        return sum(diff.convert("L").histogram()[18:])
+
+    def warning(name, area):
+        return sum(r > 155 and r - g > 92 and r - b > 74
+                   for r, g, b in frame(name).crop(area).getdata())
+
+    width, height = frame("starting").size
+    bottom = (width // 3, height * 2 // 3, width, height)
+    top = (width // 6, int(height * .075), width * 5 // 6, height // 3)
+    lower_left = (0, height * 2 // 3, width * 2 // 3, height)
+    if changed("failed", "dismissed", bottom) < 1100:
+        raise AssertionError("The failed command did not show a dismissible notice")
+    for visible, cleared, region in (("failed", "other", bottom), ("failed", "dismissed", bottom),
+                                     ("reopen", "running", top), ("remote", "cleared", lower_left)):
+        if warning(visible, region) - warning(cleared, region) < 10:
+            raise AssertionError(f"Missing warning transition from {visible} to {cleared}")
+    # The border sits 12 logical points above the bottom. A dark glyph here
+    # means a wrapped line escaped the card, even when the button was clickable.
+    scale = width / 1280
+    foot = frame("failed").crop((int(width * .56), height - round(18 * scale),
+                                 int(width * .76), height))
+    if sum(max(rgb) < 182 for rgb in foot.getdata()) > 4:
+        raise AssertionError("English command explanation overflowed the bottom padding")
+    if changed("starting", "failed", (0, 0, width, height // 7)) < 80:
+        raise AssertionError("Tab caption did not change on command failure")
+
+
+def windows_agent_commands(directory):
+    """Check the real server settings detail page and its sheet transitions."""
+    from PIL import Image, ImageChops
+
+    def frame(name):
+        with Image.open(directory / f"commands-{name}.png") as image:
+            return image.convert("RGB").resize((740, 572), Image.Resampling.LANCZOS)
+
+    def changed(a, b, region):
+        delta = ImageChops.difference(frame(a), frame(b)).crop(region)
+        return sum(delta.convert("L").histogram()[15:])
+
+    detail = (212, 48, 722, 515)
+    for a, b, threshold in (
+        ("unsupported", "empty", 600), ("empty", "new", 25000),
+        ("new", "menu", 1800), ("menu", "checked", 5500),
+        ("empty", "saved", 1000), ("saved", "details", 1200),
+        ("duplicate", "cancelled", 25000), ("updated", "remove", 4000),
+        ("remove", "removed", 4500),
+    ):
+        if changed(a, b, detail) < threshold:
+            raise AssertionError(f"Missing Agent Commands transition {a} to {b}")
+    if changed("details", "cancelled", detail) > 250:
+        raise AssertionError("Cancel changed the registered command")
+    # Verify the filled fields independently of the dialog background.
+    # A line with zero intrinsic width can collapse to just its padding.
+    filled = frame("checked").convert("L")
+    for y in (145, 180, 249):
+        field = filled.crop((248, y - 8, 550, y + 8))
+        if sum(field.histogram()[:155]) < 45 or field.getpixel((278, 8)) < 240:
+            raise AssertionError(f"Missing command field text or width at y={y}")
+    if frame("mismatch").convert("L").getpixel((17, 390)) > 140:
+        raise AssertionError("Missing dark appearance for the command editor")
+
+
 def windows_agent_editor_selection(directory):
     """Native drag, coalesced release and selection paint across overlapping fields."""
     from PIL import Image, ImageChops
@@ -6210,6 +6902,25 @@ def windows_agent_editor_selection(directory):
     for left, right in (("roles", "single"), ("single", "split")):
         if changed(left, right, (400, 135, 1370, 794)) < 550:
             raise AssertionError(f"Missing Orchestrator transition from {left} to {right}")
+
+    if changed("registered", "manual", (265, 100, 1320, 795)) < 850:
+        raise AssertionError("The registered model list did not switch to manual entry")
+
+    # The failure card appears above the retained text. Its primary action
+    # is blue, within the left half of the composer.
+    retry = frame("rejected").crop((435, 155, 760, 407))
+    if sum(b > 188 and b - r > 85 and b - g > 45 for r, g, b in retry.getdata()) < 380:
+        raise AssertionError("Missing Retry action for an undelivered command prompt")
+
+    # The picker keeps its anchor while the planner, account and composer
+    # update in place. A reset must clear both the red and amber bars.
+    def warning_pixels(state):
+        return sum(r > 155 and g < 155 and b < 75 and r - g > 70
+                   for r, g, b in frame(state).crop((265, 80, 1320, 820)).getdata())
+
+    hot, warm, reset = (warning_pixels(s) for s in ("neon", "carbon", "reset"))
+    if hot - warm < 150 or warm - reset < 120:
+        raise AssertionError(f"Quota bars did not change with the planner and reset: {hot}, {warm}, {reset}")
 
 
 def windows_agent_model_submission(directory):

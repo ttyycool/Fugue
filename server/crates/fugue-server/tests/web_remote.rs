@@ -638,16 +638,17 @@ async fn floating_panes_folders_agents_and_history_reach_a_remote_host() {
 
     // History search in the host's terminal: its scrollback above the page's own lines.
     let raw_far = far_sessions[0]["windows"][0]["blocks"][0]["block_id"].as_str().unwrap().to_string();
-    let mut text = String::from("needle-far-1\r");
-    for i in 0..80 {
-        text.push_str(&format!("filler {i}\r"));
-    }
-    rpc(&p.remote, "block.write", json!({ "block_id": raw_far, "data": text }));
-    for _ in 0..200 {
-        if rpc(&p.remote, "block.capture", json!({ "block_id": raw_far }))["output"].as_str().unwrap_or("").contains("filler 79") {
-            break;
+    let filler: String = (0..80).map(|i| format!("filler {i}\r")).collect();
+    // The needle's line is there as typed and as `cat` prints it before the next lines are typed:
+    // their echo may come between, in the same row.
+    for (typed, shown, times) in [("needle-far-1\r", "needle-far-1", 2), (filler.as_str(), "filler 79", 1)] {
+        rpc(&p.remote, "block.write", json!({ "block_id": raw_far, "data": typed }));
+        for _ in 0..200 {
+            if rpc(&p.remote, "block.capture", json!({ "block_id": raw_far }))["output"].as_str().unwrap_or("").matches(shown).count() >= times {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
         }
-        tokio::time::sleep(Duration::from_millis(25)).await;
     }
     let (status, body) = nav_post(&seen, &base, &far_pane, &owner, json!({ "action": "searchHistory", "pane": far_pane, "query": "NEEDLE-far", "have": 20 })).await;
     assert_eq!(status, 200, "{body}");

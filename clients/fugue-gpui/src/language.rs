@@ -30,6 +30,8 @@ static CHINESE: LazyLock<HashMap<Cow<'static, str>, Cow<'static, str>>> = LazyLo
                 .strip_suffix("\";")?
                 .split_once("\" = \"")
         })
+        .chain(include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+AgentCommands.swift")
+            .lines().filter_map(|line|line.trim().trim_end_matches(',').strip_prefix('"')?.strip_suffix('"')?.split_once("\": \"")))
         .chain(include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Permissions.swift")
             .lines().filter_map(|line|line.trim().trim_end_matches(',').strip_prefix('"')?.strip_suffix('"')?.split_once("\": \"")))
         .chain([
@@ -128,6 +130,11 @@ static CHINESE: LazyLock<HashMap<Cow<'static, str>, Cow<'static, str>>> = LazyLo
                 | "Session name for the dedicated scheduler workspace (leave blank for default, up to 60 characters).").then_some(pair)
         }))
         .chain([
+            ("General", "通用"),
+            ("Composer", "输入框"),
+            ("Send Message", "发送消息"),
+            ("Enter", "回车 (Enter)"),
+            ("Choose Enter or Ctrl+Enter to send a message. With Ctrl+Enter selected, Enter inserts a new line.", "选择发送消息的快捷键（回车或 Ctrl+Enter），选 Ctrl+Enter 时单按回车换行。"),
             ("System Permissions","系统权限"),
             ("LAN access is fixed by the server’s startup options. Connect to a relay above to reach this PC.","局域网访问由服务端启动参数指定。可通过上方的中继连接到本机。"),
             ("Enabling LAN access…","正在启用局域网访问…"),
@@ -180,6 +187,7 @@ static CHINESE: LazyLock<HashMap<Cow<'static, str>, Cow<'static, str>>> = LazyLo
             ("Recently used path. Press Ctrl+Backspace to remove from recents.", "最近使用的路径。按 Ctrl+Backspace 从列表中移除。"),
             ("Executable and arguments. Use quotes to group arguments. Applies to new terminals on this PC. New tabs and splits use the source terminal's working directory when available. Otherwise, they use your home folder.", "输入可执行文件和参数。用引号将含空格的参数括起来。此设置适用于这台电脑上新开的终端。新标签页和分屏会沿用原终端的工作目录，无法获取时使用主文件夹。"),
             ("Could not start terminal.", "无法启动终端。"),
+            ("Could not open a terminal in Fugue Server. Check the server in Diagnostics.", "无法在 Fugue Server 中打开终端。请在诊断中检查服务状态。"),
             ("Automatic sends Alt on U.S. layouts and types special keys elsewhere. Applies to all terminals on this PC.", "自动模式在美式键盘布局下发送 Alt，其他布局下输入特殊字符。适用于这台电脑上的所有终端。"),
             ("Web and mail links open directly. Other supported links launch their registered app. Any program in a terminal can print a link.", "网页和邮件链接可直接打开。其他受支持的链接会启动关联的应用。终端中的任何程序都可以输出链接。"),
             ("Could not create session.", "无法创建会话。"),

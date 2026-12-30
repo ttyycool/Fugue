@@ -237,6 +237,7 @@ mod picker;
 pub(super) use picker::{Menu, Picker};
 mod presentation;
 mod history;
+pub(super) mod scroll;
 pub(super) use history::Dialog;
 
 mod defaults;

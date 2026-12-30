@@ -426,6 +426,11 @@ impl Agents {
         line: Option<usize>,
         cx: &mut Context<Self>,
     ) {
+        #[cfg(windows)]
+        let host = if matches!(query, Query::Preview(_)) {
+            self.current().and_then(|r| r.key.host)
+                .map(|id| (self.side.host_name(id).unwrap_or("").to_owned(), id))
+        } else { None };
         let lookup = from_link.then(|| preview::Lookup::capture(self));
         let owner = self.selection;
         let i = &mut self.inspector;
@@ -457,6 +462,8 @@ impl Agents {
             i.data.error[slot] = false;
         }
         let cwd = i.data.cwd.clone();
+        #[cfg(windows)]
+        let page_root = cwd.clone();
         let started = Instant::now();
         cx.notify();
         let worker = crate::remote::runtime().spawn_blocking(move || {
@@ -490,6 +497,10 @@ impl Agents {
                     if let Some((_, _, Some((mut file, doc, source)))) = result {
                         if let Some(path) = file.resolved.take() {
                             target.path = path;
+                        }
+                        #[cfg(windows)]
+                        if let (Some(reader), Some(full), Some((name, id))) = (file.remote.clone(), file.page.take(), host) {
+                            target.web.open_remote(reader, &full, &page_root, &name, id, cx);
                         }
                         target.file = file;
                         target.source_text = conversation::Timeline::document(source);
@@ -851,7 +862,6 @@ impl Agents {
             );
         }
         let zh = self.language.is_chinese();
-        let theme = self.theme;
         let mut header = div()
             .h(px(44.))
             .w_full()
@@ -875,17 +885,11 @@ impl Agents {
             header = header
                 .child(
                     tool("agents-collapse", p)
-                        .tooltip(move |_, cx| {
-                            update_notice::detail(
-                                match (collapsed, zh) {
-                                    (true, true) => "展开全部 Diff",
-                                    (false, true) => "折叠全部 Diff",
-                                    (true, false) => "Expand all diffs",
-                                    (false, false) => "Collapse all diffs",
-                                },
-                                theme,
-                                cx,
-                            )
+                        .deck_help(match (collapsed, zh) {
+                            (true, true) => "展开全部 Diff",
+                            (false, true) => "折叠全部 Diff",
+                            (true, false) => "Expand all diffs",
+                            (false, false) => "Collapse all diffs",
                         })
                         .child(crate::chrome::chevron(
                             if collapsed { "down" } else { "up" },
@@ -898,17 +902,11 @@ impl Agents {
                 )
                 .child(
                     tool("agents-wrap", p)
-                        .tooltip(move |_, cx| {
-                            update_notice::detail(
-                                match (wrapping, zh) {
-                                    (true, true) => "切换为水平滚动",
-                                    (false, true) => "切换为自动换行",
-                                    (true, false) => "Scroll horizontally",
-                                    (false, false) => "Wrap lines",
-                                },
-                                theme,
-                                cx,
-                            )
+                        .deck_help(match (wrapping, zh) {
+                            (true, true) => "切换为水平滚动",
+                            (false, true) => "切换为自动换行",
+                            (true, false) => "Scroll horizontally",
+                            (false, false) => "Wrap lines",
                         })
                         .when(i.wrap, |s| s.bg(p.selected))
                         .child(symbol("▤", p.muted))
@@ -921,16 +919,10 @@ impl Agents {
         if i.tab != Tab::Preview {
             header = header.child(
                 tool("agents-refresh", p)
-                    .tooltip(move |_, cx| {
-                        update_notice::detail(
-                            if zh {
-                                "刷新检查器"
-                            } else {
-                                "Refresh inspector"
-                            },
-                            theme,
-                            cx,
-                        )
+                    .deck_help(if zh {
+                        "刷新检查器"
+                    } else {
+                        "Refresh inspector"
                     })
                     .child(symbol("reconnect", p.muted))
                     .on_click(cx.listener(|v, _, _, cx| v.inspect(v.inspector.query(), cx))),

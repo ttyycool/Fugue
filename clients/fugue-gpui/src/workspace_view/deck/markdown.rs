@@ -27,7 +27,7 @@ pub enum Link {
 }
 
 mod target;
-pub(super) use target::rooted;
+pub(super) use target::{known_extension, rooted};
 pub(super) fn link(raw: &str, explicit: bool) -> Option<Link> {
     target::parse(raw, explicit)
 }

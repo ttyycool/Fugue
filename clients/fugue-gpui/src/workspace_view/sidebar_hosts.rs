@@ -227,7 +227,7 @@ impl FugueWorkspace {
                 MouseButton::Right,
                 cx.listener(move |v, e: &MouseDownEvent, w, cx| {
                     cx.stop_propagation();
-                    v.open_host_header_menu(id, &title, e.position, w, cx);
+                    v.open_host_header_menu(id, &title, e, w, cx);
                 }),
             )
             .primary_action(ChromeControl::HostFold(id), cx, move |v, w, cx| {
@@ -440,7 +440,7 @@ impl FugueWorkspace {
                 MouseButton::Right,
                 cx.listener(move |v, e: &MouseDownEvent, w, cx| {
                     cx.stop_propagation();
-                    v.open_offline_menu(id, e.position, w, cx);
+                    v.open_offline_menu(id, e, w, cx);
                 }),
             )
             .child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(color))

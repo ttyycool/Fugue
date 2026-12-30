@@ -177,7 +177,7 @@ impl FugueWorkspace {
                 div().flex_1().min_w_0().child(
                     div()
                         .id(label)
-                        .when(!help.is_empty(), |d| {
+                        .when(!help.is_empty() && self.services.task_menu.is_none(), |d| {
                             d.tooltip(move |_, cx| update_notice::detail(hint, t, cx))
                         })
                         .child(self.tr(label)),

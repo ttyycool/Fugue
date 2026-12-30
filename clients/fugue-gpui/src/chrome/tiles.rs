@@ -62,6 +62,13 @@ impl Placement {
             Fullscreen => "Enter Full Screen",
         }
     }
+    fn diagram(self, screen: Frame) -> Frame {
+        // Centering and edge alignment happen in fit, just as they do
+        // when placing the actual window in its monitor's work area.
+        let current = Frame { w: 12, h: 10, ..screen };
+        self.target(screen, current).fit(self, screen, (0., 0.), 1.)
+    }
+
     fn target(self, work: Frame, current: Frame) -> Frame {
         let mut r = work;
         match self {
@@ -215,6 +222,9 @@ impl State {
             return false;
         }
         self.keyboard_at = None;
+        // A direct press can only finish on its source. A press dragged
+        // from green can finish on any enabled item in the menu.
+        let item = item.filter(|p| self.pressed.is_none_or(|source| source == *p));
         let changed = self.selected != item;
         self.selected = item;
         changed
@@ -687,7 +697,7 @@ impl Menu {
             self.reset();
             return None;
         }
-        let (live, selected, progress) = {
+        let (live, selected, pressed, progress) = {
             let mut s = self.0.borrow_mut();
             let live = s.open.is_some();
             if !live && s.closing.is_none() {
@@ -718,9 +728,11 @@ impl Menu {
             (
                 live,
                 s.selected.or_else(|| s.closing.and_then(|(_, _, p)| p)),
+                s.pressed,
                 progress,
             )
         };
+        let colors = WindowPalette::new(t.dark);
         let zh = language.is_chinese();
         let title = |p: Placement| {
             if zh {
@@ -748,8 +760,9 @@ impl Menu {
         let hit = Rc::new(Cell::new(None));
         let item = |p: Placement, grid: bool| {
             let enabled = self.enabled(p, w);
-            let hot = selected == Some(p);
-            let ink = if hot { t.accent_on_solid } else { t.foreground };
+            let hot = enabled && selected == Some(p);
+            let ink = if hot { Hsla::from(rgb(0xffffff)) } else { colors.ink };
+            let highlight = if pressed == Some(p) { colors.pressed } else { colors.accent };
             let item_hit = hit.clone();
             let press = self.clone();
             let cancel = self.clone();
@@ -761,14 +774,14 @@ impl Menu {
                 .items_center()
                 .gap(px(9.))
                 .text_color(ink)
-                .when(hot, |d| d.bg(t.accent_solid))
+                .when(hot, |d| d.bg(highlight))
                 .when(!enabled, |d| d.opacity(0.38))
                 .when(grid, |d| d.flex_1().h(px(34.)).justify_center())
                 .when(!grid, |d| d.h(px(27.)).px(px(8.)))
                 .child(layout_icon(
                     p,
                     ink,
-                    if hot { ink } else { t.accent_solid },
+                    if hot { ink } else { colors.accent },
                     grid,
                 ))
                 .when(!grid, |d| d.child(title(p)))
@@ -798,12 +811,15 @@ impl Menu {
                             }
                         }
                     })
-                    .on_mouse_up(MouseButton::Left, move |_, w, cx| {
-                        // A secondary release is not a primary click. Only a
-                        // drag from green may finish on a different item.
-                        if release.0.borrow_mut().take_item(p) {
+                    .on_mouse_up(MouseButton::Left, move |e, w, cx| {
+                        let commit = release.0.borrow_mut().take_item(p);
+                        if commit {
                             release.activate(p, w, cx);
                             cx.stop_propagation();
+                        } else if release.0.borrow_mut().point_at(Some(p), e.position) {
+                            // A cancelled drag leaves a normal hover even if
+                            // Windows sends no further movement after release.
+                            w.refresh();
                         }
                     })
                 })
@@ -830,10 +846,10 @@ impl Menu {
                 .top(px(origin.1 + 19. - 4. * (1. - progress)))
                 .w(px(226.))
                 .border_1()
-                .border_color(t.fg_alpha(0.14))
+                .border_color(colors.border)
                 .shadow_lg()
                 .rounded(px(13.))
-                .bg(t.raised_surface)
+                .bg(colors.surface)
                 .p(px(6.))
                 .opacity(progress)
                 .flex()
@@ -881,7 +897,7 @@ impl Menu {
                         .items_center()
                         .text_size(px(11.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.secondary)
+                        .text_color(colors.secondary)
                         .child(heading),
                 )
                 .children(GRID.chunks(4).map(|row| {
@@ -890,7 +906,7 @@ impl Menu {
                         .gap(px(2.))
                         .children(row.iter().map(|p| item(*p, true)))
                 }))
-                .child(div().h(px(1.)).mx(px(6.)).my(px(5.)).bg(t.fg_alpha(0.14)))
+                .child(div().h(px(1.)).mx(px(6.)).my(px(5.)).bg(colors.border))
                 .children(ROWS.map(|p| item(p, false)))
                 .into_any_element(),
         )
@@ -937,14 +953,7 @@ fn layout_icon(p: Placement, ink: Hsla, accent: Hsla, large: bool) -> impl IntoE
                     w: width as i32,
                     h: height as i32,
                 };
-                let pick = p.target(
-                    full,
-                    Frame {
-                        w: 12,
-                        h: 10,
-                        ..full
-                    },
-                );
+                let pick = p.diagram(full);
                 let pad = if large { 2.5 } else { 2. };
                 w.paint_quad(
                     gpui::fill(
@@ -1364,6 +1373,35 @@ fn crossing_a_layout_item_during_a_green_drag_does_not_schedule_dismissal() {
     assert!(!s.menu_hover(false));
     assert!(s.take_item(TopRight));
     assert!(!s.take_item(TopRight));
+}
+
+#[test]
+fn center_diagram_has_equal_insets_on_opposite_edges() {
+    let area = Frame { x: 0, y: 0, w: 16, h: 12 };
+    let centered = Center.diagram(area);
+    assert_eq!(centered, Frame { x: 2, y: 1, w: 12, h: 10 });
+    assert_eq!(Fill.diagram(area), area);
+    for placement in GRID {
+        assert_eq!(placement.diagram(area), placement.target(area, area));
+    }
+}
+
+#[test]
+fn direct_press_only_highlights_a_committable_layout() {
+    let mut s = State::default();
+    s.reveal(Instant::now());
+    s.pressed = Some(Left);
+    let pos = gpui::point(px(45.), px(82.));
+    assert!(s.point_at(Some(Left), pos));
+    assert!(s.point_at(Some(Right), pos));
+    assert_eq!(s.selected, None);
+    assert!(!s.take_item(Right));
+    assert!(s.point_at(Some(Right), pos));
+    assert_eq!(s.selected, Some(Right));
+    s.held = true;
+    assert!(s.point_at(Some(BottomLeft), pos));
+    assert_eq!(s.selected, Some(BottomLeft));
+    assert!(s.take_item(BottomLeft));
 }
 
 #[test]

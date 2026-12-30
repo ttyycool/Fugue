@@ -326,6 +326,7 @@ struct Store {
     saved: Option<Instant>,
     launched: Option<Instant>,
     attempts: u8,
+    waiting_for_server: bool,
 }
 impl gpui::Global for Store {}
 
@@ -337,6 +338,10 @@ impl Store {
         {
             self.attempts = 0;
         }
+        if self.waiting_for_server && next.sessions.is_empty() {
+            return false;
+        }
+        self.waiting_for_server = false;
         next.unconfirmed = self.attempts;
         if self.last.as_ref() != Some(&next) {
             self.last = Some(next);
@@ -402,10 +407,19 @@ pub(super) fn load(args: &LaunchArgs) -> Option<Snapshot> {
     take(&file())
 }
 
+// A failed connection is not a failed layout reconstruction. Keep the
+// saved sessions through idle autosaves and quitting an empty workspace.
+pub(super) fn defer_startup(mut snapshot: Snapshot, cx: &mut App) {
+    snapshot.unconfirmed = snapshot.unconfirmed.saturating_sub(1);
+    opened(snapshot, cx);
+    cx.global_mut::<Store>().waiting_for_server = true;
+}
+
 pub(super) fn opened(snapshot: Snapshot, cx: &mut App) {
     let now = Instant::now();
     let store = cx.global_mut::<Store>();
     store.launched = Some(now);
+    store.waiting_for_server = false;
     store.attempts = snapshot.unconfirmed;
     store.last = Some(snapshot);
     store.commit(now);
@@ -415,11 +429,50 @@ pub(super) fn forget(cx: &mut App) {
     let _ = std::fs::remove_file(file());
 }
 impl FugueWorkspace {
+    // Reconnect can finish after the first window opened offline. Restore
+    // only that empty workspace, never replace a session selected meanwhile.
+    pub(super) fn resume_startup(&self, cx: &mut Context<Self>) {
+        if !self.sessions.is_empty() || !cx.global::<Store>().waiting_for_server {
+            return;
+        }
+        let id = self.window_id;
+        cx.defer(move |cx| {
+            let Some(handle) = cx.windows().into_iter()
+                .find(|w| w.window_id() == id)
+                .and_then(|w| w.downcast::<FugueWorkspace>()) else { return };
+            let _ = handle.update(cx, |ws, win, cx| {
+                let store = cx.global::<Store>();
+                if !store.waiting_for_server || !ws.sessions.is_empty() {
+                    return;
+                }
+                let Some(mut saved) = store.last.clone() else { return };
+                let Some(client) = ws.local_server.clone().filter(|c| c.is_connected()) else { return };
+                let mut live = Vec::new();
+                if let Err(e) = LaunchArgs::default().attach_sessions(&client, &mut live, true) {
+                    tracing::warn!("Cannot reattach saved sessions: {e}");
+                    return;
+                }
+                if saved.recover(&mut live, Some(&client)) == 0 {
+                    ws.server_launch_error();
+                } else {
+                    ws.sessions = live;
+                    opened(saved.clone(), cx);
+                    saved.apply(ws, win, cx);
+                    ws.follow_pane_change(None);
+                }
+                cx.notify();
+            });
+        });
+    }
+
     pub(super) fn save_before_quit(&self, cx: &mut App, closing: bool) {
         if !self.prefs.restore_sessions_on_launch {
             return;
         }
         let snapshot = Snapshot::capture(self, cx, closing);
+        if snapshot.sessions.is_empty() && cx.global::<Store>().waiting_for_server {
+            return;
+        }
         let mut store = Store {
             last: Some(snapshot),
             ..Default::default()

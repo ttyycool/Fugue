@@ -1115,14 +1115,15 @@ impl RemoteHub {
                 LinkStatus::Disconnected(Some(failure))
             };
             link.set_status(status, &self);
-            let until = tokio::time::Instant::now() + jittered(scaled(retry_delay(attempt)));
+            let mut until = tokio::time::Instant::now() + jittered(scaled(retry_delay(attempt)));
             loop {
                 tokio::select! {
                     _ = tokio::time::sleep_until(until) => break,
+                    // One that comes too soon after the last try is not lost: it brings the next
+                    // try forward to when it may be.
                     _ = link.nudge.notified() => {
-                        if link.last_attempt.lock().elapsed() >= scaled(NUDGE_MIN_GAP) {
-                            break;
-                        }
+                        let soonest = *link.last_attempt.lock() + scaled(NUDGE_MIN_GAP);
+                        until = until.min(tokio::time::Instant::from_std(soonest));
                     }
                     _ = link.stop.notified() => {
                         if link.closed.load(Ordering::Acquire) {

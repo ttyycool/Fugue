@@ -9,7 +9,6 @@ pub(in crate::workspace_view::deck::inspector) fn heading(
     subtitle: &str,
     p: Palette,
     c: Colors,
-    theme: crate::theme::ThemeColors,
 ) -> impl IntoElement {
     // Two outside insets, the 16px symbol, two gaps and the row of 25px buttons.
     let available = (width - 20. - 16. - 12. - (27. * buttons as f32 - 2.)).max(24.);
@@ -25,7 +24,7 @@ pub(in crate::workspace_view::deck::inspector) fn heading(
         .flex()
         .flex_col()
         .gap(px(1.))
-        .tooltip(move |_, cx| update_notice::detail(hint.clone(), theme, cx))
+        .deck_help(hint.clone())
         .child(
             div()
                 .whitespace_nowrap()

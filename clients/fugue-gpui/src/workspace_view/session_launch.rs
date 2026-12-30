@@ -147,9 +147,7 @@ impl Flight {
             };
             let created = match snapshot {
                 Ok(snap) => SessionModel::from_server_snapshot(&snap, worker),
-                // As with WorkspaceModel.createSession, a local launch can
-                // still start a shell when the daemon cannot create a session.
-                Err(_) if worker.host_id.is_none() && name.is_none() => {
+                Err(_) if allows_direct_pty() && worker.host_id.is_none() && name.is_none() => {
                     SessionModel::new_local(format!("Session {ordinal}"), cwd)
                 }
                 Err(e) => Err(e),
@@ -188,6 +186,8 @@ impl Flight {
 pub(super) struct Pending {
     settings_epoch: u64,
     hosts: Vec<Flight>,
+    // Preserve the originating window and selection across a cold start.
+    local: VecDeque<Request>,
     #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
     pub(super) hold: bool,
 }
@@ -195,7 +195,7 @@ pub(super) struct Pending {
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
 impl Pending {
     pub(super) fn idle(&self) -> bool {
-        self.hosts.is_empty()
+        self.hosts.is_empty() && self.local.is_empty()
     }
 }
 
@@ -249,6 +249,10 @@ impl FugueWorkspace {
                     .map(|j| 1 + j.waiting.len())
                     .sum::<usize>(),
         };
+        self.enqueue(client, request);
+    }
+
+    fn enqueue(&mut self, client: Arc<FugueClient>, request: Request) {
         let hosts = &mut self.session_launches.hosts;
         if let Some(job) = hosts
             .iter_mut()
@@ -260,6 +264,29 @@ impl FugueWorkspace {
         }
     }
 
+    pub(super) fn wait_for_local_session(&mut self, name: Option<String>, cwd: Option<String>, new_window: bool) {
+        let request = Request {
+            source: None,
+            name,
+            cwd,
+            focus: Focus::capture(self),
+            new_window,
+            ordinal: self.sessions.len() + self.session_launches.local.len() + 1,
+        };
+        self.session_launches.local.push_back(request);
+    }
+
+    pub(super) fn needs_local_server(&self) -> bool {
+        !self.session_launches.local.is_empty()
+    }
+
+    pub(super) fn local_start_failed(&mut self) {
+        if self.needs_local_server() {
+            self.session_launches.local.clear();
+            self.server_launch_error();
+        }
+    }
+
     // Like AppDelegate.detachRemoteSessions, prefer a server-backed session
     // in the local home directory. Never inherit a remote working directory.
     pub(super) fn recover_after_remote_detach(&mut self) {
@@ -267,7 +294,11 @@ impl FugueWorkspace {
             return;
         }
         let Some(client) = self.local_server.clone().filter(|c| c.is_connected()) else {
-            self.open_direct_fallback();
+            if allows_direct_pty() {
+                self.open_direct_fallback();
+            } else if !self.needs_local_server() {
+                self.wait_for_local_session(None, None, false);
+            }
             return;
         };
         // A local New Session may already be waiting for its reply. One
@@ -292,6 +323,10 @@ impl FugueWorkspace {
     }
 
     fn open_direct_fallback(&mut self) {
+        if !allows_direct_pty() {
+            self.server_launch_error();
+            return;
+        }
         match SessionModel::new_local("Local".into(), None) {
             Ok(session) => {
                 self.active_session = session.id;
@@ -307,6 +342,14 @@ impl FugueWorkspace {
             return false;
         }
         let mut changed = false;
+        if self.needs_local_server() {
+            if let Some(client) = self.local_server.clone().filter(|c| c.is_connected()) {
+                while let Some(request) = self.session_launches.local.pop_front() {
+                    self.enqueue(client.clone(), request);
+                }
+                changed = true;
+            }
+        }
         for index in (0..self.session_launches.hosts.len()).rev() {
             let result = match self.session_launches.hosts[index].result.try_recv() {
                 Ok(result) => result,

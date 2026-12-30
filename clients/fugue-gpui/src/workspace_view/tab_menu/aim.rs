@@ -2,10 +2,10 @@
 //! current branch until the pointer turns away, enters it, or pauses.
 use super::*;
 
-const GRACE: Duration = HOVER.saturating_mul(2);
+pub(in crate::workspace_view) const GRACE: Duration = HOVER.saturating_mul(2);
 
 #[derive(Clone, Copy)]
-pub(super) struct Edge {
+pub(in crate::workspace_view) struct Edge {
     x: f32,
     top: f32,
     bottom: f32,
@@ -14,7 +14,7 @@ pub(super) struct Edge {
 }
 
 impl Edge {
-    pub(super) fn new(parent: (f32, f32), child: (f32, f32, f32), height: f32) -> Self {
+    pub(in crate::workspace_view) fn new(parent: (f32, f32), child: (f32, f32, f32), height: f32) -> Self {
         let (left, top, width) = child;
         Self {
             x: if left < parent.0 { left + width } else { left },
@@ -25,7 +25,7 @@ impl Edge {
         }
     }
 
-    fn towards(self, origin: Point<Pixels>, last: Point<Pixels>, next: Point<Pixels>) -> bool {
+    pub(in crate::workspace_view) fn towards(self, origin: Point<Pixels>, last: Point<Pixels>, next: Point<Pixels>) -> bool {
         let x = f32::from(origin.x);
         let distance = self.x - x;
         let step = f32::from(next.x - last.x);
@@ -98,6 +98,7 @@ impl Menu {
         false
     }
 
+    #[cfg(test)]
     pub(super) fn tracking_row(&self, level: Level, row: usize) -> bool {
         // A drag-release activates the row under the pointer, even while
         // the previous branch is still highlighted during diagonal travel.

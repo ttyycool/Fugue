@@ -1344,6 +1344,9 @@ mod tests {
                 timestamp_ms: at,
                 ..Default::default()
             };
+            // Windows' file times move every 16 ms or so, and tell an old record from a new one.
+            #[cfg(windows)]
+            std::thread::sleep(std::time::Duration::from_millis(40));
             statusline::write_atomic(&snap, &pane(n), &sl).unwrap();
         };
         for minute in 0..5 {

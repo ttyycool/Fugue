@@ -28,7 +28,13 @@ side, in sessions that survive app restarts and can be picked up from any browse
 | `clients/fugue-web` | The Web Shell page that `fugue-server` serves |
 | `clients/fugue-gpui` | The Windows desktop client (Rust, GPUI), in development |
 | `clients/fugue-flutter` | A mobile client for iOS and Android, in development |
-| `relay/` | A small relay server that lets Web Shell be reached from outside the local network |
+| `relay/` | A small relay server that lets Web Shell be reached from outside the local network ([deployment guide](relay/README.md), in Chinese) |
+
+How the parts work together is described in
+[docs/rust-server-architecture.md](docs/rust-server-architecture.md) (the server, its protocol and
+the files it keeps) and [docs/fugue-deck-install.md](docs/fugue-deck-install.md) (what one install
+contains, updates and restarts). Coding agents that work on this repository read
+[AGENTS.md](AGENTS.md).
 
 ## Network access and privacy
 
@@ -65,6 +71,10 @@ sh scripts/run.sh
 swift test
 (cd server && cargo test)
 ```
+
+The app's build number is 1100 plus the number of commits (`scripts/build-number.sh`), so a
+build needs the full history: a shallow clone gets a number that is too low. Set
+`FUGUE_BUILD_NUMBER` to choose another.
 
 Directory and resize tests run real login shells with their startup files, but isolate zsh
 history per test pane so rapid PTY teardown neither locks nor writes the user's

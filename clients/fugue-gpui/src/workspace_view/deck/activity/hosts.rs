@@ -4,7 +4,7 @@ use super::*;
 use footer::Host;
 pub(super) const HOST_GAP: f32 = 10.;
 const HOST_HEAD: f32 = 24.;
-const CONNECTION: f32 = 72.;
+const NOTICE_LINE: f32 = 15.;
 type Groups = Vec<(Section, Vec<usize>)>;
 
 pub(super) struct Block {
@@ -16,7 +16,7 @@ pub(super) struct Block {
     top: f32,
 }
 impl Block {
-    fn start(&self) -> f32 {
+    pub(super) fn start(&self) -> f32 {
         self.top + if self.host.is_some() { HOST_HEAD } else { 0. }
     }
     fn end(&self) -> f32 {
@@ -40,7 +40,52 @@ fn has_offline_notice(connected: bool, drafts: bool) -> bool {
     !connected && !drafts
 }
 
+fn notice(host: &Host, zh: bool) -> &str {
+    if !host.status.trim().is_empty() {
+        &host.status
+    } else if zh {
+        "尚未连接到服务端"
+    } else {
+        "Not connected to the server"
+    }
+}
+
+fn host_label_width(width: f32, remote: bool) -> f32 {
+    // Insets, icon, disclosure and spacer, plus a stable slot for each action.
+    width - 12. - 9. - 13. - 5. - 5. - 10. - 5. - 4. - 27. - if remote { 27. } else { 0. }
+}
+
 impl Sidebar {
+    pub(super) fn measure_notices(&mut self, width: f32, w: &Window, zh: bool) {
+        self.wrapped_notices.clear();
+        for host in self.hosts.iter().filter(|h| !h.connected) {
+            let text = notice(host, zh);
+            let run = gpui::TextRun {
+                len: text.len(),
+                font: w.text_style().font(),
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            if text.contains('\n')
+                || w.text_system()
+                    .shape_line(text.to_owned().into(), px(11.), &[run], None)
+                    .width
+                    > px(width - 44.)
+            {
+                self.wrapped_notices.insert(host.id);
+            }
+        }
+    }
+    fn notice_height(&self, host: &Host) -> f32 {
+        let lines = if self.wrapped_notices.contains(&host.id) {
+            2.
+        } else {
+            1.
+        };
+        12. + 6. + lines * NOTICE_LINE + NOTICE_LINE + 8.
+    }
     fn layout_frame(&self, id: Section, animated: bool) -> Frame {
         if animated {
             self.frame(id)
@@ -59,6 +104,7 @@ impl Agents {
         cx: &mut Context<Self>,
     ) {
         let mut hosts = self.host_choices(cx);
+        self.side.footer.sync_choices(&hosts);
         // A secondary terminal window can own a session which the current
         // workspace has not imported, or a draft can outlive its connection.
         for row in rows {
@@ -101,7 +147,7 @@ impl Agents {
         let side = &self.side;
         let mut groups = side.groups(&self.rows);
         let mut y = self.pinned_height();
-        if side.active || side.hosts.len() <= 1 {
+        if side.active || side.hosts.is_empty() {
             return vec![Block {
                 host: None,
                 groups,
@@ -126,9 +172,14 @@ impl Agents {
             if offline {
                 own.clear();
             }
-            let frame = side.layout_frame(Section::Host(host.id), animated);
+            let show_header = host.id.is_some() || side.hosts.len() > 1;
+            let frame = if show_header {
+                side.layout_frame(Section::Host(host.id), animated)
+            } else {
+                Frame::end(false)
+            };
             let body = if offline {
-                CONNECTION
+                side.notice_height(host)
             } else if own.is_empty() && side.filtering() {
                 NORMAL
             } else {
@@ -138,7 +189,7 @@ impl Agents {
                     + GAP * own.len().saturating_sub(1) as f32
             };
             let block = Block {
-                host: Some(host.clone()),
+                host: show_header.then(|| host.clone()),
                 groups: own,
                 frame,
                 body,
@@ -158,7 +209,8 @@ impl Agents {
             }
             let mut y = block.start() + block.frame.shift;
             for (id, indices) in block.groups {
-                let h = self.side.group_height(id, indices.len(), animated);
+                let h =
+                    HEAD + self.rows_height(&indices) * self.side.layout_frame(id, animated).height;
                 out.push((id, indices, y));
                 y += h + GAP;
             }
@@ -194,7 +246,10 @@ impl Agents {
                 let Some(host) = owner.remote_hosts.iter().find(|h| h.record.id == id) else {
                     return;
                 };
-                if matches!(host.status, RemoteHostStatus::Connecting) {
+                if matches!(
+                    host.status,
+                    RemoteHostStatus::Connecting | RemoteHostStatus::Reconnecting(_)
+                ) {
                     return;
                 }
                 owner.spawn_remote_connect(host.record.clone(), false);
@@ -212,12 +267,23 @@ impl Agents {
         host: &Host,
         has_rows: bool,
         frame: Frame,
+        width: f32,
+        w: &Window,
         p: Palette,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let id = host.id;
         let closed = self.side.closed.contains(&Section::Host(id));
-        let name = host_title(host, self.language.is_chinese());
+        let zh = self.language.is_chinese();
+        let mut font = w.text_style().font();
+        font.weight = FontWeight::SEMIBOLD;
+        let name = caption::middle_with_font(
+            w,
+            &host_title(host, zh),
+            11.,
+            host_label_width(width, id.is_some()),
+            font,
+        );
         let connected = host.connected;
         let ink = if connected {
             p.muted
@@ -226,22 +292,18 @@ impl Agents {
         } else {
             rgb(0xe34941).into()
         };
-        div()
-            .id(("agent-host", index))
-            .group("agent-host-header")
-            .w_full()
-            .pl(px(3.))
-            .pr(px(0.))
-            .h(px(HOST_HEAD))
+        let label = div()
+            .id(("agent-host-label", index))
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .flex()
             .items_center()
             .gap(px(5.))
-            .text_size(px(11.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(p.ink.opacity(0.72))
             .child(
                 div()
                     .w(px(13.))
+                    .flex_shrink_0()
                     .flex()
                     .items_center()
                     .justify_center()
@@ -251,67 +313,87 @@ impl Agents {
                     )),
             )
             .child(div().min_w_0().truncate().child(name))
-            .when(has_rows, |s| {
-                s.child(
-                    div()
-                        .opacity(if closed { 1. } else { 0. })
-                        .group_hover("agent-host-header", |s| s.opacity(1.))
-                        .child(session_header::disclosure(frame.height, p.tertiary(), 0.75)),
-                )
-            })
-            .child(div().flex_1())
-            .when(connected, |s| {
+            .child(
+                div()
+                    .w(px(10.))
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_center()
+                    .items_center()
+                    .opacity(if closed && has_rows { 1. } else { 0. })
+                    .when(has_rows, |s| {
+                        s.group_hover("agent-host-header", |s| s.opacity(1.))
+                    })
+                    .child(session_header::disclosure(frame.height, p.tertiary(), 0.75)),
+            )
+            .child(div().min_w(px(4.)).flex_1())
+            .on_click(cx.listener(move |v, _, _, cx| {
+                if !connected {
+                    v.reconnect_sidebar_host(id, cx);
+                } else if has_rows {
+                    v.fold(Section::Host(id), cx);
+                }
+            }));
+        div()
+            .id(("agent-host", index))
+            .group("agent-host-header")
+            .w_full()
+            .pl(px(3.))
+            .h(px(HOST_HEAD))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .text_size(px(11.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(p.ink.opacity(0.72))
+            .child(label)
+            .child(div().size(px(22.)).flex_shrink_0().when(connected, |s| {
                 s.child(
                     div()
                         .id(("agent-host-new", index))
-                        .size(px(22.))
-                        .rounded(px(5.))
+                        .deck_help(if zh {
+                            format!("在 {} 新建 Session", host.name)
+                        } else {
+                            format!("New Session on {}", host.name)
+                        })
+                        .size_full()
                         .flex()
                         .items_center()
                         .justify_center()
                         .opacity(0.)
                         .group_hover("agent-host-header", |s| s.opacity(1.))
-                        .hover(move |s| s.bg(p.hover))
                         .child(crate::chrome::pane_symbol("session-plus", p.ink))
                         .on_click(cx.listener(move |v, _, _, cx| {
                             cx.stop_propagation();
                             v.create_on_host(id, cx);
                         })),
                 )
-            })
+            }))
             .when(id.is_some(), |s| {
                 s.child(
                     div()
                         .id(("agent-host-menu", index))
                         .size(px(22.))
-                        .rounded(px(5.))
+                        .flex_shrink_0()
                         .flex()
                         .items_center()
                         .justify_center()
                         .opacity(if connected { 0. } else { 1. })
                         .group_hover("agent-host-header", |s| s.opacity(1.))
-                        .hover(move |s| s.bg(p.hover))
-                        .text_color(p.tertiary())
-                        .text_size(px(14.))
-                        .child("⋯")
+                        .gap(px(2.))
+                        .children(
+                            (0..3).map(|_| div().size(px(2.5)).rounded_full().bg(p.tertiary())),
+                        )
                         .on_click(cx.listener(move |v, _, w, cx| {
                             cx.stop_propagation();
-                            v.open_host_actions(id, false, w.mouse_position(), w, cx);
+                            v.open_host_actions(id, None, w, cx);
                         })),
                 )
             })
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+            .capture_any_mouse_down(cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+                if header_context_click(e) {
                     cx.stop_propagation();
-                    v.open_host_actions(id, true, e.position, w, cx);
-                }),
-            )
-            .on_click(cx.listener(move |v, _, _, cx| {
-                if !connected {
-                    v.reconnect_sidebar_host(id, cx);
-                } else if has_rows {
-                    v.fold(Section::Host(id), cx);
+                    v.open_host_actions(id, Some(e), w, cx);
                 }
             }))
             .into_any_element()
@@ -325,16 +407,7 @@ impl Agents {
     ) -> gpui::AnyElement {
         let zh = self.language.is_chinese();
         let id = host.id;
-        let title = if host.status.trim().is_empty() {
-            if zh {
-                "尚未连接到服务端"
-            } else {
-                "Not connected to the server"
-            }
-            .to_string()
-        } else {
-            host.status.clone()
-        };
+        let title = notice(host, zh).to_owned();
         let label = match (zh, host.connecting) {
             (true, true) => "正在连接…",
             (true, false) => "重新连接",
@@ -345,15 +418,15 @@ impl Agents {
             .w_full()
             .px(px(13.))
             .py(px(6.))
-            .h(px(CONNECTION))
+            .h(px(self.side.notice_height(host)))
             .flex()
             .flex_col()
             .items_start()
             .gap(px(6.))
             .text_size(px(11.))
-            .line_height(px(15.))
+            .line_height(px(NOTICE_LINE))
             .text_color(p.tertiary())
-            .child(div().max_h(px(30.)).overflow_hidden().w_full().child(title))
+            .child(div().line_clamp(2).overflow_hidden().w_full().child(title))
             .child(
                 div()
                     .id(("agents-reconnect", i))
@@ -361,8 +434,8 @@ impl Agents {
                     .bg(p.hover)
                     .border_1()
                     .border_color(p.ink.opacity(0.12))
-                    .px(px(9.))
-                    .py(px(4.))
+                    .px(px(8.))
+                    .py(px(3.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.ink)
                     .hover(move |s| s.bg(p.selected))
@@ -375,6 +448,17 @@ impl Agents {
 
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
 impl Agents {
+    pub(in crate::workspace_view) fn step_sidebar_clock(
+        &mut self,
+        millis: Option<u64>,
+        cx: &mut Context<Self>,
+    ) -> f32 {
+        self.side.test_time = millis.map(|n| self.side.now() + std::time::Duration::from_millis(n));
+        self.side.sample_folds(self.side.now());
+        cx.notify();
+        self.side.frame(Section::Host(None)).height
+    }
+
     pub(in crate::workspace_view) fn host_probe(
         &self,
     ) -> Vec<(Option<Uuid>, f32, bool, bool, usize)> {
@@ -404,6 +488,57 @@ mod tests {
         assert!(!has_offline_notice(false, true));
         assert!(!has_offline_notice(true, false));
         assert!(!has_offline_notice(true, true));
+    }
+    #[test]
+    fn status_wraps_to_two_lines_without_changing_the_action_slots() {
+        let mut side = Sidebar::default();
+        let host = Host {
+            id: Some(Uuid::new_v4()),
+            name: "Lab".into(),
+            status: String::new(),
+            connecting: true,
+            connected: false,
+        };
+        assert_eq!(notice(&host, true), "尚未连接到服务端");
+        assert_eq!(side.notice_height(&host), 56.);
+        side.wrapped_notices.insert(host.id);
+        assert_eq!(side.notice_height(&host), 71.);
+        assert_eq!(
+            host_label_width(220., false) - host_label_width(220., true),
+            27.
+        );
+    }
+
+    #[test]
+    fn reversing_a_host_keeps_the_displayed_position_and_nested_session_clock() {
+        let mut side = Sidebar::default();
+        let host = Section::Host(None);
+        let session = Section::Session(None, Uuid::new_v4());
+        let start = Instant::now();
+        side.fold_at(host, true, start);
+        side.fold_at(session, true, start);
+        side.sample_folds(start + std::time::Duration::from_millis(63));
+        let displayed = side.frame(host);
+        assert!(displayed.height > 0. && displayed.height < 1.);
+        let nested = side.frame(session);
+        assert_eq!(
+            side.group_height(session, 4, true),
+            HEAD + 4. * NORMAL * nested.height
+        );
+        assert_eq!(side.frame(host), displayed);
+        side.fold_at(host, true, start + std::time::Duration::from_millis(80));
+        assert_eq!(side.frame(host), displayed);
+        assert_eq!(side.frame(session), nested);
+        side.sample_folds(start + std::time::Duration::from_millis(130));
+        assert!(side.frame(host).height > displayed.height);
+        assert!(side.frame(session).height < nested.height);
+        side.sample_folds(start + std::time::Duration::from_millis(500));
+        assert!(side.motion.is_empty());
+        assert!(!side.closed.contains(&host));
+        assert_eq!(side.frame(session), Frame::end(true));
+        side.fold(host, false);
+        assert_eq!(side.frame(host), Frame::end(true));
+        assert!(!side.motion.contains_key(&host));
     }
     #[test]
     fn nested_folds_leave_headings_in_the_layout() {

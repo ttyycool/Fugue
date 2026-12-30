@@ -69,11 +69,16 @@ fn server_with_a_bot() -> (Arc<ServerState>, PathBuf) {
     (state, root)
 }
 
+/// A program that waits for input until its terminal ends.
+fn waiting() -> Vec<String> {
+    vec![if cfg!(windows) { "cmd.exe" } else { "/bin/cat" }.to_string()]
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_tabs_someone_opens_inherit_the_sessions_default_group() {
     let (state, root) = server_with_a_bot();
     let feishu = Arc::clone(state.feishu());
-    let cat = || Some(vec!["/bin/cat".to_string()]);
+    let cat = || Some(waiting());
     let cwd = root.to_string_lossy().to_string();
     let session = state.create_session(Some("Work".into()), Some(cwd.clone()), cat(), 80, 24).unwrap();
     let sid = session.session_id.clone();
@@ -96,7 +101,7 @@ async fn only_tabs_someone_opens_inherit_the_sessions_default_group() {
     let launch = |extra: Value| {
         let mut params = json!({
             "agent": "claude", "cwd": cwd, "target": { "kind": "new_window", "session_id": sid },
-            "shell_command": ["/bin/cat"], "focus": false, "first_prompt_fallback_ms": 50,
+            "shell_command": waiting(), "focus": false, "first_prompt_fallback_ms": 50,
         });
         for (key, value) in extra.as_object().unwrap() {
             params[key] = value.clone();
@@ -124,7 +129,7 @@ fn split_in_every_way(state: &Arc<ServerState>, anchor: &str) -> Vec<(&'static s
         assert!(answer.ok, "{method} failed: {:?}", answer.error);
         answer.result.unwrap()["block_id"].as_str().unwrap().to_string()
     };
-    let cat = json!(["/bin/cat"]);
+    let cat = json!(waiting());
     let opened = [
         ("block.split", rpc("block.split", json!({ "block_id": anchor, "command": cat }))),
         ("session.new_split", rpc("session.new_split", json!({ "block_id": anchor, "command": cat }))),
@@ -150,7 +155,7 @@ const WAYS_TO_SPLIT: [&str; 6] = ["block.split", "session.new_split", "fugue spl
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_split_goes_to_the_group_of_the_terminal_it_was_split_from() {
     let (state, root) = server_with_a_bot();
-    let cat = || Some(vec!["/bin/cat".to_string()]);
+    let cat = || Some(waiting());
     let session = state.create_session(Some("Work".into()), None, cat(), 80, 24).unwrap();
     let default = RouteChat { chat_id: "oc_team".into(), chat_name: "Team Room".into(), chat_mode: None };
     state.feishu().set_session_default_route(&session.session_id, &default, true).unwrap();
@@ -176,7 +181,7 @@ async fn a_split_goes_to_the_group_of_the_terminal_it_was_split_from() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_split_of_a_terminal_without_a_group_has_none_either() {
     let (state, root) = server_with_a_bot();
-    let session = state.create_session(Some("Work".into()), None, Some(vec!["/bin/cat".to_string()]), 80, 24).unwrap();
+    let session = state.create_session(Some("Work".into()), None, Some(waiting()), 80, 24).unwrap();
     let first = session.windows[0].blocks[0].block_id.clone();
     assert_eq!(split_in_every_way(&state, &first), WAYS_TO_SPLIT.map(|way| (way, None)));
 

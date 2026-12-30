@@ -59,6 +59,8 @@ struct Host {
     output: Arc<Mutex<Output>>,
     change: Arc<Notify>,
     input: queue::Sender<Message>,
+    /// Hears when the thread that holds the console let go of it (`input` was dropped).
+    let_go: mpsc::Receiver<()>,
     orphan_timeout: Duration,
 }
 
@@ -132,6 +134,7 @@ impl Host {
             wake.notify_one();
         });
         let (input, mut commands) = queue::channel::<Message>(256);
+        let (told, let_go) = mpsc::channel();
         thread::spawn(move || {
             while let Some(msg) = commands.blocking_recv() {
                 match msg.kind {
@@ -155,12 +158,16 @@ impl Host {
                     _ => break,
                 }
             }
+            drop(writer);
+            drop(master);
+            let _ = told.send(());
         });
         Ok(Self {
             meta,
             output,
             change,
             input,
+            let_go,
             orphan_timeout: Duration::from_millis(spec.orphan_timeout_ms),
         })
     }
@@ -293,6 +300,10 @@ async fn start() -> Result<()> {
         }
     }
     let _ = fs::remove_file(path);
+    // Let go of the console before this process ends: one that was closed before it was told where
+    // the cursor is gets its answer that way, and would stay behind without it.
+    drop(host.input);
+    let _ = host.let_go.recv_timeout(Duration::from_secs(1));
     Ok(())
 }
 

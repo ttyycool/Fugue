@@ -18,6 +18,12 @@ const MAX_MARKDOWN: usize = 400_000;
 pub(super) struct File {
     pub local: Option<PathBuf>,
     pub(super) resolved: Option<String>,
+    #[cfg(windows)]
+    pub(super) page: Option<String>,
+    // Retain the originating connection. A later selection or reconnect
+    // must not redirect a toolbar click to a different machine.
+    pub(super) remote: Option<crate::terminal::remote_file::RemoteFile>,
+    cached_image: Option<(tempfile::TempDir, PathBuf)>,
     pub content: Content,
     pub source: bool,
     pub actual_size: bool,
@@ -36,6 +42,8 @@ pub(super) enum Content {
     },
     Picture(Picture),
     RemoteImage,
+    RemotePage,
+    Unsupported,
     RemotePath,
     Disconnected,
     Binary,
@@ -50,6 +58,11 @@ pub(in crate::workspace_view::deck) struct Picture {
     pub(in crate::workspace_view::deck) png: Vec<u8>,
     pub(in crate::workspace_view::deck) width: u32,
     pub(in crate::workspace_view::deck) height: u32,
+}
+
+fn remote_text(path: &str) -> bool {
+    let suffix = ext(path);
+    suffix.is_empty() || markdown::known_extension(&suffix)
 }
 
 fn ext(path: &str) -> String {
@@ -83,7 +96,7 @@ impl Picture {
         bytes: Option<Vec<u8>>,
     ) -> Option<(Self, u64)> {
         match bytes {
-            Some(data) if data.len() <= 64 * 1024 * 1024 => Self::decode(path, data),
+            Some(data) if data.len() <= 64 * 1024 * 1024 => Self::decode(path, &data),
             Some(_) => None,
             None => Self::read(path),
         }
@@ -100,13 +113,13 @@ impl Picture {
         if size > LIMIT {
             return None;
         }
-        Self::decode(path, data)
+        Self::decode(path, &data)
     }
-    fn decode(path: &Path, data: Vec<u8>) -> Option<(Self, u64)> {
+    fn decode(path: &Path, data: &[u8]) -> Option<(Self, u64)> {
         let size = data.len() as u64;
         let mut pixels = if path.extension()?.eq_ignore_ascii_case("svg") {
             let options = picture::svg_options();
-            let tree = resvg::usvg::Tree::from_data(&data, &options).ok()?;
+            let tree = resvg::usvg::Tree::from_data(data, &options).ok()?;
             let s = tree.size().to_int_size();
             if !bounded(s.width(), s.height()) {
                 return None;
@@ -124,7 +137,7 @@ impl Picture {
             }
             pixels
         } else {
-            picture::raster(&data)?
+            picture::raster(data)?
         };
         let (width, height) = pixels.dimensions();
         let mut png = Vec::new();
@@ -177,9 +190,23 @@ impl File {
                     return (file, None);
                 }
             }
-        } else if markdown::rooted(rel) {
-            file.content = Content::RemotePath;
-            return (file, None);
+        } else {
+            // Modern hosts resolve their own paths, including absolute ones.
+            // Legacy servers can still preview workspace-relative text.
+            if let Some(remote) = pane.and_then(TerminalPane::remote_files) {
+                if remote.supports_bytes().unwrap_or(false) {
+                    return Self::read_remote(&remote, rel);
+                }
+            }
+            #[cfg(windows)]
+            if web::renders_page(rel) {
+                file.content = Content::RemotePage;
+                return (file, None);
+            }
+            if markdown::rooted(rel) {
+                file.content = Content::RemotePath;
+                return (file, None);
+            }
         }
         if file.local.as_deref().is_some_and(Path::is_dir) {
             file.content = Content::Directory;
@@ -219,6 +246,45 @@ impl File {
         let doc = file.parse(rel, body, data["truncated"] == true);
         (file, doc)
     }
+    fn read_remote(remote: &crate::terminal::remote_file::RemoteFile, path: &str) -> (Self, Option<Document>) {
+        let mut file = Self {
+            subtitle: toolbar::parent(None, &path.replace('\\', "/"), None),
+            ..Default::default()
+        };
+        #[cfg(windows)]
+        if web::renders_page(path) {
+            if let Ok(full) = remote.resolve_page(path) {
+                file.page = Some(full);
+                file.remote = Some(remote.clone());
+            }
+            return (file, None);
+        }
+        let image = image_path(path);
+        if !image && !remote_text(path) {
+            file.remote = Some(remote.clone());
+            file.content = Content::Unsupported;
+            return (file, None);
+        }
+        let Ok((mut bytes, size)) = remote.preview(path, image) else { return (file, None) };
+        file.remote = Some(remote.clone());
+        file.size = size;
+        if image {
+            file.content = if let Some((pic, _)) = Picture::decode(Path::new(path), &bytes) {
+                file.cached_image = crate::terminal::remote_file::cache_image(path, &bytes).ok();
+                Content::Picture(pic)
+            } else {
+                Content::BadImage
+            };
+            return (file, None);
+        }
+        let truncated = size > bytes.len() as u64;
+        if truncated {
+            if let Some(end) = bytes.iter().rposition(|&b| b == b'\n') { bytes.truncate(end); }
+        }
+        let doc = file.parse(path, String::from_utf8_lossy(&bytes).into_owned(), truncated);
+        (file, doc)
+    }
+
     fn parse(&mut self, path: &str, body: String, truncated: bool) -> Option<Document> {
         if body.as_bytes().iter().take(8192).any(|b| *b == 0) {
             self.content = Content::Binary;
@@ -305,6 +371,29 @@ impl Inspector {
 }
 
 impl Agents {
+    pub(in crate::workspace_view::deck) fn reveal_link(&mut self, path: String, cx: &mut Context<Self>) {
+        let cwd = self.inspector.workspace_root().to_owned();
+        let lookup = Lookup::capture(self);
+        let work = crate::remote::runtime().spawn_blocking(move || {
+            lookup::local(&cwd, &path, Some(&lookup)).ok().map(|(full, _)| full)
+        });
+        cx.spawn(async move |weak, cx| {
+            let found = work.await.ok().flatten();
+            let _ = weak.update(cx, |v, cx| {
+                if let Some(full) = found {
+                    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+                    if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-links") {
+                        v.inspector.test_copy = Some(gpui::ClipboardItem::new_string(full.to_string_lossy().into_owned()));
+                        return;
+                    }
+                    cx.reveal_path(&full);
+                } else {
+                    v.side_warning(if v.language.is_chinese() { "找不到文件" } else { "File not found" }, cx);
+                }
+            });
+        }).detach();
+    }
+
     pub(super) fn preview(
         &mut self,
         width: f32,
@@ -320,16 +409,22 @@ impl Agents {
         let note = match (&state.file.content, zh) {
             (Content::Text { .. } | Content::Picture(_), _) => None,
             (Content::RemotePath, true) => {
-                Some(format!("远端主机上的绝对路径暂不支持预览：{path}"))
+                Some(format!("请更新远端服务器以预览绝对路径：{path}"))
             }
             (Content::RemotePath, false) => Some(format!(
-                "Cannot preview an absolute path on a remote host: {path}"
+                "Update the remote server to preview this path: {path}"
             )),
             (Content::Disconnected, true) => Some("未连接到远端主机。".to_owned()),
             (Content::Disconnected, false) => Some("Not connected to the remote host.".to_owned()),
-            (Content::RemoteImage, true) => Some("远端主机上的图片暂不支持预览。".to_string()),
+            (Content::RemotePage, true) => Some("请更新远端服务器以预览此页面。".to_owned()),
+            (Content::RemotePage, false) => Some("Update the remote server to preview this page.".to_owned()),
+            (Content::Unsupported, true) => Some("这类文件无法在此预览，可以下载到本机。".to_owned()),
+            (Content::Unsupported, false) => Some("This file type cannot be previewed here. Download it to your computer instead.".to_owned()),
+            (Content::Binary, true) if state.file.remote.is_some() => Some("二进制文件，无法以文本预览，可以下载到本机。".to_owned()),
+            (Content::Binary, false) if state.file.remote.is_some() => Some("Binary files cannot be previewed as text. You can download this file.".to_owned()),
+            (Content::RemoteImage, true) => Some("请更新远端服务器以预览图片。".to_string()),
             (Content::RemoteImage, false) => {
-                Some("Image preview is unavailable on remote hosts.".to_string())
+                Some("Update the remote server to preview images.".to_string())
             }
             (Content::Binary, true) => Some("二进制文件，无法以文本预览。".to_string()),
             (Content::Binary, false) => {
@@ -356,9 +451,10 @@ impl Agents {
         let button = |id, hint: &'static str| {
             tool(id, p)
                 .size(px(25.))
-                .tooltip(move |_, cx| update_notice::detail(hint, theme, cx))
+                .deck_help(hint)
         };
         let mut actions = div().flex().items_center().gap(px(2.)).flex_shrink_0();
+        let download_label = if zh { "下载到本机" } else { "Download to this computer" };
         match &file.content {
             Content::Text { markdown, .. } => {
                 if *markdown {
@@ -468,7 +564,7 @@ impl Agents {
         }
         // A shell launch for a script or executable would run the file.
         // Limit Open With to documents with a known viewer association.
-        let openable = file.local.as_ref().filter(|_| {
+        let openable = file.local.as_ref().or_else(|| file.cached_image.as_ref().map(|(_, path)| path)).filter(|_| {
             !matches!(file.content, Content::Directory)
                 && (image_path(&path)
                     || matches!(
@@ -507,8 +603,24 @@ impl Agents {
             actions = actions.child(
                 button("agents-open-preview", open_label)
                     .child(toolbar::icon(Icon::Open, p.muted, 15.))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&local))),
+                    .on_click(cx.listener(move |_view, _, _, cx| {
+                        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+                        if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-folders") {
+                            _view.inspector.test_copy = Some(gpui::ClipboardItem::new_string(local.to_string_lossy().into_owned()));
+                            return;
+                        }
+                        cx.open_with_system(&local);
+                    })),
             );
+        }
+        if let Some(remote) = file.remote.clone() {
+            let download = path.clone();
+            actions = actions.child(button("agents-download-file", download_label)
+                .children(tab_menu::icon("download", p.muted))
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.download_link(remote.clone(), download.clone(), cx);
+                    cx.stop_propagation();
+                })));
         }
         actions = actions.child(
             button(
@@ -539,7 +651,7 @@ impl Agents {
                 0,
             ),
         };
-        let subtitle = if note.is_some() && !matches!(file.content, Content::BadImage) {
+        let subtitle = if file.remote.is_none() && note.is_some() && !matches!(file.content, Content::BadImage) {
             ""
         } else {
             &file.subtitle
@@ -567,14 +679,32 @@ impl Agents {
             .child(toolbar::heading(
                 w,
                 width,
-                controls + 1 + usize::from(openable.is_some()),
+                controls + 1 + usize::from(openable.is_some()) + usize::from(file.remote.is_some()),
                 &name,
                 subtitle,
                 p,
                 c,
-                theme,
             ))
             .child(actions);
+        let recovery_button = |id: &'static str, label: &'static str| {
+            // Compose the translucent interaction tint over the button face,
+            // otherwise the dark inspector shines through and cancels it out.
+            div()
+                .id(id)
+                .mt(px(4.))
+                .rounded(px(5.))
+                .bg(c.raised)
+                .border_1()
+                .border_color(c.border)
+                .text_size(px(11.5))
+                .line_height(px(16.))
+                .text_color(p.ink)
+                .px(px(8.))
+                .py(px(3.))
+                .hover(move |s| s.bg(c.raised.blend(p.hover)))
+                .active(move |s| s.bg(c.raised.blend(p.selected)))
+                .child(label)
+        };
         let body = match &file.content {
             Content::Text { markdown: true, .. } if !file.source => self.markdown_file(p, w, cx),
             Content::Text { .. } => self.source_rows(p, c, cx),
@@ -675,21 +805,18 @@ impl Agents {
                         .whitespace_normal()
                         .child(self.source_line(0, p, cx)),
                 )
+                .when_some(file.remote.clone(), |d, remote| {
+                    d.child(
+                        recovery_button("preview-unavailable-download", download_label)
+                            .on_click(cx.listener(move |v, _, _, cx| {
+                                v.download_link(remote.clone(), path.clone(), cx);
+                                cx.stop_propagation();
+                            })),
+                    )
+                })
                 .when_some(openable.cloned(), |d, local| {
                     d.child(
-                        div()
-                            .id("preview-unavailable-open")
-                            .mt(px(4.))
-                            .rounded(px(5.))
-                            .bg(c.raised)
-                            .border_1()
-                            .border_color(c.border)
-                            .text_size(px(11.5))
-                            .text_color(p.ink)
-                            .px(px(8.))
-                            .py(px(3.))
-                            .hover(move |s| s.bg(p.hover))
-                            .child(open_label)
+                        recovery_button("preview-unavailable-open", open_label)
                             .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&local))),
                     )
                 })
@@ -712,6 +839,7 @@ impl Agents {
             Content::Text { .. } => "source",
             Content::Picture(_) => "picture",
             Content::Binary => "binary",
+            Content::Unsupported => "unsupported",
             Content::BadImage => "bad",
             _ => "unavailable",
         };
@@ -854,6 +982,16 @@ impl Agents {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn remote_text_uses_the_same_extensions_as_conversation_links() {
+        for path in ["Dockerfile", ".env", "readme.MDX", "docs/test.TXT", "x.rs", "sample.ipynb"] {
+            assert!(remote_text(path), "{path}");
+        }
+        for path in ["archive.7z", "report.bin", "data.exe", "file.dmg", "x.txt.bak"] {
+            assert!(!remote_text(path), "{path}");
+        }
+    }
+
     #[test]
     fn markdown_limit_and_exact_source() {
         let mut file = File::default();

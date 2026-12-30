@@ -11,6 +11,7 @@
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::Path;
 
 use crate::card20::{MarkdownElement, MAX_ENCODED_CARD_BYTES};
 use crate::named_images::{image_kind, Named};
@@ -220,7 +221,7 @@ fn without_images<'a>(line: &str, shown: impl Iterator<Item = &'a Named>) -> Opt
     for (at, about, path) in images {
         let before = &line[from..at.start];
         left.push_str(before);
-        let name = if about.is_empty() { path.rsplit('/').next().unwrap_or(path) } else { about };
+        let name = if about.is_empty() { Path::new(path).file_name().and_then(|name| name.to_str()).unwrap_or(path) } else { about };
         described.push_str(&format!("{before}🖼 {name}"));
         from = at.end;
     }

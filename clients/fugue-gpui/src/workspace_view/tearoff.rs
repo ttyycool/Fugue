@@ -7,16 +7,37 @@ thread_local! {
     pub(super) static REVEAL_SAMPLE: std::cell::Cell<Option<f32>> = const {std::cell::Cell::new(None)};
 }
 
+// TabTearoffCard observes the focused pane. Another split can drive the
+// strip's status while the lifted pane itself is idle.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Caption {
+    pub title: String,
+    pub detail: String,
+    pub working: bool,
+    pub reveal_detail: bool,
+}
+
+fn working(pane: &TerminalPane, prefs: &crate::notifications::Notifications) -> bool {
+    if pane.exit.finished() || !prefs.shows(Phase::Working, Channel::Tabs) {
+        return false;
+    }
+    let raw = pane.reports.lock().unwrap();
+    if let Some(activity) = pane.activity.lock().unwrap().as_ref() {
+        if pane.local_status.is_none() || raw.is_none() {
+            return activity.phase == Phase::Working;
+        }
+    }
+    raw.as_ref().is_some_and(|reports| reports.values().any(|r| r.state == 1))
+}
+
 // Keep the existing preview surface under the opening document. The source
 // may have already transferred its last reference to the moved terminal.
 pub(super) struct Retiring {
     pub preview: gpui::Entity<TabDrag>,
     pub origin: gpui::Point<Pixels>,
     pub alpha: f32,
-    pub path: String,
-    pub working: bool,
-    pub reveal_path: bool,
-    pub icons: Vec<(Uuid, usize)>,
+    pub caption: Caption,
+    pub icons: Vec<tab_icons::Icon>,
     pub slot: interface_ui::BadgeSlot,
     pub started: std::time::Instant,
 }
@@ -37,6 +58,18 @@ impl Retiring {
 }
 
 impl FugueWorkspace {
+    pub(super) fn lift_caption(&self, session: &SessionModel, tab: &crate::model::TabModel) -> Caption {
+        let (title, detail) = self.tab_caption(session, tab, false, true);
+        let working = session.panes.get(&tab.focused_pane)
+            .is_some_and(|pane| working(pane, &self.prefs.notifications));
+        let reveal_detail = if self.prefs.tab_style.is_sidebar() {
+            tab.label.is_some()
+        } else {
+            tab.pane_ids().len() > 1
+        };
+        Caption { title, detail, working, reveal_detail }
+    }
+
     #[cfg(windows)]
     pub(super) fn retire_preview(
         &mut self,
@@ -64,31 +97,15 @@ impl FugueWorkspace {
         };
         let sidebar = self.prefs.tab_style.is_sidebar();
         let slot = self.badge_slot(Some(tab), sidebar);
-        let icons = tab
-            .icon_panes(slot.count)
-            .into_iter()
-            .filter_map(|id| s.panes.get(&id).map(|p| (id, crate::program::for_pane(p))))
-            .collect();
-        let path = s
-            .panes
-            .get(&tab.focused_pane)
-            .map(|p| p.title_directory())
-            .unwrap_or_default();
-        let reveal_path = if sidebar {
-            tab.label.is_some()
-        } else {
-            tab.pane_ids().len() > 1
-        };
-        let working = self.tab_status(s, tab).working();
+        let icons = tab_icons::tab_icons(tab, s, slot.count);
+        let caption = self.lift_caption(s, tab);
         let origin = origin + correction * (1. - drag.progress());
         placement.source = Some((source, preview.entity_id()));
         self.retiring_tab = Some(Retiring {
             preview,
             origin,
             alpha: 1.,
-            path,
-            working,
-            reveal_path,
+            caption,
             icons,
             slot,
             started: std::time::Instant::now(),
@@ -427,6 +444,21 @@ pub(super) mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lift_dots_respect_tab_visibility_and_authoritative_idle_reports() {
+        let (pane, _wire) = TerminalPane::fixture_focus();
+        let mut prefs = crate::notifications::Notifications::default();
+        let mut busy = BlockActivity::idle(0);
+        busy.phase = Phase::Working;
+        *pane.activity.lock().unwrap() = Some(busy);
+        assert!(working(&pane, &prefs));
+        prefs.toggle(None, Some(Channel::Tabs));
+        assert!(!working(&pane, &prefs));
+        prefs.toggle(None, Some(Channel::Tabs));
+        *pane.activity.lock().unwrap() = Some(BlockActivity::idle(1));
+        assert!(!working(&pane, &prefs));
+    }
+
     #[test]
     fn menu_moves_use_the_document_fade_only_when_motion_is_enabled() {
         for motion in [Motion::Snappy, Motion::Natural, Motion::Off] {

@@ -489,8 +489,10 @@ async fn cursor_under_node_is_found_by_argv_and_its_stop_hook_ends_the_turn() {
         "block.activity",
         json!({ "block_id": block_id, "debug": true }),
     );
+    // Linux names a program by its argv[0].
     assert_eq!(
-        debug["inputs"]["process"]["program_name"], "node",
+        debug["inputs"]["process"]["program_name"],
+        if cfg!(target_os = "linux") { "agent" } else { "node" },
         "{debug}"
     );
     assert_eq!(

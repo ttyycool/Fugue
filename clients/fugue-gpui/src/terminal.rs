@@ -4,6 +4,7 @@ mod focus;
 mod keyboard;
 pub mod launch;
 mod title;
+mod command;
 mod restore_agent;
 pub(crate) use restore_agent::SavedAgent;
 pub use focus::TerminalFocus;
@@ -31,6 +32,7 @@ mod alt_history;
 pub(crate) mod transcript;
 pub(crate) mod agent_prompt;
 pub(crate) mod workspace;
+pub(crate) mod remote_file;
 use fugue_protocol::PtySizePayload;
 use crate::config::CursorStyle;
 use crate::remote::{FugueClient, PtyUpdate};
@@ -471,6 +473,8 @@ impl TerminalPane {
         );
         let mut state = title::Title::initial(initial, String::new());
         state.set_agent(managed,block.agent.as_deref());
+        state.set_own_account(block.own_account);
+        state.set_command(block.agent_command.as_ref());
         state.server_update(initial, false, block.foreground_group, &block.title, conversation);
         let title = Arc::new(Mutex::new(state));
         let cwd = Arc::new(Mutex::new(block.cwd.clone()));
@@ -565,6 +569,8 @@ impl TerminalPane {
                         let mut title = title_cb.lock().unwrap();
                         title.streaming = true;
                         changed |= title.set_agent(managed,meta.agent.as_deref());
+                        changed |= title.set_own_account(meta.own_account);
+                        changed |= title.set_command(meta.agent_command.as_ref());
                         if managed {
                             let before = title.restore.title().map(str::to_owned);
                             title.restore.report(&meta.program_name, meta.agent.as_deref(),

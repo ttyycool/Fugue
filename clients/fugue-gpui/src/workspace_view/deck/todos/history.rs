@@ -103,40 +103,6 @@ fn place(x: f32, y: f32, needed: f32, width: f32, height: f32) -> Placement {
     Placement { left, top, height, above, tip: (x - left).clamp(inset, 340. - inset) }
 }
 
-fn tip(at: f32, above: bool, fill: Hsla, border: Hsla) -> impl IntoElement {
-    gpui::canvas(
-        |_, _, _| (),
-        move |b, _, w, _| {
-            let point = |x, y| b.origin + gpui::point(px(x), px(if above { y } else { 10. - y }));
-            for outline in [false, true] {
-                let mut shape = if outline {
-                    gpui::PathBuilder::stroke(px(1.))
-                } else {
-                    gpui::PathBuilder::fill()
-                };
-                shape.move_to(point(0., 0.));
-                shape.curve_to(point(6., 3.), point(3., 0.));
-                shape.line_to(point(11., 8.));
-                shape.curve_to(point(17., 8.), point(14., 11.));
-                shape.line_to(point(22., 3.));
-                shape.curve_to(point(28., 0.), point(25., 0.));
-                if !outline {
-                    shape.close();
-                }
-                if let Ok(path) = shape.build() {
-                    w.paint_path(path, if outline { border } else { fill });
-                }
-            }
-        },
-    )
-    .absolute()
-    .w(px(28.))
-    .h(px(10.))
-    .left(px(at - 15.))
-    .when(above, |s| s.bottom(px(-10.)))
-    .when(!above, |s| s.top(px(-10.)))
-}
-
 impl Agents {
     fn list_owner(&self) -> Option<(Key, Arc<TerminalPane>)> {
         let (list, true) = self.active_list()? else {
@@ -371,7 +337,7 @@ impl Agents {
             .border_1()
             .border_color(border)
             .shadow_lg()
-            .child(tip(pos.tip, pos.above, p.raised(), border))
+            .child(popover_tip(pos.tip, pos.above, p.raised(), border))
             .child(
                 div()
                     .flex_shrink_0()

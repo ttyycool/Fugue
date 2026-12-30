@@ -15,6 +15,26 @@ async fn sheet_caption(t: LightTarget, cx: &mut gpui::AsyncWindowContext) {
     assert_ne!(unsafe { IsWindowVisible(t.hwnd as _) }, 0);
 }
 
+// A single-page document with two colored halves. A blank PDF viewer's
+// navigation bar cannot satisfy the rendered-page assertions.
+fn preview_pdf() -> String {
+    let mut pdf = String::from("%PDF-1.4\n");
+    let drawing = "0.85 0.24 0.36 rg 0 0 160 320 re f\n0.13 0.73 0.55 rg 160 0 160 320 re f\n";
+    let stream = format!("<< /Length {} >>\nstream\n{drawing}endstream", drawing.len());
+    let mut index = String::from("xref\n0 5\n0000000000 65535 f \n");
+    for (n, object) in [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 320] /Resources <<>> /Contents 4 0 R >>",
+        &stream,
+    ].into_iter().enumerate() {
+        index.push_str(&format!("{:010} 00000 n \n", pdf.len()));
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", n + 1));
+    }
+    pdf.push_str(&format!("{index}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", pdf.len()));
+    pdf
+}
+
 fn prepare_worktree(cwd: &std::path::Path, clean: bool) {
     use std::os::windows::process::CommandExt;
     let git = |args: &[&str]| {
@@ -797,6 +817,156 @@ pub(super) async fn verify(
         assert!(state!().3);
         key!("escape");
         assert!(!state!().3);
+        // The WebSocket host serves an absolute image path and a multi-part
+        // file. Downloads stay under the isolated fixture, including collisions.
+        let picture = path.join("remote.png");
+        image::RgbaImage::from_pixel(28, 18, image::Rgba([34, 128, 182, 255])).save(&picture).unwrap();
+        handle.update(cx, |v, _, cx| v.review_preview(picture.to_str().unwrap(), None, cx)).unwrap();
+        for _ in 0..60 {
+            wait!(85);
+            if handle.update(cx, |v, _, _| v.file_state().0).unwrap() == "picture" { break; }
+        }
+        assert_eq!(handle.update(cx, |v, _, _| v.file_state().0).unwrap(), "picture");
+        shot!("remote-picture");
+        t.click(full_width - 76., 63.);
+        wait!(230);
+        let cached = handle.update(cx, |v, _, _| v.take_preview_copy()).unwrap().expect("missing remote image Open action");
+        let cached = std::path::PathBuf::from(cached.text().unwrap());
+        assert_ne!(cached, picture);
+        assert_eq!(cached.file_name().unwrap(), "remote.png");
+        assert_eq!(fs::read(&cached).unwrap(), fs::read(&picture).unwrap());
+        let payload: Vec<u8> = (0..750_013).map(|i| (i % 241) as u8).collect();
+        fs::write(path.join("report.bin"), &payload).unwrap();
+        let downloads = std::path::PathBuf::from(std::env::var_os("FUGUE_GPUI_DEV_DIR").unwrap()).join("Downloads");
+        fs::create_dir_all(&downloads).unwrap();
+        fs::write(downloads.join("report.bin"), b"old").unwrap();
+        handle.update(cx, |v, _, cx| v.fixture_remote_file("report.bin", cx)).unwrap();
+        wait!(175);
+        key!("home");
+        key!("down");
+        shot!("remote-download");
+        key!("enter");
+        let saved = downloads.join("report 2.bin");
+        for _ in 0..80 {
+            if saved.exists() { break; }
+            wait!(90);
+        }
+        assert_eq!(fs::read(downloads.join("report.bin")).unwrap(), b"old");
+        assert!(fs::read(&saved).is_ok_and(|data| data == payload), "bad download at {saved:?}");
+        assert_eq!(downloads.read_dir().unwrap().count(), 2);
+        shot!("remote-saved");
+        eprintln!("WebSocket image preview and multi-part download preserved the existing file");
+
+        // This page only works with real resource requests. No inline copy
+        // of the script, stylesheet or image is included in the HTML.
+        let docs = path.join("review");
+        fs::create_dir_all(docs.join("assets")).unwrap();
+        fs::write(docs.join("index 1.html"), r#"<!doctype html><meta charset="utf-8">
+            <link rel="stylesheet" href="assets/page.css?v=1"><title>loading</title>
+            <img src="assets/test%20picture.png"><script src="assets/title.js"></script>"#).unwrap();
+        fs::write(docs.join("assets/page.css"), "body{background:rgb(22,74,109);margin:0}img{width:160px;height:100px}").unwrap();
+        fs::copy(&picture, docs.join("assets/test picture.png")).unwrap();
+        let js = docs.join("assets/title.js");
+        fs::write(&js, "document.title='Remote preview A'").unwrap();
+        handle.update(cx, |v, _, cx| v.review_preview("review/index 1.html", None, cx)).unwrap();
+        macro_rules! capture_remote {
+            ($name:expr) => {{
+                let png = FuguePreferences::config_path()
+                    .with_file_name(format!("agents-live-switch-{}-content.png", $name));
+                handle.update(cx, |v, _, _| v.capture_browser(t.hwnd, png.clone())).unwrap();
+                for _ in 0..70 {
+                    if image::image_dimensions(&png).is_ok() { break; }
+                    wait!(90);
+                }
+                assert!(image::image_dimensions(&png).is_ok());
+            }};
+        }
+        for (label, title) in [("remote-page", "Remote preview A"), ("remote-reload","Remote preview B")] {
+            if label == "remote-reload" {
+                fs::write(&js, "document.title='Remote preview B'").unwrap();
+                fs::write(docs.join("assets/page.css"), "body{background:rgb(86,47,115);margin:0}img{width:160px;height:100px}").unwrap();
+                key!("ctrl-r");
+            }
+            let mut last = None;
+            for _ in 0..190 {
+                wait!(95);
+                last = handle.update(cx, |v, _, _| v.web_state()).unwrap();
+                if last.as_ref().is_some_and(|s| s.1 == title && !s.4 && s.5.0) { break; }
+            }
+            let state = last.unwrap_or_else(|| panic!("Remote page missing: {label}"));
+            assert!(state.1 == title && !state.4 && state.5.0, "{state:?}");
+            assert!(state.0.starts_with("fugue-remote://studio/") && state.0.ends_with("/review/index%201.html"), "{state:?}");
+            wait!(250);
+            if label == "remote-page" { shot!("remote-page"); } else { shot!("remote-reload"); }
+            capture_remote!(label);
+        }
+        eprintln!("WebSocket HTML with CSS, script, relative PNG and live reload passed");
+        assert!(!cached.exists(), "image should be released when leaving its preview");
+        fs::write(docs.join("vector.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+            <rect width="100%" height="100%" fill="#b4448e"/>
+            <rect width="50%" height="100%" fill="#2869c8"/></svg>"##).unwrap();
+        fs::write(docs.join("sample.pdf"), preview_pdf()).unwrap();
+        for (name, label) in [("vector.svg","remote-svg"), ("sample.pdf","remote-pdf")] {
+            let src = format!("review/{name}");
+            handle.update(cx, |v, _, cx| v.review_preview(&src, None, cx)).unwrap();
+            for _ in 0..180 {
+                wait!(100);
+                if handle.update(cx, |v, _, _| v.web_state()).unwrap()
+                    .is_some_and(|s| s.0.ends_with(name) && !s.4 && s.5.0) {break;}
+            }
+            let view = handle.update(cx, |v, _, _| v.web_state()).unwrap().unwrap();
+            assert!(view.0.ends_with(name) && !view.4 && view.5.0, "{view:?}");
+            if name.ends_with(".pdf") {
+                wait!(2000);
+                shot!("remote-pdf");
+            } else {
+                wait!(300);
+                shot!("remote-svg");
+            }
+            capture_remote!(label);
+        }
+        fs::write(docs.join("snapshot.bin"), b"unknown extension").unwrap();
+        fs::write(docs.join("binary.txt"), b"not\0text").unwrap();
+        for (name, expected) in [("snapshot.bin", "unsupported"), ("binary.txt", "binary"), ("missing.txt", "unavailable")] {
+            let src = format!("review/{name}");
+            handle.update(cx, |v, _, cx| v.review_preview(&src, None, cx)).unwrap();
+            for _ in 0..80 {
+                wait!(90);
+                if !handle.update(cx, |v, _, _| v.link_sample().3).unwrap() {break;}
+            }
+            assert!(handle.update(cx, |v, _, _| v.web_state()).unwrap().is_none());
+            assert_eq!(handle.update(cx, |v, _, _| v.file_state().0).unwrap(), expected);
+            let mid = full_width - dimensions!().0[1] / 2.;
+            match expected {
+                "unsupported" => {
+                    shot!("remote-unsupported");
+                    t.send(WM_MOUSEMOVE, mid, 517., false);
+                    wait!(160);
+                    shot!("remote-button");
+                    t.send(WM_LBUTTONDOWN, mid, 517., true);
+                    shot!("remote-pressed");
+                    assert!(!downloads.join(name).exists(), "press should not start the transfer");
+                    t.send(WM_LBUTTONUP, mid, 517., false);
+                    for _ in 0..50 {
+                        wait!(80);
+                        if downloads.join(name).exists() {break;}
+                    }
+                    assert_eq!(fs::read(downloads.join(name)).unwrap(),b"unknown extension");
+                }
+                "binary" => shot!("remote-binary"),
+                _ => shot!("remote-missing"),
+            }
+        }
+        handle.update(cx, |v, _, cx| v.fixture_remote_file("review/missing.txt", cx)).unwrap();
+        wait!(175);
+        key!("home");
+        key!("down");
+        key!("enter");
+        wait!(480);
+        shot!("remote-failed");
+        assert!(!downloads.join("missing.txt").exists());
+        assert_eq!(downloads.read_dir().unwrap().count(), 3);
+        eprintln!("Remote image open and cleanup, SVG/PDF, download press and release, binary and missing file states passed");
         let expected = state!().0.unwrap();
         // Focus in Terminal is in the sidebar menu. This remote session
         // has only one tab and no Web Shell link.
@@ -1049,6 +1219,23 @@ pub(super) async fn verify(
         t.right_click(x, y);
         shot!("paths-menu");
         key!("end");
+        shot!("paths-reveal");
+        key!("enter");
+        let found = handle.update(cx, |v, _, _| v.take_preview_copy()).unwrap().unwrap();
+        assert_eq!(std::path::Path::new(&found.text().unwrap()),
+            root.join("Meridian/src/ui/route.rs").canonicalize().unwrap());
+        // Keyboard type selection while Control-dragging takes over from the
+        // pointer. Releasing over Reveal must leave Copy Path selected.
+        let before = handle.update(cx, |v, _, _| v.outgoing_prompt()).unwrap();
+        t.control_down(x, y);
+        wait!(175);
+        t.send(WM_MOUSEMOVE, x + 128., y + 67., true);
+        wait!(95);
+        input!("Copy");
+        t.left_up(x + 128., y + 67.);
+        shot!("paths-type");
+        assert!(handle.update(cx, |v, _, _| v.selection_menu_open()).unwrap());
+        assert_eq!(handle.update(cx, |v, _, _| v.outgoing_prompt()).unwrap(), before);
         key!("enter");
         assert_eq!(
             handle
@@ -1059,6 +1246,14 @@ pub(super) async fn verify(
                 .as_deref(),
             Some("route.rs:3:7")
         );
+        t.control_down(x, y);
+        wait!(170);
+        t.send(WM_MOUSEMOVE, x + 128., y + 42., true);
+        shot!("paths-drag");
+        t.left_up(x + 128., y + 42.);
+        wait!(190);
+        let copy = handle.update(cx, |v, _, _| v.take_preview_copy()).unwrap().unwrap();
+        assert_eq!(copy.text().as_deref(), Some("route.rs:3:7"));
         follow!("route.rs:3:7", 4);
         check!("src/ui/route.rs", Some(3), 5);
         key!("ctrl-r");

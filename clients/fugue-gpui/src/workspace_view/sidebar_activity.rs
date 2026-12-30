@@ -683,6 +683,7 @@ impl FugueWorkspace {
         detail: Detail,
         session: &SessionModel,
         title: String,
+        subtitle: String,
         selected: bool,
         working: bool,
     ) -> gpui::Div {
@@ -707,7 +708,7 @@ impl FugueWorkspace {
                     .flex()
                     .items_center()
                     .pr(px(if working { 20. } else { 0. }))
-                    .child(tab_attention::activity_label(title, 12., selected, t.foreground)),
+                    .child(tab_attention::activity_title(title, subtitle, 12., selected, t.foreground)),
             )
             .child(
                 div()

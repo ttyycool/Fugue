@@ -443,9 +443,7 @@ impl Agents {
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .child(label)
                 .when(!enabled, |s| s.opacity(0.5))
-                .tooltip(move |_, cx| {
-                    super::super::update_notice::detail(tooltip.clone(), theme, cx)
-                })
+                .deck_help(tooltip.clone())
                 .when(enabled, |s| {
                     s.cursor_pointer()
                         .hover(|s| s.opacity(0.82))

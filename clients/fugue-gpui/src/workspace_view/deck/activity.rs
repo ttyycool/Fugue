@@ -7,6 +7,7 @@ mod footer;
 mod hosts;
 mod menu;
 mod reports;
+mod sessions;
 mod tabs;
 use std::collections::HashMap;
 
@@ -24,6 +25,8 @@ enum Section {
 impl Section {
     fn of(row: &Row, activity: bool) -> Option<Self> {
         if activity {
+            // Mute only filters the Activity list. The normal sidebar and
+            // Activity button still reflect unread reports in open tabs.
             if row.details.muted {
                 return None;
             }
@@ -66,24 +69,69 @@ pub(super) struct Details {
     unseen: bool,
     muted: bool,
 }
-pub(super) fn title_path(pane: &TerminalPane, title: &str) -> String {
-    if pane
+// Some remote servers do not supply a home directory. Deck uses
+// conventional Unix home layouts for display only. Keep the underlying
+// directory unchanged for launching agents, copying paths and searching.
+pub(super) fn abbreviated_path(path: &str, remote: bool) -> std::borrow::Cow<'_, str> {
+    let path = path.trim();
+    if remote {
+        for base in ["/Users/", "/home/"] {
+            if let Some(rest) = path.strip_prefix(base) {
+                let user = rest.split('/').next().unwrap_or_default();
+                if !user.is_empty() {
+                    return format!("~{}", &rest[user.len()..]).into();
+                }
+            }
+        }
+        if let Some(rest) = path.strip_prefix("/root") {
+            if rest.is_empty() || rest.starts_with('/') {
+                return format!("~{rest}").into();
+            }
+        }
+    }
+    path.into()
+}
+
+fn generic_title(title: &str) -> bool {
+    matches!(
+        title.to_ascii_lowercase().as_str(),
+        "claude"
+            | "claude code"
+            | "codex"
+            | "trae"
+            | "traex"
+            | "antigravity"
+            | "agy"
+            | "grok"
+            | "grok build"
+            | "grok-build"
+            | "cursor"
+            | "cursor-agent"
+            | "shell"
+            | "zsh"
+            | "bash"
+            | "sh"
+            | "terminal"
+    )
+}
+
+pub(super) fn title_path(pane: &TerminalPane, title: &str, short: &str, remote: bool) -> String {
+    let title = title.trim();
+    let named = pane
         .label
         .lock()
         .unwrap()
         .as_deref()
-        .is_some_and(|s| !s.trim().is_empty())
-    {
+        .is_some_and(|s| !s.trim().is_empty());
+    if named || (!pane.shows_title_directory() && !generic_title(title)) {
         return String::new();
     }
-    let path = pane.title_directory();
-    if path.is_empty()
-        || title.trim().ends_with(&path)
-        || title.trim() == pane.cwd.lock().unwrap().trim()
+    let path = abbreviated_path(short, remote);
+    if path.is_empty() || title.ends_with(path.as_ref()) || title == pane.cwd.lock().unwrap().trim()
     {
         String::new()
     } else {
-        path
+        path.into_owned()
     }
 }
 
@@ -148,7 +196,9 @@ pub(super) fn update_ages(previous: &[Row], rows: &mut [Row]) {
     }
 }
 
-#[derive(Clone, Copy)]
+const FOLD_DURATION: f32 = 0.38;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Frame {
     height: f32,
     alpha: f32,
@@ -171,7 +221,7 @@ impl Frame {
         }
     }
     fn at(self, closed: bool, secs: f32) -> Self {
-        if secs >= 0.38 {
+        if secs >= FOLD_DURATION {
             return Self::end(closed);
         }
         let progress = Motion::Snappy.progress(secs, false);
@@ -188,17 +238,25 @@ impl Frame {
 pub(super) struct Sidebar {
     pub(super) attention: tab_attention::Timeline,
     foreground: bool,
+    dots: crate::chrome::DeckDots,
     animate: bool,
     hovered: Option<(Key, bool)>,
     tabs: tabs::State,
+    sessions: sessions::State,
     footer: footer::State,
     hosts: Vec<footer::Host>,
     pinned: HashSet<Key>,
     menu: Option<menu::Menu>,
+    retiring_menu: Option<menu::Menu>,
     rename: Option<menu::EditTarget>,
     active: bool,
     closed: HashSet<Section>,
     motion: HashMap<Section, (Instant, Frame)>,
+    // Geometry, chevrons and hit testing all use the last displayed frame.
+    sampled_at: Option<Instant>,
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    test_time: Option<Instant>,
+    wrapped_notices: HashSet<Option<Uuid>>,
     normal_scroll: ScrollHandle,
     activity_scroll: ScrollHandle,
 }
@@ -300,14 +358,33 @@ impl Sidebar {
         }
         sections
     }
+    fn now(&self) -> Instant {
+        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+        if let Some(t) = self.test_time {
+            return t;
+        }
+        Instant::now()
+    }
+    fn sample_folds(&mut self, now: Instant) {
+        self.sampled_at = Some(now);
+        self.motion.retain(|_, (start, _)| {
+            now.saturating_duration_since(*start).as_secs_f32() < FOLD_DURATION
+        });
+    }
     fn frame(&self, id: Section) -> Frame {
         let closed = self.closed.contains(&id);
         self.motion.get(&id).map_or_else(
             || Frame::end(closed),
-            |(start, from)| from.at(closed, start.elapsed().as_secs_f32()),
+            |(start, from)| {
+                let now = self.sampled_at.unwrap_or(*start);
+                from.at(closed, now.saturating_duration_since(*start).as_secs_f32())
+            },
         )
     }
     fn fold(&mut self, id: Section, animate: bool) {
+        self.fold_at(id, animate, self.now());
+    }
+    fn fold_at(&mut self, id: Section, animate: bool, now: Instant) {
         let mut from = self.frame(id);
         if !self.closed.remove(&id) {
             self.closed.insert(id);
@@ -315,24 +392,38 @@ impl Sidebar {
             from.shift = -14.;
         }
         if animate {
-            self.motion.insert(id, (Instant::now(), from));
+            self.motion.insert(id, (now, from));
         } else {
             self.motion.remove(&id);
         }
     }
+    pub(super) fn schedule_attention(&mut self, w: &mut Window, cx: &mut Context<Agents>) {
+        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+        if self.test_time.is_some() {
+            return;
+        }
+        self.attention.schedule_deck(w, cx);
+    }
+
     pub(super) fn tick(&mut self, motion: Motion, w: &mut Window) {
-        self.attention.begin();
+        let now = self.now();
+        self.attention.begin_deck(now);
+        self.dots.begin_frame();
         self.foreground = w.is_window_active();
         self.animate = motion != Motion::Off && !crate::config::reduce_motion();
         self.footer
             .tick(motion, w, &self.normal_scroll, &self.activity_scroll);
-        self.tabs
-            .tick(motion != Motion::Off && !crate::config::reduce_motion(), w);
-        if motion == Motion::Off || crate::config::reduce_motion() {
+        self.tabs.tick(self.animate, w);
+        self.tick_menu(now, w);
+        if !self.animate {
             self.motion.clear();
         }
-        self.motion
-            .retain(|_, (start, _)| start.elapsed().as_secs_f32() < 0.38);
+        self.sample_folds(now);
+        self.sessions.tick(now, self.animate, w);
+        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+        if self.test_time.is_some() {
+            return;
+        }
         if !self.motion.is_empty() {
             w.request_animation_frame();
         }
@@ -372,11 +463,11 @@ impl Agents {
         if self.side.closed.contains(&selected) {
             self.fold(selected, cx);
         }
-        let height = self.side.height();
         for (id, indices, y) in self.visible_groups(false) {
             let mut top = y + HEAD;
             if !self.side.closed.contains(&id) {
                 for index in indices {
+                    let height = self.row_height(index);
                     if Some(self.rows[index].key) == self.selection {
                         let scroll = self.side.scroll();
                         let view = scroll.bounds().size.height;
@@ -395,21 +486,21 @@ impl Agents {
     }
     pub(super) fn navigate(&mut self, up: bool, cx: &mut Context<Self>) {
         let mut items = vec![];
-        let height = self.side.height();
         for (id, indices, y) in self.visible_groups(false) {
             let mut top = y + HEAD;
             if !self.side.closed.contains(&id) {
                 for index in indices {
-                    items.push((self.rows[index].key, top));
+                    let height = self.row_height(index);
+                    items.push((self.rows[index].key, top, height));
                     top += height;
                 }
             }
         }
         let index = items
             .iter()
-            .position(|(key, _)| Some(*key) == self.selection)
+            .position(|(key, _, _)| Some(*key) == self.selection)
             .map_or(0, |n| if up { n.saturating_sub(1) } else { n + 1 });
-        if let Some(&(key, y)) = items.get(index) {
+        if let Some(&(key, y, height)) = items.get(index) {
             let scroll = self.side.scroll();
             let viewport = scroll.bounds().size.height;
             if viewport > px(height) {
@@ -424,9 +515,7 @@ impl Agents {
     // A selection hides its badge locally. Only displaying the conversation
     // in the front window may consume it on the server and in its mirrors.
     pub(super) fn mark_conversation_shown(&self, cx: &App) {
-        let Some(row) = self.current().filter(|r| {
-            r.details.unseen || (r.details.muted && r.phase.is_some_and(Phase::is_attention))
-        }) else {
+        let Some(row) = self.current().filter(|r| r.details.unseen) else {
             return;
         };
         let Ok(workspace) = row.window.read(cx) else {
@@ -470,7 +559,6 @@ impl Agents {
         width: f32,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let theme = self.theme;
         let help = match (self.language.is_chinese(), self.side.active) {
             (true, false) => "显示活动 (Ctrl+.)",
             (true, true) => "隐藏活动 (Ctrl+.)",
@@ -479,7 +567,7 @@ impl Agents {
         };
         div()
             .id("agents-activity")
-            .tooltip(move |_, cx| update_notice::detail(help, theme, cx))
+            .deck_help(help)
             .absolute()
             .top(px(12.))
             .left(px(width - 84.25 - 15.))
@@ -500,6 +588,20 @@ impl Agents {
             .on_click(cx.listener(|v, _, _, cx| v.toggle_activity(cx)))
             .into_any_element()
     }
+    fn row_height(&self, index: usize) -> f32 {
+        if self.side.active && !self.renaming_row(self.rows[index].key, false) {
+            DETAIL
+        } else {
+            NORMAL
+        }
+    }
+    fn rows_height(&self, indices: &[usize]) -> f32 {
+        if self.side.active && self.side.rename.is_some() {
+            indices.iter().map(|&i| self.row_height(i)).sum()
+        } else {
+            self.side.height() * indices.len() as f32
+        }
+    }
     fn side_row(
         &self,
         index: usize,
@@ -511,10 +613,8 @@ impl Agents {
         let r = &self.rows[index];
         let key = r.key;
         let selected = self.selection == Some(key);
-        let active = self.side.active;
-        if self.renaming_row(key, copy) {
-            return self.side_editor(self.side.height(), p, cx);
-        }
+        let renaming = self.renaming_row(key, copy);
+        let active = self.side.active && !renaming;
         let caption = match r.split {
             Some((n, count)) if self.language.is_chinese() => {
                 format!("{} · 分屏 {n}/{count}", r.title)
@@ -548,7 +648,7 @@ impl Agents {
                 r.details.unseen,
                 selected,
                 Some(waiting),
-                !r.details.muted && self.side.animate,
+                self.side.animate,
                 self.side.foreground,
             );
             let text = if let Some(tab) = self.pending.tab(key).filter(|t| !t.initial_draft) {
@@ -580,8 +680,18 @@ impl Agents {
                 );
             (frame, label)
         };
+        let icon = frame.deck_icon(
+            div()
+                .size(px(20.))
+                .flex_shrink_0()
+                .child(self.conversation_tile(r, false, p)),
+            self.theme.dark,
+            active,
+        );
+        if renaming {
+            return self.tab_name_editor(icon, p, cx);
+        }
         let paused = !self.side.animate || self.side.hovered == Some((key, copy));
-        let theme = self.theme;
         let help = match (self.language.is_chinese(), r.split.is_some()) {
             (true, true) => "关闭分屏",
             (false, true) => "Close Pane",
@@ -595,13 +705,12 @@ impl Agents {
             .when(!copy && !active && self.side.tabs.hidden(r.tab), |s| {
                 s.opacity(0.)
             })
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |v, e: &MouseDownEvent, w, cx| {
-                    v.open_sidebar_menu(key, copy, false, e.position, w, cx);
+            .capture_any_mouse_down(cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+                if header_context_click(e) {
+                    v.open_sidebar_menu(key, copy, false, e, w, cx);
                     cx.stop_propagation();
-                }),
-            )
+                }
+            }))
             .when(!copy, |s| {
                 s.on_mouse_down(
                     MouseButton::Left,
@@ -632,16 +741,7 @@ impl Agents {
             .gap(px(7.))
             .when(selected, |s| s.bg(p.selected))
             .when(!selected, |s| s.hover(move |s| s.bg(p.ink.opacity(0.04))))
-            .child(
-                frame.deck_icon(
-                    div()
-                        .size(px(20.))
-                        .flex_shrink_0()
-                        .child(self.conversation_tile(r, false, p)),
-                    self.theme.dark,
-                    active,
-                ),
-            )
+            .child(icon)
             .child(label)
             .when(!active, |s| {
                 s.child(
@@ -666,7 +766,7 @@ impl Agents {
                                 .items_center()
                                 .justify_center()
                                 .group_hover("deck-tab", |s| s.opacity(0.))
-                                .child(crate::chrome::working_dots(p.ink, paused)),
+                                .child(self.side.dots.render(p.ink, paused)),
                         )
                     })
                     .child(
@@ -696,7 +796,7 @@ impl Agents {
                                         false,
                                     )),
                             )
-                            .tooltip(move |_, cx| update_notice::detail(help, theme, cx))
+                            .deck_help(help)
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |v, _, _, cx| {
                                 cx.stop_propagation();
@@ -711,7 +811,15 @@ impl Agents {
             }))
             .into_any_element()
     }
-    pub(super) fn list(&self, p: Palette, width: f32, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn list(
+        &mut self,
+        p: Palette,
+        width: f32,
+        w: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        self.side
+            .measure_notices(width, w, self.language.is_chinese());
         let zh = self.language.is_chinese();
         let mut list = div()
             .id("agents-list")
@@ -723,13 +831,12 @@ impl Agents {
             .pb(px(12.))
             .overflow_y_scroll()
             .track_scroll(self.side.scroll())
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|v, e: &MouseDownEvent, w, cx| {
-                    v.open_background_actions(e.position, w, cx);
+            .on_any_mouse_down(cx.listener(|v, e: &MouseDownEvent, w, cx| {
+                if header_context_click(e) {
+                    v.open_background_actions(e, w, cx);
                     cx.stop_propagation();
-                }),
-            );
+                }
+            }));
         let pins = self.pinned_rows();
         if !pins.is_empty() {
             list = list.child(
@@ -757,6 +864,9 @@ impl Agents {
             }
             list = list.child(div().h(px(hosts::HOST_GAP)));
         }
+        self.reconcile_session_drag();
+        let mut lifted = None;
+        let now = self.side.sampled_at.unwrap_or_else(Instant::now);
         let mut next_group = 0;
         for (n, block) in self.blocks(true).into_iter().enumerate() {
             if n > 0 {
@@ -771,16 +881,19 @@ impl Agents {
                     host,
                     !block.groups.is_empty(),
                     block.frame,
+                    width,
+                    w,
                     p,
                     cx,
                 ));
                 if block.frame.height <= 0. {
                     continue;
                 }
-                if block.offline {
-                    body = body.child(self.offline_host(n, host, p, cx));
-                }
             }
+            if block.offline {
+                body = body.child(self.offline_host(n, &self.side.hosts[n], p, cx));
+            }
+            let mut group_y = block.start() + block.frame.shift;
             let mut groups = block.groups;
             let empty = self.side.active && groups.is_empty();
             if !block.offline && !self.side.active && groups.is_empty() && self.side.filtering() {
@@ -824,6 +937,18 @@ impl Agents {
                         title = name.to_owned();
                     }
                 }
+                let session = matches!(id, Section::Session(..));
+                let controls = if session { 46. } else { 22. };
+                let badge = if id.blocked() { 8. } else { 0. };
+                let mut font = w.text_style().font();
+                font.weight = FontWeight::MEDIUM;
+                let title = caption::middle_with_font(
+                    w,
+                    &title,
+                    11.,
+                    width - 22. - 14. - 2. - controls - badge,
+                    font,
+                );
                 let first_key = first.key;
                 let head = div()
                     .id(("agents-section", i))
@@ -832,29 +957,50 @@ impl Agents {
                     .rounded(px(6.))
                     .relative()
                     .bottom(px(2.))
-                    .pl(px(13.))
                     .pr(px(5.))
                     .flex()
                     .items_center()
-                    .gap(px(4.))
+                    .gap(px(2.))
                     .text_size(px(11.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.ink.opacity(0.5))
-                    .child(div().min_w_0().truncate().child(title))
-                    .when(id.blocked(), |s| {
-                        s.child(
-                            div()
-                                .size(px(4.))
-                                .flex_shrink_0()
-                                .rounded_full()
-                                .bg(rgb(0xb75056)),
-                        )
-                    })
-                    .child(div().flex_1())
-                    .when(matches!(id, Section::Session(..)), |s| {
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .pl(px(13.))
+                            .h_full()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .when(session && !empty, |s| {
+                                s.on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |v, e: &MouseDownEvent, _, _| {
+                                        v.press_session(id, e.position);
+                                    }),
+                                )
+                            })
+                            .child(div().min_w_0().truncate().child(title))
+                            .when(id.blocked(), |s| {
+                                s.child(
+                                    div()
+                                        .size(px(4.))
+                                        .flex_shrink_0()
+                                        .rounded_full()
+                                        .bg(rgb(0xb75056)),
+                                )
+                            }),
+                    )
+                    .when(session, |s| {
                         s.child(
                             div()
                                 .id(("new-in-session", i))
+                                .deck_help(if zh {
+                                    "在当前 Session 新建 Tab (Ctrl+T)"
+                                } else {
+                                    "New Tab in Session (Ctrl+T)"
+                                })
                                 .size(px(22.))
                                 .flex_shrink_0()
                                 .flex()
@@ -873,6 +1019,16 @@ impl Agents {
                     .child(
                         div()
                             .id(("deck-section-fold", i))
+                            .deck_help(match (self.side.closed.contains(&id), zh, session) {
+                                (true, true, true) => "展开 Session",
+                                (false, true, true) => "折叠 Session",
+                                (true, false, true) => "Expand Session",
+                                (false, false, true) => "Collapse Session",
+                                (true, true, false) => "展开分组",
+                                (false, true, false) => "折叠分组",
+                                (true, false, false) => "Expand group",
+                                (false, false, false) => "Collapse group",
+                            })
                             .size(px(22.))
                             .flex_shrink_0()
                             .flex()
@@ -888,16 +1044,15 @@ impl Agents {
                             })),
                     )
                     .when(!empty && matches!(id, Section::Session(..)), |s| {
-                        s.on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(move |v, e: &MouseDownEvent, w, cx| {
-                                v.open_sidebar_menu(first_key, false, true, e.position, w, cx);
+                        s.capture_any_mouse_down(cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+                            if header_context_click(e) {
+                                v.open_sidebar_menu(first_key, false, true, e, w, cx);
                                 cx.stop_propagation();
-                            }),
-                        )
+                            }
+                        }))
                     })
                     .on_click(cx.listener(move |v, e: &gpui::ClickEvent, w, cx| {
-                        if v.sidebar {
+                        if v.sidebar && (!session || v.side.sessions.click()) {
                             if !empty && matches!(id, Section::Session(..)) && e.click_count() == 2
                             {
                                 v.begin_sidebar_rename(first_key, false, true, w, cx);
@@ -907,16 +1062,28 @@ impl Agents {
                         }
                     }));
                 let head = if self.renaming_group(id) {
-                    self.side_editor(HEAD, p, cx)
+                    // Reserve the hidden buttons exactly as in the display row.
+                    div()
+                        .h(px(HEAD))
+                        .relative()
+                        .bottom(px(2.))
+                        .pl(px(13.))
+                        .pr(px(5. + controls + 2.))
+                        .flex()
+                        .items_center()
+                        .child(self.rename_editor(None, p, cx))
+                        .into_any_element()
                 } else {
                     head.into_any_element()
                 };
-                let mut group = div()
-                    .w_full()
-                    .when(ordinal != 0, |s| s.pt(px(GAP)))
-                    .child(head);
+                if ordinal != 0 {
+                    body = body.child(div().h(px(GAP)));
+                    group_y += GAP;
+                }
+                let height = self.rows_height(&indices);
+                let size = HEAD + height * frame.height;
+                let mut group = div().w_full().child(head);
                 if frame.height > 0. && !indices.is_empty() {
-                    let height = self.side.height() * indices.len() as f32;
                     let rows = div()
                         .absolute()
                         .top(px(frame.shift))
@@ -938,7 +1105,14 @@ impl Agents {
                             .child(transition::layer(rows, !self.side.closed.contains(&id))),
                     );
                 }
-                body = body.child(group);
+                let dy = self.side.sessions.offset(id, now);
+                if self.side.sessions.lifted() == Some(id) {
+                    body = body.child(div().h(px(size)));
+                    lifted = Some(sessions::card(group, group_y + dy, width, p));
+                } else {
+                    body = body.child(group.when(dy != 0., |s| s.relative().top(px(dy))));
+                }
+                group_y += size;
             }
             if empty {
                 body = body.child(
@@ -976,8 +1150,19 @@ impl Agents {
                 list = list.child(body);
             }
         }
-        list.into_any_element()
+        list.children(lifted).into_any_element()
     }
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    pub(in crate::workspace_view) fn sidebar_dot_sample(&self) -> Option<u128> {
+        self.side.dots.last_sample()
+    }
+
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    pub(in crate::workspace_view) fn activity_report(&self, pane: Uuid) -> (Option<Phase>, bool) {
+        let row = self.rows.iter().find(|r| r.key.pane == pane).unwrap();
+        (row.phase, row.details.unseen)
+    }
+
     #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
     pub(in crate::workspace_view) fn activity_state(&self) -> (bool, usize, usize) {
         let groups = self.side.groups(&self.rows);
@@ -996,7 +1181,7 @@ impl Agents {
 mod tests {
     use super::*;
     #[test]
-    fn muted_tabs_keep_their_phase_without_showing_an_unread_badge() {
+    fn muted_tabs_keep_their_report_in_the_normal_sidebar() {
         let (pane, _wire) = TerminalPane::fixture_focus();
         let mut a = fugue_protocol::BlockActivity::idle(0);
         a.phase = Phase::Blocked;
@@ -1007,7 +1192,9 @@ mod tests {
         assert!(visible.unseen && !visible.muted);
         let (phase, quiet) = report(&pane, true);
         assert_eq!(phase, Some(Phase::Blocked));
-        assert!(quiet.muted && !quiet.unseen);
+        assert!(quiet.muted && quiet.unseen);
+        pane.activity.lock().unwrap().as_mut().unwrap().seen = true;
+        assert!(!report(&pane, true).1.unseen);
     }
     #[test]
     fn split_reports_keep_first_nonempty_waiting_line() {
@@ -1026,14 +1213,39 @@ mod tests {
         );
     }
     #[test]
+    fn remote_paths_follow_home_boundaries_and_preserve_local_paths() {
+        for (raw, shown) in [
+            ("/home/用户/项目", "~/项目"),
+            ("/Users/alice", "~"),
+            ("/root", "~"),
+            ("/root/src", "~/src"),
+            ("/rooted/src", "/rooted/src"),
+            ("/home//project", "/home//project"),
+            ("/srv/home/user", "/srv/home/user"),
+            (r"~\work", r"~\work"),
+            ("~/src", "~/src"),
+        ] {
+            assert_eq!(abbreviated_path(raw, true), shown);
+            assert_eq!(abbreviated_path(raw, false), raw);
+        }
+        let (pane, _) = TerminalPane::fixture_focus();
+        let raw = "/home/alice/Projects";
+        *pane.cwd.lock().unwrap() = raw.into();
+        assert_eq!(title_path(&pane, "Terminal", raw, true), "~/Projects");
+        assert_eq!(title_path(&pane, "Shell ~/Projects", raw, true), "");
+        assert_eq!(title_path(&pane, raw, raw, true), "");
+        assert!(generic_title("Claude CODE") && !generic_title("Editor"));
+    }
+
+    #[test]
     fn directory_is_suppressed_for_custom_and_repeated_titles() {
         let (pane, _wire) = TerminalPane::fixture_focus();
         *pane.cwd.lock().unwrap() = r"C:\Projects\Meridian".into();
         let path = pane.short_cwd();
-        assert_eq!(title_path(&pane, "Terminal"), path);
-        assert!(title_path(&pane, &format!("Terminal {path}")).is_empty());
+        assert_eq!(title_path(&pane, "Terminal", &path, false), path);
+        assert!(title_path(&pane, &format!("Terminal {path}"), &path, false).is_empty());
         *pane.label.lock().unwrap() = Some("Build".into());
-        assert!(title_path(&pane, "Build").is_empty());
+        assert!(title_path(&pane, "Build", &path, false).is_empty());
     }
     #[test]
     fn missing_report_time_survives_selection_but_resets_when_regrouped() {

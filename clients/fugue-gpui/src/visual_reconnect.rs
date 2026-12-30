@@ -89,10 +89,17 @@ while ($true) {
             let tries = attempts.clone();
             let starts = launches.clone();
             let parked = recovery.clone();
+            let requested_server = recovery.clone();
             local_reconnect::observe(
                 v,
                 cx,
-                move || {
+                move |requested| {
+                    if requested {
+                        let mut slot = requested_server.lock().unwrap();
+                        let sandbox = slot.as_mut().expect("only an explicit New Session may start the test server");
+                        assert_eq!(sandbox.pipe, pipe);
+                        return Ok(sandbox.start());
+                    }
                     tries.fetch_add(1, Ordering::SeqCst);
                     anyhow::ensure!(
                         ready.load(Ordering::SeqCst),
@@ -712,5 +719,36 @@ while ((Get-Date) -lt $until) {
     assert!(view
         .update_in(cx, |v, _, _| v.local_server.is_none())
         .unwrap());
-    drop(server);
+    // A subsequent explicit New Session is allowed to start the service.
+    // Use the release path without enabling the installed endpoint.
+    *recovery.lock().unwrap() = Some(server);
+    view.update_in(cx, |v, _, cx| {
+        v.wait_for_local_session(Some("After explicit stop".into()), None, false);
+        cx.notify();
+    }).unwrap();
+    until!(
+        "one requested session on a new server after explicit stop",
+        view.update_in(cx, |v, _, _| {
+            v.session_launches.idle() && v.active_session().is_some_and(|s| {
+                s.name == "After explicit stop" && s.server_session_id.is_some()
+                    && s.client.as_ref().is_some_and(|c| c.is_connected())
+            })
+        }).unwrap()
+    );
+    shot!(hwnd, "reconnect-requested");
+    let (requested, active) = view.update_in(cx, |v, _, _| {
+        let pair = (v.local_server.clone().unwrap(), v.active_session);
+        v.detach_all_for_shutdown();
+        pair
+    }).unwrap();
+    assert_eq!(requested.fetch_state().unwrap().sessions.len(), 1);
+    let mut reopened = Vec::new();
+    let created = LaunchArgs::default().attach_sessions(&requested, &mut reopened, false).unwrap();
+    assert!(created.is_none());
+    assert_eq!(reopened.len(), 1);
+    assert_eq!(reopened[0].id, active);
+    eprintln!("Verified client quit detaches and reopening reuses the same server session");
+    assert_eq!(launches.load(Ordering::SeqCst), 1);
+    requested.call_rpc("server.shutdown", serde_json::json!({})).unwrap();
+    recovery.lock().unwrap().take().unwrap().wait_for_exit();
 }

@@ -2,6 +2,7 @@
 //! agent.launch request, then wait for the corresponding workspace notification.
 use super::*;
 mod hero;
+mod rejection;
 mod models;
 mod session;
 mod tile;
@@ -107,6 +108,7 @@ impl Created {
 }
 #[derive(Default)]
 pub(super) struct Pending {
+    quota_tick: Option<(Weak<FugueClient>, bool, u64, i64)>,
     pub(super) switches: models::handoff::Switches,
     tabs: Vec<Tab>,
     pub(super) launches: std::collections::HashMap<Key, (Instant, Message)>,
@@ -132,6 +134,7 @@ enum Status {
     Starting,
     Waiting(Created),
     Failed,
+    Rejected(rejection::Failure),
     Unknown,
 }
 pub(super) struct Tab {
@@ -157,8 +160,9 @@ impl Tab {
         self.selected.title
     }
     pub(super) fn can_send(&self) -> bool {
-        matches!(self.status, Status::Ready | Status::Failed)
-            && matches!(&self.catalog,Catalog::Ready(agents) if agents.contains(&self.selected))
+        matches!(self.status, Status::Ready | Status::Failed | Status::Rejected(_))
+            && (!self.options.on_command() || !self.commands_changed())
+            && matches!(&self.catalog,Catalog::Ready(agents) if self.options.launchable(self.selected, agents))
     }
     fn target(&self) -> Option<Arc<FugueClient>> {
         self.client
@@ -403,7 +407,7 @@ impl Agents {
                 };
                 t.catalog = if let Some((items, permissions)) = agents {
                     t.options.permissions = permissions;
-                    if !items.contains(&t.selected) {
+                    if !t.options.on_command() && !items.contains(&t.selected) {
                         if let Some(first) = items.first() {
                             t.selected = *first;
                             t.row.icon = first.icon();
@@ -413,6 +417,7 @@ impl Agents {
                 } else {
                     Catalog::Offline
                 };
+                v.refresh_commands(key, cx);
                 v.refresh_models(key, false, cx);
                 v.sync(cx);
                 cx.notify();
@@ -497,9 +502,6 @@ impl Agents {
         }
         let key = tab.row.key;
         let agent = tab.selected;
-        if !matches!(&tab.catalog,Catalog::Ready(items) if items.contains(&agent)) {
-            return;
-        }
         let Some(client) = tab.target() else {
             self.load_presets(key, cx);
             return;
@@ -570,6 +572,8 @@ impl Agents {
         if let Some(label) = &tab.custom_title {
             params["label"] = serde_json::json!(label);
         }
+        let command_revision = tab.options.on_command().then(|| client.command_revision());
+        let command_name = tab.options.command_name();
         let window = tab.row.window;
         self.mark_starting(key, &prompt, cx);
         let connection = client.clone();
@@ -591,9 +595,12 @@ impl Agents {
             {
                 return Status::Failed;
             }
+            if command_revision.is_some_and(|revision| revision != connection.command_revision()) {
+                return Status::Failed;
+            }
             match connection.call_rpc_async("agent.launch", params).await {
                 Ok(reply) => Created::read(&reply).map_or(Status::Unknown, Status::Waiting),
-                Err(_) => Status::Unknown,
+                Err(error) => rejection::status(command_name, &error.to_string()),
             }
         });
         cx.spawn(async move |weak, cx| {
@@ -830,7 +837,7 @@ impl Agents {
                     false,
                     false,
                     12.5,
-                    self.theme,
+                    p.editor_theme(self.theme),
                 ))
                 .child(
                     gpui::canvas(
@@ -889,7 +896,15 @@ impl Agents {
                     "Finding agents…"
                 }
             }
-            (_, Catalog::Ready(agents)) if agents.is_empty() => {
+            (_, Catalog::Ready(agents)) if tab.options.on_command()
+                && !tab.options.launchable(tab.selected, agents) => {
+                if zh {
+                    "请重新选择登记命令和模型。"
+                } else {
+                    "Select the registered command and model again."
+                }
+            }
+            (_, Catalog::Ready(agents)) if agents.is_empty() && !tab.options.has_commands() => {
                 if zh {
                     "未检测到已安装的 Agent"
                 } else {

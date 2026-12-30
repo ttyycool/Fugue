@@ -588,8 +588,9 @@ mod tests {
         assert_eq!(default_directory(None, &home), PathBuf::from("/scratch/home/Library/Application Support/Fugue/statusline"));
         assert_eq!(snapshot_file(Path::new("/s"), PANE_KEY), PathBuf::from(format!("/s/{PANE_KEY}/latest.json")));
         // A fugue-server's terminal is told where its bridge reads; a relative or blank value is not a directory.
-        let named = env(&[("HOME", "/scratch/home"), (DIRECTORY_ENV, " /scratch/server/statusline ")]);
-        assert_eq!(default_directory(Some(Path::new("/scratch/state")), &named), PathBuf::from("/scratch/server/statusline"));
+        let server = if cfg!(windows) { "C:/scratch/server/statusline" } else { "/scratch/server/statusline" };
+        let named = env(&[("HOME", "/scratch/home"), (DIRECTORY_ENV, &format!(" {server} "))]);
+        assert_eq!(default_directory(Some(Path::new("/scratch/state")), &named), PathBuf::from(server));
         for bad in ["", "  ", "statusline"] {
             let env = env(&[("HOME", "/scratch/home"), (DIRECTORY_ENV, bad)]);
             assert_eq!(default_directory(Some(Path::new("/scratch/state")), &env), PathBuf::from("/scratch/state/statusline"));

@@ -843,8 +843,72 @@ final class DeckThoughtRowTests: XCTestCase {
     }
 }
 
-/// Tool calls in a row fold their middle only when that hides at least 3 of them.
+/// Disclosure of individual calls and folding the middle of a run of calls.
 final class DeckToolClusterFoldTests: XCTestCase {
+    @MainActor
+    func testEditStartsCollapsedAndKeepsItsDisclosureAcrossUpdates() throws {
+        let path = "README.md"
+        let change = DeckToolFileChange.unifiedDiff(path: path, text: "@@ -1 +1 @@\n-before\n+after")
+        let edit = DeckToolSummary(name: "Edit", detail: path, fileChanges: [change])
+        func cluster(_ tools: [DeckToolSummary]) -> some View {
+            let items = tools.enumerated().map { DeckWorkItem(key: "step-\($0.offset)", kind: .tool($0.element)) }
+            return DeckInlineToolClusterView(items: items, isWorking: true, palette: .light)
+                .frame(width: 500).fixedSize(horizontal: false, vertical: true)
+        }
+
+        _ = NSApplication.shared
+        let enhanced = NSApp.value(forKey: "accessibilityEnhancedUserInterface")
+        NSApp.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+        defer { NSApp.setValue(enhanced, forKey: "accessibilityEnhancedUserInterface") }
+        let read = DeckToolSummary(name: "Read", detail: path)
+        let host = NSHostingView(rootView: cluster([read]))
+        let window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 500, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        func height() -> CGFloat {
+            host.layoutSubtreeIfNeeded()
+            return host.fittingSize.height
+        }
+        func toggleFirstEdit() throws {
+            let header = try XCTUnwrap(host.accessibilityChildren()?.first { element in
+                (element as AnyObject).accessibilityRole?() == .button
+            })
+            XCTAssertTrue((header as AnyObject).accessibilityPerformPress?() == true)
+        }
+
+        let singleLine = height()
+        host.rootView = cluster([read, read])
+        let twoLines = height()
+        for name in ["edit_file", "replace_file_content", "multi_replace_file_content", "MultiEdit", "Edit"] {
+            host.rootView = cluster([DeckToolSummary(name: name, detail: path, fileChanges: [change])])
+            XCTAssertEqual(height(), singleLine, accuracy: 1, name)
+        }
+        try toggleFirstEdit()
+        let expanded = height()
+        XCTAssertGreaterThan(expanded, singleLine * 2)
+
+        // A streamed update may deliver the output and the patch separately.
+        host.rootView = cluster([DeckToolSummary(name: "Edit", detail: path, output: "Updating")])
+        XCTAssertGreaterThan(height(), singleLine)
+
+        // Two edits of the same file have independent disclosure state.
+        var completed = edit
+        completed.durationMs = 100
+        host.rootView = cluster([completed, edit])
+        XCTAssertEqual(height(), twoLines + expanded - singleLine, accuracy: 1)
+        try toggleFirstEdit()
+        XCTAssertEqual(height(), twoLines, accuracy: 1)
+        var failed = edit
+        failed.isError = true
+        failed.output = "No matching lines"
+        host.rootView = cluster([failed, completed])
+        XCTAssertEqual(height(), twoLines, accuracy: 1)
+        try toggleFirstEdit()
+        XCTAssertGreaterThan(height(), twoLines + expanded - singleLine, "The error is shown alongside the diff")
+    }
+
     func testFoldsOnlyThreeOrMoreSteps() {
         XCTAssertEqual(DeckInlineToolClusterView.foldedCount(toolCount: 5), 0)
         XCTAssertEqual(DeckInlineToolClusterView.foldedCount(toolCount: 6), 0, "one step is shown, not folded")

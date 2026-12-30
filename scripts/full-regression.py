@@ -37,6 +37,7 @@ CHANGED_PIXELS = 400
 SYSTEM_DEFAULTS = {'AppleShowScrollBars': 'WhenScrolling'}
 ARROWS = {'down': '', 'up': ''}
 TEXT = {'return': '\r', 'escape': '\x1b', 'tab': '\t'}
+MACHINE_NAME = 'studio-mac'
 
 
 def isolated_environment(state_dir=None, server=False):
@@ -46,10 +47,15 @@ def isolated_environment(state_dir=None, server=False):
     and a Debug build shares the release's runtime folder: without this, a debug instance (or a
     unit test) attaches to the user's own fugue-server and opens its sessions there. Each instance
     gets its own state folder; one without `server` runs local terminals, one with it starts a
-    scratch fugue-server in that folder (no menu bar helper for it)."""
+    scratch fugue-server in that folder (no menu bar helper for it).
+
+    That server names itself after the machine, and Settings › Remote Hosts shows the name. It gets a
+    made-up one: a baseline is committed, and must neither carry this Mac's name nor depend on it."""
     env = {key: value for key, value in os.environ.items() if not key.startswith('FUGUE_')}
     if state_dir is not None:
         env['FUGUE_STATE_DIR'] = str(state_dir)
+        env.pop('COMPUTERNAME', None)
+        env['HOSTNAME'] = MACHINE_NAME
         env['FUGUE_NO_MENU_BAR_HELPER'] = '1'
         if not server: env['FUGUE_USE_LOCAL_PTY'] = '1'
     return env

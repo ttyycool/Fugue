@@ -1,0 +1,90 @@
+name: Fugue Server Cross-Platform Matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "scripts/build-server*"
+      - "scripts/patches/ghostty-readline-resize.patch"
+      - ".github/workflows/server-cross.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "scripts/build-server*"
+      - "scripts/patches/ghostty-readline-resize.patch"
+      - ".github/workflows/server-cross.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-arm64
+            os: macos-15
+            zig_target: aarch64-macos
+            rust_target: aarch64-apple-darwin
+            static_vt: "0"
+          - name: macos-x86_64
+            os: macos-15
+            zig_target: x86_64-macos
+            rust_target: x86_64-apple-darwin
+            static_vt: "0"
+          - name: linux-x86_64
+            os: ubuntu-24.04
+            zig_target: x86_64-linux-gnu
+            rust_target: x86_64-unknown-linux-gnu
+            static_vt: "1"
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            zig_target: aarch64-linux-gnu
+            rust_target: aarch64-unknown-linux-gnu
+            static_vt: "1"
+          - name: windows-x86_64
+            os: windows-2022
+            zig_target: x86_64-windows-msvc
+            rust_target: x86_64-pc-windows-msvc
+            static_vt: "0"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install Zig 0.17.0
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Build & test on Unix (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/ghostty-org/ghostty.git .cache/ghostty
+          git -C .cache/ghostty fetch origin 93967b7f9478e94dcbb42125c8a90f34feb40d75 --depth=1
+          git -C .cache/ghostty checkout 93967b7f9478e94dcbb42125c8a90f34feb40d75
+          git -C .cache/ghostty apply "$PWD/scripts/patches/ghostty-readline-resize.patch"
+          VT_OUT="$PWD/.cache/ghostty-vt-${{ matrix.name }}"
+          (cd .cache/ghostty && zig build -Demit-lib-vt=true -Demit-xcframework=false -Dtarget=${{ matrix.zig_target }} -Doptimize=ReleaseFast --prefix "$VT_OUT")
+          export FUGUE_GHOSTTY_VT_DIR="$VT_OUT"
+          export FUGUE_GHOSTTY_STATIC="${{ matrix.static_vt }}"
+          cd server
+          if [ "${{ matrix.name }}" != "macos-x86_64" ]; then
+            cargo test --workspace
+          fi
+          cargo build --release --target ${{ matrix.rust_target }} --bin fugue-server
+
+      - name: Build & test on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\scripts\build-server.ps1 -Arch x86_64 -RunTests

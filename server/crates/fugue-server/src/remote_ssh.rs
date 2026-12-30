@@ -14,6 +14,8 @@
 //!   (`ServerAliveInterval=15`, `ServerAliveCountMax=3`) and ends on a dead one; a link whose
 //!   host stops answering pings ends the master itself (`remote_web`) before it tries again. Closing a link cancels its forward
 //!   (`ssh -O cancel`); removing the host or stopping the server ends the master (`ssh -O exit`).
+//!   A stop first ends the ssh processes that are still connecting, and lets no other start: each
+//!   of them would leave a master of its own behind.
 //! - Files, in the server's runtime directory, never the app's (`/tmp/fugue-<uid>/cm-*`,
 //!   `/tmp/fg-ssh-*`): `<runtime>/ssh/` (0700) holds the control sockets `cm-%C`, the local ends
 //!   `t-<id>.sock` and `tunnels.json`, the tunnels this and earlier runs made. At startup the
@@ -246,13 +248,65 @@ pub use unix::*;
 mod unix {
     use super::*;
     use parking_lot::Mutex;
+    use std::collections::BTreeMap;
     use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixStream;
     use std::process::{Child, Command, Stdio};
+    use std::sync::Arc;
     use std::time::Instant;
 
     static LEDGER_LOCK: Mutex<()> = Mutex::new(());
+
+    /// The ssh processes this process runs that connect to a host, by the ssh directory of the
+    /// server they belong to.
+    static RUNNING: Mutex<BTreeMap<PathBuf, Running>> = Mutex::new(BTreeMap::new());
+
+    #[derive(Default)]
+    struct Running {
+        ssh: Vec<(SshTarget, Arc<Mutex<Child>>)>,
+        /// The server has stopped (`shutdown`): no other starts.
+        stopped: bool,
+    }
+
+    /// An ssh process that connects to a host, listed in `RUNNING` until this is dropped.
+    struct Ssh {
+        dir: PathBuf,
+        child: Arc<Mutex<Child>>,
+    }
+
+    impl Ssh {
+        fn start(dir: &Path, target: &SshTarget, cmd: &mut Command) -> Result<Self, SshFailure> {
+            // Held while it starts: a stop finds it listed, or it does not start.
+            let mut running = RUNNING.lock();
+            let here = running.entry(dir.to_path_buf()).or_default();
+            if here.stopped {
+                return Err(SshFailure::launch("ssh", "the server is stopping"));
+            }
+            let child = cmd.spawn().map_err(|e| SshFailure::launch("ssh", &format!("ssh could not run: {e}")))?;
+            let child = Arc::new(Mutex::new(child));
+            here.ssh.push((target.clone(), Arc::clone(&child)));
+            Ok(Self { dir: dir.to_path_buf(), child })
+        }
+
+        fn end(&self) {
+            end(&self.child);
+        }
+    }
+
+    impl Drop for Ssh {
+        fn drop(&mut self) {
+            if let Some(here) = RUNNING.lock().get_mut(&self.dir) {
+                here.ssh.retain(|(_, child)| !Arc::ptr_eq(child, &self.child));
+            }
+        }
+    }
+
+    fn end(child: &Mutex<Child>) {
+        let mut child = child.lock();
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 
     fn program() -> &'static str {
         if cfg!(target_os = "macos") {
@@ -472,7 +526,7 @@ mod unix {
 
     /// Runs `child` to its end within `timeout`, with its output; `None` when it took longer
     /// (it is then killed).
-    fn finish(mut child: Child, timeout: Duration) -> Option<(std::process::ExitStatus, String, String)> {
+    fn finish(child: &Mutex<Child>, timeout: Duration) -> Option<(std::process::ExitStatus, String, String)> {
         let take = |pipe: Option<Box<dyn Read + Send>>| {
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
@@ -484,20 +538,24 @@ mod unix {
             });
             rx
         };
-        let out = take(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-        let err = take(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let (stdout, stderr) = {
+            let mut child = child.lock();
+            (child.stdout.take(), child.stderr.take())
+        };
+        let out = take(stdout.map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let err = take(stderr.map(|p| Box::new(p) as Box<dyn Read + Send>));
         let deadline = Instant::now() + timeout;
         let mut step = Duration::from_millis(5);
         let status = loop {
-            match child.try_wait() {
+            let ended = child.lock().try_wait();
+            match ended {
                 Ok(Some(status)) => break status,
                 Ok(None) if Instant::now() < deadline => {
                     std::thread::sleep(step);
                     step = (step * 3 / 2).min(Duration::from_millis(40));
                 }
                 _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    end(child);
                     return None;
                 }
             }
@@ -512,12 +570,9 @@ mod unix {
     /// Finds (or starts) the host's fugue-server: its socket path on the host.
     pub fn probe(dir: &Path, target: &SshTarget, timeout: Duration) -> Result<String, SshFailure> {
         let tail = [target.destination.clone(), remote_command(PROBE_SCRIPT)];
-        let child = command(dir, target, &["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"], &tail)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| SshFailure::launch("ssh", &format!("ssh could not run: {e}")))?;
-        match finish(child, timeout) {
+        let mut cmd = command(dir, target, &["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"], &tail);
+        let ssh = Ssh::start(dir, target, cmd.stdout(Stdio::piped()).stderr(Stdio::piped()))?;
+        match finish(&ssh.child, timeout) {
             None => Err(SshFailure::launch("timeout", &format!("Timed out reaching {} over SSH", target.destination))),
             Some((_, stdout, stderr)) => probe_result(&stdout, &stderr, &target.destination),
         }
@@ -529,7 +584,7 @@ mod unix {
         target: SshTarget,
         remote: String,
         local: PathBuf,
-        child: Mutex<Option<Child>>,
+        ssh: Mutex<Option<Ssh>>,
         stopped: std::sync::atomic::AtomicBool,
     }
 
@@ -543,9 +598,8 @@ mod unix {
             if self.stopped.swap(true, std::sync::atomic::Ordering::AcqRel) {
                 return;
             }
-            if let Some(mut child) = self.child.lock().take() {
-                let _ = child.kill();
-                let _ = child.wait();
+            if let Some(ssh) = self.ssh.lock().take() {
+                ssh.end();
             }
             let forward = format!("{}:{}", self.local.display(), self.remote);
             let cancel = ["-O".to_string(), "cancel".into(), "-L".into(), forward, self.target.destination.clone()];
@@ -567,7 +621,7 @@ mod unix {
                 target: self.target.clone(),
                 remote: self.remote.clone(),
                 local: self.local.clone(),
-                child: Mutex::new(self.child.lock().take()),
+                ssh: Mutex::new(self.ssh.lock().take()),
                 stopped: std::sync::atomic::AtomicBool::new(false),
             };
             self.stopped.store(true, std::sync::atomic::Ordering::Release);
@@ -577,7 +631,7 @@ mod unix {
 
     fn run_quietly(mut cmd: Command) -> Option<String> {
         let child = cmd.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok()?;
-        finish(child, Duration::from_secs(5)).map(|(_, _, err)| err)
+        finish(&Mutex::new(child), Duration::from_secs(5)).map(|(_, _, err)| err)
     }
 
     fn short_id() -> String {
@@ -603,13 +657,10 @@ mod unix {
             "StreamLocalBindUnlink=yes",
         ];
         let tail = ["-L".to_string(), forward, target.destination.clone()];
-        let mut child = command(dir, target, &options, &tail)
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| SshFailure::launch("ssh", &format!("ssh could not run: {e}")))?;
+        let mut cmd = command(dir, target, &options, &tail);
+        let ssh = Ssh::start(dir, target, cmd.stdout(Stdio::null()).stderr(Stdio::piped()))?;
         let local_text = local.to_string_lossy().into_owned();
-        let entry = LedgerEntry { owner_pid: std::process::id(), ssh_pid: child.id(), master_pid: 0, socket_path: local_text.clone() };
+        let entry = LedgerEntry { owner_pid: std::process::id(), ssh_pid: ssh.child.lock().id(), master_pid: 0, socket_path: local_text.clone() };
         update_ledger(dir, |entries| {
             entries.retain(|e| e.socket_path != local_text);
             entries.push(entry);
@@ -619,7 +670,7 @@ mod unix {
             target: target.clone(),
             remote: remote.to_string(),
             local: local.clone(),
-            child: Mutex::new(None),
+            ssh: Mutex::new(None),
             stopped: std::sync::atomic::AtomicBool::new(false),
         };
         let deadline = Instant::now() + timeout;
@@ -630,14 +681,15 @@ mod unix {
                 break stream;
             }
             if exited.is_none() {
-                exited = child.try_wait().ok().flatten().map(|s| (s, Instant::now()));
+                exited = ssh.child.lock().try_wait().ok().flatten().map(|s| (s, Instant::now()));
             }
             // Ended with an error, or ended well (its master took the forward) and the forward
             // still does not answer a second later.
             if let Some((status, at)) = exited {
                 if !status.success() || at.elapsed() > Duration::from_secs(1) {
                     let mut err = String::new();
-                    if let Some(mut pipe) = child.stderr.take() {
+                    let complaints = ssh.child.lock().stderr.take();
+                    if let Some(mut pipe) = complaints {
                         let _ = pipe.read_to_string(&mut err);
                     }
                     tunnel.stop();
@@ -645,8 +697,7 @@ mod unix {
                 }
             }
             if Instant::now() >= deadline {
-                let _ = child.kill();
-                let _ = child.wait();
+                ssh.end();
                 tunnel.stop();
                 return Err(SshFailure::launch("timeout", &format!("Timed out opening SSH tunnel to {}", target.destination)));
             }
@@ -654,17 +705,15 @@ mod unix {
             step = (step * 8 / 5).min(Duration::from_millis(40));
         };
         // Drain its complaints so a long-lived ssh never blocks on a full pipe.
-        if let Some(mut pipe) = child.stderr.take() {
+        let complaints = ssh.child.lock().stderr.take();
+        if let Some(mut pipe) = complaints {
             std::thread::spawn(move || {
                 let mut sink = Vec::new();
                 let _ = pipe.read_to_end(&mut sink);
             });
         }
-        if exited.is_none() && child.try_wait().ok().flatten().is_none() {
-            *tunnel.child.lock() = Some(child);
-        } else {
-            let _ = child.wait();
-        }
+        let runs_on = exited.is_none() && ssh.child.lock().try_wait().ok().flatten().is_none();
+        *tunnel.ssh.lock() = runs_on.then_some(ssh);
         // The master that holds the forward, so a later start can end it if this server dies.
         let check = ["-O".to_string(), "check".into(), target.destination.clone()];
         if let Some(pid) = run_quietly(command(dir, target, &["-o", "BatchMode=yes"], &check)).and_then(|t| master_pid(&t)) {
@@ -703,15 +752,31 @@ mod unix {
         run_quietly(command(&dir, target, &["-o", "BatchMode=yes"], &tail));
     }
 
-    /// The server is stopping: every tunnel it made ends, with the masters of `targets`.
+    /// The server is stopping: every tunnel it made ends, with the masters of `targets`, and no
+    /// other starts.
     pub fn shutdown(runtime_dir: &Path, targets: &[SshTarget]) {
         let dir = ssh_dir(runtime_dir);
+        // One that is still connecting becomes a master, or leaves one, once it has: it has to end
+        // before the masters do.
+        let running = {
+            let mut running = RUNNING.lock();
+            let here = running.entry(dir.clone()).or_default();
+            here.stopped = true;
+            std::mem::take(&mut here.ssh)
+        };
+        let mut targets = targets.to_vec();
+        for (target, child) in running {
+            end(&child);
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
+        }
         if !dir.is_dir() {
             return;
         }
         let me = std::process::id();
         let mine: Vec<LedgerEntry> = read_ledger(&dir).into_iter().filter(|e| e.owner_pid == me).collect();
-        for target in targets {
+        for target in &targets {
             stop_master(runtime_dir, target);
         }
         for entry in &mine {

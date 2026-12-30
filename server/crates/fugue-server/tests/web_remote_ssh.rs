@@ -708,3 +708,34 @@ async fn an_ssh_host_whose_controlmaster_was_killed_reconnects_by_itself() {
     let _ = std::fs::remove_dir_all(&local_dir);
     let _ = std::fs::remove_dir_all(&far_dir);
 }
+
+/// A server that stops while it is still connecting to a host leaves no ssh behind, however far
+/// the connection has come; afterwards it starts none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_ends_the_ssh_that_is_still_connecting() {
+    use fugue_server::remote_ssh as ssh;
+    if !Sshd::available() {
+        eprintln!("skipped: no /usr/sbin/sshd or ssh-keygen");
+        return;
+    }
+    let _env = SSH_CONFIG_ENV.lock().await;
+    let sshd = Sshd::start();
+    std::env::set_var(ssh::CONFIG_ENV, &sshd.config);
+    // A login without a fugue-server: the probe ends by itself, and its master stays for a while.
+    let target = ssh::SshTarget::parse(&format!("ssh://{}@emptyhome:{}", user(), sshd.empty_port)).unwrap();
+    for wait in (0..=140).step_by(20) {
+        let runtime = PathBuf::from(format!("/tmp/fg-stop-{}", short_id()));
+        std::fs::create_dir_all(&runtime).unwrap();
+        let dir = ssh::ssh_dir(&runtime).to_string_lossy().into_owned();
+        let _kill = KillNaming(vec![dir.clone()]);
+        let (connecting, host) = (runtime.clone(), target.clone());
+        let connecting = std::thread::spawn(move || ssh::connect(&connecting, &host).is_ok());
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        ssh::shutdown(&runtime, std::slice::from_ref(&target));
+        assert!(!connecting.join().unwrap(), "stopped after {wait} ms");
+        assert!(ssh::connect(&runtime, &target).is_err(), "no other try");
+        until("the last ssh to end", 5, || processes_naming(&dir).is_empty().then_some(())).await;
+        let _ = std::fs::remove_dir_all(&runtime);
+    }
+    std::env::remove_var(ssh::CONFIG_ENV);
+}

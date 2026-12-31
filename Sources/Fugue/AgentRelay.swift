@@ -366,7 +366,7 @@ struct AgentRelayPacket: Codable, Equatable, Identifiable {
     var disposition: AgentRelayDisposition
     var role: AgentRelayRolePreset
     var customInstruction: String
-    var trackA: FeishuTrackATranscript?
+    var conversation: AgentRelayConversation?
     var trackB: FeishuTrackBViewport?
     var gitContext: AgentRelayGitContext?
     var savedFilePath: String?
@@ -412,23 +412,23 @@ struct AgentRelayPacket: Codable, Equatable, Identifiable {
             lines.append(trimmedNote)
         }
 
-        if let trackA, !trackA.isEmpty {
+        if let conversation, !conversation.isEmpty {
             lines.append("")
             lines.append("## 2. Structured Agent Transcript (Track A — \(sourceAgentLabel))")
-            if let userPrompt = trackA.userPrompt, !userPrompt.isEmpty {
+            if let prompt = conversation.prompt, !prompt.isEmpty {
                 lines.append("")
                 lines.append("### Original User Request")
-                lines.append(userPrompt)
+                lines.append(prompt)
             }
-            if let assistantMd = trackA.assistantMarkdown, !assistantMd.isEmpty {
+            if let reply = conversation.reply, !reply.isEmpty {
                 lines.append("")
                 lines.append("### Previous Agent Output / Plan / Findings")
-                lines.append(assistantMd)
+                lines.append(reply)
             }
-            if !trackA.recentTools.isEmpty {
+            if !conversation.recentTools.isEmpty {
                 lines.append("")
                 lines.append("### Recent Tool Trajectory")
-                for tool in trackA.recentTools {
+                for tool in conversation.recentTools {
                     lines.append("- `\(tool.name)`: \(tool.detail)")
                 }
             }
@@ -500,7 +500,7 @@ struct AgentRelayPacket: Codable, Equatable, Identifiable {
         parts.append("[Fugue Agent Relay from \(sourceAgentLabel) (\(sourceBlockID)) · \(role.badge)]")
         if let relativeFilePath, !relativeFilePath.isEmpty {
             parts.append("Read `\(relativeFilePath)` first for the full handoff packet (original user request, previous agent output, tool trajectory, git status, and terminal viewport).")
-        } else if let summary = trackA?.assistantMarkdown ?? trackB?.viewportTail, !summary.isEmpty {
+        } else if let summary = conversation?.reply ?? trackB?.viewportTail, !summary.isEmpty {
             let inline = FeishuTranscriptExtractor.truncateInline(summary, maxLength: 320)
             parts.append("Prior context: \(inline)")
         }
@@ -537,14 +537,18 @@ struct AgentRelaySourceSnapshot: Sendable {
     var sourceTitle: String
     var sourceProgram: String
     var cwd: String
-    var pid: Int32
-    var foregroundGroup: Int32
+    /// Where the pane's server reads its conversation; nil for a pane without a server.
+    var server: FugueServerClient?
+    var serverBlockID: String?
     var rawViewportCapture: String?
     var preferences: AgentRelayPreferences
+
+    /// The pane's folder is on another machine: nothing here is read from it or written to it.
+    var isRemote: Bool { server?.remoteHostID != nil }
 }
 
 struct AgentRelayCapturedContext: Sendable {
-    var trackA: FeishuTrackATranscript?
+    var conversation: AgentRelayConversation?
     var trackB: FeishuTrackBViewport?
     var gitContext: AgentRelayGitContext?
 }
@@ -586,34 +590,32 @@ enum AgentRelayBuilder {
             sourceTitle: pane.displayTitle,
             sourceProgram: program,
             cwd: effectiveCWD,
-            pid: pane.controlMetrics.pid,
-            foregroundGroup: pane.foregroundGroup,
+            server: pane.serverClient,
+            serverBlockID: pane.serverBlockID,
             rawViewportCapture: rawCapture,
             preferences: prefs
         )
     }
 
-    /// Off-main capture of Track A transcript, Track B viewport, and parallelized git workspace state.
+    /// Off-main capture of the agent's conversation, Track B viewport, and parallelized git workspace state.
     nonisolated static func captureContext(from snapshot: AgentRelaySourceSnapshot) -> AgentRelayCapturedContext {
         if let hook = testCaptureContextHook.get() {
             return hook(snapshot)
         }
-        let trackA = AgentRegistry.locateSession(
-            programName: snapshot.sourceProgram,
-            pid: snapshot.pid,
-            foregroundGroup: snapshot.foregroundGroup
-        ).flatMap { AgentTranscriptTailReader.shared.read($0)?.summary }
+        let conversation = snapshot.server.flatMap { server in
+            snapshot.serverBlockID.flatMap { ServedConversation.read(blockID: $0, from: server) }
+        }.map(AgentRelayConversation.init)
 
         let trackB: FeishuTrackBViewport? = snapshot.preferences.includeViewport
             ? snapshot.rawViewportCapture.flatMap { FeishuViewportExtractor.extract(from: $0, maxLines: 22) }
             : nil
 
-        let gitContext: AgentRelayGitContext? = snapshot.preferences.includeGitContext
+        let gitContext: AgentRelayGitContext? = snapshot.preferences.includeGitContext && !snapshot.isRemote
             ? AgentRelayGitContext.capture(in: snapshot.cwd)
             : nil
 
         return AgentRelayCapturedContext(
-            trackA: trackA,
+            conversation: conversation,
             trackB: trackB,
             gitContext: gitContext
         )
@@ -640,13 +642,13 @@ enum AgentRelayBuilder {
             disposition: disposition,
             role: role,
             customInstruction: customInstruction,
-            trackA: context.trackA,
+            conversation: context.conversation,
             trackB: context.trackB,
             gitContext: context.gitContext,
             savedFilePath: nil
         )
 
-        if let url = try? packet.writeToWorkspaceDirectory() {
+        if !snapshot.isRemote, let url = try? packet.writeToWorkspaceDirectory() {
             packet.savedFilePath = url.path
             packet.savedArchiveRelativePath = ".fugue/relay/\(packet.archiveFileName)"
         }

@@ -985,6 +985,8 @@ final class LocalTabSessionClearMonitor {
         if let sessionIdentityProvider {
             return sessionIdentityProvider(pane)
         }
+        // A remote host's process ids name nothing on this Mac; the screen decides there.
+        guard pane.serverClient?.remoteHostID == nil else { return nil }
         let programName = pane.programName
         let pid = pane.controlMetrics.pid
         let foregroundGroup = pane.foregroundGroup
@@ -1032,10 +1034,12 @@ final class LocalTabSessionClearMonitor {
            sessionIdentityProvider(pane) == previousSessionKey {
             return true
         }
+        guard pane.serverClient?.remoteHostID == nil else { return false }
         let programName = pane.programName
         let pid = pane.controlMetrics.pid
         let foregroundGroup = pane.foregroundGroup
         guard pid > 0 || foregroundGroup > 0 else { return false }
+        let server = pane.serverClient, serverBlockID = pane.serverBlockID
         return await Task.detached(priority: .userInitiated) {
             guard let location = AgentRegistry.locateSession(
                 programName: programName,
@@ -1047,15 +1051,11 @@ final class LocalTabSessionClearMonitor {
             if location.identityKey == previousSessionKey {
                 return true
             }
-            guard location.identityKey == expectedSessionKey,
-                  let reading = AgentTranscriptTailReader.shared.read(
-                      location,
-                      includeSummary: false,
-                      includeThinking: false
-                  ) else {
+            guard location.identityKey == expectedSessionKey, let server, let serverBlockID,
+                  let conversation = ServedConversation.read(blockID: serverBlockID, from: server) else {
                 return false
             }
-            return FeishuTerminalOutputSegmenter.countTopLevelUserPrompts(in: reading.lines) >= 2
+            return conversation.turns.filter { $0.kind == "user" }.count >= 2
         }.value
     }
 }

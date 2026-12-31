@@ -2,12 +2,13 @@ import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
-/// Find in history searches what was said in a terminal's coding agent, as the pane's server
-/// reads it (`AgentHistoryText`): the same for a terminal of this Mac and of a remote host.
+/// What the Terminal takes from its server's reading of an agent's conversation: the text find in
+/// history searches (`AgentHistoryText`) and the last turn a relay packet hands on
+/// (`AgentRelayConversation`). The same for a terminal of this Mac and of a remote host.
 @MainActor
-final class AgentHistoryTextTests: XCTestCase {
+final class ServedConversationTests: XCTestCase {
     func testAReadingsWordsAreItsMessagesAndToolCalls() throws {
-        let reply = try JSONDecoder().decode(AgentHistoryText.Reply.self, from: Data(#"""
+        let reply = try JSONDecoder().decode(ServedConversation.Reply.self, from: Data(#"""
         {"agent_name":"Claude Code","source":"track_a_claude","earlier_offset":120,"viewport_tail":"x","turns":[
           {"id":"u1","kind":"user","text":"fix the build\nplease","at":120},
           {"id":"a1","kind":"assistant","text":"Fixed.","at":200,"steps":[
@@ -19,7 +20,11 @@ final class AgentHistoryTextTests: XCTestCase {
         """#.utf8))
         XCTAssertTrue(reply.isAgentsRecord)
         XCTAssertEqual(reply.turns.map(\.said.lines), [["fix the build", "please"], ["Looking.", "Bash(make)", "Fixed."], ["Read(a.txt)", "Done."]])
-        let screen = try JSONDecoder().decode(AgentHistoryText.Reply.self, from: Data(#"{"source":"track_b_terminal","turns":[]}"#.utf8))
+        let relayed = AgentRelayConversation(reply)
+        XCTAssertEqual(relayed.prompt, "fix the build\nplease")
+        XCTAssertEqual(relayed.reply, "Fixed.\n\nDone.")
+        XCTAssertEqual(relayed.recentTools.map { "\($0.name) \($0.detail)" }, ["Bash make", "Read a.txt"])
+        let screen = try JSONDecoder().decode(ServedConversation.Reply.self, from: Data(#"{"source":"track_b_terminal","turns":[]}"#.utf8))
         XCTAssertFalse(screen.isAgentsRecord, "the terminal's own text is searched already")
     }
 
@@ -65,7 +70,7 @@ final class AgentHistoryTextTests: XCTestCase {
         let client = FugueServerClient(stateDirectory: state)
         defer { client.disconnect() }
         waitUntil("the server answers") { files.fileExists(atPath: state.path + "/server.sock") && client.tryConnect() }
-        waitUntil("its features are known") { client.features?.contains(AgentHistoryText.feature) == true }
+        waitUntil("its features are known") { client.features?.contains(ServedConversation.feature) == true }
 
         // Named as the agent is: the server names a terminal's agent by its program.
         try files.createSymbolicLink(atPath: home + "/claude", withDestinationPath: "/usr/bin/perl")
@@ -86,6 +91,29 @@ final class AgentHistoryTextTests: XCTestCase {
 
         let pane = try TerminalPane(serverClient: client, block: block)
         defer { pane.close() }
+
+        let snapshot = AgentRelaySourceSnapshot(
+            workspaceName: "w", sourcePaneID: pane.id, sourceBlockID: block.block_id, sourceTitle: "", sourceProgram: "claude",
+            cwd: folder, server: client, serverBlockID: block.block_id, preferences: AgentRelayPreferences()
+        )
+        func packet() -> AgentRelayPacket {
+            AgentRelayBuilder.assemblePacket(from: snapshot, target: .codex, disposition: .splitRight, role: .continueTask)
+        }
+        let relayed = packet()
+        XCTAssertEqual(relayed.conversation, AgentRelayConversation(prompt: "question number-89", reply: "answer 89"))
+        XCTAssertTrue(relayed.renderMarkdown().contains("### Original User Request\nquestion number-89"))
+        XCTAssertEqual(relayed.savedFilePath, folder + "/.fugue/relay/latest.md")
+        // Of a remote host's terminal, the folder's path names nothing on this Mac.
+        try files.removeItem(atPath: folder + "/.fugue")
+        client.remoteHostID = UUID()
+        let remote = packet()
+        client.remoteHostID = nil
+        XCTAssertEqual(remote.conversation, relayed.conversation)
+        XCTAssertNil(remote.savedFilePath)
+        XCTAssertNil(remote.gitContext)
+        XCTAssertFalse(files.fileExists(atPath: folder + "/.fugue"))
+        XCTAssertTrue(remote.buildKickoffPrompt(relativeFilePath: remote.preferredRelativePacketPath).contains("Prior context: answer 89"))
+
         pane.openSearch()
         pane.updateSearchQuery("number-3")
         waitUntil("what was said long ago is found") { pane.totalHistoryMatches == 11 }  // 3, 30…39

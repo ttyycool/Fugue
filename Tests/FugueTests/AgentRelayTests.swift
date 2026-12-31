@@ -495,7 +495,7 @@ final class AgentRelayTests: XCTestCase {
             flag.record(offMain: !Thread.isMainThread)
             let trackB = snapshot.rawViewportCapture.flatMap { FeishuViewportExtractor.extract(from: $0, maxLines: 22) }
             let gitCtx = AgentRelayGitContext.capture(in: snapshot.cwd)
-            return AgentRelayCapturedContext(trackA: nil, trackB: trackB, gitContext: gitCtx)
+            return AgentRelayCapturedContext(conversation: nil, trackB: trackB, gitContext: gitCtx)
         }
         defer { AgentRelayBuilder.testCaptureContextHook.set(nil) }
 
@@ -554,7 +554,7 @@ final class AgentRelayTests: XCTestCase {
         AgentRelayBuilder.testCaptureContextHook.set { _ in
             counter.record(offMain: !Thread.isMainThread)
             return AgentRelayCapturedContext(
-                trackA: nil,
+                conversation: nil,
                 trackB: FeishuTrackBViewport(viewportTail: "shared viewport line"),
                 gitContext: AgentRelayGitContext(branch: "main", statusShort: "M Foo.swift", diffStat: "Foo.swift | 2 +-")
             )
@@ -619,7 +619,7 @@ final class AgentRelayTests: XCTestCase {
         AgentRelayBuilder.testCaptureContextHook.set { _ in
             enteredCapture.signal()
             _ = releaseCapture.wait(timeout: .now() + 3)
-            return AgentRelayCapturedContext(trackA: nil, trackB: nil, gitContext: nil)
+            return AgentRelayCapturedContext(conversation: nil, trackB: nil, gitContext: nil)
         }
         defer {
             releaseCapture.signal()
@@ -667,7 +667,7 @@ final class AgentRelayTests: XCTestCase {
         AgentRelayBuilder.testCaptureContextHook.set { _ in
             enteredCopy.signal()
             _ = releaseCopy.wait(timeout: .now() + 3)
-            return AgentRelayCapturedContext(trackA: nil, trackB: nil, gitContext: nil)
+            return AgentRelayCapturedContext(conversation: nil, trackB: nil, gitContext: nil)
         }
         defer { releaseCopy.signal() }
 
@@ -722,7 +722,7 @@ final class AgentRelayTests: XCTestCase {
         AgentRelayBuilder.testCaptureContextHook.set { _ in
             enteredCapture.signal()
             _ = releaseCapture.wait(timeout: .now() + 3)
-            return AgentRelayCapturedContext(trackA: nil, trackB: nil, gitContext: nil)
+            return AgentRelayCapturedContext(conversation: nil, trackB: nil, gitContext: nil)
         }
         defer {
             releaseCapture.signal()

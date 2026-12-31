@@ -1,6 +1,6 @@
 //! What each coding agent's TUI draws around the conversation, as data, and their union that the
 //! screen cleaner reads. A port of `AgentScreenChrome` and `CompiledScreenChrome`
-//! (Sources/FugueCodingAgents/CodingAgentAdapters.swift): the per-agent values are copied from
+//! (apps/macos/Sources/FugueCodingAgents/CodingAgentAdapters.swift): the per-agent values are copied from
 //! there, so keep them in step with the Swift.
 
 use regex::{Regex, RegexBuilder};

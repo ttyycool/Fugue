@@ -6,7 +6,7 @@
   "license": "MIT",
   "excluded": ["lua.c", "luac.c", "print.c", "Makefile"],
   "vendorChanges": true,
-  "vendorChangesNote": "Five files differ from the upstream tarball to remove ways for a configuration script to start processes, load native code or install its own hooks. Every other file under vendor/ is byte-identical to upstream. When re-vendoring, reapply these changes and update the hashes; Tests/FugueTests/CLuaProvenanceTests.swift fails if a listed file changes without this record.",
+  "vendorChangesNote": "Five files differ from the upstream tarball to remove ways for a configuration script to start processes, load native code or install its own hooks. Every other file under vendor/ is byte-identical to upstream. When re-vendoring, reapply these changes and update the hashes; apps/macos/Tests/FugueTests/CLuaProvenanceTests.swift fails if a listed file changes without this record.",
   "modifiedFiles": [
     {"file": "ldblib.c", "sha256": "26e8273bba41bdd6d97fe1c1f7a1f1d4fed95653a22d4d8426aebcee4d49a7b3", "change": "Removes debug.debug and debug.sethook with their hook table; the bridge owns the instruction-count hook."},
     {"file": "liolib.c", "sha256": "490ab3510dfbc32bc8bcac25a4c34a21542a45ca680af8ec41bd850dfe5e7487", "change": "Removes io.popen and its close function."},

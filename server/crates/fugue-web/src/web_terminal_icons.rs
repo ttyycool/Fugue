@@ -1,6 +1,6 @@
 //! The Mac app's program icons for the Web Shell page: which glyph a program shows, and its tile.
 //!
-//! The app picks a pane's icon with `ProgramIconCatalog` (Sources/Fugue/ProgramIcon.swift): the
+//! The app picks a pane's icon with `ProgramIconCatalog` (apps/macos/Sources/Terminal/ProgramIcon.swift): the
 //! program's normalised name looked up among the glyphs' aliases, else the terminal tile. The
 //! catalog (`assets/program-icons.json`: aliases, each glyph's tile colours and glyph rect) and the
 //! glyphs as the app paints them (`assets/program-icons.pack`) are written from the app by

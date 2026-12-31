@@ -87,7 +87,7 @@ Checks:
              stays where the reader put it
 
 Usage:
-  python3 scripts/web-deck-ui.py --server <fugue-server> --cli <fugue> --page clients/fugue-web/index.html [--no-swift] [--only NAME]
+  python3 scripts/web-deck-ui.py --server <fugue-server> --cli <fugue> --page apps/web/index.html [--no-swift] [--only NAME]
 """
 import argparse, datetime, importlib.util, json, os, re, socket, subprocess, sys, time, traceback
 from pathlib import Path
@@ -360,7 +360,7 @@ def click(p, selector):
 def run_swift_icons(out, cwd):
     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
     env.update(FUGUE_DECK_ICONS_OUT=str(out), FUGUE_DECK_CHROME_CWD=str(cwd))
-    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests/testRenderDecksSidebarIconsForTheWebPage'], cwd=ROOT, env=env,
+    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests/testRenderDecksSidebarIconsForTheWebPage'], cwd=ROOT / 'apps/macos', env=env,
                        capture_output=True, text=True, timeout=3600)
     tail = '\n'.join((r.stdout + r.stderr).strip().splitlines()[-4:])
     if r.returncode != 0: raise RuntimeError(f'swift test DeckWebChromeProbeTests failed:\n{tail}')
@@ -638,7 +638,7 @@ def mouse_drag(p, start, end, steps=10, hold=None):
 def run_swift_cards(out):
     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
     env.update(FUGUE_DECK_CARDS_OUT=str(out))
-    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests/testRenderDecksCardsForTheWebPage'], cwd=ROOT, env=env,
+    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests/testRenderDecksCardsForTheWebPage'], cwd=ROOT / 'apps/macos', env=env,
                        capture_output=True, text=True, timeout=3600)
     tail = '\n'.join((r.stdout + r.stderr).strip().splitlines()[-4:])
     if r.returncode != 0: raise RuntimeError(f'swift test DeckWebChromeProbeTests failed:\n{tail}')
@@ -648,7 +648,7 @@ def run_swift_cards(out):
 def run_swift(out, cwd):
     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
     env.update(FUGUE_DECK_CHROME_OUT=str(out), FUGUE_DECK_CHROME_CWD=str(cwd))
-    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests'], cwd=ROOT, env=env, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebChromeProbeTests'], cwd=ROOT / 'apps/macos', env=env, capture_output=True, text=True, timeout=3600)
     tail = '\n'.join((r.stdout + r.stderr).strip().splitlines()[-4:])
     if r.returncode != 0: raise RuntimeError(f'swift test DeckWebChromeProbeTests failed:\n{tail}')
     return tail

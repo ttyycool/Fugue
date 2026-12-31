@@ -2,7 +2,7 @@
 //! runs as, the permission modes it offers and where it keeps its skills and hooks.
 //!
 //! Ported from the Swift sources the clients used before (`CodingAgent`/`CodingAgentDescriptor`/
-//! `AgentIntegrationSpec` in `Sources/FugueCodingAgents/CodingAgentAdapters.swift`, Deck's
+//! `AgentIntegrationSpec` in `apps/macos/Sources/FugueCodingAgents/CodingAgentAdapters.swift`, Deck's
 //! `DeckAgentPreset` and `DeckPermissionModes.swift`). Keep the two in step until the clients
 //! stop carrying their own copies.
 

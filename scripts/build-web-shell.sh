@@ -1,7 +1,7 @@
 #!/bin/sh
-# The Web Shell page: clients/fugue-web/index.html is its source; fugue-server and the Mac app
+# The Web Shell page: apps/web/index.html is its source; fugue-server and the Mac app
 # serve shared/resources/WebTerminalAssets/index.html.gz, made from it here. The page's command
-# palette, clients/fugue-web/palette.js, is loaded by the page on first use; it is served from
+# palette, apps/web/palette.js, is loaded by the page on first use; it is served from
 # shared/resources/WebTerminalAssets/fugue-palette.js.gz, also made here.
 #
 #   sh scripts/build-web-shell.sh           # regenerate both .gz files after editing a source
@@ -22,9 +22,9 @@
 # from the same folder.
 set -eu
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
-source_file="$repo_dir/clients/fugue-web/index.html"
+source_file="$repo_dir/apps/web/index.html"
 gz_file="$repo_dir/shared/resources/WebTerminalAssets/index.html.gz"
-palette_source="$repo_dir/clients/fugue-web/palette.js"
+palette_source="$repo_dir/apps/web/palette.js"
 palette_gz="$repo_dir/shared/resources/WebTerminalAssets/fugue-palette.js.gz"
 
 served() {
@@ -65,15 +65,15 @@ PY
 if [ "${1:-}" = --check ]; then
     status=0
     if [ "$(served | shasum)" = "$(gunzip -c "$gz_file" | shasum)" ]; then
-        echo "index.html.gz matches clients/fugue-web/index.html"
+        echo "index.html.gz matches apps/web/index.html"
     else
-        echo "index.html.gz differs from clients/fugue-web/index.html: run sh scripts/build-web-shell.sh" >&2
+        echo "index.html.gz differs from apps/web/index.html: run sh scripts/build-web-shell.sh" >&2
         status=1
     fi
     if [ -f "$palette_gz" ] && [ "$(served_palette | shasum)" = "$(gunzip -c "$palette_gz" | shasum)" ]; then
-        echo "fugue-palette.js.gz matches clients/fugue-web/palette.js"
+        echo "fugue-palette.js.gz matches apps/web/palette.js"
     else
-        echo "fugue-palette.js.gz differs from clients/fugue-web/palette.js: run sh scripts/build-web-shell.sh" >&2
+        echo "fugue-palette.js.gz differs from apps/web/palette.js: run sh scripts/build-web-shell.sh" >&2
         status=1
     fi
     exit $status
@@ -81,7 +81,7 @@ fi
 
 served | gzip -n -9 -c > "$gz_file.tmp"
 mv "$gz_file.tmp" "$gz_file"
-echo "Wrote $(basename "$gz_file") ($(wc -c < "$gz_file" | tr -d ' ') bytes) from clients/fugue-web/index.html"
+echo "Wrote $(basename "$gz_file") ($(wc -c < "$gz_file" | tr -d ' ') bytes) from apps/web/index.html"
 served_palette | gzip -n -9 -c > "$palette_gz.tmp"
 mv "$palette_gz.tmp" "$palette_gz"
-echo "Wrote $(basename "$palette_gz") ($(wc -c < "$palette_gz" | tr -d ' ') bytes) from clients/fugue-web/palette.js"
+echo "Wrote $(basename "$palette_gz") ($(wc -c < "$palette_gz" | tr -d ' ') bytes) from apps/web/palette.js"

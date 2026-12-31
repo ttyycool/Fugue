@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bump Fugue's marketing version (CFBundleShortVersionString).
-# Single source of truth: Sources/FugueFoundation/FugueVersion.swift.
+# Single source of truth: apps/macos/Sources/FugueFoundation/FugueVersion.swift.
 # Note: Sparkle compares CFBundleVersion (the build number, scripts/build-number.sh).
 #
 # Usage: bash scripts/bump-version.sh <MAJOR.MINOR.PATCH>
@@ -17,7 +17,7 @@ if ! [[ "${NEW}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION_FILE="${REPO_ROOT}/Sources/FugueFoundation/FugueVersion.swift"
+VERSION_FILE="${REPO_ROOT}/apps/macos/Sources/FugueFoundation/FugueVersion.swift"
 CUR="$(grep -Eo 'shortVersion = "[^"]+"' "${VERSION_FILE}" | head -n1 | sed -E 's/shortVersion = "([^"]+)"/\1/')"
 
 if [[ "${CUR}" == "${NEW}" ]]; then
@@ -36,5 +36,5 @@ fi
 
 echo "OK: updated ${VERSION_FILE} to ${NEW}"
 echo "Next steps:"
-echo "  git diff Sources/FugueFoundation/FugueVersion.swift"
-echo "  git add Sources/FugueFoundation/FugueVersion.swift && git commit -m 'chore(version): ${NEW}'"
+echo "  git diff apps/macos/Sources/FugueFoundation/FugueVersion.swift"
+echo "  git add apps/macos/Sources/FugueFoundation/FugueVersion.swift && git commit -m 'chore(version): ${NEW}'"

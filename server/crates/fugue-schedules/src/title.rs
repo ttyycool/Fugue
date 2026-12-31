@@ -1,5 +1,5 @@
 //! Topic titles of scheduled runs (`{{name}} {{date}}`...): a port of
-//! `Sources/Fugue/FeishuScheduleTitleTemplate.swift`.
+//! `apps/macos/Sources/Terminal/FeishuScheduleTitleTemplate.swift`.
 //!
 //! - `name`: the task's name
 //! - `date`: the scheduled date in the task's zone (`yyyy-MM-dd`; `+Nd`/`-Nd`, |N| <= 366;

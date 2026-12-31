@@ -1,5 +1,5 @@
 //! The one store of every Feishu topic the server handles: the port of the app's
-//! `FeishuTopicStore` (`Sources/Fugue/FeishuTopicStore.swift`), keyed by the server's block ids.
+//! `FeishuTopicStore` (`apps/macos/Sources/Terminal/FeishuTopicStore.swift`), keyed by the server's block ids.
 //!
 //! It holds the active topic bindings, the flat group bindings and each group's `/primary`
 //! choice, the roots of topics whose agent exited, the topics archived for a resume (by

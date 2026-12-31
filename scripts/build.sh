@@ -2,6 +2,8 @@
 set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_dir"
+# The Swift package of the Mac apps.
+package_dir="$repo_dir/apps/macos"
 case "${1:-}" in
     "") app_dir="$repo_dir/dist/Fugue.app"; executable=Fugue ;;
     --qa) app_dir="$repo_dir/.cache/qa/FugueQA.app"; executable=FugueQA ;;
@@ -61,24 +63,24 @@ fi
 if [ "${1:-}" = --debug-optimized ]; then
     # Isolate diagnostic compiler flags from the shipping Release build cache.
     scratch_dir="$repo_dir/.cache/debug-optimized-build"
-    swift build -c release --scratch-path "$scratch_dir" -Xswiftc -DDEBUG -Xswiftc -DFUGUE_DEBUG_OPTIMIZED -Xcc -DFUGUE_DEBUG_SUPPORT -Xlinker -dead_strip
-    binary_dir=$(swift build -c release --scratch-path "$scratch_dir" --show-bin-path)
+    swift build --package-path "$package_dir" -c release --scratch-path "$scratch_dir" -Xswiftc -DDEBUG -Xswiftc -DFUGUE_DEBUG_OPTIMIZED -Xcc -DFUGUE_DEBUG_SUPPORT -Xlinker -dead_strip
+    binary_dir=$(swift build --package-path "$package_dir" -c release --scratch-path "$scratch_dir" --show-bin-path)
 else
     if [ "$executable" = FugueDebug ] || [ "$executable" = FugueDev ]; then
         configuration=debug
-        swift build -c "$configuration"
+        swift build --package-path "$package_dir" -c "$configuration"
     else
         # SwiftPM passes these flags to every product. An exact export
         # requires the symbol even in products that do not define it. Patterns
         # keep each product's own entry point without requiring both.
-        swift build -c "$configuration" \
+        swift build --package-path "$package_dir" -c "$configuration" \
             -Xswiftc -Osize \
             -Xlinker -dead_strip \
             -Xlinker -dead_strip_dylibs \
             -Xlinker -exported_symbol -Xlinker '_main*' \
             -Xlinker -exported_symbol -Xlinker '_fugue_server_menu_run*'
     fi
-    binary_dir="$repo_dir/.build/$configuration"
+    binary_dir="$package_dir/.build/$configuration"
 fi
 if [ -n "$cargo_pid" ]; then
     if ! wait "$cargo_pid"; then
@@ -352,7 +354,7 @@ if [ -n "$sparkle_src" ] && [ -d "$sparkle_src" ]; then
         sparkle_sig_to_write="$sparkle_app_sig"
     fi
 fi
-# The headless updater (Sources/FugueUpdater): the menu bar helper runs it while the Terminal app
+# The headless updater (apps/macos/Sources/FugueUpdater): the menu bar helper runs it while the Terminal app
 # is closed, so an install whose Terminal is never opened still updates. It loads the
 # Sparkle.framework embedded above, so it ships only with it, in every flavour. A build without a
 # feed in its Info.plist (local builds, Fugue Dev) carries it too: it then reports "not
@@ -389,8 +391,8 @@ if [ -x "$binary_dir/FugueUpdater" ] && [ -d "$app_dir/Contents/Frameworks/Spark
 else
     rm -f "$updater_dst"
 fi
-cp Resources/Info.plist "$app_dir/Contents/Info.plist"
-ssot_version=$(grep -Eo 'shortVersion = "[^"]+"' Sources/FugueFoundation/FugueVersion.swift 2>/dev/null | head -n1 | sed -E 's/shortVersion = "([^"]+)"/\1/' || true)
+cp apps/macos/Resources/Info.plist "$app_dir/Contents/Info.plist"
+ssot_version=$(grep -Eo 'shortVersion = "[^"]+"' apps/macos/Sources/FugueFoundation/FugueVersion.swift 2>/dev/null | head -n1 | sed -E 's/shortVersion = "([^"]+)"/\1/' || true)
 app_version="${FUGUE_APP_VERSION:-${ssot_version:-$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)}}"
 if [ -n "$app_version" ]; then
     plutil -replace CFBundleShortVersionString -string "$app_version" "$app_dir/Contents/Info.plist"
@@ -425,7 +427,7 @@ fi
 if [ -n "$sparkle_public_key" ]; then
     plutil -replace SUPublicEDKey -string "$sparkle_public_key" "$app_dir/Contents/Info.plist"
 fi
-# The app icon follows the system appearance from Assets.car (Resources/AppIcon.icon, see
+# The app icon follows the system appearance from Assets.car (apps/macos/Resources/AppIcon.icon, see
 # scripts/build-app-icon.sh); the .icns alone is the fallback without actool.
 # Note: Xcode 16.1's actool does not understand Xcode 26's `.icon` format and exits 0 without
 # emitting Assets.car/AppIcon.icns, so verify both output files exist before copying.
@@ -434,12 +436,12 @@ rm -f "$app_dir/Contents/Resources/Assets.car"
 icon_sig=$(
     {
         xcrun actool --version 2>/dev/null || true
-        if [ -d Resources/AppIcon.icon ]; then
-            find Resources/AppIcon.icon -type f | LC_ALL=C sort | while IFS= read -r f; do
+        if [ -d apps/macos/Resources/AppIcon.icon ]; then
+            find apps/macos/Resources/AppIcon.icon -type f | LC_ALL=C sort | while IFS= read -r f; do
                 shasum -a 256 "$f"
             done
-        elif [ -f Resources/AppIcon.icon ]; then
-            shasum -a 256 Resources/AppIcon.icon
+        elif [ -f apps/macos/Resources/AppIcon.icon ]; then
+            shasum -a 256 apps/macos/Resources/AppIcon.icon
         fi
     } | shasum -a 256 | cut -d ' ' -f 1
 )
@@ -449,7 +451,7 @@ if [ ! -f "$icon_cache/.done" ]; then
     mkdir -p "$icon_cache"
     # actool is given an absolute path: with a relative one it can answer "where is the input
     # document" and produce nothing (seen from ~/repos/…; a worktree under /private/tmp was fine).
-    if xcrun actool "$repo_dir/Resources/AppIcon.icon" --compile "$icon_work" --platform macosx \
+    if xcrun actool "$repo_dir/apps/macos/Resources/AppIcon.icon" --compile "$icon_work" --platform macosx \
             --minimum-deployment-target 14.0 --app-icon AppIcon --optimization space --output-partial-info-plist "$icon_work/partial.plist" >/dev/null 2>&1 \
             && [ -f "$icon_work/Assets.car" ] && [ -f "$icon_work/AppIcon.icns" ]; then
         mv "$icon_work/Assets.car" "$icon_cache/Assets.car"
@@ -465,8 +467,8 @@ if [ -f "$icon_cache/Assets.car" ] && [ -f "$icon_cache/AppIcon.icns" ]; then
     fast_cp "$icon_cache/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
     plutil -replace CFBundleIconName -string AppIcon "$app_dir/Contents/Info.plist"
 else
-    printf 'actool did not produce Assets.car: falling back to Resources/AppIcon.icns\n' >&2
-    fast_cp Resources/AppIcon.icns "$app_dir/Contents/Resources/AppIcon.icns"
+    printf 'actool did not produce Assets.car: falling back to apps/macos/Resources/AppIcon.icns\n' >&2
+    fast_cp apps/macos/Resources/AppIcon.icns "$app_dir/Contents/Resources/AppIcon.icns"
 fi
 if [ "$executable" = FugueQA ]; then
     plutil -replace CFBundleIdentifier -string local.fugue.qa "$app_dir/Contents/Info.plist"
@@ -568,11 +570,11 @@ if [ -x "$binary_dir/FugueDeckLauncher" ]; then
         if [ "$configuration" = release ] && [ "$executable" != FugueDebug ]; then
             strip "$launcher_app/Contents/MacOS/FugueDeckLauncher"
         fi
-        launcher_icon=Resources/AppIcon.icns
-        [ -f Resources/FugueDeck/AppIcon.icns ] && launcher_icon=Resources/FugueDeck/AppIcon.icns
+        launcher_icon=apps/macos/Resources/AppIcon.icns
+        [ -f apps/macos/Resources/FugueDeck/AppIcon.icns ] && launcher_icon=apps/macos/Resources/FugueDeck/AppIcon.icns
         fast_cp "$launcher_icon" "$launcher_app/Contents/Resources/AppIcon.icns"
         launcher_plist="$launcher_app/Contents/Info.plist"
-        cp Resources/FugueDeckLauncher/Info.plist "$launcher_plist"
+        cp apps/macos/Resources/FugueDeckLauncher/Info.plist "$launcher_plist"
         [ -n "$app_version" ] && plutil -replace CFBundleShortVersionString -string "$app_version" "$launcher_plist"
         [ -n "$app_build" ] && plutil -replace CFBundleVersion -string "$app_build" "$launcher_plist"
         # The launcher looks for the Fugue it belongs to; a QA, debug or dev build's is its own app.
@@ -610,18 +612,18 @@ if [ -x "$binary_dir/FugueServerHelper" ]; then
         # actool. The Dev build's gets the same DEV band as Fugue Dev's own icon, on the .icns alone.
         server_helper_icon="$server_helper_app/Contents/Resources/AppIcon.icns"
         server_helper_plist="$server_helper_app/Contents/Info.plist"
-        cp Resources/FugueServerHelper/Info.plist "$server_helper_plist"
-        fast_cp Resources/FugueServerHelper/AppIcon.icns "$server_helper_icon"
+        cp apps/macos/Resources/FugueServerHelper/Info.plist "$server_helper_plist"
+        fast_cp apps/macos/Resources/FugueServerHelper/AppIcon.icns "$server_helper_icon"
         if [ "$executable" = FugueDev ] && [ -x "${icon_tool:-}" ]; then
             # iconutil, inside the tool, wants an .icns name.
             "$icon_tool" "$server_helper_icon" "$server_helper_stage/AppIcon-dev.icns" DEV \
                 && mv -f "$server_helper_stage/AppIcon-dev.icns" "$server_helper_icon" \
                 || rm -f "$server_helper_stage/AppIcon-dev.icns"
-        elif [ -d Resources/FugueServerHelper/AppIcon.icon ]; then
+        elif [ -d apps/macos/Resources/FugueServerHelper/AppIcon.icon ]; then
             helper_icon_sig=$(
                 {
                     xcrun actool --version 2>/dev/null || true
-                    find Resources/FugueServerHelper/AppIcon.icon -type f | LC_ALL=C sort | while IFS= read -r f; do
+                    find apps/macos/Resources/FugueServerHelper/AppIcon.icon -type f | LC_ALL=C sort | while IFS= read -r f; do
                         shasum -a 256 "$f"
                     done
                 } | shasum -a 256 | cut -d ' ' -f 1
@@ -631,7 +633,7 @@ if [ -x "$binary_dir/FugueServerHelper" ]; then
                 helper_icon_work=$(mktemp -d)
                 mkdir -p "$helper_icon_cache"
                 # Xcode 16.1's actool does not read `.icon` and exits 0 without output: check the files.
-                if xcrun actool "$repo_dir/Resources/FugueServerHelper/AppIcon.icon" --compile "$helper_icon_work" --platform macosx \
+                if xcrun actool "$repo_dir/apps/macos/Resources/FugueServerHelper/AppIcon.icon" --compile "$helper_icon_work" --platform macosx \
                         --minimum-deployment-target 14.0 --app-icon AppIcon --optimization space \
                         --output-partial-info-plist "$helper_icon_work/partial.plist" >/dev/null 2>&1 \
                         && [ -f "$helper_icon_work/Assets.car" ] && [ -f "$helper_icon_work/AppIcon.icns" ]; then
@@ -648,7 +650,7 @@ if [ -x "$binary_dir/FugueServerHelper" ]; then
                 fast_cp "$helper_icon_cache/AppIcon.icns" "$server_helper_icon"
                 plutil -replace CFBundleIconName -string AppIcon "$server_helper_plist"
             else
-                printf 'actool did not produce the server helper Assets.car: using Resources/FugueServerHelper/AppIcon.icns\n' >&2
+                printf 'actool did not produce the server helper Assets.car: using apps/macos/Resources/FugueServerHelper/AppIcon.icns\n' >&2
             fi
         fi
         [ -n "$app_version" ] && plutil -replace CFBundleShortVersionString -string "$app_version" "$server_helper_plist"
@@ -678,9 +680,9 @@ if [ -x "$binary_dir/FugueServerHelper" ]; then
             # Both executables carry the same privacy identity. Sign the nested
             # host before sealing the app, which signs the main executable.
             if [ -n "$server_sign_extra" ]; then
-                codesign --force $server_sign_extra --entitlements "$repo_dir/Resources/Fugue.entitlements" \
+                codesign --force $server_sign_extra --entitlements "$repo_dir/apps/macos/Resources/Fugue.entitlements" \
                     --identifier "$parent_id.server-helper" --sign "$server_sign_identity" "$macos/Fugue Host"
-                codesign --force $server_sign_extra --entitlements "$repo_dir/Resources/Fugue.entitlements" \
+                codesign --force $server_sign_extra --entitlements "$repo_dir/apps/macos/Resources/Fugue.entitlements" \
                     --sign "$server_sign_identity" "$server_helper_app"
             else
                 codesign --force --identifier "$parent_id.server-helper" --sign "$server_sign_identity" "$macos/Fugue Host"
@@ -732,9 +734,9 @@ if [ -x "$binary_dir/FugueDeck" ] && [ -d "$binary_dir/Fugue_FugueDeck.bundle" ]
         fast_cp_r "$binary_dir/Fugue_FugueDeck.bundle" "$deck_stage/Fugue Agents.app/Contents/Resources/"
         # The build machine's record of the glyphs' sources, as left out of Fugue's own bundle above.
         rm -f "$deck_stage/Fugue Agents.app/Contents/Resources/Fugue_FugueDeck.bundle/ProgramGlyphs/provenance.json"
-        fast_cp Resources/FugueDeck/AppIcon.icns "$deck_stage/Fugue Agents.app/Contents/Resources/AppIcon.icns"
+        fast_cp apps/macos/Resources/FugueDeck/AppIcon.icns "$deck_stage/Fugue Agents.app/Contents/Resources/AppIcon.icns"
         deck_plist="$deck_stage/Fugue Agents.app/Contents/Info.plist"
-        cp Resources/FugueDeck/Info.plist "$deck_plist"
+        cp apps/macos/Resources/FugueDeck/Info.plist "$deck_plist"
         [ -n "$app_version" ] && plutil -replace CFBundleShortVersionString -string "$app_version" "$deck_plist"
         [ -n "$app_build" ] && plutil -replace CFBundleVersion -string "$app_build" "$deck_plist"
         if [ "$executable" != Fugue ]; then
@@ -767,7 +769,7 @@ fi
 # Ad-hoc local builds have no hardened runtime and are signed without them.
 if [ -n "$sign_extra" ]; then
     # shellcheck disable=SC2086
-    codesign --force $sign_extra --entitlements "$repo_dir/Resources/Fugue.entitlements" --sign "$sign_identity" "$app_dir"
+    codesign --force $sign_extra --entitlements "$repo_dir/apps/macos/Resources/Fugue.entitlements" --sign "$sign_identity" "$app_dir"
 else
     codesign --force --sign "$sign_identity" "$app_dir"
 fi

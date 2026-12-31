@@ -46,8 +46,8 @@ def build(project, bins, env, *, offline, release=False, frontend=None):
 def build_frontends(env, *, offline):
     # Cargo unifies features within an invocation. Build separately so the
     # terminal never links Deck/WebView2 and Agents omits the terminal view.
-    gui = build("clients/fugue-gpui", ["fugue-gpui"], env, offline=offline, frontend="terminal-ui")
-    agents = build("clients/fugue-gpui", ["fugue-agents-gpui"], env, offline=offline, frontend="agents-ui")
+    gui = build("apps/windows", ["fugue-gpui"], env, offline=offline, frontend="terminal-ui")
+    agents = build("apps/windows", ["fugue-agents-gpui"], env, offline=offline, frontend="agents-ui")
     return gui["fugue-gpui"], agents["fugue-agents-gpui"]
 
 

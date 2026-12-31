@@ -67,7 +67,7 @@ ghostty_version="${ghostty_version:-1.4.1-dev}+$(printf '%s' "$ghostty_revision"
 "$zig_executable" build -Demit-lib-vt=true -Demit-xcframework=false -Doptimize=ReleaseFast "-Dvt-features=$vt_features" "-Dversion-string=$ghostty_version" --prefix "$repo_dir/.cache/ghostty-vt"
 printf '%s\n' "$ghostty_revision" "$(shasum -a 256 "$resize_patch" | cut -d ' ' -f 1)" "vt-features=$vt_features" > "$repo_dir/.cache/ghostty-vt/fugue-build-signature"
 # SwiftPM does not track the archive passed through unsafe linker flags.
-swift package --package-path "$repo_dir" clean
+swift package --package-path "$repo_dir/apps/macos" clean
 if [ -d "$repo_dir/.cache/debug-optimized-build" ]; then
-    swift package --package-path "$repo_dir" --scratch-path "$repo_dir/.cache/debug-optimized-build" clean
+    swift package --package-path "$repo_dir/apps/macos" --scratch-path "$repo_dir/.cache/debug-optimized-build" clean
 fi

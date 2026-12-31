@@ -1,5 +1,5 @@
 //! Remote host addresses as Fugue's Settings › Remote Hosts › Add Remote Host accepts them
-//! (`ParsedRemoteHostAddress.parse` in `Sources/Fugue/RemoteHostManager.swift`), ported without
+//! (`ParsedRemoteHostAddress.parse` in `apps/macos/Sources/Terminal/RemoteHostManager.swift`), ported without
 //! any platform API so a Linux or Windows server validates them the same way:
 //!
 //! - `http://10.0.0.2:17777`, `https://box.example.com`, `ws://…`, `wss://…`; a pasted

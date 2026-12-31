@@ -22,9 +22,9 @@ platform: a file only one of them uses stays with that one.
   Shortcuts page's actions, the Command Palette's list, the agents, the bot's permissions. Each
   platform's tests compare its code with the file (`SharedContractsTests` on the Mac). Change the
   file and every client together, or name the difference in the test of the client that has it.
-- The Swift package reaches these folders through links in its targets (`Sources/Fugue/Shared`,
-  `Sources/FugueDeck/Shared`, `Sources/CLua`), and packs them into `Fugue_Fugue.bundle`. A new
-  folder in `resources` is added to `sharedResources` in `Package.swift`.
+- The Swift package reaches these folders through links in its targets (`apps/macos/Sources/Terminal/Shared`,
+  `apps/macos/Sources/Agents/Shared`, `apps/macos/Sources/CLua`), and packs them into `Fugue_Fugue.bundle`. A new
+  folder in `resources` is added to `sharedResources` in `apps/macos/Package.swift`.
 - The server and the Windows client embed them when they are built.
 - `fixtures/conversations/<agent>/<case>` holds an agent's log and the conversation it reads as
   (`deck.json`). The server's readers and the Mac's both have to give that conversation

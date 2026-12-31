@@ -36,7 +36,7 @@ fi
 log=$(mktemp "${TMPDIR:-/tmp}/fugue-swift-test.XXXXXX")
 trap 'rm -f "$log"' EXIT
 status=0
-FUGUE_BACKGROUND_FIXTURE=1 swift test "$@" > "$log" 2>&1 || status=$?
+(cd apps/macos && FUGUE_BACKGROUND_FIXTURE=1 swift test "$@") > "$log" 2>&1 || status=$?
 # The full log is tens of thousands of lines; print failures and the totals, and the tail on failure.
 grep -E 'error: -\[|: error: ' "$log" || true
 grep -E '^[[:space:]]*Executed [0-9]+ tests' "$log" | tail -n 1 || true

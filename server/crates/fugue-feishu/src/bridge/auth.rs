@@ -1,5 +1,5 @@
 //! Who may do what over Feishu: a port of the pure parts of `FeishuBridgeAuthPolicy`
-//! (`Sources/Fugue/FeishuBridgeAuthPolicy.swift`). L2 is the owner (everything), L1 a
+//! (`apps/macos/Sources/Terminal/FeishuBridgeAuthPolicy.swift`). L2 is the owner (everything), L1 a
 //! collaborator holding a grant (replies in bound sessions, read-only web terminal), L0 everyone
 //! else (a read-only web terminal link, when the owner allows guests).
 //!

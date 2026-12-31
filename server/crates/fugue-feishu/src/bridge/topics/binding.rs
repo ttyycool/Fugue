@@ -1,5 +1,5 @@
 //! A Feishu topic bound to a terminal block, and a flat group bound to one: the port of the app's
-//! `FeishuTopicBinding` and `FeishuGroupBinding` (`Sources/Fugue/FeishuTopicStore.swift`), with
+//! `FeishuTopicBinding` and `FeishuGroupBinding` (`apps/macos/Sources/Terminal/FeishuTopicStore.swift`), with
 //! the fields the server's own topics kept (`PersistedBinding` in `lib.rs`) added.
 //!
 //! Keys in JSON are the app's (`rootMessageID`, `historicalCardIDs`, ...), so the app's encoded

@@ -22,13 +22,12 @@ side, in sessions that survive app restarts and can be picked up from any browse
 
 | Path | What it is |
 | --- | --- |
-| `Sources/Fugue` | The macOS terminal app (Swift, AppKit) |
-| `Sources/FugueDeck` | Fugue Agents, the conversation window, bundled inside Fugue.app |
-| `server/` | `fugue-server`, which runs the terminals, and the `fugue` command-line tool (Rust; macOS, Linux and Windows) |
+| `server/` | `fugue-server`, which runs the terminals and reads the agents' conversations, its Host process, and the `fugue` command-line tool (Rust; the same on macOS, Linux and Windows) |
 | `shared` | What every client reads: translations, tables, themes, icons, sounds, help ([shared/README.md](shared/README.md)) |
-| `clients/fugue-web` | The Web Shell page that `fugue-server` serves |
-| `clients/fugue-gpui` | The Windows desktop client (Rust, GPUI), in development |
-| `clients/fugue-flutter` | A mobile client for iOS and Android, in development |
+| `apps/macos` | The macOS apps, one Swift package: the terminal (`Sources/Terminal`, AppKit), Fugue Agents, the conversation window bundled inside Fugue.app (`Sources/Agents`), the menu bar helper, and what they share |
+| `apps/windows` | The Windows apps, one Rust crate (GPUI), in development: Fugue Agents' own code is in `src/agents`, the terminal's drawing and input in `src/terminal` |
+| `apps/web` | The Web Shell page that `fugue-server` serves, for phones and desktop browsers |
+| `apps/mobile` | A mobile client for iOS and Android (Flutter), in development |
 | `relay/` | A small relay server that lets Web Shell be reached from outside the local network ([deployment guide](relay/README.md), in Chinese) |
 
 How the parts work together is described in
@@ -62,14 +61,14 @@ Requires Apple Silicon macOS 14+, Xcode/Swift 6, [Rust](https://rustup.rs) and n
 first dependency build. Ghostty is pinned to
 `93967b7f9478e94dcbb42125c8a90f34feb40d75`, built with Zig 0.17.0.
 JSON Schema validation is implemented in Swift
-(`Sources/FugueFoundation/JSONSchemaValidator.swift`); no Go toolchain is needed.
+(`apps/macos/Sources/FugueFoundation/JSONSchemaValidator.swift`); no Go toolchain is needed.
 Before invoking `swift test` or `cargo test` directly in a fresh checkout, run
 `sh scripts/build-ghostty.sh` so the Ghostty library exists.
 
 ```sh
 sh scripts/build.sh
 sh scripts/run.sh
-swift test
+(cd apps/macos && swift test)
 (cd server && cargo test)
 ```
 
@@ -126,7 +125,7 @@ that establishes the controlling terminal and becomes the shell under the same
 PID. UI pane creation schedules PTY launch off the main thread, preserving early
 input and the latest grid size. Closing a starting pane cancels its launch or
 reaps the late child; application exit waits for that ownership handoff too.
-Theme data is checked in (`Sources/CTerminal/theme_data.h` and `shared/resources/Themes`), so ordinary
+Theme data is checked in (`apps/macos/Sources/CTerminal/theme_data.h` and `shared/resources/Themes`), so ordinary
 builds generate nothing.
 
 The theme catalog and the persisted
@@ -269,7 +268,7 @@ the same mode. Every smoke run closes its owned windows, PTYs and recorder.
 
 ### Web Shell against the desktop
 
-The Web Shell page's source is `clients/fugue-web/index.html`; fugue-server
+The Web Shell page's source is `apps/web/index.html`; fugue-server
 serves `shared/resources/WebTerminalAssets/index.html.gz`, regenerated from it with
 `sh scripts/build-web-shell.sh` (`--check` compares them; the fugue-web test
 `page_gz_matches_its_source` fails when they disagree).
@@ -279,7 +278,7 @@ scenario (`--list`) it starts a FugueDebug on its own scratch fugue-server (pass
 behind other apps), turns on that server's Web Shell, opens the page in a headless browser at
 1280x800 and 2x, does the same thing on both sides and captures both in light and dark. Desktop,
 web and desktop | web | difference images go to `reports/web-parity/<timestamp>/`, and every
-scratch process stops afterwards. `--page clients/fugue-web/index.html` makes the Debug
+scratch process stops afterwards. `--page apps/web/index.html` makes the Debug
 fugue-server read the page from that file on every request (`FUGUE_DEBUG_WEB_SHELL_PAGE`, Debug
 builds only), so page edits need no rebuild; `--hosts` saves two scratch remote hosts first;
 `up` / `down` keep one pair running for manual work; `perf` measures load to first frame,

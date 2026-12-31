@@ -15,7 +15,7 @@ if [ -n "${ZSH_VERSION:-}" ]; then setopt nonomatch 2>/dev/null || true; fi
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
-VERSION_FILE="Sources/FugueFoundation/FugueVersion.swift"
+VERSION_FILE="apps/macos/Sources/FugueFoundation/FugueVersion.swift"
 DEFAULT_VERSION="${FUGUE_APP_VERSION:-$(grep -Eo 'shortVersion = "[^"]+"' "${VERSION_FILE}" | head -n1 | sed -E 's/shortVersion = "([^"]+)"/\1/')}"
 VERSION="${1:-${DEFAULT_VERSION}}"
 if [[ -z "${VERSION}" ]]; then
@@ -28,7 +28,7 @@ BUILD_NUMBER="${BUILD_NUMBER:-1}"
 APP="dist/Fugue.app"
 DMG_FINAL="dist/Fugue-${VERSION}-${BUILD_NUMBER}.dmg"
 VOL_NAME="Fugue"
-DS_STORE_TEMPLATE="Resources/dmg/DS_Store"
+DS_STORE_TEMPLATE="apps/macos/Resources/dmg/DS_Store"
 
 if [[ ! -d "${APP}" ]]; then
   echo "ERROR: ${APP} not found. Run sh scripts/build.sh first." >&2
@@ -68,8 +68,8 @@ fi
 
 # Volume icon (drop 512px chunks unused on mounted DMG volumes).
 ICON_SRC="${APP}/Contents/Resources/AppIcon.icns"
-if [[ ! -f "${ICON_SRC}" && -f "Resources/AppIcon.icns" ]]; then
-  ICON_SRC="Resources/AppIcon.icns"
+if [[ ! -f "${ICON_SRC}" && -f "apps/macos/Resources/AppIcon.icns" ]]; then
+  ICON_SRC="apps/macos/Resources/AppIcon.icns"
 fi
 if [[ -f "${ICON_SRC}" ]]; then
   if command -v python3 >/dev/null 2>&1 && python3 - "${ICON_SRC}" "${STAGE}/.VolumeIcon.icns" <<'PY'

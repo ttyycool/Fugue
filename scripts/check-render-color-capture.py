@@ -36,7 +36,7 @@ def main():
         parser.error("output already exists; choose a new evidence path")
     capture = json.loads(args.capture.read_text())
     fixture = "reference-floating-render-colors.json" if args.kind == "floating" else "reference-controlled-render-colors.json"
-    reference_path = ROOT / "Tests/FugueTests/Fixtures" / fixture
+    reference_path = ROOT / "apps/macos/Tests/FugueTests/Fixtures" / fixture
     reference = json.loads(reference_path.read_text())
     chrome = json.loads((ROOT / "scripts/data/reference-native-chrome-colors.json").read_text())["themes"]
     expected_format = "fugue-reference-floating-render-colors-v1" if args.kind == "floating" else "fugue-reference-controlled-render-colors-v1"

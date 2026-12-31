@@ -13,12 +13,12 @@
 #     shrunk into a grey frame.
 #   - AppIcon.icns: the fallback when actool is unavailable (actool's light rendering, in the
 #     system's shape).
-#   - Fugue only: Sources/Fugue/AppIcons/{Bright,Twilight}.heic, the fixed choices in
+#   - Fugue only: apps/macos/Sources/Terminal/AppIcons/{Bright,Twilight}.heic, the fixed choices in
 #     Settings › Interface › App Icon.
 set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 case "${1:-}" in
-    --server-helper) base="$repo_dir/Resources/FugueServerHelper"; source_dir="$repo_dir/shared/icons/server"; heic=false ;;
+    --server-helper) base="$repo_dir/apps/macos/Resources/FugueServerHelper"; source_dir="$repo_dir/shared/icons/server"; heic=false ;;
     "") base="$repo_dir/Resources"; source_dir="$repo_dir/shared/icons/terminal"; heic=true ;;
     *) echo "usage: $0 [--server-helper]" >&2; exit 2 ;;
 esac
@@ -30,8 +30,8 @@ for variant in Bright Twilight; do
     test -f "$source_dir/$variant.png" || { echo "Missing $source_dir/$variant.png" >&2; exit 1; }
     if [ "$heic" = true ]; then
         sips -z 256 256 "$source_dir/$variant.png" --out "$work/$variant-256.png" >/dev/null
-        sips -s format heic -s formatOptions 85 "$work/$variant-256.png" --out "$repo_dir/Sources/Fugue/AppIcons/$variant.heic" >/dev/null
-        rm -f "$repo_dir/Sources/Fugue/AppIcons/$variant.png"
+        sips -s format heic -s formatOptions 85 "$work/$variant-256.png" --out "$repo_dir/apps/macos/Sources/Terminal/AppIcons/$variant.heic" >/dev/null
+        rm -f "$repo_dir/apps/macos/Sources/Terminal/AppIcons/$variant.png"
     fi
 done
 

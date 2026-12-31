@@ -46,7 +46,7 @@ socket protocol and the state directory, so drift would be hard to diagnose.
   install whose terminal is never opened (Fugue Agents alone, or the server for a phone) would never
   update. The "Fugue Server" menu bar helper covers that: 5 minutes after it starts and every
   3 hours after, while the terminal app is not running, it runs `FugueUpdater --app <Fugue.app>`
-  (`HelperUpdateChecker`, `Sources/FugueUpdater`). That uses the terminal's feed, channel, key
+  (`HelperUpdateChecker`, `apps/macos/Sources/FugueUpdater`). That uses the terminal's feed, channel, key
   and "Automatic updates" setting (`FugueUpdateKit`): "Notify" only reports the update, which
   the helper's menu can then offer; the other two download, verify and replace the bundle,
   relaunching nothing. It backs out whenever the terminal app is running, never runs twice at

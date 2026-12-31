@@ -87,7 +87,7 @@ Scenarios:
 Usage:
   python3 scripts/web-phone.py                         # every scenario
   python3 scripts/web-phone.py --only paste --only exited
-  python3 scripts/web-phone.py --page clients/fugue-web/index.html   # serve the page source
+  python3 scripts/web-phone.py --page apps/web/index.html   # serve the page source
   python3 scripts/web-phone.py --server server/target/debug/fugue-server --cli server/target/debug/fugue
 
 Notes:

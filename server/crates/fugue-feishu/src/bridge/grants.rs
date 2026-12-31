@@ -1,5 +1,5 @@
 //! Collaborator grants (L1 access): a port of `FeishuCollaboratorScope` and
-//! `FeishuCollaboratorGrant` (`Sources/Fugue/FeishuBridgePreferences.swift`) and of the grant
+//! `FeishuCollaboratorGrant` (`apps/macos/Sources/Terminal/FeishuBridgePreferences.swift`) and of the grant
 //! list the app kept in `FeishuBridgePreferences.collaboratorGrants`, now a file of the server's
 //! own, `feishu-grants.json`.
 //!

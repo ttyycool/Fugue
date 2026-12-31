@@ -2,7 +2,7 @@
 //! the server's machine, with the lists the clients fell back to when the CLI says nothing.
 //!
 //! Ported from the Feishu launcher's live catalog (`AgentModelCatalog.discoverCatalogAsync` and
-//! its parsers in `Sources/Fugue/FeishuAgentLauncher.swift`); TRAE's `models --json` comes from
+//! its parsers in `apps/macos/Sources/Terminal/FeishuAgentLauncher.swift`); TRAE's `models --json` comes from
 //! Fugue Agents (`DeckModelCatalog.discover`).
 
 use super::agents::Agent;

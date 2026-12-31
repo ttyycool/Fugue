@@ -20,11 +20,24 @@ and Claude Code reads it through `CLAUDE.md`.
 - `docs/fugue-deck-install.md`: how Fugue, Fugue Agents and the server install, update and restart.
 - `relay/README.md` (Chinese): deploying the relay.
 
+## Where code goes
+
+- What every platform needs is written once, in `server/`: recognising the agents, reading their
+  conversations, titles, activity, Feishu, scheduled tasks. The clients ask for it and show it.
+- Text, tables, pictures and fixtures that several clients read go in `shared/`.
+- `apps/<platform>` holds what differs by platform: windows, drawing, input, menus, the system's own
+  services. Inside it the terminal and Fugue Agents are apart (`apps/macos/Sources/Terminal` and
+  `Agents`, `apps/windows/src/terminal` and `agents`).
+- When a client's own copy of something moves to the server, the server's version ships first, under a
+  feature name the client checks. The copy goes in a later release: after an update an older server
+  may still be running.
+
 ## Testing
 
 - After a code change, do not run the full regression suite (`swift test` with no filter).
   Verify only what the change affects:
-  - run the test classes that cover the touched code, with `swift test --filter "ClassA|ClassB"`;
+  - run the test classes that cover the touched code, in `apps/macos` with
+    `swift test --filter "ClassA|ClassB"`;
   - add or update tests for the changed behaviour, and run those too;
   - check live in the app when the change is visual or about interaction. Use the dev flavour
     (`sh scripts/run.sh --dev`, see README): it never touches an installed Fugue. Do not launch
@@ -40,7 +53,7 @@ and Claude Code reads it through `CLAUDE.md`.
 - It covers every `swift test` class plus UI, appearance and interaction scenarios with visual
   baselines. It is not part of everyday verification above.
 - When a feature changes what the app shows or how it reacts, add or update a scenario in
-  `Tests/Regression/scenarios.py` in the same change. Re-record baselines only for intended changes.
+  `apps/macos/Tests/Regression/scenarios.py` in the same change. Re-record baselines only for intended changes.
 
 ## CI & SDK compatibility (Xcode 16.1 / macOS 15.1 SDK)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate the pre-baked DMG Finder layout: Resources/dmg/DS_Store.
+# Regenerate the pre-baked DMG Finder layout: apps/macos/Resources/dmg/DS_Store.
 #
 # Uses scripts/make-dmg-dsstore.py against a freshly mounted temporary HFS+
 # volume so the embedded Alias v2 record and macOS NSURL bookmark point to
@@ -15,7 +15,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
 VOL_NAME="Fugue"
-OUT="Resources/dmg/DS_Store"
+OUT="apps/macos/Resources/dmg/DS_Store"
 
 STAGE="$(mktemp -d)"
 DMG_RW_DIR="$(mktemp -d)"

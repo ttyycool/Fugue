@@ -17,12 +17,12 @@ how it reacts, not only the behaviour the unit tests name.
      (`FloatingPaneTests` drag).
    - When the foreground is unavailable, `FUGUE_BACKGROUND_FIXTURE=1` runs those through
      their handlers instead. Say so in the report.
-2. **Scenarios** (`Tests/Regression/scenarios.py`): about 5 minutes. Each one:
+2. **Scenarios** (`apps/macos/Tests/Regression/scenarios.py`): about 5 minutes. Each one:
    - runs in a fresh FugueDebug instance, with isolated preferences, the fixture shell, a
      1280×800 window, light appearance, animation off, a steady cursor, the session named
      "regression" and the cwd `/tmp/fugue-regression/home`;
    - asserts on the app's debug `state` (panes, tabs, palette page and rows, preferences);
-   - compares real window captures with `Tests/Regression/baselines/*.png`.
+   - compares real window captures with `apps/macos/Tests/Regression/baselines/*.png`.
 
    Areas:
    - `appearance`: light and dark, tab styles, sidebar, pane styles and headers, theme.
@@ -89,7 +89,7 @@ After an intended visual change:
 python3 scripts/full-regression.py --skip-units --record --only NAME [--only NAME…]
 ```
 
-- Look at the new images in `Tests/Regression/baselines/`. They are published: nothing in them may
+- Look at the new images in `apps/macos/Tests/Regression/baselines/`. They are published: nothing in them may
   identify you or your machine.
 - Run the suite again without `--record` to confirm it passes.
 - Name the re-recorded baselines and the reason in the change report and the commit body.
@@ -102,7 +102,7 @@ Baselines depend on the machine: fonts, display scale and macOS version.
 ## Adding a scenario
 
 Add one when a feature changes what Fugue shows or how it reacts. Follow the pattern in
-`Tests/Regression/scenarios.py`:
+`apps/macos/Tests/Regression/scenarios.py`:
 
 ```python
 @scenario('palette-example', 'palette')
@@ -132,14 +132,14 @@ Rules:
 - Record the new baseline with `--record --only NAME`, then run it again without `--record`.
 
 If `state` lacks what you need to assert on, add a field to `snapshot` in
-`Sources/Fugue/DebugControl.swift`. For example, `palette.subpage` and `palette.rows` came
+`apps/macos/Sources/Terminal/DebugControl.swift`. For example, `palette.subpage` and `palette.rows` came
 from `WorkspaceModel.paletteRenderedRows`.
 
 ## Not covered
 
 Run these separately when the refactor touches them, and say so in the report:
 - **Real pointer hover and drag, and system dark mode:** use `scripts/fugue-debug.py ui-smoke`
-  and `os-drag-smoke`, and the native scripts in `Tests/DebugChannel/`. Their health is not
+  and `os-drag-smoke`, and the native scripts in `apps/macos/Tests/DebugChannel/`. Their health is not
   tracked by this suite.
 - **Release packaging and the Dock icon:** run `sh scripts/build.sh`, then launch
   `dist/Fugue.app`.

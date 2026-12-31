@@ -1678,7 +1678,7 @@ static ASSETS: &[Asset] = &[
 
 static TEMPLATE_GZ: &[u8] = include_bytes!("../../../../shared/resources/WebTerminalAssets/index.html.gz");
 
-/// The command palette the page loads on first use (`clients/fugue-web/palette.js`, built by
+/// The command palette the page loads on first use (`apps/web/palette.js`, built by
 /// `scripts/build-web-shell.sh`). It changes with every edit, so its SRI and ETag are computed
 /// from its bytes rather than written down.
 const PALETTE_NAME: &str = "fugue-palette.js";
@@ -1894,7 +1894,7 @@ fn split_template(raw: &str) -> Vec<Segment> {
 }
 
 /// Debug builds only: with `FUGUE_DEBUG_WEB_SHELL_PAGE` naming a file (the page's source,
-/// `clients/fugue-web/index.html`), the page is read from it on every request, so an edit shows
+/// `apps/web/index.html`), the page is read from it on every request, so an edit shows
 /// on reload without rebuilding the server. Release builds never read the variable.
 #[cfg(debug_assertions)]
 fn debug_page_segments() -> Option<Vec<Segment>> {
@@ -2041,7 +2041,7 @@ async fn serve_asset(Path(params): Path<HashMap<String, String>>, RawQuery(query
         return resp;
     }
     // Deck mode's switch (the top left): the Fugue and Fugue Agents app icons, 88 px (the
-    // largest of Resources/AppIcon.icns and Resources/FugueDeck/AppIcon.icns scaled down): the
+    // largest of apps/macos/Resources/AppIcon.icns and apps/macos/Resources/FugueDeck/AppIcon.icns scaled down): the
     // phone's switch shows them 28 px wide on 3x screens.
     // The page's own icon: the Fugue app icon, Bright or Twilight as the system's appearance is
     // (favicon.svg holds both, 64 px, cropped to the shape), and the home screen's full-bleed
@@ -3817,7 +3817,7 @@ mod tests {
     use super::*;
 
 
-    /// The served page is `index.html.gz`; its reviewable source is `clients/fugue-web/index.html`.
+    /// The served page is `index.html.gz`; its reviewable source is `apps/web/index.html`.
     /// The page as `scripts/build-web-shell.sh` ships it: the source without its whole-line
     /// comments (a line that is only a `//` comment inside <script>, or only a `/* … */` comment
     /// inside <style>); section markers (`// ── …`) stay.
@@ -3847,11 +3847,11 @@ mod tests {
 
     #[test]
     fn page_gz_matches_its_source() {
-        let source = served_page(include_str!("../../../../clients/fugue-web/index.html"));
+        let source = served_page(include_str!("../../../../apps/web/index.html"));
         let page = String::from_utf8(gunzip(TEMPLATE_GZ).expect("index.html.gz unzips")).expect("utf-8 page");
         assert!(
             page == source,
-            "shared/resources/WebTerminalAssets/index.html.gz differs from clients/fugue-web/index.html: run `sh scripts/build-web-shell.sh`"
+            "shared/resources/WebTerminalAssets/index.html.gz differs from apps/web/index.html: run `sh scripts/build-web-shell.sh`"
         );
     }
 
@@ -3870,11 +3870,11 @@ mod tests {
 
     #[test]
     fn palette_gz_matches_its_source() {
-        let source = served_palette(include_str!("../../../../clients/fugue-web/palette.js"));
+        let source = served_palette(include_str!("../../../../apps/web/palette.js"));
         let served = String::from_utf8(gunzip(PALETTE_GZ).expect("fugue-palette.js.gz unzips")).expect("utf-8 palette");
         assert!(
             served == source,
-            "shared/resources/WebTerminalAssets/fugue-palette.js.gz differs from clients/fugue-web/palette.js: run `sh scripts/build-web-shell.sh`"
+            "shared/resources/WebTerminalAssets/fugue-palette.js.gz differs from apps/web/palette.js: run `sh scripts/build-web-shell.sh`"
         );
     }
 
@@ -4368,7 +4368,7 @@ mod tests {
     /// fugue-palette.js's LOOK_DEFAULTS is the server's look_pref_default, key for key.
     #[test]
     fn the_look_defaults_are_the_palettes() {
-        let source = include_str!("../../../../clients/fugue-web/palette.js");
+        let source = include_str!("../../../../apps/web/palette.js");
         let start = source.find("var LOOK_DEFAULTS=").expect("LOOK_DEFAULTS") + "var LOOK_DEFAULTS=".len();
         let end = start + source[start..].find(";\n").unwrap();
         let table: Map<String, Value> = serde_json::from_str(&source[start..end]).unwrap();

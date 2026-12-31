@@ -65,7 +65,7 @@ Writes reports/web-deck/<timestamp>/ (or --out): web-*.png, deck-*.png (Fugue Ag
 report.json. Everything it started is stopped at the end.
 
 Usage:
-  python3 scripts/web-deck.py --server <fugue-server> --cli <fugue> [--page clients/fugue-web/index.html]
+  python3 scripts/web-deck.py --server <fugue-server> --cli <fugue> [--page apps/web/index.html]
   python3 scripts/web-deck.py ... --no-swift      # skip Fugue Agents' side (no `swift test`)
   python3 scripts/web-deck.py ... --lang en       # the page in English (Deck mode's texts in English)
 """
@@ -236,7 +236,7 @@ def fixture_log(path, cwd):
     tool('TodoWrite', {'todos': [{'content': 'Build every target', 'status': 'completed', 'activeForm': 'Building'},
                                  {'content': 'Fix the server', 'status': 'in_progress', 'activeForm': 'Fixing'},
                                  {'content': 'Run the web tests', 'status': 'pending', 'activeForm': 'Testing'}]}, 'Todos have been modified')
-    tool('Grep', {'pattern': 'deckTranscript', 'path': cwd}, 'clients/fugue-web/palette.js\nscripts/web-deck.py', {'mode': 'files_with_matches', 'numFiles': 2})
+    tool('Grep', {'pattern': 'deckTranscript', 'path': cwd}, 'apps/web/palette.js\nscripts/web-deck.py', {'mode': 'files_with_matches', 'numFiles': 2})
     tool('Glob', {'pattern': '**/*.swift'}, 'Sources/FugueDeck/Core/DeckStore.swift')
     tool('Read', {'file_path': cwd + '/Sources/App/main.swift', 'offset': 10, 'limit': 20}, '    10\tlet a = 2')
     tool('WebFetch', {'url': 'https://example.com/deck', 'prompt': 'What does the page say?'}, 'An example page.', {'durationMs': 1520})
@@ -264,7 +264,7 @@ def fixture_log(path, cwd):
     sub_records = [
         {'type': 'user', 'isSidechain': True, 'message': {'role': 'user', 'content': 'Find where Deck mode draws tool rows.'}},
         {'type': 'assistant', 'isSidechain': True, 'message': {'role': 'assistant', 'content': [{'type': 'tool_use', 'id': 'toolu_sub_1', 'name': 'Grep', 'input': {'pattern': 'toolRow'}}]}},
-        {'type': 'user', 'isSidechain': True, 'message': {'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': 'toolu_sub_1', 'content': 'clients/fugue-web/palette.js'}]}},
+        {'type': 'user', 'isSidechain': True, 'message': {'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': 'toolu_sub_1', 'content': 'apps/web/palette.js'}]}},
         {'type': 'assistant', 'isSidechain': True, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Tool rows are drawn in palette.js.'}]}},
     ]
     for i, r in enumerate(sub_records):
@@ -615,7 +615,7 @@ def run_swift(log, out, goal):
     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
     env.update(FUGUE_DECK_PARITY_LOG=str(log), FUGUE_DECK_PARITY_OUT=str(out))
     if goal: env['FUGUE_DECK_PARITY_GOAL'] = json.dumps(goal)
-    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebParityProbeTests'], cwd=ROOT, env=env, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebParityProbeTests'], cwd=ROOT / 'apps/macos', env=env, capture_output=True, text=True, timeout=3600)
     tail = '\n'.join((r.stdout + r.stderr).strip().splitlines()[-6:])
     if r.returncode != 0: raise RuntimeError(f'swift test DeckWebParityProbeTests failed:\n{tail}')
     return json.loads((out / 'deck-turns.json').read_text()), json.loads((out / 'deck-full.json').read_text()), tail
@@ -645,7 +645,7 @@ def run_swift_background(out, background, sheet):
     (DeckWebParityProbeTests.testRenderDecksBackgroundWork)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
     env.update(FUGUE_DECK_BG_OUT=str(out), FUGUE_DECK_BG=json.dumps(background), FUGUE_DECK_BG_SHEET=json.dumps(sheet))
-    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebParityProbeTests/testRenderDecksBackgroundWork'], cwd=ROOT, env=env,
+    r = subprocess.run(['swift', 'test', '--filter', 'DeckWebParityProbeTests/testRenderDecksBackgroundWork'], cwd=ROOT / 'apps/macos', env=env,
                        capture_output=True, text=True, timeout=3600)
     tail = '\n'.join((r.stdout + r.stderr).strip().splitlines()[-4:])
     if r.returncode != 0: raise RuntimeError(f'swift test DeckWebParityProbeTests failed:\n{tail}')
@@ -1533,7 +1533,7 @@ def main():
                 if not args.no_swift:
                     env = {k: v for k, v in os.environ.items() if not k.startswith('FUGUE_')}
                     env[env_name] = str(log)
-                    r = subprocess.run(['swift', 'test', '--filter', probe], cwd=ROOT, env=env, capture_output=True, text=True, timeout=3600)
+                    r = subprocess.run(['swift', 'test', '--filter', probe], cwd=ROOT / 'apps/macos', env=env, capture_output=True, text=True, timeout=3600)
                     assert r.returncode == 0, (r.stdout + r.stderr)[-800:]
                     deck = json.loads(Path(str(log) + '.deck.json').read_text())
                     mine, theirs = steps_of(server['turns']), steps_of(deck)

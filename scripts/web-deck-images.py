@@ -27,7 +27,7 @@ Checks:
 Writes <out>/{phone,desktop}-*.png and report.json.
 
 Usage:
-  python3 scripts/web-deck-images.py --server <fugue-server> --cli <fugue> [--page clients/fugue-web/index.html] [--only phone|desktop]
+  python3 scripts/web-deck-images.py --server <fugue-server> --cli <fugue> [--page apps/web/index.html] [--only phone|desktop]
 """
 import argparse, base64, datetime, hashlib, importlib.util, json, os, struct, sys, time, traceback, zlib
 from pathlib import Path

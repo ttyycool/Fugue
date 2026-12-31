@@ -2,7 +2,7 @@
 //! holds, read from Feishu's message API (`GET /im/v1/messages/{id}`). A port of the Mac app's
 //! `FeishuInboundParser.extractSnapshotFromMessageItems` / `extractContentDetails` /
 //! `stripCardMarkup` / `extractEmbeddedFuguePaneID` / `stripMentionPlaceholders` and
-//! `FeishuBridgeMessaging.fetchMessageSnapshot` (`Sources/Fugue/FeishuBridgeTransport.swift`).
+//! `FeishuBridgeMessaging.fetchMessageSnapshot` (`apps/macos/Sources/Terminal/FeishuBridgeTransport.swift`).
 //!
 //! A Fugue card names its terminal as `block:<uuid>`: the app's cards hold the pane's UUID in
 //! lower case, the server's hold its block id (`block:<UUID>` in upper case). Either way the

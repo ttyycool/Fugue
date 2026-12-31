@@ -16,7 +16,7 @@ and stops the app, the browser and every scratch server afterwards.
 Usage:
   python3 scripts/web-parity.py                          # every scenario, light and dark
   python3 scripts/web-parity.py --only main --only split-three --appearance dark
-  python3 scripts/web-parity.py --page clients/fugue-web/index.html   # serve the page source
+  python3 scripts/web-parity.py --page apps/web/index.html   # serve the page source
   python3 scripts/web-parity.py --hosts                  # add two scratch remote hosts first
   python3 scripts/web-parity.py --list
   python3 scripts/web-parity.py up [--page P] [--hosts]  # leave one pair running; prints JSON

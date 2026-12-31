@@ -1,5 +1,5 @@
 //! Keeps the China work calendar current from the `holiday-cn` project: a port of
-//! `Sources/Fugue/FeishuWorkCalendarUpdater.swift`. New years are merged into
+//! `apps/macos/Sources/Terminal/FeishuWorkCalendarUpdater.swift`. New years are merged into
 //! `feishu-work-calendars.auto.json`; the user's own calendars file is never touched. The state
 //! file (`feishu-work-calendar-state.json`) keeps the last status and the expiry reminders.
 

@@ -1,5 +1,5 @@
 //! Cron expressions and when a scheduled task fires: a port of
-//! `Sources/Fugue/FeishuCronSchedule.swift` (`FeishuCronExpression` and the behaviour of
+//! `apps/macos/Sources/Terminal/FeishuCronSchedule.swift` (`FeishuCronExpression` and the behaviour of
 //! `FeishuScheduleTrigger`, whose data type is `types::ScheduleTrigger`).
 
 use super::calendar::{self, desired_status, resolve_local};

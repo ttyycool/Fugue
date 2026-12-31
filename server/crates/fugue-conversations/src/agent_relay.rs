@@ -1,5 +1,5 @@
 //! The Agent Relay handoff packet: what one coding agent hands to the next. A port of the packet
-//! builder in `Sources/Fugue/AgentRelay.swift` (harness, role, disposition, preferences, git
+//! builder in `apps/macos/Sources/Terminal/AgentRelay.swift` (harness, role, disposition, preferences, git
 //! context, packet, record, source snapshot, builder); the app's pane UI (`WorkspaceModel`
 //! extension) is not ported.
 //!

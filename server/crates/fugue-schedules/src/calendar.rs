@@ -1,5 +1,5 @@
 //! Work calendars (statutory workdays and holidays) for scheduled tasks: a port of
-//! `Sources/Fugue/FeishuWorkCalendar.swift`. The built-in China calendar, the user's custom
+//! `apps/macos/Sources/Terminal/FeishuWorkCalendar.swift`. The built-in China calendar, the user's custom
 //! calendars (`feishu-work-calendars.json`) and the auto-updated one
 //! (`feishu-work-calendars.auto.json`), both in the server's persistent directory.
 

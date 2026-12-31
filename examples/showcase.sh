@@ -7,8 +7,8 @@ case "${1:-workspace}" in
         printf '\033[1mLocal development\033[0m\n\n'
         printf '\033[38;2;57;141;100m❯\033[0m  pwd\n'
         pwd
-        printf '\n\033[38;2;57;141;100m❯\033[0m  ls Sources/Fugue\n'
-        ls Sources/Fugue
+        printf '\n\033[38;2;57;141;100m❯\033[0m  ls apps/macos/Sources/Terminal\n'
+        ls apps/macos/Sources/Terminal
         printf '\n\033[38;2;57;141;100m❯\033[0m  swift --version\n'
         swift --version
         ;;

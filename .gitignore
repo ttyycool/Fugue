@@ -2,7 +2,7 @@
 .cache/
 dist/
 server/target/
-clients/fugue-gpui/target/
+apps/windows/target/
 node_modules/
 .DS_Store
 *.log

@@ -3,7 +3,7 @@
 server/crates/fugue-web/assets/program-icons.pack as lossless WebP (about half the size).
 
 The pack comes from the app's own drawing: run
-  FUGUE_WRITE_SERVER_WEB_ASSETS=1 swift test --filter WebShellServerAssetsTests
+  (cd apps/macos && FUGUE_WRITE_SERVER_WEB_ASSETS=1 swift test --filter WebShellServerAssetsTests)
 then this script (needs Pillow). WebShellServerAssetsTests checks the pack's glyph list and sizes,
 whatever the encoding; fugue-server serves each glyph inside the tile it draws (web_terminal_icons.rs).
 """

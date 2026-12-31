@@ -1,7 +1,7 @@
 //! The Feishu bridge as the Mac app ran it, moved into fugue-server: authorization and
 //! collaborators, slash commands, the session launcher, the topic store, groups and mentions,
 //! topic sharing, and the streaming sync. Each module is a port of the app's Swift
-//! (`Sources/Fugue/Feishu*.swift`) and keeps its JSON and texts.
+//! (`apps/macos/Sources/Terminal/Feishu*.swift`) and keeps its JSON and texts.
 
 pub mod app_server_reply;
 pub mod ask;

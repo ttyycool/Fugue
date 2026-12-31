@@ -1,5 +1,5 @@
 //! SSH remote hosts, dialled by this server the way the Fugue app dials them
-//! (`Sources/Fugue/ServerClient.swift`: `connectSSH`, `probeOrStartRemoteSSHServer`,
+//! (`apps/macos/Sources/Terminal/ServerClient.swift`: `connectSSH`, `probeOrStartRemoteSSHServer`,
 //! `sshControlMasterArgs`, `reapOrphanedSSHTunnels`), so the Web Shell reaches the same hosts.
 //!
 //! - The user's own SSH setup: the system `ssh` (`/usr/bin/ssh` on macOS, `ssh` from `PATH`

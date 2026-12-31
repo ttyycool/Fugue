@@ -3,9 +3,9 @@
 
 It runs two layers and writes a report under reports/full-regression/<timestamp>/:
   1. units: the whole `swift test` suite.
-  2. scenarios (Tests/Regression/scenarios.py): UI, appearance and interaction in fresh
+  2. scenarios (apps/macos/Tests/Regression/scenarios.py): UI, appearance and interaction in fresh
      FugueDebug instances, each asserting on the app's state and comparing screenshots with
-     Tests/Regression/baselines.
+     apps/macos/Tests/Regression/baselines.
 
 Usage:
   python3 scripts/full-regression.py                   # everything
@@ -24,10 +24,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location('fugue_debug', ROOT / 'scripts/fugue-debug.py')
 dbg = importlib.util.module_from_spec(spec); spec.loader.exec_module(dbg)
-sys.path.insert(0, str(ROOT / 'Tests/Regression'))
+sys.path.insert(0, str(ROOT / 'apps/macos/Tests/Regression'))
 import scenarios  # noqa: E402
 
-BASELINES = ROOT / 'Tests/Regression/baselines'
+BASELINES = ROOT / 'apps/macos/Tests/Regression/baselines'
 FIXTURE = Path('/tmp/fugue-regression')
 # A pixel counts as changed when a channel moves by more than CHANNEL_DELTA; a screenshot
 # passes while at most CHANGED_PIXELS do (an insertion point or a stray cursor fits).
@@ -387,7 +387,7 @@ def run_units(out, filter_=None):
     command = ['swift', 'test'] + (['--filter', filter_] if filter_ else [])
     print('Running ' + ('swift test --filter ' + filter_ if filter_ else 'the whole swift test suite (several minutes)') + '…', flush=True)
     with open(log, 'w') as handle:
-        code = subprocess.run(command, cwd=ROOT, stdout=handle, stderr=subprocess.STDOUT, env=isolated_environment()).returncode
+        code = subprocess.run(command, cwd=ROOT / 'apps/macos', stdout=handle, stderr=subprocess.STDOUT, env=isolated_environment()).returncode
     text = log.read_text(errors='replace')
     summary = [line.strip() for line in text.splitlines() if line.strip().startswith('Executed ')]
     failures = sorted({line.split('error: -[')[1].split(']')[0] for line in text.splitlines() if 'error: -[' in line})

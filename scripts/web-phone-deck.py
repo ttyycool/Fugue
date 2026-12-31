@@ -164,7 +164,7 @@ Checks:
 Writes reports/web-phone-deck/<timestamp>/ (or --out): phone-*.png, report.json.
 
 Usage:
-  python3 scripts/web-phone-deck.py --server <fugue-server> --cli <fugue> --page clients/fugue-web/index.html [--only NAME]
+  python3 scripts/web-phone-deck.py --server <fugue-server> --cli <fugue> --page apps/web/index.html [--only NAME]
 """
 import argparse, datetime, importlib.util, json, os, re, socket, subprocess, sys, threading, time, traceback
 from pathlib import Path

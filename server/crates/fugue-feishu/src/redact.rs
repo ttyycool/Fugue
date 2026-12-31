@@ -605,7 +605,7 @@ pub fn redact_sensitive_audit_patterns(text: &str, aggressive: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    //! Ported from Tests/FugueTests/FeishuSecretRedactionTests.swift.
+    //! Ported from apps/macos/Tests/FugueTests/FeishuSecretRedactionTests.swift.
     use super::*;
     use std::time::{Duration, Instant};
 

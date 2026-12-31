@@ -6,6 +6,7 @@ on:
     paths:
       - "server/**"
       - "shared/**"
+      - "apps/web/**"
       - "scripts/build-server*"
       - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"
@@ -14,6 +15,7 @@ on:
     paths:
       - "server/**"
       - "shared/**"
+      - "apps/web/**"
       - "scripts/build-server*"
       - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"

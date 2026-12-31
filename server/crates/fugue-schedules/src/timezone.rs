@@ -1,5 +1,5 @@
 //! IANA time zones for scheduled tasks: a port of
-//! `Sources/FugueControlProtocol/FugueScheduleTimeZone.swift`, plus the server's system zone.
+//! `apps/macos/Sources/FugueControlProtocol/FugueScheduleTimeZone.swift`, plus the server's system zone.
 
 use chrono_tz::Tz;
 use std::str::FromStr;

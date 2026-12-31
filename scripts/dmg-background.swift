@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 // Render Fugue's DMG installer background — a 720x480 pt @2x (1440x960 @ 144 DPI)
-// light-mode editorial paper canvas pairing `Resources/dmg/background-art.jpg`
+// light-mode editorial paper canvas pairing `apps/macos/Resources/dmg/background-art.jpg`
 // (cold-press cotton paper + opposing-corner vellum ribbons in Fugue's Bright
 // palette: Indigo #343A78, Teal #00A59B, Marigold #EAA024) with crisp Retina
 // vector chrome:
@@ -32,7 +32,7 @@ let outPath = CommandLine.arguments[1]
 let withDeck = CommandLine.arguments.dropFirst(2).contains("--with-deck")
 let scriptURL = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
 let repoRoot = scriptURL.deletingLastPathComponent().deletingLastPathComponent()
-let artURL = repoRoot.appendingPathComponent("Resources/dmg/background-art.jpg")
+let artURL = repoRoot.appendingPathComponent("apps/macos/Resources/dmg/background-art.jpg")
 
 let width = 720
 let height = 480
@@ -72,7 +72,7 @@ func nsHex(_ value: UInt32, alpha: CGFloat = 1.0) -> NSColor {
     return NSColor(srgbRed: r, green: g, blue: b, alpha: alpha)
 }
 
-// 1. Base warm alabaster cotton paper + Resources/dmg/background-art.jpg.
+// 1. Base warm alabaster cotton paper + apps/macos/Resources/dmg/background-art.jpg.
 ctx.setFillColor(hex(0xF5F2F6))
 ctx.fill(fullRect)
 

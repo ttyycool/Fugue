@@ -1,4 +1,4 @@
-//! Tests for the relay packet builder, ported from `Tests/FugueTests/AgentRelayTests.swift`
+//! Tests for the relay packet builder, ported from `apps/macos/Tests/FugueTests/AgentRelayTests.swift`
 //! (the packet parts; the pane/palette/Feishu-topic tests are the app's UI) plus the
 //! `AgentRelayHarness` checks in `CursorAgentTests` and `AgentAdapterTests`.
 

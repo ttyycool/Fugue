@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills the Chinese table of the Web Shell's palette (clients/fugue-web/palette.js, between
+"""Fills the Chinese table of the Web Shell's palette (apps/web/palette.js, between
 /*ZH-BEGIN*/ and /*ZH-END*/) from the app's own table, Localization/zh-Hans.lproj/Localizable.strings.
 
 Every single-quoted string literal in palette.js that the app's table translates gets its entry, so
@@ -12,7 +12,7 @@ import json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PALETTE = ROOT / 'clients/fugue-web/palette.js'
+PALETTE = ROOT / 'apps/web/palette.js'
 STRINGS = ROOT / 'shared/resources/Localization/zh-Hans.lproj/Localizable.strings'
 ENTRY = re.compile(r'^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";\s*$')
 

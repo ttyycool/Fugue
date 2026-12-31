@@ -24,13 +24,16 @@ final class FugueCLITests: XCTestCase {
         return dir
     }
 
-    private func builtCLIBinaryURL() -> URL? {
-        let bundleDir = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
-        let direct = bundleDir.appendingPathComponent("FugueCLI")
-        if FileManager.default.isExecutableFile(atPath: direct.path) {
-            return direct
+    /// The built `fugue`, copied into a scratch folder of its own that goes with the test; with
+    /// `withApp`, in a bundle whose app binary is the one built with these tests.
+    private func stagedCLI(withApp: Bool = false) throws -> URL {
+        let directory = try makeTempDir("fugue-cli-bin")
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let app = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("Fugue")
+        guard let cli = try TestCLIBinary.stage(in: directory, gui: withApp ? app : nil) else {
+            throw XCTSkip("fugue is not built (cargo build --bin fugue in server/)")
         }
-        return nil
+        return cli
     }
 
     private func runProcess(
@@ -227,7 +230,7 @@ final class FugueCLITests: XCTestCase {
             .control(["hooks", "status"])
         )
 
-        // Commands running natively in lightweight FugueCLI (zero GUI/Lua)
+        // Commands the CLI runs itself (zero GUI/Lua)
         XCTAssertNil(ControlCLIParser.guiDelegationIfNeeded(rawArguments: ["--help"]))
         XCTAssertNil(ControlCLIParser.guiDelegationIfNeeded(rawArguments: ["version", "--json"]))
         XCTAssertNil(ControlCLIParser.guiDelegationIfNeeded(rawArguments: ["ls"]))
@@ -384,17 +387,25 @@ final class FugueCLITests: XCTestCase {
         XCTAssertFalse(UnixLineControlClient.isServerOnlyRefusal(LocalControlFailure("block not found")))
     }
 
-    // MARK: - Standalone FugueCLI Subprocess Integration
+    // MARK: - The `fugue` command against this app
 
-    func testStandaloneFugueCLIBinaryEndToEndParity() throws {
-        let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI executable next to test bundle")
+    func testTheCLIAgainstTheAppEndToEnd() throws {
+        let cliURL = try stagedCLI(withApp: true)
+        // No socket is named here: with a state directory the CLI looks nowhere else for an app.
+        let emptyState = try makeTempDir("fugue-cli-state")
+        defer { try? FileManager.default.removeItem(at: emptyState) }
+        let plain = [
+            "PATH": "/usr/bin:/bin",
+            "FUGUE_STATE_DIR": emptyState.path,
+            "FUGUE_SERVER_SOCKET": emptyState.appendingPathComponent("server.sock").path,
+        ]
 
         // 1. --help & version & api list/describe & block types (no running app required)
         let helpRes = try runProcess(cliURL, arguments: ["--help"])
         XCTAssertEqual(helpRes.status, 0, helpRes.stderr)
         XCTAssertTrue(helpRes.stdout.contains("Usage: fugue COMMAND"))
 
-        let verRes = try runProcess(cliURL, arguments: ["version", "--json"], environment: ["PATH": "/usr/bin:/bin"])
+        let verRes = try runProcess(cliURL, arguments: ["version", "--json"], environment: plain)
         XCTAssertEqual(verRes.status, 0, verRes.stderr)
         let verObj = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(verRes.stdout.utf8)) as? [String: Any])
         XCTAssertEqual(verObj["ok"] as? Bool, true)
@@ -433,7 +444,7 @@ final class FugueCLITests: XCTestCase {
         XCTAssertEqual(whoamiObj["block_id"] as? String, "block:" + pane.id.uuidString)
         XCTAssertEqual(whoamiObj["session_id"] as? String, "session:" + window.model.controlID.uuidString)
 
-        // __internal session-start (native fast path in FugueCLI)
+        // __internal session-start
         let cursorOutside = try runProcess(cliURL, arguments: ["__internal", "session-start", "--agent", "cursor"], environment: [:])
         XCTAssertEqual(cursorOutside.status, 0)
         XCTAssertEqual(cursorOutside.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "{}")
@@ -449,7 +460,7 @@ final class FugueCLITests: XCTestCase {
         XCTAssertTrue(ctxText.contains("block:" + pane.id.uuidString))
         XCTAssertTrue(ctxText.contains("--session-naming=true"))
 
-        // Live streaming `events` through standalone FugueCLI binary
+        // Live streaming `events`
         let streamProc = Process()
         streamProc.executableURL = cliURL
         streamProc.arguments = ["events", "--socket", sockPath, "--all", "--json"]
@@ -468,7 +479,7 @@ final class FugueCLITests: XCTestCase {
         while !FugueEventBus.shared.hasSubscribers && Date() < subDeadline {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
         }
-        XCTAssertTrue(FugueEventBus.shared.hasSubscribers, "FugueCLI events must subscribe to FugueEventBus")
+        XCTAssertTrue(FugueEventBus.shared.hasSubscribers, "fugue events must subscribe to FugueEventBus")
         var streamedBytes = Data()
         let streamLock = NSLock()
         streamOut.fileHandleForReading.readabilityHandler = { handle in
@@ -497,14 +508,14 @@ final class FugueCLITests: XCTestCase {
         streamProc.waitUntilExit()
 
         // 3. GUI-delegated commands via execv to sibling Fugue: `do -e`, `do -` (stdin), `do -e ... --args -`, and `--check-config`
-        let luaRes = try runProcess(cliURL, arguments: ["do", "-e", "return 40 + 2"], environment: ["PATH": "/usr/bin:/bin"])
+        let luaRes = try runProcess(cliURL, arguments: ["do", "-e", "return 40 + 2"], environment: plain)
         XCTAssertEqual(luaRes.status, 0, luaRes.stderr)
         XCTAssertEqual(luaRes.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "42")
 
         let stdinLuaRes = try runProcess(
             cliURL,
             arguments: ["do", "-"],
-            environment: ["PATH": "/usr/bin:/bin"],
+            environment: plain,
             stdin: Data("return 'stdin-ok'\n".utf8)
         )
         XCTAssertEqual(stdinLuaRes.status, 0, stdinLuaRes.stderr)
@@ -513,7 +524,7 @@ final class FugueCLITests: XCTestCase {
         let stdinArgsRes = try runProcess(
             cliURL,
             arguments: ["do", "-e", "return fugue.args.answer", "--args", "-"],
-            environment: ["PATH": "/usr/bin:/bin"],
+            environment: plain,
             stdin: Data(#"{"answer":99}"#.utf8)
         )
         XCTAssertEqual(stdinArgsRes.status, 0, stdinArgsRes.stderr)
@@ -521,17 +532,13 @@ final class FugueCLITests: XCTestCase {
 
         let cfgFile = sockDir.appendingPathComponent("init.lua")
         try Data("fugue.bind('cmd+k', 'pane.zoom')\n".utf8).write(to: cfgFile)
-        let cfgRes = try runProcess(cliURL, arguments: ["--check-config", cfgFile.path], environment: ["PATH": "/usr/bin:/bin"])
+        let cfgRes = try runProcess(cliURL, arguments: ["--check-config", cfgFile.path], environment: plain)
         XCTAssertEqual(cfgRes.status, 0, cfgRes.stderr)
         let cfgObj = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(cfgRes.stdout.utf8)) as? [String: Any])
         XCTAssertNotNil(cfgObj["bindings"])
 
-        // 4. Isolated copy of FugueCLI (no sibling GUI binary) returns clean error on GUI-only flags
-        let isolatedDir = try makeTempDir("fugue-cli-isolated")
-        defer { try? FileManager.default.removeItem(at: isolatedDir) }
-        let isolatedCLI = isolatedDir.appendingPathComponent("fugue")
-        try FileManager.default.copyItem(at: cliURL, to: isolatedCLI)
-        let missingGUI = try runProcess(isolatedCLI, arguments: ["--check-config", cfgFile.path], environment: ["PATH": "/usr/bin:/bin"])
+        // 4. Without the app binary in its bundle: a clean error on GUI-only flags
+        let missingGUI = try runProcess(try stagedCLI(), arguments: ["--check-config", cfgFile.path], environment: plain)
         XCTAssertEqual(missingGUI.status, 1)
         XCTAssertTrue(missingGUI.stderr.contains("Fugue app bundle"), missingGUI.stderr)
     }
@@ -563,7 +570,7 @@ final class FugueCLITests: XCTestCase {
     /// starts 0.8s BEFORE `LocalControlServer` binds its socket (beyond the old 350ms retry budget)
     /// and must keep retrying within the startup retry window until it receives live IDs.
     func testSessionStartRecoversWhenControlServerStartsDelayedBeyondShortRetryWindow() throws {
-        let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI executable next to test bundle")
+        let cliURL = try stagedCLI()
         let (delegate, window, pane) = try fixture()
         defer { window.close(); withExtendedLifetime(delegate) {} }
 
@@ -618,7 +625,7 @@ final class FugueCLITests: XCTestCase {
     /// a diagnostic log line (timestamp, agent, source, FUGUE_PANE, socket, reason) instead of
     /// failing silently. Running outside Fugue (no FUGUE_SOCKET / FUGUE_PANE) must NOT write a log.
     func testSessionStartLogsDetailedFailureReasonWhenControlChannelUnavailable() throws {
-        let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI executable next to test bundle")
+        let cliURL = try stagedCLI()
         let fakeHome = try makeTempDir("fugue-fail-log-home")
         defer { try? FileManager.default.removeItem(at: fakeHome) }
         let logURL = fakeHome.appendingPathComponent("Library/Logs/Fugue/session-start.log")
@@ -698,7 +705,7 @@ final class FugueCLITests: XCTestCase {
     /// timeout, attempt 2 replies promptly, and `fugue __internal session-start` delivers the live
     /// context well inside Claude Code's 5s hook timeout.
     func testSessionStartRecoversWhenServerIsSlowOnFirstAttemptAndStillFitsInsideHookTimeout() throws {
-        let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI executable next to test bundle")
+        let cliURL = try stagedCLI()
         let sockDir = try makeTempDir("fugue-slow-sock")
         let fakeHome = try makeTempDir("fugue-slow-home")
         defer {

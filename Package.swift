@@ -15,7 +15,6 @@ let package = Package(
     name: "Fugue",
     platforms: [.macOS(.v14)],
     products: [.executable(name: "Fugue", targets: ["Fugue"]),
-               .executable(name: "FugueCLI", targets: ["FugueCLI"]),
                .executable(name: "FugueDeck", targets: ["FugueDeck"]),
                .executable(name: "FugueDeckLauncher", targets: ["FugueDeckLauncher"]),
                .executable(name: "FuguePTYLauncher", targets: ["FuguePTYLauncher"]),
@@ -59,8 +58,6 @@ let package = Package(
         // left running after the turn), shared by Fugue and Fugue Agents so both apps agree.
         .target(name: "FugueStatusGlyphs", path: "Sources/FugueStatusGlyphs",
                 swiftSettings: [.swiftLanguageMode(.v5), .unsafeFlags(["-Osize"], .when(configuration: .release))]),
-        .executableTarget(name: "FugueCLI", dependencies: ["FugueControlProtocol"], path: "Sources/FugueCLI",
-                          swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-Osize"], .when(configuration: .release))]),
         .executableTarget(name: "Fugue", dependencies: ["FugueConfigurationValue", "FugueFoundation", "FugueControlProtocol", "FugueCodingAgents", "FugueStatusGlyphs", "FugueRPCWire", "FugueSettingsUI", "FugueServerSettingsKit", "FugueUpdateKit", "CTerminal", "CDebugSupport", "CLua", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/Fugue",
                           resources: sharedResources.map { .copy("Shared/" + $0) } + [.copy("AppIcons")],
                           swiftSettings: [.swiftLanguageMode(.v5)],

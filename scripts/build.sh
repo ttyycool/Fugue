@@ -27,8 +27,7 @@ configuration=release
 cargo_pid=""
 cargo_log=""
 server_binary=""
-# The `fugue` CLI is the Rust one (server/crates/fugue-cli), built with the server. FUGUE_SWIFT_CLI=1
-# (or no cargo) bundles the Swift FugueCLI instead, kept for one release as a fallback.
+# The `fugue` CLI (server/crates/fugue-cli) is built with the server.
 cli_binary=""
 # rustup's default place, for a shell (a CI runner's) that did not put it on PATH.
 if ! command -v cargo >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/cargo" ]; then
@@ -36,16 +35,15 @@ if ! command -v cargo >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/cargo" ]; then
     export PATH
 fi
 # A Release app has no terminals without fugue-server (only DEBUG builds may run a shell
-# themselves), so a build that would ship without it stops here instead of producing a signed,
-# notarized app that cannot open one.
-if ! command -v cargo >/dev/null 2>&1 && { [ "$executable" = Fugue ] || [ "$executable" = FugueQA ]; }; then
+# themselves), and no build has a `fugue` command without fugue-cli, so a build that would ship
+# without them stops here instead of producing a signed, notarized app that cannot open a terminal.
+if ! command -v cargo >/dev/null 2>&1; then
     printf '%s\n' \
-        "error: cargo was not found, so fugue-server (server/) cannot be built." \
-        "A release Fugue opens no terminals without it. Install Rust (https://rustup.rs, or" \
-        "install Rust on the build machine) and build again." >&2
+        "error: cargo was not found, so fugue-server and the fugue command (server/) cannot be built." \
+        "A release Fugue opens no terminals without them. Install Rust (https://rustup.rs) and build again." >&2
     exit 1
 fi
-if command -v cargo >/dev/null 2>&1 && [ -f "$repo_dir/server/Cargo.toml" ]; then
+if [ -f "$repo_dir/server/Cargo.toml" ]; then
     cargo_log=$(mktemp "${TMPDIR:-/tmp}/fugue-cargo-build.XXXXXX")
     if [ "${1:-}" != --debug-optimized ] && { [ "$executable" = FugueDebug ] || [ "$executable" = FugueDev ]; }; then
         server_binary="$repo_dir/server/target/debug/fugue-server"
@@ -275,28 +273,9 @@ bg_pids="$bg_pids $!"
 
 # Standalone lightweight CLI binary (zero GUI/engine/Lua/Sparkle linkage).
 rm -f "$app_dir/Contents/Helpers/fugue"
-cli_source="$binary_dir/FugueCLI"
-if [ "${FUGUE_SWIFT_CLI:-0}" != 1 ] && [ -n "$cli_binary" ] && [ -f "$cli_binary" ]; then
-    cli_source="$cli_binary"
-fi
 (
-    fast_cp "$cli_source" "$cli_tmp"
+    fast_cp "$cli_binary" "$cli_tmp"
     chmod 755 "$cli_tmp"
-    if [ "$cli_source" = "$binary_dir/FugueCLI" ] && [ "$configuration" = release ] && [ "$executable" != FugueDebug ]; then
-        if [ "${FUGUE_SKIP_DSYM:-0}" != "1" ]; then
-            cli_dsym_dir="$repo_dir/.build/${executable}CLI.dSYM"
-            rm -rf "$cli_dsym_dir"
-            dsymutil "$cli_tmp" -o "$cli_dsym_dir" >/dev/null 2>&1 || true
-        fi
-        strip "$cli_tmp"
-        for rpath in $(otool -l "$cli_tmp" | awk '/cmd LC_RPATH/{f=1;next} f && /path /{print $2; f=0}'); do
-            case "$rpath" in
-                /Applications/Xcode*|/Library/Developer/*)
-                    install_name_tool -delete_rpath "$rpath" "$cli_tmp"
-                    ;;
-            esac
-        done
-    fi
     # shellcheck disable=SC2086
     codesign --force $sign_extra --sign "$sign_identity" --identifier local.fugue.cli "$cli_tmp"
     mv -f "$cli_tmp" "$app_dir/Contents/Resources/bin/fugue"

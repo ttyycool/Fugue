@@ -1,6 +1,6 @@
 //! The `fugue` command line, on every platform.
 //!
-//! A port of the Swift CLI (`Sources/FugueCLI`, `Sources/FugueControlProtocol`) with the same
+//! A port of the Swift CLI it replaced, with the same
 //! commands, options, help, messages, exit codes and output (`--json` byte for byte), plus the
 //! fugue-server edition's `peers`, `hosts`, `pairing` and agent hook commands. It speaks the
 //! control socket's line protocol to the Fugue app or this machine's fugue-server (Unix sockets;

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import FugueCodingAgents
 import FugueControlProtocol
+import FugueTestDefaults
 import SwiftUI
 import XCTest
 @testable import Fugue
@@ -22,12 +23,6 @@ final class SessionClearTabNamingTests: XCTestCase {
         let suite = "fugue-clear-tab-naming-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         return (defaults, suite)
-    }
-
-    private func builtCLIBinaryURL() -> URL? {
-        let bundleDir = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
-        let direct = bundleDir.appendingPathComponent("FugueCLI")
-        return FileManager.default.isExecutableFile(atPath: direct.path) ? direct : nil
     }
 
     func testPlaceholderFormattingRecognitionAndLengthLimit() {
@@ -355,10 +350,12 @@ final class SessionClearTabNamingTests: XCTestCase {
         // Switch ON: end-to-end `fugue __internal session-start` with source=clear returns the fresh
         // `new · Fugue` label immediately in SessionStart stdout.
         model.resetTabNameOnSessionClear = true
-        let cliURL = try XCTUnwrap(builtCLIBinaryURL(), "Expected FugueCLI next to test bundle")
         let sockDir = URL(fileURLWithPath: "/tmp/fugue-clear-cli-" + String(UUID().uuidString.prefix(8)), isDirectory: true)
         try FileManager.default.createDirectory(at: sockDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: sockDir) }
+        guard let cliURL = try TestCLIBinary.stage(in: sockDir) else {
+            throw XCTSkip("fugue is not built (cargo build --bin fugue in server/)")
+        }
         let sockPath = sockDir.appendingPathComponent("local.sock").path
         let server = try LocalControlServer(path: sockPath, delegate: delegate)
         defer { server.stop() }

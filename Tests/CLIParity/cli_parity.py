@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Parity matrix for the `fugue` CLI: the Swift CLI (`Sources/FugueCLI`) against the Rust one
-(`server/crates/fugue-cli`).
+"""What the `fugue` CLI (`server/crates/fugue-cli`) prints and sends, against a recording.
 
-Every case runs both binaries with the same arguments, environment and stdin and compares their
-exit status, stdout, stderr and every request they sent:
+`expected.json` next to this script holds the results of every case. It was recorded from the
+Rust CLI when its results were the same as those of the Swift CLI it replaced, except for the
+additions the Rust one had by then (`hooks --only`, `read_bytes`, `contextUsedTokens`, options
+before the command, remote hosts looked up among the server's peers).
+
+Every case runs the binary with the case's arguments, environment and stdin and compares its exit
+status, stdout, stderr and every request it sent:
 
 - `stub` cases talk to stub sockets that record requests and answer with canned replies: an app
   control socket (line protocol), a fugue-server control socket that refuses app-only commands,
   fugue-server's framed RPC socket (remote host registry, peers) and Fugue Agents' `deck.sock`.
-- `server` cases run one command sequence against two fresh scratch fugue-servers (one per CLI),
-  with ids, pids and times normalised.
+- `server` cases run one command sequence against a fresh scratch fugue-server, with ids, pids and
+  times normalised.
 
-Each CLI runs as `Fugue.app/Contents/Resources/bin/fugue` of its own fake app bundle (Info.plist
+The CLI runs as `Fugue.app/Contents/Resources/bin/fugue` of a fake app bundle (Info.plist
 version, packaged agent guide, a stub GUI binary that prints what it was asked to run), so bundle
 lookup, `skill show`, `version` and GUI delegation are compared too.
 
@@ -19,11 +23,11 @@ Nothing here touches a real Fugue: every socket, state directory, HOME and remot
 path, `FUGUE_STATE_DIR` is always set (no discovery in /tmp/fugue-<uid>), `FUGUE_SERVER_SOCKET` and
 `FUGUE_DECK_SOCKET` always name stubs, and `open` cases never let the default browser open.
 
-    python3 Tests/CLIParity/cli_parity.py [--swift PATH] [--rust PATH] [--server PATH]
-                                          [--filter SUBSTRING] [--keep] [-v]
+    python3 Tests/CLIParity/cli_parity.py [--cli PATH] [--server PATH]
+                                          [--filter SUBSTRING] [--record] [--keep] [-v]
 
-Exit status 0 when every case matches. Known, intended differences are listed in
-INTENTIONAL_DIFFERENCES and reported, not failed.
+Exit status 0 when every case matches. After an intended change of the CLI, `--record` writes the
+new results of the cases that ran into `expected.json`; read its diff before committing it.
 """
 
 import argparse
@@ -43,17 +47,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
-# Cases whose outputs may differ, with the reason. Matching is by case name.
-INTENTIONAL_DIFFERENCES = {
-    "host-unknown": "before failing, the Rust CLI also asks this machine's server for a connected peer of that name "
-                    "(peer.list), which `--host mac` on a devbox needs; the output is the same",
-    "host-json-first": "options before the command (`fugue --json ls`, `fugue -b B capture`), which the fugue-server "
-                       "edition of the CLI accepted, still work; the Swift CLI refused them as an unknown command",
-    "flags-before-command-json": "the same: options before the command work",
-    "flags-before-command-block": "the same: options before the command work",
-    "host-unreachable-json": "the reason a host cannot be reached is the transport's own text (URLSession's "
-                             "localized description in Swift, the WebSocket library's in Rust)",
-}
+EXPECTED = Path(__file__).resolve().with_name("expected.json")
 
 GUIDE = """# Fugue guide (parity stub)
 
@@ -1098,7 +1092,7 @@ def server_steps():
         ["web", "status"], ["feishu", "status", "--json"], ["actions"], ["do", "x"], ["keymap"],
         ["block", "call", "pwd", "-b", "{B0}"], ["block", "call", "title", "-b", "{B0}", "--json"],
         ["kill", "-b", "{B2}"], ["wait", "{W0}", "--for", "0.5"], ["window", "close", "{W1}"], ["kill", "{S0}"], ["ls"],
-        ["new", "--cwd", "{SRVDIR}", "--", "/bin/sh", "-c", "sleep 1; exit 3"], ["wait", "{BLAST}", "--for", "10", "--json"],
+        ["new", "--cwd", "{SRVDIR}", "--", "/bin/sh", "-c", "exit 3"], ["wait", "{BLAST}", "--for", "10", "--json"],
         ["run", "--", "/bin/sh", "-c", "sleep 1"], ["wait", "{WLAST}", "--for", "10"],
     ]
 
@@ -1124,6 +1118,8 @@ class Normalizer:
                     self.ids[key] = "<ID%d>" % (len(self.ids) + 1)
                 return self.ids[key]
             text = UUID_RE.sub(sub, text)
+            # The prompt of /bin/sh names the machine and the user.
+            text = re.sub(r'[^\s"]+:~ [^\s"]+\$ ', "<PROMPT> ", text)
             text = re.sub(r'("(?:app_pid|server_pid|pid|child_pid|foreground_pid|foreground_group|pgid)" ?: ?)\d+', r"\1<PID>", text)
             text = re.sub(r'("[a-z_]*(?:_at|_ms|time|revision|generation|seq|started|uptime[a-z_]*)" ?: ?)[0-9.e+-]+', r"\1<N>", text)
             text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?", "<ISO>", text)
@@ -1131,9 +1127,8 @@ class Normalizer:
 
 
 def normalize_request(obj):
-    """A request as compared: numbers as floats (Swift writes doubles), keys sorted. The ask hook's
-    `questions_json` is JSON inside a string, whose key order the Swift CLI does not fix: it is
-    compared decoded."""
+    """A request as compared: numbers as floats, keys sorted. The ask hook's `questions_json` is
+    JSON inside a string, whose key order is not fixed: it is compared decoded."""
     if isinstance(obj, dict):
         out = {}
         for k, v in sorted(obj.items()):
@@ -1179,11 +1174,11 @@ class Harness:
         (self.scratch / "empty.txt").write_text("  \n")
         (self.scratch / "pre.sh").write_text("exit 0\n")
         (self.scratch / "init.lua").write_text("fugue.bind('cmd+k', 'pane.zoom')\n")
-        self.bundles = {"swift": self.make_bundle("swift", opts.swift), "rust": self.make_bundle("rust", opts.rust)}
+        self.bundle = self.make_bundle(opts.cli)
         self.servers = []
 
-    def make_bundle(self, kind, binary):
-        app = self.scratch / ("b-" + kind) / "Fugue.app" / "Contents"
+    def make_bundle(self, binary):
+        app = self.scratch / "bundle" / "Fugue.app" / "Contents"
         (app / "MacOS").mkdir(parents=True, exist_ok=True)
         (app / "Resources" / "bin").mkdir(parents=True, exist_ok=True)
         (app / "Resources" / "Fugue_Fugue.bundle" / "AgentIntegration").mkdir(parents=True, exist_ok=True)
@@ -1216,62 +1211,67 @@ class Harness:
             "FUGUE_REMOTES_FILE": str(self.dirs["home"] / "remotes.json"),
         }
 
-    def run_cli(self, kind, args, env, stdin, cwd, timeout=20):
+    def run_cli(self, args, env, stdin, cwd, timeout=20):
         try:
-            p = subprocess.run([str(self.bundles[kind])] + args, input=stdin if stdin is not None else b"",
+            p = subprocess.run([str(self.bundle)] + args, input=stdin if stdin is not None else b"",
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=cwd, timeout=timeout)
             return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
         except subprocess.TimeoutExpired as e:
             return "timeout", (e.stdout or b"").decode("utf-8", "replace"), (e.stderr or b"").decode("utf-8", "replace")
 
+    def scratch_replacements(self):
+        return [(str(self.bundle.parents[3]), "<BUNDLE>"), (os.path.realpath(self.scratch), "<SCRATCH>"), (str(self.scratch), "<SCRATCH>"),
+                (os.path.expanduser("~"), "<USER_HOME>")]
+
     def run_stub_case(self, c):
-        results = {}
-        for kind in ("swift", "rust"):
-            self.app.reset(c.get("stub"))
-            self.srvstub.reset(c.get("stub"))
-            self.deck.reset(c.get("deck"))
-            self.framed.reset(c.get("framed"))
-            remotes = self.dirs["home"] / "remotes.json"
-            if remotes.exists():
-                remotes.unlink()
-            if "remotes_file" in c:
-                remotes.write_text(json.dumps(c["remotes_file"]))
-            if "remotes_raw" in c:
-                remotes.write_bytes(c["remotes_raw"])
-            for leftover in ("newstate", "statusline-dir"):
-                shutil.rmtree(self.scratch / leftover, ignore_errors=True)
-            # A status line report one CLI wrote must not be the other's (a repeated report is not rewritten).
-            shutil.rmtree(self.dirs["st"] / "statusline", ignore_errors=True)
-            env = self.base_env()
-            for k, v in (c.get("env") or {}).items():
-                env[k] = self.subst(v)
-            args = [self.subst(a) for a in c["args"]]
-            cwd = self.subst(c.get("cwd", str(self.scratch)))
-            code, out, err = self.run_cli(kind, args, env, c.get("stdin"), cwd)
-            norm = Normalizer([(str(self.bundles[kind].parents[3]), "<BUNDLE>")])
-            record = {
-                "exit": code,
-                "stdout": norm(out),
-                "stderr": norm(err),
-                "app": [normalize_request(r) for r in self.app.requests],
-                "server_control": [normalize_request(r) for r in self.srvstub.requests],
-                "deck": [normalize_request(r) for r in self.deck.requests],
-                "server_rpc": [normalize_request(r) for r in self.framed.requests],
-            }
-            if "check_file" in c:
-                path = Path(self.subst(c["check_file"]))
-                mode = oct(path.stat().st_mode & 0o777) if path.exists() else None
-                text = path.read_text() if path.exists() else None
-                if text is not None:
-                    # When a status line report was written.
-                    text = re.sub(r'("timestampMs" ?: ?)\d+', r"\1<N>", text)
-                record["file"] = (text, mode)
-            results[kind] = record
-        return results
+        self.app.reset(c.get("stub"))
+        self.srvstub.reset(c.get("stub"))
+        self.deck.reset(c.get("deck"))
+        self.framed.reset(c.get("framed"))
+        remotes = self.dirs["home"] / "remotes.json"
+        if remotes.exists():
+            remotes.unlink()
+        if "remotes_file" in c:
+            remotes.write_text(json.dumps(c["remotes_file"]))
+        if "remotes_raw" in c:
+            remotes.write_bytes(c["remotes_raw"])
+        for leftover in ("newstate", "statusline-dir"):
+            shutil.rmtree(self.scratch / leftover, ignore_errors=True)
+        # A status line report an earlier case wrote must not be this one's (a repeated report is not rewritten).
+        shutil.rmtree(self.dirs["st"] / "statusline", ignore_errors=True)
+        env = self.base_env()
+        for k, v in (c.get("env") or {}).items():
+            env[k] = self.subst(v)
+        args = [self.subst(a) for a in c["args"]]
+        cwd = self.subst(c.get("cwd", str(self.scratch)))
+        code, out, err = self.run_cli(args, env, c.get("stdin"), cwd)
+        norm = Normalizer(self.scratch_replacements())
+
+        def requests(stub):
+            return [json.loads(norm(json.dumps(normalize_request(r), ensure_ascii=False))) for r in stub.requests]
+
+        record = {
+            "exit": code,
+            "stdout": norm(out),
+            "stderr": norm(err),
+            "app": requests(self.app),
+            "server_control": requests(self.srvstub),
+            "deck": requests(self.deck),
+            "server_rpc": requests(self.framed),
+        }
+        if "check_file" in c:
+            path = Path(self.subst(c["check_file"]))
+            mode = oct(path.stat().st_mode & 0o777) if path.exists() else None
+            text = path.read_text() if path.exists() else None
+            if text is not None:
+                # When a status line report was written.
+                text = norm(re.sub(r'("timestampMs" ?: ?)\d+', r"\1<N>", text))
+            record["file"] = [text, mode]
+        return record
 
     # Real servers.
-    def start_server(self, tag):
-        d = self.scratch / ("srv-" + tag)
+    def start_server(self):
+        d = self.scratch / "srv"
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
         os.chmod(d, 0o700)
@@ -1320,41 +1320,25 @@ class Harness:
 
     def run_server_sequence(self):
         results = []
-        srv = {"swift": self.start_server("swift"), "rust": self.start_server("rust")}
-        norms = {k: Normalizer([(str(srv[k]), "<SRV>"), (str(srv[k]).replace("/private", ""), "<SRV>")]) for k in srv}
+        srv = self.start_server()
+        norm = Normalizer([(str(srv), "<SRV>"), (str(srv).replace("/private", ""), "<SRV>")] + self.scratch_replacements())
         for i, step in enumerate(server_steps()):
             name = "server-%02d-%s" % (i, "-".join(a for a in step if not a.startswith("{"))[:40])
             if self.opts.filter and self.opts.filter not in name:
                 continue
-            pair = {}
-
-            def one(kind):
-                ids = self.ids(srv[kind])
-                args = [self.subst(a, ids) for a in step]
-                env = {"PATH": "/usr/bin:/bin", "HOME": str(self.dirs["home"]), "TZ": "UTC", "LANG": "en_US.UTF-8",
-                       "FUGUE_SOCKET": str(srv[kind] / "control.sock"), "FUGUE_STATE_DIR": str(self.dirs["empty"]),
-                       "FUGUE_SERVER_SOCKET": str(srv[kind] / "server.sock"), "FUGUE_DECK_SOCKET": str(self.dirs["empty"] / "deck.sock"),
-                       "FUGUE_REMOTES_FILE": str(self.dirs["home"] / "remotes.json")}
-                code, out, err = self.run_cli(kind, args, env, None, str(self.scratch))
-                pair[kind] = (code, out, err)
-
-            # Both at once, so a step that waits sees each server in the same state.
-            threads = [threading.Thread(target=one, args=(k,)) for k in ("swift", "rust")]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
-            for kind in ("swift", "rust"):
-                code, out, err = pair[kind]
-                pair[kind] = {"exit": code, "stdout": norms[kind](out, server=True), "stderr": norms[kind](err, server=True)}
+            args = [self.subst(a, self.ids(srv)) for a in step]
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(self.dirs["home"]), "TZ": "UTC", "LANG": "en_US.UTF-8",
+                   "FUGUE_SOCKET": str(srv / "control.sock"), "FUGUE_STATE_DIR": str(self.dirs["empty"]),
+                   "FUGUE_SERVER_SOCKET": str(srv / "server.sock"), "FUGUE_DECK_SOCKET": str(self.dirs["empty"] / "deck.sock"),
+                   "FUGUE_REMOTES_FILE": str(self.dirs["home"] / "remotes.json")}
+            code, out, err = self.run_cli(args, env, None, str(self.scratch))
+            results.append((name, {"exit": code, "stdout": norm(out, server=True), "stderr": norm(err, server=True)}))
             time.sleep(0.3)
             if step[0] in ("new", "split", "run"):
                 # A new terminal's title moves on as its program starts (/bin/sh shows "sh", then
-                # "bash", then what it execs): wait until both servers' titles stop changing, so the
-                # next listing compares the same moment instead of two different ones.
-                for kind in ("swift", "rust"):
-                    self.settle_titles(srv[kind])
-            results.append((name, pair))
+                # "bash", then what it execs): wait until the titles stop changing, so the next
+                # listing is the same each time.
+                self.settle_titles(srv)
         return results
 
     def server_titles(self, srv_dir):
@@ -1401,32 +1385,55 @@ class Harness:
             shutil.rmtree(self.scratch, ignore_errors=True)
 
 
-def diff(a, b):
+def load_expected():
+    """The recorded results by case name. Long texts are kept as lists of lines in the file."""
+    if not EXPECTED.exists():
+        return {}
+    cases = json.loads(EXPECTED.read_text(encoding="utf-8"))
+    for record in cases.values():
+        for key in ("stdout", "stderr"):
+            if isinstance(record[key], list):
+                record[key] = "".join(record[key])
+    return cases
+
+
+def save_expected(cases):
+    out = {}
+    for name, record in cases.items():
+        record = dict(record)
+        for key in ("stdout", "stderr"):
+            lines = record[key].splitlines(keepends=True)
+            if len(lines) > 1:
+                record[key] = lines
+        out[name] = record
+    EXPECTED.write_text(json.dumps(out, indent=1, ensure_ascii=False, sort_keys=False) + "\n", encoding="utf-8")
+
+
+def diff(expected, got):
     lines = []
-    for key in a:
-        if a[key] != b.get(key):
-            lines.append("  %s:\n    swift: %r\n    rust:  %r" % (key, a[key], b.get(key)))
+    for key in got:
+        if expected.get(key) != got[key]:
+            lines.append("  %s:\n    expected: %r\n    got:      %r" % (key, expected.get(key), got[key]))
     return "\n".join(lines)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--swift", default=str(REPO / ".build/debug/FugueCLI"))
-    ap.add_argument("--rust", default=str(REPO / "server/target/debug/fugue"))
+    ap.add_argument("--cli", default=str(REPO / "server/target/debug/fugue"))
     ap.add_argument("--server", default=str(REPO / "server/target/debug/fugue-server"))
     ap.add_argument("--filter", default="")
     ap.add_argument("--scratch", default="")
     ap.add_argument("--no-server", action="store_true", help="skip the real fugue-server sequence")
+    ap.add_argument("--record", action="store_true", help="write the results into expected.json")
     ap.add_argument("--keep", action="store_true")
-    ap.add_argument("--json-report", default="")
     ap.add_argument("-v", "--verbose", action="store_true")
     opts = ap.parse_args()
-    for p in (opts.swift, opts.rust) + (() if opts.no_server else (opts.server,)):
+    for p in (opts.cli,) + (() if opts.no_server else (opts.server,)):
         if not os.path.exists(p):
             sys.exit("missing binary: %s" % p)
+    expected = load_expected()
     h = Harness(opts)
-    passed, failed, intended = [], [], []
-    report = []
+    passed, failed, results = 0, 0, {}
     try:
         cases = [c for c in build_cases() if opts.filter in c["name"]]
         names = [c["name"] for c in build_cases()]
@@ -1434,38 +1441,27 @@ def main():
         if dupes:
             sys.exit("duplicate case names: %s" % sorted(dupes))
         for c in cases:
-            r = h.run_stub_case(c)
-            same = r["swift"] == r["rust"]
-            report.append({"name": c["name"], "args": c["args"], "match": same, "swift": r["swift"], "rust": r["rust"]})
-            if same:
-                passed.append(c["name"])
-                if opts.verbose:
-                    print("ok    " + c["name"])
-            elif c["name"] in INTENTIONAL_DIFFERENCES:
-                intended.append(c["name"])
-                print("diff  %s (intended: %s)" % (c["name"], INTENTIONAL_DIFFERENCES[c["name"]]))
-            else:
-                failed.append(c["name"])
-                print("FAIL  %s %s\n%s" % (c["name"], c["args"], diff(r["swift"], r["rust"])))
+            results[c["name"]] = h.run_stub_case(c)
         if not opts.no_server:
-            for name, pair in h.run_server_sequence():
-                same = pair["swift"] == pair["rust"]
-                report.append({"name": name, "match": same, "swift": pair["swift"], "rust": pair["rust"]})
-                if same:
-                    passed.append(name)
-                    if opts.verbose:
-                        print("ok    " + name)
-                elif name in INTENTIONAL_DIFFERENCES:
-                    intended.append(name)
-                    print("diff  %s (intended: %s)" % (name, INTENTIONAL_DIFFERENCES[name]))
-                else:
-                    failed.append(name)
-                    print("FAIL  %s\n%s" % (name, diff(pair["swift"], pair["rust"])))
+            results.update(h.run_server_sequence())
     finally:
         h.close()
-    if opts.json_report:
-        Path(opts.json_report).write_text(json.dumps(report, indent=1, ensure_ascii=False))
-    print("\n%d cases: %d match, %d intended differences, %d differ" % (len(passed) + len(failed) + len(intended), len(passed), len(intended), len(failed)))
+    for name, got in results.items():
+        if expected.get(name) == got:
+            passed += 1
+            if opts.verbose:
+                print("ok    " + name)
+        else:
+            failed += 1
+            print("%s  %s\n%s" % ("FAIL" if name in expected else "NEW ", name, diff(expected.get(name, {}), got)))
+    if opts.record:
+        if not opts.filter and not opts.no_server:
+            expected = {}  # Cases that are gone go from the recording too.
+        expected.update(results)
+        save_expected(expected)
+        print("\nrecorded %d cases (%d changed)" % (len(results), failed))
+        return
+    print("\n%d cases: %d match, %d differ" % (len(results), passed, failed))
     sys.exit(1 if failed else 0)
 
 

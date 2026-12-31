@@ -16,6 +16,11 @@ listener, never to the web terminal. Only tunnels that registered with
 `"preview": true` get such streams; the registration reply tells them the
 preview port (`"preview": {"port", "scheme"}`).
 
+An HTTP answer that comes faster than its browser reads it is held back at its
+source: a tunnel that registered with `"flow": true` stops reading that stream
+at `FRAME_PAUSE` and goes on at `FRAME_RESUME`. For any other tunnel the relay
+keeps what it can and ends the stream past that.
+
 Requires only Python 3.7+ standard library.
 """
 
@@ -46,6 +51,9 @@ FRAME_OPEN = 0x01
 FRAME_DATA = 0x02
 FRAME_EOF = 0x03
 FRAME_CLOSE = 0x04
+# Relay to tunnel, for one HTTP stream: send no more of it for now, and go on.
+FRAME_PAUSE = 0x05
+FRAME_RESUME = 0x06
 # The FRAME_OPEN payload of a stream from the preview port.
 OPEN_PREVIEW = b"preview"
 PREVIEW_TUNNEL_COOKIE = "fugue_pv_tunnel"
@@ -62,6 +70,10 @@ STREAM_MAX_BUFFER_BYTES = STREAM_QUEUE_MAXSIZE * STREAM_CHUNK_BYTES
 # An HTTP answer arrives as fast as the tunnel carries it, so all of it may wait here: an image,
 # a long conversation, a page's bundle.
 HTTP_MAX_BUFFER_BYTES = 32 * 1024 * 1024
+# Past the first a tunnel that can wait is asked to, and below the second to go on. What is under
+# way when it is asked still arrives, which is what the rest of the buffer is for.
+HTTP_PAUSE_BYTES = 4 * 1024 * 1024
+HTTP_RESUME_BYTES = 1024 * 1024
 # All streams together; past it a stream only gets STREAM_MAX_BUFFER_BYTES.
 TOTAL_MAX_BUFFER_BYTES = 256 * 1024 * 1024
 STREAM_DRAIN_TIMEOUT = 15.0
@@ -539,6 +551,7 @@ class _StreamState:
         "buf",
         "total",
         "max_buffer",
+        "paused",
         "ready",
         "eof",
         "remote_closed",
@@ -553,6 +566,7 @@ class _StreamState:
         self.buf = bytearray()
         self.total = total if total is not None else _BufferTotal()
         self.max_buffer = STREAM_MAX_BUFFER_BYTES
+        self.paused = False
         self.ready = asyncio.Event()
         self.eof = False
         self.remote_closed = False
@@ -687,6 +701,8 @@ class TunnelSession:
         self.last_activity = time.monotonic()
         # Registered with `"preview": true`: it takes streams from the preview port.
         self.preview = False
+        # Registered with `"flow": true`: it holds a stream back when asked to.
+        self.flow = False
 
     def node_descriptor(self) -> Dict[str, object]:
         return {
@@ -747,6 +763,7 @@ class TunnelSession:
             return
         if frame_type == FRAME_DATA:
             if stream.append_data(payload):
+                await self._pause_if_behind(stream_id, stream)
                 return
             # Allow one event-loop turn for healthy consumers to drain a multi-MB burst
             # read in one TCP cycle, without blocking sibling streams.
@@ -754,6 +771,7 @@ class TunnelSession:
             if stream.aborted or stream.remote_closed or self.streams.get(stream_id) is not stream:
                 return
             if stream.append_data(payload):
+                await self._pause_if_behind(stream_id, stream)
                 return
             # Slow consumer exceeded its buffer; tear down only this stream immediately.
             self.release_stream(stream_id, stream)
@@ -765,6 +783,28 @@ class TunnelSession:
         elif frame_type == FRAME_CLOSE:
             self.release_stream(stream_id, stream)
             stream.mark_remote_closed()
+
+    async def _pause_if_behind(self, stream_id: int, stream: _StreamState) -> None:
+        if (
+            self.flow
+            and not stream.paused
+            and stream.max_buffer > STREAM_MAX_BUFFER_BYTES
+            and len(stream.buf) > HTTP_PAUSE_BYTES
+        ):
+            stream.paused = True
+            await self._ask(FRAME_PAUSE, stream_id)
+
+    async def resume_if_drained(self, stream_id: int, stream: _StreamState) -> None:
+        if stream.paused and len(stream.buf) < HTTP_RESUME_BYTES:
+            stream.paused = False
+            if self.streams.get(stream_id) is stream:
+                await self._ask(FRAME_RESUME, stream_id)
+
+    async def _ask(self, frame_type: int, stream_id: int) -> None:
+        try:
+            await self.send_mux(frame_type, stream_id)
+        except OSError:
+            pass  # The tunnel is gone; its reader ends every stream.
 
     async def close_all(self, code: int = 1000) -> None:
         if self.closed:
@@ -1351,6 +1391,7 @@ class FugueRelayServer:
             )
             preview = self.preview_descriptor() if reg.get("preview") is True else None
             tunnel.preview = preview is not None
+            tunnel.flow = reg.get("flow") is True
             self.tunnels[tunnel_id] = tunnel
             if previous is not None:
                 await previous.close_all(1000)
@@ -1656,6 +1697,7 @@ class FugueRelayServer:
                     except asyncio.TimeoutError:
                         stream.abort()
                         break
+                    await tunnel.resume_if_drained(stream_id, stream)
 
             async def pump_client_to_tunnel() -> None:
                 if already_complete_request:

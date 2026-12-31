@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
@@ -18,6 +18,10 @@ const FRAME_OPEN: u8 = 0x01;
 const FRAME_DATA: u8 = 0x02;
 const FRAME_EOF: u8 = 0x03;
 const FRAME_CLOSE: u8 = 0x04;
+/// From the relay, for one HTTP answer its browser reads slower than this machine sends it: read
+/// no more of it for now, and go on. Only a tunnel that registered with `"flow": true` gets them.
+const FRAME_PAUSE: u8 = 0x05;
+const FRAME_RESUME: u8 = 0x06;
 /// The payload of a `FRAME_OPEN` for the relay's preview port: the stream goes to the preview
 /// listener (`web_terminal::preview`) instead of the web terminal. A relay sends such streams
 /// only to a tunnel that registered with `"preview": true`.
@@ -308,6 +312,12 @@ fn pack_mux(frame_type: u8, stream_id: u32, payload: &[u8]) -> Vec<u8> {
     out
 }
 
+/// One connection the relay opened: what its browser sends, and whether the answer is to wait.
+struct MuxStream {
+    to_local: mpsc::Sender<Vec<u8>>,
+    paused: watch::Sender<bool>,
+}
+
 async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on_preview: &RelayPreviewCallback) -> Result<()> {
     let (ws, _) = tokio_tungstenite::connect_async(tunnel_request(cfg)?).await?;
     let (mut sink, mut stream) = ws.split();
@@ -327,6 +337,7 @@ async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on
             "capabilities": cfg.meta.capabilities,
         },
         "preview": cfg.local_preview_port > 0,
+        "flow": true,
     });
     sink.send(Message::Text(reg.to_string().into())).await?;
 
@@ -359,7 +370,7 @@ async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on
         }
     });
 
-    let mut streams: HashMap<u32, mpsc::Sender<Vec<u8>>> = HashMap::new();
+    let mut streams: HashMap<u32, MuxStream> = HashMap::new();
     let mut ping_tick = tokio::time::interval(RELAY_PING_EVERY);
     ping_tick.tick().await;
     // Anything from the relay (a pong included) shows the tunnel is alive. A relay that went
@@ -390,7 +401,8 @@ async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on
                         match kind {
                             FRAME_OPEN => {
                                 let (tx, mut rx) = mpsc::channel::<Vec<u8>>(64);
-                                streams.insert(sid, tx);
+                                let (paused, mut pause) = watch::channel(false);
+                                streams.insert(sid, MuxStream { to_local: tx, paused });
                                 let local_port = if payload == OPEN_PREVIEW { cfg.local_preview_port } else { cfg.local_http_port };
                                 let out_ws = ws_tx.clone();
                                 tokio::spawn(async move {
@@ -416,7 +428,16 @@ async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on
                                     });
                                     let mut buf = [0u8; 32768];
                                     loop {
-                                        match r.read(&mut buf).await {
+                                        let paused = *pause.borrow_and_update();
+                                        let read = tokio::select! {
+                                            // The relay closed the stream: its browser left.
+                                            changed = pause.changed() => match changed {
+                                                Ok(()) => continue,
+                                                Err(_) => break,
+                                            },
+                                            read = r.read(&mut buf), if !paused => read,
+                                        };
+                                        match read {
                                             Ok(0) => {
                                                 let _ = out_ws.send(Message::Binary(pack_mux(FRAME_EOF, sid, &[]).into())).await;
                                                 break;
@@ -434,13 +455,18 @@ async fn connect_relay_once(cfg: &RelayConfig, on_state: &RelayStateCallback, on
                                 });
                             }
                             FRAME_DATA => {
-                                if let Some(tx) = streams.get(&sid) {
-                                    let _ = tx.try_send(payload.to_vec());
+                                if let Some(stream) = streams.get(&sid) {
+                                    let _ = stream.to_local.try_send(payload.to_vec());
                                 }
                             }
                             FRAME_EOF => {
-                                if let Some(tx) = streams.get(&sid) {
-                                    let _ = tx.try_send(Vec::new());
+                                if let Some(stream) = streams.get(&sid) {
+                                    let _ = stream.to_local.try_send(Vec::new());
+                                }
+                            }
+                            FRAME_PAUSE | FRAME_RESUME => {
+                                if let Some(stream) = streams.get(&sid) {
+                                    stream.paused.send_replace(kind == FRAME_PAUSE);
                                 }
                             }
                             FRAME_CLOSE => {
@@ -572,6 +598,49 @@ mod tests {
         assert_eq!(got[&1], b"CLOSE".to_vec());
         assert_eq!(got[&2], b"web".to_vec());
         assert_eq!(told, None);
+    }
+
+    #[tokio::test]
+    async fn an_answer_waits_while_the_relay_asks_for_it_and_ends_with_its_stream() {
+        // A local server whose answer never ends.
+        let local = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let local_port = local.local_addr().unwrap().port();
+        let (left, left_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut tcp, _) = local.accept().await.unwrap();
+            while tcp.write_all(&[7u8; 32768]).await.is_ok() {}
+            let _ = left.send(());
+        });
+        let relay = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut cfg = config(None);
+        cfg.host = "127.0.0.1".to_string();
+        cfg.port = relay.local_addr().unwrap().port();
+        cfg.local_http_port = local_port;
+        let client = tokio::spawn(async move { connect_relay_once(&cfg, &(Arc::new(|_, _| {}) as RelayStateCallback), &(Arc::new(|_| {}) as RelayPreviewCallback)).await });
+        let (tcp, _) = relay.accept().await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+        let Some(Ok(Message::Text(reg))) = ws.next().await else { panic!("no registration") };
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&reg).unwrap()["flow"], json!(true));
+        ws.send(Message::Text(json!({"type": "registered"}).to_string().into())).await.unwrap();
+        let ask = |kind| Message::Binary(pack_mux(kind, 1, &[]).into());
+
+        ws.send(ask(FRAME_OPEN)).await.unwrap();
+        assert!(matches!(ws.next().await, Some(Ok(Message::Binary(raw))) if raw[0] == FRAME_DATA));
+        ws.send(ask(FRAME_PAUSE)).await.unwrap();
+        // What was under way still comes, then nothing.
+        let quiet = Duration::from_millis(500);
+        tokio::time::timeout(Duration::from_secs(20), async { while tokio::time::timeout(quiet, ws.next()).await.is_ok() {} }).await.expect("it stops");
+        ws.send(ask(FRAME_RESUME)).await.unwrap();
+        let next = tokio::time::timeout(Duration::from_secs(5), ws.next()).await.expect("it goes on");
+        assert!(matches!(next, Some(Ok(Message::Binary(raw))) if raw[0] == FRAME_DATA));
+
+        // Its browser left: the local connection ends, though the answer does not.
+        ws.send(ask(FRAME_PAUSE)).await.unwrap();
+        ws.send(ask(FRAME_CLOSE)).await.unwrap();
+        let drain = tokio::spawn(async move { while ws.next().await.is_some() {} });
+        tokio::time::timeout(Duration::from_secs(10), left_rx).await.expect("the connection is closed").unwrap();
+        client.abort();
+        drain.abort();
     }
 
     #[test]

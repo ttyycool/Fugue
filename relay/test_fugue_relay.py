@@ -377,6 +377,85 @@ class FugueRelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(got), len(answer))
         self.assertTrue(got == answer)
 
+    async def _answer_a_slow_client(self, tid: str, flow: bool, size: int):
+        """A tunnel sends `size` bytes to a client that starts to read late, and waits when it
+        is asked to: how much of it the client got, and what the relay asked for."""
+        tr, tw = await _ws_client_connect("127.0.0.1", self.port, "/_fugue/tunnel")
+        reg = {"type": "register", "version": 1, "tunnelId": tid, "secret": secrets.token_hex(32)}
+        if flow:
+            reg["flow"] = True
+        await _ws_client_send(tw, 0x1, json.dumps(reg).encode())
+        await _ws_client_recv(tr)
+        reader, writer = await asyncio.open_connection("127.0.0.1", self.port)
+        writer.write(f"GET /t/{tid}/s/big HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+        writer.transport.pause_reading()
+        _, payload = await _ws_client_recv(tr)
+        _, sid = struct.unpack("!BI", payload[:5])
+        asked, closed, go = [], asyncio.Event(), asyncio.Event()
+        go.set()
+
+        async def listen():
+            while True:
+                _, frame = await _ws_client_recv(tr, timeout=30.0)
+                kind, of = struct.unpack("!BI", frame[:5])
+                self.assertEqual(of, sid)
+                if kind == fugue_relay.FRAME_PAUSE:
+                    asked.append("pause")
+                    go.clear()
+                    # The client was only slow: from here on it reads.
+                    writer.transport.resume_reading()
+                elif kind == fugue_relay.FRAME_RESUME:
+                    asked.append("resume")
+                    go.set()
+                elif kind == fugue_relay.FRAME_CLOSE:
+                    closed.set()
+                    go.set()
+
+        async def send():
+            chunk = struct.pack("!BI", fugue_relay.FRAME_DATA, sid) + bytes(fugue_relay.STREAM_CHUNK_BYTES)
+            for _ in range(size // fugue_relay.STREAM_CHUNK_BYTES):
+                await go.wait()
+                if closed.is_set():
+                    return
+                await _ws_client_send(tw, 0x2, chunk)
+            for kind in (fugue_relay.FRAME_EOF, fugue_relay.FRAME_CLOSE):
+                await _ws_client_send(tw, 0x2, struct.pack("!BI", kind, sid))
+
+        async def receive():
+            got = 0
+            try:
+                while True:
+                    data = await reader.read(1 << 20)
+                    if not data:
+                        return got
+                    got += len(data)
+            except ConnectionError:
+                return got
+
+        listening, receiving = asyncio.ensure_future(listen()), asyncio.ensure_future(receive())
+        try:
+            await asyncio.wait_for(send(), timeout=30.0)
+            writer.transport.resume_reading()
+            return await asyncio.wait_for(receiving, timeout=30.0), asked
+        finally:
+            receiving.cancel()
+            listening.cancel()
+            writer.close()
+            tw.close()
+
+    async def test_a_tunnel_that_can_wait_is_held_back_for_a_slow_client(self):
+        # Seen: a page's 70 MB model, opened on a phone, was cut off after a few MB.
+        size = 2 * fugue_relay.HTTP_MAX_BUFFER_BYTES
+        got, asked = await self._answer_a_slow_client("tunnel_with_flow_01", True, size)
+        self.assertEqual(got, size)
+        self.assertEqual(asked[:2], ["pause", "resume"])
+
+    async def test_an_older_tunnel_is_never_asked_to_wait(self):
+        size = 2 * fugue_relay.HTTP_MAX_BUFFER_BYTES
+        got, asked = await self._answer_a_slow_client("tunnel_without_flow", False, size)
+        self.assertLess(got, size)
+        self.assertEqual(asked, [])
+
     async def test_a_terminal_that_falls_behind_is_still_dropped(self):
         head = "Connection: Upgrade\r\nUpgrade: websocket\r\n"
         answer = b"x" * (20 << 20)

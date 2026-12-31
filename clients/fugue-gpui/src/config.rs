@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use uuid::Uuid;
 
 /// Matches AppUpdateAutomation and the default in WorkspacePreferencesStore.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,51 +105,7 @@ impl CursorStyle {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RemoteHostKind {
-    Ssh,
-    Http,
-    Https,
-}
-
-impl RemoteHostKind {
-    pub fn badge(self) -> &'static str {
-        match self {
-            RemoteHostKind::Ssh => "SSH",
-            RemoteHostKind::Http => "HTTP",
-            RemoteHostKind::Https => "HTTPS",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RemoteHostRecord {
-    pub id: Uuid,
-    pub label: String,
-    pub address: String,
-    pub kind: RemoteHostKind,
-    #[serde(default)]
-    pub token: Option<String>,
-}
-
-impl RemoteHostRecord {
-    pub(crate) fn same_connection(&self, other: &Self) -> bool {
-        self.id == other.id && self.address == other.address
-            && self.kind == other.kind && self.token == other.token
-    }
-
-    pub fn display_name(&self) -> String {
-        let trimmed = self.label.trim();
-        if !trimmed.is_empty() {
-            return trimmed.to_string();
-        }
-        if let Ok(parsed) = crate::remote::ParsedRemoteAddress::parse(&self.address) {
-            return parsed.display_host;
-        }
-        self.address.clone()
-    }
-}
+pub use fugue_core::remote::{RemoteHostKind, RemoteHostRecord};
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SidebarSwipe {
@@ -442,6 +397,9 @@ impl FuguePreferences {
     fn save_change(&self, change: SidebarChange) {
         if let Err(error) = self.save_to(&Self::config_path(), change) {
             tracing::warn!("Could not save preferences: {error}");
+        } else {
+            #[cfg(windows)]
+            crate::workspace_view::desktop::companion::preferences_saved();
         }
     }
 

@@ -8,7 +8,7 @@ use crate::agent_launch::locate::{self, LocateEnv};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -82,18 +82,21 @@ pub struct Endpoint {
     accept_task: Mutex<Option<tokio::task::AbortHandle>>,
     /// The keeper of the running app-server (`keeper.rs`): where `stop` says `Stop` or `Detach`,
     /// its pid, and the app-server's log.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     control: Mutex<KeeperControl>,
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     kept: Mutex<Option<(i32, PathBuf)>>,
 }
 
 // A stop can race a slow launch or a recovery after the host crashed.
 // Remember whether a late worker should detach or actually end its child.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[derive(Default)]
 struct KeeperControl {
+    #[cfg(unix)]
     stream: Option<std::os::unix::net::UnixStream>,
+    #[cfg(windows)]
+    stream: Option<super::keeper::Control>,
     stop: Option<bool>,
 }
 
@@ -178,9 +181,9 @@ impl Endpoint {
             last_error: Mutex::new(None),
             stopped: std::sync::atomic::AtomicBool::new(false),
             accept_task: Mutex::new(None),
-            #[cfg(unix)]
+            #[cfg(any(unix, windows))]
             control: Mutex::new(KeeperControl::default()),
-            #[cfg(unix)]
+            #[cfg(any(unix, windows))]
             kept: Mutex::new(None),
         });
         let accept_ep = Arc::clone(&ep);
@@ -205,7 +208,7 @@ impl Endpoint {
         });
         *ep.accept_task.lock() = Some(accept.abort_handle());
         // An app-server an earlier server left running under a keeper, for this endpoint.
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if hub.keeper_config().is_some() {
             ep.adopt(runtime);
         }
@@ -213,7 +216,7 @@ impl Endpoint {
     }
 
     /// The keeper's files for this endpoint.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn keeper_paths(&self, hub: &AppServerHub) -> super::keeper::KeeperPaths {
         let port_file = port_file(hub, &self.key);
         let stem = port_file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| self.key.provider.id().to_string());
@@ -223,7 +226,7 @@ impl Endpoint {
     /// Takes over the app-server an earlier server's keeper runs for this endpoint, when its
     /// record is there and the keeper answers. Otherwise nothing: the first CLI starts a new one,
     /// as before (a record whose keeper is gone is removed).
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn adopt(self: &Arc<Self>, runtime: &tokio::runtime::Handle) {
         let Some(hub) = self.hub() else { return };
         let paths = self.keeper_paths(&hub);
@@ -232,7 +235,11 @@ impl Endpoint {
             && record.home.as_deref().map(PathBuf::from) == self.key.home
             && record.proxy_port == self.port;
         let link = if same {
-            super::keeper::attach(Path::new(&record.keeper_socket), Duration::from_secs(2))
+            #[cfg(unix)]
+            let link = super::keeper::attach(Path::new(&record.keeper_socket), Duration::from_secs(2));
+            #[cfg(windows)]
+            let link = super::keeper::attach(&record, Duration::from_secs(2));
+            link
         } else {
             Err(std::io::Error::other("the record is another endpoint's"))
         };
@@ -240,6 +247,7 @@ impl Endpoint {
         match (link, token) {
             (Ok(link), Ok(token)) => {
                 // A keeper this process started before it relaunched in place is still its child.
+                #[cfg(unix)]
                 fugue_pty::holder::watch_child(link.welcome.keeper_pid);
                 let started = record_uptime(link.welcome.started_at_ms);
                 match self.install_kept(link, token, started, runtime) {
@@ -255,7 +263,11 @@ impl Endpoint {
             }
             (Err(err), _) => {
                 warn!(provider = self.key.provider.id(), error = %err, "the earlier app-server's keeper does not answer; a new one starts when needed");
-                if !fugue_pty::holder::process_alive(record.keeper_pid) {
+                #[cfg(unix)]
+                let alive = fugue_pty::holder::process_alive(record.keeper_pid);
+                #[cfg(windows)]
+                let alive = crate::state::windows_holder::process_alive(record.keeper_pid);
+                if !alive {
                     let _ = std::fs::remove_file(&paths.record);
                     let _ = std::fs::remove_file(&paths.socket);
                 }
@@ -269,7 +281,7 @@ impl Endpoint {
 
     /// The keeper's connection as this endpoint's upstream: `control` for `Stop`/`Detach`, and a
     /// task that waits for the app-server's exit (then restarts it, as for the watchdog's).
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn install_kept(
         self: &Arc<Self>,
         link: super::keeper::KeeperLink,
@@ -282,7 +294,7 @@ impl Endpoint {
         Ok(up)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn monitor_kept(
         self: &Arc<Self>,
         link: super::keeper::KeeperLink,
@@ -299,9 +311,13 @@ impl Endpoint {
             control.stream = Some(stream.try_clone()?);
         }
         *self.kept.lock() = Some((welcome.keeper_pid, PathBuf::from(&welcome.log)));
+        #[cfg(unix)]
         stream.set_nonblocking(true)?;
         let monitor = Arc::downgrade(self);
         runtime.spawn(async move {
+            #[cfg(windows)]
+            let code = super::keeper::wait_exit(stream).await;
+            #[cfg(unix)]
             let code = match tokio::net::UnixStream::from_std(stream) {
                 Ok(stream) => super::keeper::wait_exit(stream).await,
                 Err(_) => None,
@@ -439,10 +455,14 @@ impl Endpoint {
         ]);
         // Under a keeper when there are keepers and its socket's path fits `sun_path`; else under
         // the watchdog, as before.
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if let Some(config) = hub.keeper_config() {
             let socket = self.keeper_paths(&hub).socket;
-            if socket.as_os_str().len() <= fugue_pty::holder::max_socket_path_len() {
+            #[cfg(unix)]
+            let fits = socket.as_os_str().len() <= fugue_pty::holder::max_socket_path_len();
+            #[cfg(windows)]
+            let fits = true;
+            if fits {
                 return self.start_kept(&hub, config, launch, args, token, &token_file).await;
             }
             warn!(socket = %socket.display(), "keeper socket path too long; the app-server ends with this server");
@@ -521,7 +541,7 @@ impl Endpoint {
 
     /// `start` under a keeper (`keeper.rs`): the app-server outlives this server on a restart that
     /// keeps the terminals, or a crash, for the next server to adopt.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     async fn start_kept(
         self: &Arc<Self>,
         hub: &Arc<AppServerHub>,
@@ -604,13 +624,13 @@ impl Endpoint {
         if let Some(accept) = self.accept_task.lock().take() {
             accept.abort();
         }
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         let stream = {
             let mut control = self.control.lock();
             control.stop = Some(keep_running);
             control.stream.take()
         };
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if let Some(control) = stream {
             if let Err(err) = super::keeper::tell(&control, keep_running) {
                 warn!(provider = self.key.provider.id(), error = %err, "could not reach the app-server's keeper");
@@ -646,7 +666,7 @@ impl Endpoint {
     /// The app-server's last output lines: from its log under a keeper, else what the watchdog
     /// path kept.
     fn stderr_tail(&self) -> Vec<String> {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if let Some((_, log)) = self.kept.lock().as_ref() {
             return super::keeper::log_tail(log, STDERR_LINES);
         }
@@ -655,11 +675,11 @@ impl Endpoint {
 
     /// The keeper that runs the app-server, when one does.
     pub fn keeper_pid(&self) -> Option<i32> {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             self.kept.lock().as_ref().map(|(pid, _)| *pid)
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             None
         }
@@ -692,7 +712,7 @@ pub fn listening_url(line: &str) -> Option<String> {
 /// The app-server's command. On Unix a small shell watchdog runs it and stops it when the
 /// server dies however it dies (a socket server does not notice its parent going); on Windows
 /// it runs directly (`.cmd`/`.bat` shims through `cmd /C`) and is killed when the server stops.
-fn watchdog_command(program: &std::path::Path, args: &[String]) -> Command {
+pub(super) fn watchdog_command(program: &std::path::Path, args: &[String]) -> Command {
     #[cfg(unix)]
     {
         let script = r#""$0" "$@" & child=$!
@@ -720,7 +740,7 @@ wait $child"#;
 }
 
 /// When an app-server started `started_at_ms` (wall clock) began, as an `Instant` for its uptime.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn record_uptime(started_at_ms: i64) -> std::time::Instant {
     let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
     let age = Duration::from_millis(now_ms.saturating_sub(started_at_ms).max(0) as u64);

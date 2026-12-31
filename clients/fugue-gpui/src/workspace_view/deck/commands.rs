@@ -496,13 +496,19 @@ impl Agents {
                     return;
                 };
                 let _ = window.update(cx, |v, w, cx| {
-                    let cmd = if action == Theme {
-                        AppCommand::ToggleColorScheme
+                    if action == Theme {
+                        v.toggle_appearance();
                     } else {
-                        hotkey::show(w, cx);
-                        AppCommand::AddRemoteHost
-                    };
-                    v.execute_command(cmd, w, cx);
+                        #[cfg(windows)]
+                        if crate::agents_app() {
+                            let _ = desktop::companion::open(false, desktop::companion::Destination::AddHost);
+                            return;
+                        }
+                        if let Some(w) = w {
+                            hotkey::show(w, cx);
+                            v.execute_command(AppCommand::AddRemoteHost, w, cx);
+                        }
+                    }
                     cx.notify();
                 });
                 self.sync(cx);

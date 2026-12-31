@@ -105,6 +105,7 @@ fn fallback(
 
 impl Agents {
     pub(super) fn select(&mut self, key: Option<Key>, cx: &mut Context<Self>) {
+        self.requested_thread = None;
         let thread = self
             .rows
             .iter()

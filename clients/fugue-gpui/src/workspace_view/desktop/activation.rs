@@ -10,6 +10,8 @@ use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 #[derive(Clone, Copy)]
 pub(in crate::workspace_view) enum Kind {
     Desktop,
+    Terminal,
+    Agents,
     Settings,
 }
 
@@ -27,9 +29,13 @@ fn key(role: &str) -> Vec<u16> {
 impl Kind {
     pub(in crate::workspace_view) fn marker(self) -> *const u16 {
         static DESKTOP: LazyLock<Vec<u16>> = LazyLock::new(|| key("Desktop"));
+        static TERMINAL: LazyLock<Vec<u16>> = LazyLock::new(|| key("Terminal"));
+        static AGENTS: LazyLock<Vec<u16>> = LazyLock::new(|| key("Agents"));
         static SETTINGS: LazyLock<Vec<u16>> = LazyLock::new(|| key("ServerSettings"));
         match self {
             Self::Desktop => DESKTOP.as_ptr(),
+            Self::Terminal => TERMINAL.as_ptr(),
+            Self::Agents => AGENTS.as_ptr(),
             Self::Settings => SETTINGS.as_ptr(),
         }
     }

@@ -6,6 +6,7 @@ Windows must deliver WM_NCLBUTTONDOWN itself for this regression.
 For the split terminal focus probe, build with --features visual-tests and
 run python check_caption_drag.py --use-mouse --split.
 """
+from functools import cache
 from pathlib import Path
 import ctypes as c
 from ctypes import wintypes as w
@@ -64,6 +65,12 @@ def move(x, y):
     u.mouse_event(0xC001, absolute(x, 76, 78), absolute(y, 77, 79), 0, 0)
 
 
+@cache
+def scenarios():
+    path = Path(__file__).resolve().parents[2] / "Tests/Regression/scenarios.py"
+    return runpy.run_path(str(path))
+
+
 def frame_shape(hwnd, *, hits=False):
     """Measure the actual window region in frame coordinates, including during a move."""
     g = c.windll.gdi32
@@ -79,12 +86,15 @@ def frame_shape(hwnd, *, hits=False):
         assert u.GetWindowRgn(hwnd, mask) != 0
         assert u.GetClientRect(hwnd, c.byref(size))
         assert u.ClientToScreen(hwnd, c.byref(p))
-        x0, y0 = corner(hwnd)
-        x, y = p.x - x0, p.y - y0
+        outer = w.RECT()
+        assert u.GetWindowRect(hwnd, c.byref(outer))
+        x, y = p.x - outer.left, p.y - outer.top
         width, height = size.right, size.bottom
         assert g.GetRgnBox(mask, c.byref(bounds))
         rect = (bounds.left, bounds.top, bounds.right, bounds.bottom)
-        assert rect == (x, y, x + width, y + height), f"visible rim {rect} outside client {(x, y, width, height)}"
+        scenarios()["windows_caption_frame"](
+            (outer.right - outer.left, outer.bottom - outer.top),
+            (x, y, x + width, y + height), rect)
         dpi = u.GetDpiForWindow(hwnd)
         n = round(24 * dpi / 96)
         arcs = []
@@ -133,8 +143,7 @@ def theme_reset(hwnd):
             square = w.DWORD(1)
             dwm.DwmSetWindowAttribute(hwnd, preference, c.byref(square), c.sizeof(square))
         u.SendMessageW(hwnd, 0x031A, 0, 0)  # WM_THEMECHANGED
-        scenarios = Path(__file__).resolve().parents[2] / "Tests/Regression/scenarios.py"
-        runpy.run_path(str(scenarios))["windows_caption_theme_reset"](
+        scenarios()["windows_caption_theme_reset"](
             before, frame_shape(hwnd, hits=True), expected, read())
     finally:
         if expected is not None and read() != expected:
@@ -254,8 +263,7 @@ def drag(hwnd, x, y, *, click=False, maximized=False, immediate=False, caption=T
         assert bool(u.IsZoomed(hwnd)) == maximized, "title drag changed window state"
         return
     if click:
-        scenarios = Path(__file__).resolve().parents[2] / "Tests/Regression/scenarios.py"
-        runpy.run_path(str(scenarios))["windows_caption_jitter"](
+        scenarios()["windows_caption_jitter"](
             before, trace, after, [(s, s // 2) for s in steps], scale)
         print(f"click ({x}, {y}) hit={hit} unchanged={after}", flush=True)
         return
@@ -263,8 +271,7 @@ def drag(hwnd, x, y, *, click=False, maximized=False, immediate=False, caption=T
         sample("released")
         live = w.BOOL()
         tracking = bool(u.SystemParametersInfoW(38, 0, c.byref(live), 0) and live.value)
-        scenarios = Path(__file__).resolve().parents[2] / "Tests/Regression/scenarios.py"
-        runpy.run_path(str(scenarios))["windows_caption_contour"](
+        scenarios()["windows_caption_contour"](
             samples, restored=maximized, live_drag=tracking)
     print(f"drag ({x}, {y}) hit={hit} before={before} held={trace} after={after}", flush=True)
     if maximized:

@@ -109,7 +109,7 @@ impl EditTarget {
 pub(super) struct Menu {
     target: Option<EditTarget>,
     source: Option<(
-        WindowHandle<FugueWorkspace>,
+        SessionSource,
         Vec<(Uuid, server_ui::HostTarget)>,
     )>,
     pos: Point<Pixels>,
@@ -701,7 +701,7 @@ impl Agents {
         cx.notify();
     }
 
-    pub(super) fn close_sidebar_row(&mut self, key: Key, cx: &mut Context<Self>) {
+    pub(super) fn close_sidebar_row(&mut self, key: Key, w: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.rows.iter().find(|r| r.key == key).cloned() else {
             return;
         };
@@ -710,15 +710,16 @@ impl Agents {
         } else if row.split.is_some() {
             // The inline cross closes just this conversation. Only the
             // explicit Close Tab menu command targets every agent.
-            self.workspace_action(&row, ClosePane, cx);
+            self.workspace_action(&row, ClosePane, w, cx);
         } else {
-            self.workspace_action(&row, CloseTab, cx);
+            self.workspace_action(&row, CloseTab, w, cx);
         }
     }
-    fn workspace_action(&mut self, row: &Row, action: Action, cx: &mut Context<Self>) {
-        let _ = row.window.update(cx, |owner, w, cx| {
+    fn workspace_action(&mut self, row: &Row, action: Action, agents: &mut Window, cx: &mut Context<Self>) {
+        let _ = row.window.update(cx, |owner, terminal, cx| {
+            let w = terminal.unwrap_or(agents);
             if owner.destination_blocked() {
-                hotkey::show(w, cx);
+                if !crate::agents_app() { hotkey::show(w, cx); }
                 return;
             }
             let Some(s) = owner
@@ -773,7 +774,7 @@ impl Agents {
                     _ => return,
                 }
             }
-            if owner.close_prompt.is_some() {
+            if !crate::agents_app() && owner.close_prompt.is_some() {
                 hotkey::show(w, cx);
             }
             cx.notify();
@@ -862,7 +863,7 @@ impl Agents {
             }
             CloseSession if self.draft_session(&row, cx) => self.close_draft_session(&row, cx),
             CloseTab if self.pending.contains(row.key) => self.close_pending(row.key, cx),
-            _ => self.workspace_action(&row, action, cx),
+            _ => self.workspace_action(&row, action, w, cx),
         }
     }
     pub(in crate::workspace_view::deck) fn context_menu_release(
@@ -1554,8 +1555,15 @@ impl Agents {
                     v.spawn_remote_connect(host.record.clone(), false)
                 }
                 EditHost(_) if !v.destination_blocked() => {
-                    hotkey::show(w, cx);
-                    v.begin_host_edit(id);
+                    #[cfg(windows)]
+                    if crate::agents_app() {
+                        let _ = desktop::companion::open(false, desktop::companion::Destination::EditHost(id));
+                        return;
+                    }
+                    if let Some(w) = w {
+                        hotkey::show(w, cx);
+                        v.begin_host_edit(id);
+                    }
                 }
                 RemoveHost(_) => v.remove_remote_host(id),
                 Peer(_, allow)

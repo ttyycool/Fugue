@@ -208,15 +208,13 @@ impl Pending {
     }
 }
 impl Agents {
-    pub(super) fn workspace_window(&self, cx: &App) -> Option<WindowHandle<FugueWorkspace>> {
+    pub(super) fn workspace_window(&self, cx: &App) -> Option<SessionSource> {
         let id = self.owner.upgrade().map(|owner| owner.read(cx).window_id);
         self.current()
             .map(|r| r.window)
             .filter(|w| w.read(cx).is_ok())
             .or_else(|| {
-                cx.windows()
-                    .into_iter()
-                    .filter_map(|w| w.downcast::<FugueWorkspace>())
+                SessionSource::all(cx).into_iter()
                     .min_by_key(|w| Some(w.window_id()) != id)
             })
     }

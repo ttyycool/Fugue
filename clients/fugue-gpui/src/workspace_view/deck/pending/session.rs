@@ -97,11 +97,7 @@ impl Pending {
 impl Agents {
     pub(super) fn next_session_name(&self, host: Option<Uuid>, cx: &App) -> String {
         let mut names = HashSet::new();
-        for window in cx
-            .windows()
-            .into_iter()
-            .filter_map(|w| w.downcast::<FugueWorkspace>())
-        {
+        for window in SessionSource::all(cx) {
             let Ok(view) = window.read(cx) else { continue };
             names.extend(
                 view.sessions

@@ -24,6 +24,8 @@ impl Choice {
     }
     fn source(self) -> &'static [u8] {
         match self {
+            Self::Bright if crate::agents_app() => include_bytes!(concat!(env!("OUT_DIR"), "/AgentsBright.png")),
+            Self::Twilight if crate::agents_app() => include_bytes!(concat!(env!("OUT_DIR"), "/AgentsTwilight.png")),
             Self::Bright => include_bytes!(concat!(env!("OUT_DIR"), "/Bright.png")),
             Self::Twilight => include_bytes!(concat!(env!("OUT_DIR"), "/Twilight.png")),
             Self::Dynamic => unreachable!("resolve dynamic artwork first"),

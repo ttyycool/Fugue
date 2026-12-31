@@ -157,7 +157,7 @@ pub(super) unsafe fn poll(hwnd: HWND) {
                 Ok(false) => {}
                 Err(error) => report(hwnd, error, job.success.is_some()),
             }
-            if job.quit { DestroyWindow(hwnd); }
+            if job.quit { integrated::quit_menu(hwnd); }
         }
     }
 }

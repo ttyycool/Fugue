@@ -58,8 +58,11 @@ function Stop-FugueServer {
         Write-Host "[fugue-server] Stopped background daemon (PID $running)"
     }
     if ($IncludeUi) {
-        Get-Process -Name "fugue-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Get-Process -Name "fugue-server-ui" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        # A previous build may still own live terminals in pty-holder mode.
+        Get-CimInstance Win32_Process -Filter "Name='fugue-server.exe' OR Name='fugue-server-ui.exe'" |
+            Where-Object { $_.ExecutablePath -in @($ServerExe, (Join-Path $BinDir "fugue-server-ui.exe")) -and
+                           $_.CommandLine -notmatch '\spty-(host|holder)\b' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
     Remove-Item -Force -ErrorAction SilentlyContinue $PidFile, $InfoFile
 }
@@ -74,7 +77,7 @@ function Start-FugueServer {
         return
     }
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
-    Start-Process -FilePath $ServerExe -ArgumentList @("--daemon", "--state-dir", $StateDir) -WindowStyle Hidden -RedirectStandardOutput $LogFile -RedirectStandardError (Join-Path $StateDir "server-err.log") | Out-Null
+    Start-Process -FilePath $ServerExe -ArgumentList @("--minimized", "--auto-start") -WindowStyle Hidden -RedirectStandardOutput $LogFile -RedirectStandardError (Join-Path $StateDir "server-err.log") | Out-Null
 
     for ($i = 0; $i -lt 30; $i++) {
         $p = Get-RunningServerPid
@@ -131,7 +134,7 @@ function Show-FugueStatus {
 }
 
 function Install-FugueService {
-    $SrcDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+    $SrcDir = $PSScriptRoot
     $SrcServer = Join-Path $SrcDir "fugue-server.exe"
     if (-not (Test-Path $SrcServer)) {
         $SrcServer = Join-Path (Split-Path -Parent $SrcDir) "dist\server\windows-x86_64\fugue-server.exe"
@@ -145,6 +148,12 @@ function Install-FugueService {
 
     New-Item -ItemType Directory -Force -Path $StateDir, $BinDir | Out-Null
     Copy-Item -Force $SrcServer $ServerExe
+    foreach ($name in @("Fugue Host.exe", "ghostty-vt.dll")) {
+        $source = Join-Path (Split-Path -Parent $SrcServer) $name
+        if (Test-Path -LiteralPath $source) {
+            Copy-Item -Force -LiteralPath $source -Destination (Join-Path $BinDir $name)
+        }
+    }
     # The `fugue` CLI goes beside the server, where its terminals find it.
     $SrcCli = Join-Path (Split-Path -Parent $SrcServer) "fugue.exe"
     if (Test-Path $SrcCli) { Copy-Item -Force $SrcCli (Join-Path $BinDir "fugue.exe") }
@@ -231,7 +240,6 @@ function Install-FugueService {
     }
 
     Start-FugueServer
-    Start-Process -FilePath $ServerExe -WorkingDirectory $BinDir | Out-Null
     Show-FugueStatus
 }
 

@@ -92,7 +92,7 @@ impl SendShortcut {
 }
 
 impl FugueWorkspace {
-    pub(super) fn change_send_shortcut(&mut self, index: usize, cx: &mut Context<Self>) {
+    pub(super) fn change_send_shortcut(&mut self, index: usize, _cx: &mut Context<Self>) {
         if self.settings_page != SettingsTab::AgentsGeneral || self.search.agents.is_none() {
             return;
         }
@@ -107,9 +107,12 @@ impl FugueWorkspace {
                 .save_error(true, self.prefs.language, &error.to_string());
             return;
         }
+        #[cfg(windows)]
+        desktop::companion::preferences_saved();
         self.search.agents = Some(mode);
-        if let Some(handle) = deck::handle(cx) {
-            let _ = handle.update(cx, |agents, _, cx| {
+        #[cfg(feature = "agents-ui")]
+        if let Some(handle) = deck::handle(_cx) {
+            let _ = handle.update(_cx, |agents, _, cx| {
                 agents.send_shortcut = mode;
                 cx.notify();
             });

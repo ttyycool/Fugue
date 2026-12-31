@@ -181,7 +181,7 @@ pub(super) fn poll(cx: &mut gpui::App) {
 // transient tips out of the application visibility cycle.
 fn application_windows(cx: &gpui::App) -> Vec<gpui::AnyWindowHandle> {
     window_menu::windows(cx).chain(cx.windows().into_iter().filter(|id| {
-        id.downcast::<deck::Agents>().is_some() || id.downcast::<path_browser::Panel>().is_some()
+        is_agents_window(*id) || id.downcast::<path_browser::Panel>().is_some()
     })).collect()
 }
 

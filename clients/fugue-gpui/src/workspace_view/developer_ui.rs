@@ -30,17 +30,18 @@ impl Installation {
                     .join(format!("windows-{}", std::env::consts::ARCH)),
             );
         }
+        let server_at = |dir: &Path| {
+            ["Fugue Server.exe", "fugue-server.exe"].into_iter()
+                .map(|name| dir.join(name)).find(|p| p.is_file())
+        };
         let root = roots
             .iter()
-            .find(|dir| dir.join("fugue.exe").is_file() && dir.join("fugue-server.exe").is_file())
+            .find(|dir| dir.join("fugue.exe").is_file() && server_at(dir).is_some())
             .or_else(|| roots.iter().find(|dir| dir.join("fugue.exe").is_file()))
             .unwrap_or(&roots[0]);
         let cli = root.join("fugue.exe");
-        let server = if base.join("fugue-server.exe").is_file() {
-            base.join("fugue-server.exe")
-        } else {
-            root.join("fugue-server.exe")
-        };
+        let server = server_at(root).or_else(|| server_at(base))
+            .unwrap_or_else(|| root.join("Fugue Server.exe"));
         let ready = cli.is_file() && server.is_file();
         let details = format!(
             "Fugue {version}\nApp: {}\nCLI: {}\nServer: {}\nLocal API: {}",
@@ -340,6 +341,9 @@ fn installation_requires_both_tools_and_distinguishes_gui() {
     std::fs::write(dir.path().join("bin/fugue.exe"), b"").unwrap();
     let install = Installation::inspect(&exe, "example".into());
     assert!(install.ready && install.details.contains("Local API: example"));
+    let bundled = dir.path().join("bin/Fugue Server.exe");
+    std::fs::write(&bundled, b"").unwrap();
+    assert_eq!(Installation::inspect(&exe, String::new()).server, bundled);
 }
 
 #[test]

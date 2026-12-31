@@ -947,6 +947,12 @@ unsafe extern "system" fn caption_hit(
         ON_CAPTION.set(msg == WM_NCMOUSEMOVE && w == HTCAPTION as usize);
         LAST.set(client(screen));
     };
+    // The contour already has eight resize grips inside the client. Keep
+    // the proposed rectangle intact instead of reserving a second strip.
+    // Let GPUI handle maximized work areas and fullscreen as usual.
+    if msg == WM_NCCALCSIZE && super::corners::edge_to_edge(hwnd) {
+        return 0;
+    }
     if msg == WM_TIMER && w == super::corners::SHADOW_TIMER {
         super::corners::sync_shadow(hwnd);
         return 0;

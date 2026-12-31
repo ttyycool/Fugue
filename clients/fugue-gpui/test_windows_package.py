@@ -1,5 +1,6 @@
 """Check the Windows GUI and CLI layout without opening windows or using a real profile."""
 import importlib.util
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -18,24 +19,49 @@ class WindowsDevPackage(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         root = Path(scratch.name)
         self.dest = root / "dist"
-        self.inputs = [root / name for name in ("gui", "daemon", "cli", "dll")]
+        self.inputs = [root / name for name in ("gui", "agents", "daemon", "cli", "dll", "host")]
         for source in self.inputs:
             source.write_bytes(source.name.encode())
+
+    @patch.object(windows_dev.subprocess, "run")
+    def test_frontends_build_with_disjoint_features(self, run):
+        def artifact(command, **kwargs):
+            name = command[command.index("--bin") + 1]
+            return windows_dev.subprocess.CompletedProcess(command, 0, stdout=json.dumps({
+                "reason": "compiler-artifact", "target": {"name": name},
+                "executable": str(self.dest / (name + ".exe")),
+            }).encode())
+
+        run.side_effect = artifact
+        outputs = windows_dev.build_frontends({}, offline=True)
+        self.assertEqual(run.call_count, 2)
+        roles = [("fugue-gpui", "terminal-ui"), ("fugue-agents-gpui", "agents-ui")]
+        for (name, feature), output, call in zip(roles, outputs, run.call_args_list):
+            args = call.args[0]
+            self.assertIn("--no-default-features", args)
+            self.assertEqual(args.count("--features"), 1)
+            self.assertEqual(args[args.index("--features") + 1], feature)
+            self.assertEqual(args.count("--bin"), 1)
+            self.assertEqual(output, self.dest / (name + ".exe"))
 
     @patch.object(windows_dev.subprocess, "run")
     def test_gui_and_cli_are_separate_and_version_check_is_headless(self, run):
         windows_dev.package(self.dest, *self.inputs)
         self.assertEqual((self.dest / "Fugue.exe").read_bytes(), b"gui")
+        self.assertEqual((self.dest / "Fugue Agents.exe").read_bytes(), b"agents")
         self.assertEqual((self.dest / "server/fugue.exe").read_bytes(), b"cli")
-        self.assertEqual((self.dest / "server/fugue-server.exe").read_bytes(), b"daemon")
+        self.assertEqual((self.dest / "server/Fugue Server.exe").read_bytes(), b"daemon")
         self.assertEqual((self.dest / "server/ghostty-vt.dll").read_bytes(), b"dll")
+        self.assertEqual((self.dest / "server/Fugue Host.exe").read_bytes(), b"host")
         license_file = "SymbolsNerdFont-LICENSE"
         original = windows_dev.ROOT / "Sources/Fugue/SymbolFonts" / license_file
         self.assertEqual((self.dest / license_file).read_bytes(), original.read_bytes())
         run.assert_called_once()
         args = run.call_args.args[0]
-        self.assertEqual(Path(args[0]).name, "fugue-server.exe")
+        self.assertEqual(Path(args[0]).name, "Fugue Server.exe")
         self.assertEqual(args[1:], ["--version"])
+        self.assertEqual(run.call_args.kwargs["creationflags"],
+                         getattr(windows_dev.subprocess, "CREATE_NO_WINDOW", 0))
 
     @patch.object(windows_dev.subprocess, "run")
     def test_failed_server_check_keeps_previous_package(self, run):
@@ -54,7 +80,7 @@ class WindowsDevPackage(unittest.TestCase):
         attempts = []
 
         def mapped_once(source, target):
-            if target.name == "fugue-server.exe":
+            if target.name == "Fugue Server.exe":
                 attempts.append(source)
                 if len(attempts) == 1:
                     error = PermissionError("still mapped")
@@ -67,7 +93,7 @@ class WindowsDevPackage(unittest.TestCase):
         self.assertEqual(len(attempts), 2)
         run.assert_called_once()
         sleep.assert_called_once()
-        self.assertEqual((self.dest / "server/fugue-server.exe").read_bytes(), b"daemon")
+        self.assertEqual((self.dest / "server/Fugue Server.exe").read_bytes(), b"daemon")
         self.assertFalse(list(self.dest.glob("staging-*")))
 
     @patch.object(windows_dev.subprocess, "run")
@@ -79,7 +105,7 @@ class WindowsDevPackage(unittest.TestCase):
         attempts = []
 
         def mapped_once(source, *args, **kwargs):
-            if source.name == "fugue-server.exe":
+            if source.name == "Fugue Server.exe":
                 self.assertEqual(source, Path(run.call_args.args[0][0]))
                 self.assertEqual((self.dest / "Fugue.exe").read_bytes(), b"gui")
                 attempts.append(source)
@@ -94,7 +120,7 @@ class WindowsDevPackage(unittest.TestCase):
         self.assertEqual(len(attempts), 2)
         sleep.assert_called_once()
         self.assertEqual((self.dest / "Fugue.exe").read_bytes(), b"new GUI")
-        self.assertEqual((self.dest / "server/fugue-server.exe").read_bytes(), b"daemon")
+        self.assertEqual((self.dest / "server/Fugue Server.exe").read_bytes(), b"daemon")
         self.assertFalse(list(self.dest.glob("staging-*")))
 
     @patch.object(windows_dev.subprocess, "run")
@@ -107,7 +133,7 @@ class WindowsDevPackage(unittest.TestCase):
         replace = Path.replace
 
         def locked_daemon(source, target):
-            if target.name == "fugue-server.exe":
+            if target.name == "Fugue Server.exe":
                 error = PermissionError("locked")
                 error.winerror = 32
                 raise error
@@ -117,9 +143,29 @@ class WindowsDevPackage(unittest.TestCase):
             windows_dev.package(self.dest, *self.inputs)
         self.assertEqual(sleep.call_count, 5)
         self.assertEqual((self.dest / "Fugue.exe").read_bytes(), b"gui")
-        self.assertEqual((self.dest / "server/fugue-server.exe").read_bytes(), b"daemon")
+        self.assertEqual((self.dest / "server/Fugue Server.exe").read_bytes(), b"daemon")
         self.assertEqual((self.dest / "server/ghostty-vt.dll").read_bytes(), b"dll")
+        self.assertEqual((self.dest / "Fugue Agents.exe").read_bytes(), b"agents")
+        self.assertEqual((self.dest / "server/Fugue Host.exe").read_bytes(), b"host")
         self.assertFalse((self.dest / "server/fugue.exe").exists())
+        self.assertFalse(list(self.dest.glob("staging-*")))
+
+    @patch.object(windows_dev.subprocess, "run")
+    def test_running_agents_rolls_back_terminal_update(self, run):
+        windows_dev.package(self.dest, *self.inputs)
+        self.inputs[0].write_bytes(b"updated terminal")
+        self.inputs[1].write_bytes(b"updated agents")
+        replace = Path.replace
+
+        def mapped(source, target):
+            if target.name == "Fugue Agents.exe":
+                raise PermissionError("Agents is open")
+            return replace(source, target)
+
+        with patch.object(Path, "replace", mapped), self.assertRaises(PermissionError):
+            windows_dev.package(self.dest, *self.inputs)
+        self.assertEqual((self.dest / "Fugue.exe").read_bytes(), b"gui")
+        self.assertEqual((self.dest / "Fugue Agents.exe").read_bytes(), b"agents")
         self.assertFalse(list(self.dest.glob("staging-*")))
 
     @patch.object(windows_dev.time, "sleep")

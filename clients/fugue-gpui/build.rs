@@ -46,38 +46,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if windows && env::var("OPT_LEVEL").as_deref() == Ok("0")
         && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
     {
-        println!("cargo:rustc-link-arg-bin=fugue-gpui=/STACK:4194304");
+        println!("cargo:rustc-link-arg-bins=/STACK:4194304");
     }
-    for name in ["Bright", "Twilight"] {
-        let path = format!("../../Resources/AppIconSource/{name}.png");
-        println!("cargo:rerun-if-changed={path}");
-        let source = image::open(path)?;
-        let icon = source.thumbnail(256, 256);
-        icon.save(out.join(format!("{name}.png")))?;
-        let preview = source.thumbnail(120, 120);
-        preview.save(out.join(format!("{name}-preview.png")))?;
-        if name == "Bright" {
-            preview
-                .grayscale()
-                .brighten(64)
-                .save(out.join("Tinted-preview.png"))?;
-            // File Explorer uses the default artwork. Runtime windows follow
-            // system appearance or the user's fixed icon selection.
-            if windows {
+    // Each target has its own Explorer icon and dynamic window artwork.
+    for (bin, prefix, folder) in [
+        ("fugue-gpui", "", "../../Resources/AppIconSource"),
+        ("fugue-agents-gpui", "Agents", "../../Resources/FugueDeck/AppIconSource"),
+    ] {
+        for name in ["Bright", "Twilight"] {
+            let path = format!("{folder}/{name}.png");
+            println!("cargo:rerun-if-changed={path}");
+            let source = image::open(path)?;
+            let icon = source.thumbnail(256, 256);
+            icon.save(out.join(format!("{prefix}{name}.png")))?;
+            if prefix.is_empty() {
+                let preview = source.thumbnail(120, 120);
+                preview.save(out.join(format!("{name}-preview.png")))?;
+                if name == "Bright" {
+                    preview.grayscale().brighten(64).save(out.join("Tinted-preview.png"))?;
+                }
+            }
+            if windows && name == "Bright" {
                 let mut frames = Vec::new();
                 for size in [16, 20, 24, 32, 40, 48, 64, 96, 128, 256] {
                     let rgba = icon.thumbnail(size, size).into_rgba8();
-                    frames.push(IcoFrame::as_png(
-                        &rgba,
-                        size,
-                        size,
-                        ExtendedColorType::Rgba8,
-                    )?);
+                    frames.push(IcoFrame::as_png(&rgba, size, size, ExtendedColorType::Rgba8)?);
                 }
-                IcoEncoder::new(fs::File::create(out.join("Fugue.ico"))?).encode_images(&frames)?;
-                let rc = out.join("fugue-icon.rc");
-                fs::write(&rc, "1 ICON \"Fugue.ico\"\n")?;
-                embed_resource::compile(rc, embed_resource::NONE)
+                let ico = format!("{bin}.ico");
+                IcoEncoder::new(fs::File::create(out.join(&ico))?).encode_images(&frames)?;
+                let rc = out.join(format!("{bin}.rc"));
+                fs::write(&rc, format!("1 ICON \"{ico}\"\n"))?;
+                embed_resource::compile_for(rc, [bin], embed_resource::NONE)
                     .manifest_required()
                     .expect("Windows icon resource");
             }

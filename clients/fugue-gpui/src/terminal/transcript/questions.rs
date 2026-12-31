@@ -1,7 +1,9 @@
 //! Conversation questions keep the originating transport throughout their lifetime.
 mod picker;
 use super::*;
-pub(crate) use picker::{Picker, Reply};
+pub(crate) use picker::Picker;
+#[cfg(feature = "agents-ui")]
+pub(crate) use picker::Reply;
 use serde_json::json;
 use std::collections::HashSet;
 

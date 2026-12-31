@@ -2,7 +2,8 @@
 //! separate from the restartable server. Only ordered commands and sequenced
 //! output cross the per-block local pipe. The existing handoff owns layout,
 //! screen snapshots and the byte offset at which the next server resumes.
-mod host;
+pub(crate) mod host;
+pub(crate) mod shared;
 use anyhow::{ensure, Context, Result};
 pub(super) use fugue_pty::holder::{
     protocol, socket_path, ExitReport, Hello, HolderMeta, Welcome, FINGERPRINT,
@@ -12,6 +13,7 @@ use fugue_pty::{
     SpawnRequest,
 };
 pub use host::run;
+pub use shared::run_shared;
 use protocol::{kind, Resume, SpawnSpec};
 use std::{
     fs,
@@ -70,7 +72,7 @@ pub(super) fn displaced(_pid: i32, _exe: &Path) -> bool {
     false
 }
 
-pub(super) fn process_alive(pid: i32) -> bool {
+pub(crate) fn process_alive(pid: i32) -> bool {
     if pid <= 0 {
         return false;
     }
@@ -96,7 +98,7 @@ fn pipe_name(block: &str, pid: i32) -> Result<String> {
 
 // Keep partial frames across select! cancellation. read_exact on the header
 // would lose the prefix when input and output arrive at the same time.
-async fn receive<R: AsyncRead + Unpin>(r: &mut R, pending: &mut Vec<u8>) -> io::Result<Message> {
+pub(crate) async fn receive<R: AsyncRead + Unpin>(r: &mut R, pending: &mut Vec<u8>) -> io::Result<Message> {
     loop {
         if let Some(msg) = protocol::take_message(pending)? {
             return Ok(msg);
@@ -283,44 +285,11 @@ pub(super) fn spawn_holder(o: SpawnOptions<'_>) -> Result<HolderLink> {
         hang_up_when_orphaned: o.hang_up_when_orphaned,
         fingerprint_override: o.fingerprint_override,
     };
-    let bytes = serde_json::to_vec(&spec)?;
-    let mut child = Command::new(o.exe)
-        .arg("pty-holder")
-        .arg(o.socket)
-        .creation_flags(0x08000000)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let mut attach = || -> Result<HolderLink> {
-        child
-            .stdin
-            .take()
-            .context("holder stdin")?
-            .write_all(&bytes)?;
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            ensure!(
-                child.try_wait()?.is_none(),
-                "ConPTY host exited before startup"
-            );
-            if fs::read(meta_path(o.socket))
-                .ok()
-                .and_then(|b| serde_json::from_slice::<HolderMeta>(&b).ok())
-                .is_some_and(|m| m.holder_pid == child.id() as i32)
-            {
-                return HolderLink::attach(o.socket, &hello, Duration::from_secs(3));
-            }
-            ensure!(Instant::now() < deadline, "ConPTY host startup timed out");
-            thread::sleep(Duration::from_millis(10));
-        }
-    };
-    let result = attach();
-    if result.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    result
+    let dir = o.socket.parent().context("missing holders directory")?;
+    let pid = shared::spawn(dir, o.exe, spec)?;
+    let link = HolderLink::attach(o.socket, &hello, Duration::from_secs(3))?;
+    ensure!(link.welcome.holder_pid == pid, "unexpected terminal worker");
+    Ok(link)
 }
 
 pub(super) fn scan(dir: &Path, hello: &Hello, timeout: Duration) -> Vec<FoundHolder> {

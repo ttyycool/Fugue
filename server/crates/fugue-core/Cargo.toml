@@ -1,0 +1,15 @@
+[package]
+name = "fugue-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-independent Fugue agent and host rules"
+
+[features]
+client = ["dep:anyhow", "dep:url", "dep:uuid"]
+
+[dependencies]
+serde.workspace = true
+anyhow = { workspace = true, optional = true }
+url = { version = "2", optional = true }
+uuid = { workspace = true, optional = true }

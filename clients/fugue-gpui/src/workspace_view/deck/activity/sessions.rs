@@ -16,7 +16,7 @@ struct Slot {
 
 struct Grip {
     host: Option<Uuid>,
-    window: WindowHandle<FugueWorkspace>,
+    window: SessionSource,
     slots: Vec<Slot>,
     source: usize,
     dest: usize,
@@ -181,7 +181,7 @@ impl Agents {
     fn session_slots(
         &self,
         host: Option<Uuid>,
-        owner: WindowHandle<FugueWorkspace>,
+        owner: SessionSource,
     ) -> Option<Vec<Slot>> {
         if !self.can_drag_tabs()
             || self.side.menu.is_some()

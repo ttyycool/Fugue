@@ -320,7 +320,7 @@ fn a_pending_service_operation_only_disables_service_commands() {
         assert!(disabled(id, true));
         assert!(!disabled(id, false));
     }
-    for id in [IDM_SHOW, IDM_OPEN_APP, IDM_AUTOSTART, IDM_LOG, IDM_EXIT_KEEP, PAIR] {
+    for id in [IDM_SHOW, IDM_OPEN_APP, IDM_OPEN_AGENTS, IDM_AUTOSTART, IDM_LOG, IDM_EXIT_KEEP, PAIR] {
         assert!(!disabled(id, true));
     }
 }
@@ -465,6 +465,9 @@ unsafe fn choose(hwnd: HWND, pid: Option<u32>, info: &Value) -> u32 {
     add(IDM_SHOW, tr("Settings…", "设置…"));
     if companion {
         add(IDM_OPEN_APP, tr("Open Fugue", "打开 Fugue"));
+        if agents_companion(&self_exe_path()).is_some_and(|p| p.is_file()) {
+            add(IDM_OPEN_AGENTS, tr("Open Fugue Agents", "打开 Fugue Agents"));
+        }
     }
     if pid.is_some() {
         add(IDM_LOG, tr("Show Server Log", "查看 Server 日志"));

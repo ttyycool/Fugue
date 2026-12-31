@@ -230,12 +230,14 @@ pub(super) fn agents_handle(cx: &gpui::App) -> Option<gpui::WindowHandle<Setting
         .find(|h| h.read(cx).is_ok_and(|v| v.agents_parent.is_some()))
 }
 
+#[cfg(feature = "agents-ui")]
 pub(super) fn show_agents(window: &mut Window, cx: &mut Context<deck::Agents>) {
     show_agents_page(window, None, cx)
 }
 
+#[cfg(feature = "agents-ui")]
 pub(super) fn show_agents_page(window: &mut Window, page: Option<Jump>, cx: &mut Context<deck::Agents>) {
-    let Some(parent) = window.window_handle().downcast::<deck::Agents>() else { return };
+    let parent = window.window_handle();
     window.defer(cx, move |_, cx| {
         if let Some(settings) = agents_handle(cx) {
             if settings.update(cx, |v, w, cx| {

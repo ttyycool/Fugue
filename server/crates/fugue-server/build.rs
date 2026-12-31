@@ -2,9 +2,9 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn compile_windows_resources(manifest_dir: &Path) {
+fn compile_windows_resources(manifest_dir: &Path, bin: &str) {
     let res_dir = manifest_dir.join("resources");
-    let rc_file = res_dir.join("fugue-server.rc");
+    let rc_file = res_dir.join(format!("{bin}.rc"));
     let ico_file = res_dir.join("fugue-server.ico");
     let app_manifest = res_dir.join("fugue-server.manifest");
 
@@ -18,7 +18,7 @@ fn compile_windows_resources(manifest_dir: &Path) {
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let out_res = out_dir.join("fugue-server.res");
+    let out_res = out_dir.join(format!("{bin}.res"));
 
     // 1) Prefer Zig's built-in drop-in resource compiler (`zig rc`) when available
     //    (used by macOS/Linux cross-builds and works identically on Windows).
@@ -41,7 +41,7 @@ fn compile_windows_resources(manifest_dir: &Path) {
             .status()
         {
             if status.success() && out_res.exists() {
-                println!("cargo:rustc-link-arg-bin=fugue-server={}", out_res.display());
+                println!("cargo:rustc-link-arg-bin={bin}={}", out_res.display());
                 return;
             }
         }
@@ -58,13 +58,13 @@ fn compile_windows_resources(manifest_dir: &Path) {
         .status()
     {
         if status.success() && out_res.exists() {
-            println!("cargo:rustc-link-arg-bin=fugue-server={}", out_res.display());
+            println!("cargo:rustc-link-arg-bin={bin}={}", out_res.display());
             return;
         }
     }
 
     // 3) Fallback to MinGW `windres`
-    let out_obj = out_dir.join("fugue-server-res.o");
+    let out_obj = out_dir.join(format!("{bin}-res.o"));
     for tool in ["x86_64-w64-mingw32-windres", "windres"] {
         if let Ok(status) = Command::new(tool)
             .arg("-I")
@@ -78,14 +78,14 @@ fn compile_windows_resources(manifest_dir: &Path) {
             .status()
         {
             if status.success() && out_obj.exists() {
-                println!("cargo:rustc-link-arg-bin=fugue-server={}", out_obj.display());
+                println!("cargo:rustc-link-arg-bin={bin}={}", out_obj.display());
                 return;
             }
         }
     }
 
     println!(
-        "cargo:warning=Could not compile Windows icon resource ({}); fugue-server.exe will have no embedded icon",
+        "cargo:warning=Could not compile Windows icon resource ({}); {bin}.exe will have no embedded icon",
         rc_file.display()
     );
 }
@@ -115,6 +115,7 @@ fn main() {
     }
 
     if target_os == "windows" {
-        compile_windows_resources(&manifest_dir);
+        compile_windows_resources(&manifest_dir, "fugue-server");
+        compile_windows_resources(&manifest_dir, "fugue-host");
     }
 }

@@ -64,7 +64,11 @@ fn default_ipc_paths(state_dir: &std::path::Path) -> (PathBuf, PathBuf) {
 }
 
 fn parse_args() -> anyhow::Result<Config> {
+    // Desktop flags belong to the tray. Its service uses the normal profile,
+    // exactly as a login launch without command-line configuration overrides.
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    let args = if should_launch_win_ui() { Vec::new() } else { args };
     let mut state_dir: Option<PathBuf> = None;
     let mut server_socket: Option<PathBuf> = None;
     let mut control_socket: Option<PathBuf> = None;
@@ -210,6 +214,14 @@ fn parse_args() -> anyhow::Result<Config> {
             .and_then(|p| p.ancestors().nth(5).map(|c| c.join("Resources/Fugue_Fugue.bundle/ShellIntegration")))
             .filter(|p| p.is_dir());
     }
+    #[cfg(all(windows, debug_assertions))]
+    if should_launch_win_ui() {
+        if let Some((dir, id)) = fugue_server::win_ui::dev_profile() {
+            state_dir = Some(dir);
+            server_socket = Some(PathBuf::from(format!(r"\\.\pipe\fugue-dev-{id}")));
+            http_bind_override = Some(None);
+        }
+    }
     let layout = StateLayout::resolve_current(state_dir);
     let (default_srv, default_ctrl) = default_ipc_paths(&layout.runtime_dir);
     Ok(Config {
@@ -303,6 +315,10 @@ fn should_launch_win_ui() -> bool {
 
 fn main() -> anyhow::Result<()> {
     #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("pty-host")) {
+        std::process::exit(fugue_server::state::windows_holder::run_shared());
+    }
+    #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("pty-holder")) {
         std::process::exit(fugue_server::state::windows_holder::run());
     }
@@ -353,13 +369,6 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
-    #[cfg(windows)]
-    if should_launch_win_ui() {
-        drop(startup_image);
-        fugue_server::win_ui::run();
-        return Ok(());
-    }
-
     #[cfg(target_os = "macos")]
     if mac_menu::run()? {
         return Ok(());
@@ -367,6 +376,10 @@ fn main() -> anyhow::Result<()> {
     #[cfg(windows)]
     if let Some(image) = startup_image {
         fugue_server::build_identity::capture_daemon_image(image);
+    }
+    #[cfg(windows)]
+    if should_launch_win_ui() {
+        return fugue_server::win_ui::run_with_server(run_server);
     }
     run_server(None)
 }
@@ -379,10 +392,26 @@ fn run_server(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Result<()> 
     // daemon alive indefinitely when Tokio drops its worker pool.
     #[cfg(windows)]
     runtime.shutdown_timeout(std::time::Duration::from_secs(2));
-    result
+    let restart = result?;
+    #[cfg(windows)]
+    if restart {
+        // Wait for async_main's profile locks, IPC handles and runtime to
+        // be gone before starting another generation of this executable.
+        use std::os::windows::process::CommandExt;
+        let mut next = std::process::Command::new(std::env::current_exe()?);
+        if should_launch_win_ui() {
+            next.args(["--minimized", "--auto-start"]);
+        } else {
+            next.args(std::env::args_os().skip(1));
+        }
+        next.creation_flags(0x08000000).stdin(std::process::Stdio::null()).spawn()?;
+    }
+    #[cfg(not(windows))]
+    let _ = restart;
+    Ok(())
 }
 
-async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Result<()> {
+async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Result<bool> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -404,7 +433,7 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
         Some(f) => f,
         None => {
             info!(state_dir = %layout.runtime_dir.display(), "another fugue-server instance already holds server.lock; exiting");
-            return Ok(());
+            return Ok(false);
         }
     };
 
@@ -420,7 +449,7 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
                     persistent_dir = %layout.persistent_dir.display(),
                     "another fugue-server (started with --state-dir) already uses this persistent directory; exiting"
                 );
-                return Ok(());
+                return Ok(false);
             }
         }
     } else {
@@ -463,7 +492,7 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
     }
     // Hosted app-servers run under keepers that outlive this process (`app_server/keeper.rs`;
     // FUGUE_APP_SERVER_KEEPER, FUGUE_APP_SERVER_ORPHAN_SECS).
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     {
         let keeper = fugue_server::app_server::keeper::KeeperConfig::from_environment();
         info!(on = keeper.is_some(), "hosted app-servers outlive the server");
@@ -641,7 +670,7 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
     if request.relaunch {
         relaunch();
     }
-    Ok(())
+    Ok(request.relaunch)
 }
 
 /// Starts this server's binary again in place (same pid, parent and responsibility): the file on

@@ -301,7 +301,7 @@ impl FugueWorkspace {
                 }
                 // The peer already removed the session. Dropping the last
                 // subscriber detaches it without issuing another destroy RPC.
-                if self.sessions.is_empty() {
+                if self.sessions.is_empty() && !crate::agents_app() {
                     self.close_mirror_group(cx);
                 }
                 changed = true;
@@ -410,11 +410,7 @@ fn list_new_session(next: SessionModel, cx: &mut gpui::App) {
     };
     let preferred = desktop::workspace(cx);
     let mut candidates = Vec::new();
-    for handle in cx
-        .windows()
-        .into_iter()
-        .filter_map(|w| w.downcast::<FugueWorkspace>())
-    {
+    for handle in SessionSource::all(cx) {
         let Ok(v) = handle.read(cx) else { continue };
         if v.sessions.iter().any(|s| {
             s.remote_host_id == next.remote_host_id && s.server_session_id == next.server_session_id

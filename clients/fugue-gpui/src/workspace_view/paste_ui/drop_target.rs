@@ -1,6 +1,7 @@
 //! GPUI's Windows backend accepts only files. Terminal and Agents windows use OLE
 //! with the painted pane rectangles, rechecking hit and eligibility at release.
 //! Settings windows retain GPUI's own target.
+#[cfg(feature = "agents-ui")]
 use super::super::deck::Agents;
 use super::FugueWorkspace;
 use gpui::{
@@ -95,6 +96,7 @@ impl Site {
             Owner::Workspace(cx.weak_entity()),
         )
     }
+    #[cfg(feature = "agents-ui")]
     pub(in crate::workspace_view) fn install_agents(
         &mut self,
         window: &Window,
@@ -351,7 +353,18 @@ fn bitmap(dib: &[u8]) -> Option<Vec<u8>> {
 
 enum Owner {
     Workspace(WeakEntity<FugueWorkspace>),
+    #[cfg(feature = "agents-ui")]
     Agents(WeakEntity<Agents>),
+}
+
+impl Owner {
+    fn images(&self) -> bool {
+        match self {
+            Self::Workspace(_) => false,
+            #[cfg(feature = "agents-ui")]
+            Self::Agents(_) => true,
+        }
+    }
 }
 
 #[implement(IDropTarget)]
@@ -366,6 +379,7 @@ struct Receiver {
 impl Receiver {
     fn leave(&self) {
         if self.state.kind.take().is_some() {
+            #[cfg(feature = "agents-ui")]
             if let Owner::Agents(view) = &self.owner {
                 let _ = view.update(&mut self.cx.clone(), |v, cx| v.leave_drop(cx));
             }
@@ -380,6 +394,7 @@ impl Receiver {
         }
         let view = match &self.owner {
             Owner::Workspace(view) => view,
+            #[cfg(feature = "agents-ui")]
             Owner::Agents(view) => {
                 return view
                     .update_in(&mut self.cx.clone(), |v, w, cx| {
@@ -458,7 +473,7 @@ impl IDropTarget_Impl for Receiver_Impl {
         let p = point_at(pt);
         let copy = unsafe { (*out).contains(DROPEFFECT_COPY) };
         let kind = copy
-            .then(|| offered(data, matches!(self.owner, Owner::Agents(_))))
+            .then(|| offered(data, self.owner.images()))
             .flatten();
         self.state.kind.set(kind);
         let result = effect(kind.is_some() && self.dispatch(p, None));
@@ -475,6 +490,7 @@ impl IDropTarget_Impl for Receiver_Impl {
         let p = point_at(pt);
         let copy = unsafe { (*out).contains(DROPEFFECT_COPY) };
         if !copy {
+            #[cfg(feature = "agents-ui")]
             if let Owner::Agents(view) = &self.owner {
                 let _ = view.update(&mut self.cx.clone(), |v, cx| v.leave_drop(cx));
             }
@@ -512,7 +528,7 @@ impl IDropTarget_Impl for Receiver_Impl {
         let accepted = self.state.kind.get().is_some_and(|kind| {
             if !copy
                 || !self.dispatch(p, None)
-                || offered(data, matches!(self.owner, Owner::Agents(_))) != Some(kind)
+                || offered(data, self.owner.images()) != Some(kind)
             {
                 return false;
             }

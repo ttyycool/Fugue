@@ -43,6 +43,48 @@ pub(super) fn handle(cx: &App) -> Option<WindowHandle<Agents>> {
         .find_map(|w| w.downcast::<Agents>())
 }
 
+fn options(cx: &App) -> gpui::WindowOptions {
+    let bounds = gpui::Bounds::centered(None, gpui::size(px(1380.), px(860.)), cx);
+    gpui::WindowOptions {
+        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some("Fugue Agents".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(gpui::point(px(LIGHTS.0), px(LIGHTS.1))),
+        }),
+        window_min_size: Some(gpui::size(px(MIN.0), px(MIN.1))),
+        ..Default::default()
+    }
+}
+
+/// Keep the server model current independently of terminal frame/blink timers.
+pub(super) fn poll_sessions(cx: &mut Context<FugueWorkspace>) {
+    cx.spawn(async move |model, cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_millis(100)).await;
+            if model.update(cx, |view, cx| {
+                if view.poll_sessions(cx) {
+                    cx.notify();
+                }
+            }).is_err() {
+                break;
+            }
+        }
+    }).detach();
+}
+
+/// Open the sole root window directly. Register its session model before
+/// the first conversation scan, without creating a hidden terminal HWND.
+pub(super) fn start(args: LaunchArgs, cx: &mut App) -> anyhow::Result<()> {
+    cx.open_window(options(cx), move |w, cx| {
+        let model = cx.new(|cx| FugueWorkspace::new_view(w, args, None, None, None, cx));
+        SessionSource::install(model.clone(), cx);
+        cx.new(|cx| Agents::new(&model, w, cx))
+    })?;
+    Ok(())
+}
+
+#[cfg(any(not(windows), feature = "visual-tests"))]
 pub(super) fn show(w: &mut Window, cx: &mut Context<FugueWorkspace>) {
     let owner = cx.entity().downgrade();
     w.defer(cx, move |_, cx| {
@@ -60,21 +102,15 @@ pub(super) fn show(w: &mut Window, cx: &mut Context<FugueWorkspace>) {
                 return;
             }
         }
-        let bounds = gpui::Bounds::centered(None, gpui::size(px(1380.), px(860.)), cx);
-        let result = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                titlebar: Some(gpui::TitlebarOptions {
-                    title: Some("Fugue Agents".into()),
-                    appears_transparent: true,
-                    traffic_light_position: Some(gpui::point(px(LIGHTS.0), px(LIGHTS.1))),
-                }),
-                window_min_size: Some(gpui::size(px(MIN.0), px(MIN.1))),
-                ..Default::default()
-            },
+        let result = cx.open_window(options(cx),
             |w, cx| cx.new(|cx| Agents::new(&owner, w, cx)),
         );
         if let Err(err) = result {
+            if crate::agents_app() {
+                tracing::error!("Unable to open Fugue Agents: {err}");
+                cx.quit();
+                return;
+            }
             owner.update(cx, |v, cx| {
                 v.status_toast = Some((format!("Fugue Agents: {err}"), Instant::now()));
                 cx.notify();
@@ -93,7 +129,7 @@ struct Row {
     key: Key,
     session: Uuid,
     tab: Uuid,
-    window: WindowHandle<FugueWorkspace>,
+    window: SessionSource,
     pane: Weak<TerminalPane>,
     group: String,
     session_name: String,
@@ -124,7 +160,19 @@ impl Row {
             && self.directory == r.directory
     }
     fn reveal(&self, cx: &mut App) {
+        #[cfg(windows)]
+        if crate::agents_app() {
+            let target = desktop::companion::Destination::Pane {
+                host: self.key.host,
+                pane: self.key.pane,
+            };
+            if let Err(err) = desktop::companion::open(false, target) {
+                tracing::error!("Unable to reveal terminal: {err}");
+            }
+            return;
+        }
         let _ = self.window.update(cx, |v, w, cx| {
+            let Some(w) = w else { return };
             if v.destination_blocked() {
                 hotkey::show(w, cx);
                 return;
@@ -155,11 +203,7 @@ impl Row {
 
 fn rows(cx: &App, preferred: Option<gpui::WindowId>, launches: &mut visibility::Launches) -> Vec<Row> {
     let now = Instant::now();
-    let mut windows: Vec<_> = cx
-        .windows()
-        .into_iter()
-        .filter_map(|h| h.downcast::<FugueWorkspace>())
-        .collect();
+    let mut windows = SessionSource::all(cx);
     windows.sort_by_key(|h| (Some(h.window_id()) != preferred, h.window_id().as_u64()));
     let mut seen = HashSet::new();
     let mut rows = vec![];
@@ -258,6 +302,7 @@ pub(super) struct Agents {
     motion: Motion,
     rows: Vec<Row>,
     selection: Option<Key>,
+    requested_thread: Option<(Key, Instant)>,
     memory: selection::Memory,
     side: activity::Sidebar,
     launches: visibility::Launches,
@@ -287,6 +332,21 @@ pub(super) struct Agents {
 }
 
 impl Agents {
+    #[cfg(windows)]
+    pub(super) fn activate_target(
+        &mut self, target: desktop::companion::Destination, w: &mut Window, cx: &mut Context<Self>,
+    ) {
+        if self.sheet_visible() { return; }
+        self.focus.focus(w);
+        self.requested_thread = match target {
+            desktop::companion::Destination::Pane { host, pane } => {
+                Some((Key { host, pane }, Instant::now()))
+            }
+            _ => None,
+        };
+        self.sync(cx);
+    }
+
     fn sheet_visible(&self) -> bool {
         self.thread.child.open() || self.folder_sheet_visible()
     }
@@ -294,6 +354,9 @@ impl Agents {
     fn request_window_close(&self, window: &mut Window, cx: &mut App) {
         // Recheck when the event is delivered. A directory check may have
         // presented its sheet since the last paint of the red button.
+        if crate::agents_app() && self.owner.upgrade().is_some_and(|o| o.read(cx).close_prompt.is_some()) {
+            return;
+        }
         if !self.sheet_visible() {
             close_native(window, cx);
         }
@@ -312,6 +375,11 @@ impl Agents {
             let _ = crate::terminal::ime::install(w);
         }
         w.set_window_title("Fugue Agents");
+        #[cfg(windows)]
+        if crate::agents_app() {
+            desktop::companion::register(w, desktop::activation::Kind::Agents);
+            cx.observe(owner, |_, _, cx| cx.notify()).detach();
+        }
         cx.on_release(|v, cx| {
             #[cfg(windows)]
             v.tips.close_popup(cx);
@@ -408,6 +476,7 @@ impl Agents {
             motion: workspace.prefs.motion,
             rows: vec![],
             selection,
+            requested_thread: None,
             memory: selection::Memory::load(),
             side: activity::Sidebar::load(),
             launches: Default::default(),
@@ -498,6 +567,16 @@ impl Agents {
         let follow = self.merge_pending(&mut next, cx);
         let follow = self.merge_handoffs(&next).or(follow);
         self.sync_sidebar_hosts(&next, cx);
+        // The IPC request can arrive before the remote host or its agent
+        // metadata. A manual selection cancels it without reactivating us.
+        let requested = self.requested_thread.and_then(|(key, since)| {
+            if since.elapsed() >= Duration::from_secs(12) {
+                self.requested_thread = None;
+                return None;
+            }
+            next.iter().any(|row| row.key == key).then_some(key)
+        });
+        let follow = requested.or(follow);
         let key = follow.or_else(|| self.next_selection(&next, cx));
         // Seed an empty Agents window with a draft. No PTY is created until send.
         if next.is_empty()
@@ -532,6 +611,7 @@ impl Agents {
             self.reconcile_sidebar_menu();
             if follow.is_some() {
                 self.select(key, cx);
+                if requested.is_some() { self.show_selection(cx); }
             } else if read_conversation || replaced || self.selection != key {
                 self.apply_selection(key, cx);
             }
@@ -671,6 +751,13 @@ impl Agents {
         cx.notify();
     }
     fn on_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if crate::agents_app() {
+            if let Some(owner) = self.owner.upgrade().filter(|o| o.read(cx).close_prompt.is_some()) {
+                owner.update(cx, |v, cx| v.close_prompt_key(e, w, cx));
+                cx.stop_propagation();
+                return;
+            }
+        }
         #[cfg(windows)]
         self.cancel_replaced_preedit(w, cx);
         // Match DeckPromptEditor: while the IME owns the keystroke, even
@@ -1059,7 +1146,13 @@ impl Render for Agents {
         self.side.schedule_attention(w, cx);
         let (title, tools) = self.draw_header(total, width, right, p, w, cx);
         let folders = self.folder_overlay(p, w, cx);
-        let controls = if self.sheet_visible() {
+        // Busy-session confirmations belong on the visible Agents window.
+        let close = if crate::agents_app() {
+            self.owner.upgrade().and_then(|owner| {
+                owner.update(cx, |v, cx| v.render_close_prompt(w, cx))
+            })
+        } else { None };
+        let controls = if self.sheet_visible() || close.is_some() {
             crate::chrome::WindowControls::StandardSheetParent
         } else {
             crate::chrome::WindowControls::Standard
@@ -1318,6 +1411,7 @@ impl Render for Agents {
             .children(self.sidebar_menu(right, w, cx))
             .children(self.footer_popup(p, sidebar, w, cx))
             .children(self.photo_viewer(w, cx))
+            .children(close)
             .child(self.tips.layer(w, self.theme, shortcut_tip::Scope::Agents, cx))
     }
 }

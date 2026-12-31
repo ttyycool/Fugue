@@ -2191,7 +2191,7 @@ impl ServerState {
         let mut keys = std::mem::take(&mut *self.app_server_carry.lock());
         let hub = self.app_server();
         // And those whose app-servers an earlier server's keepers still run (adopted on bind).
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         for key in hub.kept_endpoint_keys() {
             if !keys.contains(&key) {
                 keys.push(key);

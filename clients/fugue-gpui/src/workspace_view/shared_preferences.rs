@@ -61,6 +61,21 @@ fn apply_settings(to: &mut FuguePreferences, from: &FuguePreferences) {
     to.sidebar_visible = visible;
 }
 
+#[cfg(windows)]
+pub(super) fn reload(cx: &mut gpui::App) {
+    let Some(handle) = SessionSource::all(cx).into_iter().next() else { return };
+    let _ = handle.update(cx, |v, w, cx| {
+        let mut prefs = FuguePreferences::load();
+        if prefs.follow_system {
+            prefs.dark_mode = w.map_or(v.prefs.dark_mode, |w| crate::config::system_dark(w));
+        }
+        let current = Shared { prefs, keys: v.keymap.mirror() };
+        if current.apply(v) {
+            cx.notify();
+        }
+    });
+}
+
 pub(super) fn observe(v: &mut FugueWorkspace, cx: &mut Context<FugueWorkspace>) {
     if let Some(current) = cx.try_global::<Shared>() {
         current.apply(v);

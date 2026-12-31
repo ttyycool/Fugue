@@ -17,9 +17,9 @@ use windows_sys::Win32::{
     },
 };
 
-fn listen(name: &str) -> io::Result<NamedPipeServer> {
-    // Restrict the local-only pipe to its owner. Keep a single instance open
-    // across reconnects so no other process can take its name in the gap.
+pub(crate) fn listen(name: &str, first: bool, shared: bool) -> io::Result<NamedPipeServer> {
+    // Only the launch listener accepts concurrent connections. Per-block pipes
+    // keep their single instance open across server restarts.
     let acl: Vec<_> = "D:P(A;;GA;;;OW)\0".encode_utf16().collect();
     unsafe {
         let mut descriptor = std::ptr::null_mut();
@@ -38,8 +38,8 @@ fn listen(name: &str) -> io::Result<NamedPipeServer> {
             bInheritHandle: 0,
         };
         let result = ServerOptions::new()
-            .first_pipe_instance(true)
-            .max_instances(1)
+            .first_pipe_instance(first)
+            .max_instances(if shared { 254 } else { 1 })
             .reject_remote_clients(true)
             .create_with_security_attributes_raw(
                 name,
@@ -263,14 +263,28 @@ async fn start() -> Result<()> {
     let socket = PathBuf::from(std::env::args_os().nth(2).context("missing socket")?);
     let spec: SpawnSpec =
         serde_json::from_reader(io::stdin().lock().take(protocol::MAX_PAYLOAD as u64))?;
+    worker(socket, spec, None).await
+}
+
+pub(super) async fn worker(
+    socket: PathBuf,
+    spec: SpawnSpec,
+    ready: Option<tokio::sync::oneshot::Sender<()>>,
+) -> Result<()> {
     let name = pipe_name(&spec.block_id, std::process::id() as i32)?;
-    let mut pipe = listen(&name)?;
+    let mut pipe = listen(&name, true, false)?;
     let orphan = spec.hang_up_when_orphaned;
     let host = Host::new(spec, &socket)?;
     let path = meta_path(&socket);
     let tmp = path.with_extension("writing");
     fs::write(&tmp, serde_json::to_vec(&host.meta)?)?;
     fs::rename(tmp, &path)?;
+    if let Some(ready) = ready {
+        if ready.send(()).is_err() {
+            let _ = fs::remove_file(&path);
+            anyhow::bail!("launcher disconnected before terminal startup");
+        }
+    }
     let mut first = true;
     loop {
         if let Ok(result) = timeout(Duration::from_secs(1), pipe.connect()).await {

@@ -191,8 +191,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         "server.restart" => {
             let keep = bool_arg(params, "keep_terminals").unwrap_or(true);
             let relaunch = bool_arg(params, "relaunch").unwrap_or(false);
-            if relaunch && !cfg!(unix) {
-                return Err(anyhow::anyhow!("start the next server from the Windows tray after handoff"));
+            if relaunch && !cfg!(any(unix, windows)) {
+                return Err(anyhow::anyhow!("automatic relaunch is not supported on this platform"));
             }
             if keep && !state.can_keep_terminals() {
                 return Err(anyhow::anyhow!(

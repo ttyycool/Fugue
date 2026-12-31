@@ -4512,6 +4512,29 @@ def windows_caption_jitter(before, trace, after, offsets, scale):
         raise AssertionError("Releasing a split-header click moved the window")
 
 
+def windows_companion_lifecycle(terminal_pid, agents_pid, before, after, server_pid, host_pid):
+    """Both GUIs can quit without destroying or duplicating the shared PTY."""
+    roles = (terminal_pid, agents_pid, server_pid, host_pid)
+    if not all(roles) or len(set(roles)) != 4:
+        raise AssertionError("Terminal, Agents, Server and Host must have distinct processes")
+
+    def identity(sessions):
+        return [(s["session_id"], win["window_id"], block["block_id"])
+                for s in sessions for win in s["windows"] for block in win["blocks"]]
+
+    if len(before) != 1 or len(identity(before)) != 1 or identity(before) != identity(after):
+        raise AssertionError("Session, window or PTY changed across frontend restart")
+
+
+def windows_caption_frame(outer_size, client, region):
+    """Check all four HWND edges before cropping a windowed drag capture."""
+    # Even a region that clips exactly to the client can leave DWM composing
+    # the original, larger frame behind it.
+    outer = (0, 0, *outer_size)
+    if client != outer or region != client:
+        raise AssertionError(f"Window rim: HWND {outer}, client {client}, region {region}")
+
+
 def windows_caption_contour(samples, *, restored, live_drag):
     """Compare the native region during a title-bar drag and after release."""
     if not samples or samples[-1][0] != "released":
@@ -4521,8 +4544,8 @@ def windows_caption_contour(samples, *, restored, live_drag):
     by_dpi = {}
     for phase, dpi, rect, arc in samples:
         # The OS may adjust the restored window's size to fit a work area.
-        # Compare only the arc in that case. frame_shape checks each region
-        # against the actual client rectangle, including the invisible rim.
+        # Compare only the arc in that case. windows_caption_frame already
+        # checked the outer bounds of each restored window.
         signature = arc if restored else (rect, arc)
         if by_dpi.setdefault(dpi, signature) != signature:
             raise AssertionError(f"Window contour changed at {phase} ({dpi} dpi)")

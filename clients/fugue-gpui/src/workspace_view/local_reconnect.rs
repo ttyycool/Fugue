@@ -108,7 +108,7 @@ impl Connection {
         let info = client.fetch_info()?;
         // A complete enumeration distinguishes surviving subscriptions
         // from layouts lost during a confirmed non-handoff restart.
-        let sessions = if has_lost {
+        let sessions = if has_lost || crate::agents_app() {
             client
                 .fetch_state()?
                 .sessions
@@ -326,13 +326,22 @@ pub(super) fn observe(
                             v.services.reconnected(v.settings_page);
                             if index == 0 {
                                 v.reconnect_registry();
-                                v.resume_startup(cx);
-                                v.restore_planned(&surviving, cx);
+                                // Only Terminal owns the saved layout and recovery store.
+                                if !crate::agents_app() {
+                                    v.resume_startup(cx);
+                                    v.restore_planned(&surviving, cx);
+                                }
                                 for session in v.sessions.iter().filter(|s| lost(s)) {
                                     if let Some(snap) = session.server_session_id.as_ref()
                                         .and_then(|id| surviving.remove(id))
                                     {
                                         v.structures.rejoin(&link.client, session.id, snap);
+                                    }
+                                }
+                                if crate::agents_app() {
+                                    // Catch up on sessions created while Agents had no stream.
+                                    for id in surviving.keys() {
+                                        v.structures.discover(&link.client, id.clone(), &v.sessions);
                                     }
                                 }
                             }

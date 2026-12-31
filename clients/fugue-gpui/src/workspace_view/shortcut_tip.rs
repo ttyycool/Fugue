@@ -6,6 +6,7 @@ use crate::theme::ThemeColors;
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
 mod agents;
+#[cfg(feature = "agents-ui")]
 pub(super) use agents::DeckHelp;
 
 const INITIAL: Duration = Duration::from_millis(720);

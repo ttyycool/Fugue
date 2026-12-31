@@ -65,9 +65,9 @@ pub(super) fn connect_for_launch() -> anyhow::Result<Arc<FugueClient>> {
     {
         let tools = Installation::inspect(&std::env::current_exe()?, String::new());
         let service = Service::new(tools.server);
-        anyhow::ensure!(!service.isolated, "Isolated workspace");
+        anyhow::ensure!(!service.isolated || crate::remote::dev_server_pipe().is_some(), "Isolated workspace");
         let (client, launched) = service.connect_or_start()?;
-        if !launched {
+        if !launched && !service.isolated {
             server_window::ensure_tray();
         }
         Ok(client)

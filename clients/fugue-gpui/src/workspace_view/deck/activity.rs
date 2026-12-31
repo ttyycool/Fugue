@@ -798,9 +798,9 @@ impl Agents {
                             )
                             .deck_help(help)
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |v, _, _, cx| {
+                            .on_click(cx.listener(move |v, _, w, cx| {
                                 cx.stop_propagation();
-                                v.close_sidebar_row(key, cx);
+                                v.close_sidebar_row(key, w, cx);
                             })),
                     ),
             )

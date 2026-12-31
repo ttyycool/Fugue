@@ -1,5 +1,4 @@
-//! Window silhouettes. The client and the transparent resize margins have
-//! different origins on Windows, even with a hidden title bar.
+//! Window silhouettes and native resize handles for custom frames.
 use std::{cell::RefCell, collections::HashMap};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT, RECT},
@@ -179,6 +178,7 @@ impl Shape {
 struct Mask {
     profile: Profile,
     applied: Option<Shape>,
+    edge_to_edge: bool,
 }
 
 thread_local! {
@@ -198,15 +198,24 @@ pub(super) fn resize(hwnd: HWND) {
     }
 }
 
+fn windowed(hwnd: HWND) -> bool {
+    unsafe {
+        IsIconic(hwnd) == 0
+            && IsZoomed(hwnd) == 0
+            && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME != 0
+    }
+}
+
+pub(super) fn edge_to_edge(hwnd: HWND) -> bool {
+    MASKS.with_borrow(|m| m.get(&hwnd).is_some_and(|mask| mask.edge_to_edge)) && windowed(hwnd)
+}
+
 pub(super) fn update(hwnd: HWND, profile: Option<Profile>) {
     unsafe {
-        let previous = MASKS.with_borrow(|m| m.get(&hwnd).and_then(|mask| mask.applied));
+        let mask = MASKS.with_borrow(|m| m.get(&hwnd).copied());
+        let previous = mask.and_then(|mask| mask.applied);
         let next = profile
-            .filter(|_| {
-                IsIconic(hwnd) == 0
-                    && IsZoomed(hwnd) == 0
-                    && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME != 0
-            })
+            .filter(|_| windowed(hwnd))
             .and_then(|profile| Shape::read(hwnd, profile));
         if previous == next && next.is_some() {
             return;
@@ -216,7 +225,12 @@ pub(super) fn update(hwnd: HWND, profile: Option<Profile>) {
         // geometry first, and never hold the map borrow across a Win32 call.
         if let Some(profile) = profile {
             let applied = next.filter(|_| !region.is_null());
-            MASKS.with_borrow_mut(|m| m.insert(hwnd, Mask { profile, applied }));
+            let mask = Mask {
+                profile,
+                applied,
+                edge_to_edge: mask.is_some_and(|mask| mask.edge_to_edge),
+            };
+            MASKS.with_borrow_mut(|m| m.insert(hwnd, mask));
         } else {
             forget(hwnd);
         }
@@ -269,9 +283,52 @@ pub(super) fn request_shadow(hwnd: HWND) {
     }
 }
 
+// A region clips the pixels but DWM can still composite a translucent rim
+// around the original HWND. Once GPUI has placed the window, fit the HWND
+// to the existing client in screen coordinates. Do this outside paint:
+// SetWindowPos can synchronously deliver WM_NCCALCSIZE and WM_SIZE.
+unsafe fn fit_client(hwnd: HWND) {
+    let Some(mask) = MASKS.with_borrow(|m| m.get(&hwnd).copied()) else {
+        return;
+    };
+    if mask.edge_to_edge || mask.applied.is_none() || !windowed(hwnd) {
+        return;
+    }
+    let mut origin = POINT { x: 0, y: 0 };
+    let mut client: RECT = std::mem::zeroed();
+    if ClientToScreen(hwnd, &mut origin) == 0
+        || GetClientRect(hwnd, &mut client) == 0
+        || client.right <= 0
+        || client.bottom <= 0
+    {
+        return;
+    }
+    let enable = |value| {
+        MASKS.with_borrow_mut(|m| {
+            if let Some(mask) = m.get_mut(&hwnd) {
+                mask.edge_to_edge = value;
+            }
+        });
+    };
+    enable(true);
+    if SetWindowPos(
+        hwnd,
+        std::ptr::null_mut(),
+        origin.x,
+        origin.y,
+        client.right,
+        client.bottom,
+        SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+    ) == 0
+    {
+        enable(false);
+    }
+}
+
 pub(super) fn sync_shadow(hwnd: HWND) {
     unsafe {
         KillTimer(hwnd, SHADOW_TIMER);
+        fit_client(hwnd);
     }
     use windows_sys::Win32::Graphics::Dwm::*;
     let shaped = MASKS.with_borrow(|m| m.get(&hwnd).is_some_and(|mask| mask.applied.is_some()));
@@ -351,6 +408,35 @@ mod tests {
                         rows.partition_point(|&x| x > i as i32),
                         "{profile:?} at {dpi} dpi, row {i}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn edge_to_edge_contours_keep_the_client_size_and_grips() {
+        for profile in [Profile::Workspace, Profile::Settings] {
+            for dpi in [96, 120, 144, 192] {
+                let shape = Shape {
+                    profile,
+                    dpi,
+                    outer: (1280, 800),
+                    client: (0, 0, 1280, 800),
+                };
+                unsafe {
+                    let region = shape.region();
+                    assert!(!region.is_null());
+                    for (x, y, hit) in [
+                        (0, 400, HTLEFT),
+                        (1279, 400, HTRIGHT),
+                        (640, 0, HTTOP),
+                        (640, 799, HTBOTTOM),
+                    ] {
+                        assert_ne!(PtInRegion(region, x, y), 0);
+                        assert_eq!(shape.resize_edge(x, y), Some(hit as isize));
+                    }
+                    assert_eq!(PtInRegion(region, 0, 0), 0);
+                    assert_ne!(DeleteObject(region), 0);
                 }
             }
         }

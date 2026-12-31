@@ -5,7 +5,7 @@
 //! the Terminal, Fugue Agents and the Feishu launcher, on macOS, Linux and Windows.
 
 pub mod claude_setup;
-pub mod agents;
+pub use fugue_core::agents;
 pub mod codex_provider;
 pub mod command;
 pub mod folder_trust;

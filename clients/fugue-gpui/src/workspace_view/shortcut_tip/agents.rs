@@ -1,6 +1,7 @@
 //! Help for the Agents window. The element ID keeps the hover owner stable
 //! across label changes, including live account usage and translated commands.
 use super::*;
+#[cfg(feature = "agents-ui")]
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 fn split_label(label: &str) -> (&str, &str) {
@@ -21,12 +22,14 @@ fn split_label(label: &str) -> (&str, &str) {
     (label, "")
 }
 
+#[cfg(feature = "agents-ui")]
 pub(in crate::workspace_view) trait DeckHelp: Sized {
     fn deck_help(self, message: impl Into<SharedString>) -> Self;
     fn quota_help(self, message: String) -> Self;
 }
 
 type Control = gpui::Stateful<gpui::Div>;
+#[cfg(feature = "agents-ui")]
 impl DeckHelp for Control {
     fn deck_help(self, message: impl Into<SharedString>) -> Self {
         attach(self, message.into(), false)
@@ -37,6 +40,7 @@ impl DeckHelp for Control {
     }
 }
 
+#[cfg(feature = "agents-ui")]
 fn attach(control: Control, message: SharedString, quota: bool) -> Control {
     if message.trim().is_empty() {
         return control;

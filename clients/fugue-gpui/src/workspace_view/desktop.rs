@@ -7,6 +7,8 @@ use std::rc::Rc;
 #[cfg(windows)]
 pub(super) mod activation;
 #[cfg(windows)]
+pub(crate) mod companion;
+#[cfg(windows)]
 pub(crate) use activation::reveal_existing;
 
 struct Desktop {
@@ -51,7 +53,6 @@ unsafe extern "system" fn background_message(
 ) -> isize {
     use windows_sys::Win32::UI::{Shell::*, WindowsAndMessaging::*};
     if msg == WM_NCDESTROY {
-        RemovePropW(hwnd, activation::Kind::Desktop.marker());
         RemoveWindowSubclass(hwnd, Some(background_message), id);
     } else if msg >= 0xc000 && msg == activation::reveal_message() {
         RESTORE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -89,18 +90,13 @@ fn background(cx: &mut App) -> anyhow::Result<WindowHandle<Background>> {
                 #[cfg(windows)]
                 if let Some(hwnd) = crate::app_icon::native::hwnd(win) {
                     unsafe {
-                        if windows_sys::Win32::UI::Shell::SetWindowSubclass(
-                            hwnd as _,
-                            Some(background_message),
-                            1,
-                            0,
-                        ) != 0 {
-                            windows_sys::Win32::UI::WindowsAndMessaging::SetPropW(
-                                hwnd as _, activation::Kind::Desktop.marker(), hwnd as _,
-                            );
-                        }
+                        windows_sys::Win32::UI::Shell::SetWindowSubclass(
+                            hwnd as _, Some(background_message), 1, 0,
+                        );
                     }
                 }
+                #[cfg(windows)]
+                companion::register(win, activation::Kind::Desktop);
                 win.on_window_should_close(cx, |_, cx| {
                     dispatch(TrayAction::Quit, cx);
                     false
@@ -266,12 +262,45 @@ fn show_at_start(p: &FuguePreferences, args: &LaunchArgs, has_tray: bool) -> boo
 }
 
 pub(crate) fn start(args: LaunchArgs, cx: &mut App) {
-    let prefs = FuguePreferences::load();
-    let dev = cfg!(debug_assertions) && std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some();
     if args.server_settings {
         server_window::start(args, cx);
         return;
     }
+    #[cfg(feature = "agents-ui")]
+    if crate::agents_app() {
+        start_agents(args, cx);
+        return;
+    }
+    #[cfg(feature = "terminal-ui")]
+    start_terminal(args, cx);
+}
+
+#[cfg(feature = "agents-ui")]
+fn start_agents(args: LaunchArgs, cx: &mut App) {
+    let prefs = FuguePreferences::load();
+    cx.set_global(Desktop {
+        #[cfg(windows)]
+        _reconnect: reconnect_events::Subscriptions::listen(),
+        tray: None,
+        background: None,
+        icon: prefs.app_icon,
+        visibility: prefs.app_icon_visibility,
+        last: None,
+        language: prefs.language,
+        keep: false,
+    });
+    cx.on_window_closed(|cx| {
+        if deck::handle(cx).is_none() { cx.quit(); }
+    }).detach();
+    deck::start(args, cx).expect("failed to open Fugue Agents");
+    #[cfg(windows)]
+    poll_agents(cx);
+}
+
+#[cfg(feature = "terminal-ui")]
+fn start_terminal(args: LaunchArgs, cx: &mut App) {
+    let prefs = FuguePreferences::load();
+    let dev = cfg!(debug_assertions) && std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some();
     terminal_notice::init(dev, cx);
     activity_badge::init(cx);
     #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
@@ -356,6 +385,8 @@ pub(crate) fn start(args: LaunchArgs, cx: &mut App) {
                 activity_badge::poll(cx);
                 #[cfg(windows)]
                 poll_taskbar(cx);
+                #[cfg(windows)]
+                companion::poll(cx);
                 if let Some(tray) = tray(cx) {
                     for action in tray.drain() {
                         dispatch(action, cx);
@@ -368,6 +399,14 @@ pub(crate) fn start(args: LaunchArgs, cx: &mut App) {
         }
     })
     .detach();
+}
+
+#[cfg(windows)]
+fn poll_agents(cx: &mut App) {
+    cx.spawn(async move |cx| loop {
+        cx.background_executor().timer(Duration::from_millis(80)).await;
+        if cx.update(companion::poll).is_err() { break; }
+    }).detach();
 }
 
 pub(super) fn tray(cx: &App) -> Option<Rc<FugueTray>> {

@@ -52,6 +52,10 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 const WM_DPICHANGED: u32 = 0x02E0;
 const WM_APP_TRAY: u32 = 0x8001;
 const WM_SERVICE_EVENT: u32 = 0x8002;
+const WM_REVEAL_TRAY: u32 = 0x8003;
+const WM_YIELD_TRAY: u32 = 0x8004;
+mod integrated;
+pub use integrated::run_with_server;
 
 const EN_SETFOCUS: u16 = 0x0100;
 const EN_KILLFOCUS: u16 = 0x0200;
@@ -126,6 +130,7 @@ const IDM_STOP: u32 = 2003;
 const IDM_OPEN_APP: u32 = 2004;
 const IDM_LOG: u32 = 2005;
 const IDM_EXIT_KEEP: u32 = 2006;
+const IDM_OPEN_AGENTS: u32 = 2007;
 mod tray_menu;
 mod service_job;
 const IDM_RESTART: u32 = 2008;
@@ -967,9 +972,7 @@ fn start_service(state_dir: &Path) -> Result<(), String> {
         .map_err(|e| format!("无法复制日志句柄: {e}"))?;
 
     Command::new(&exe)
-        .arg("--daemon")
-        .arg("--state-dir")
-        .arg(state_dir)
+        .args(["--minimized", "--auto-start"])
         .stdin(Stdio::null())
         .stdout(Stdio::from(out_file))
         .stderr(Stdio::from(err_file))
@@ -1091,6 +1094,8 @@ fn checked_request(pid: u32, method: &'static str, params: serde_json::Value, re
         let result = (|| {
             let env = std::env::vars().collect();
             let path = fugue_cli::framed::server_socket_path(&env)?;
+            #[cfg(debug_assertions)]
+            let path = dev_profile().map(|(_, id)| format!(r"\\.\pipe\fugue-dev-{id}")).unwrap_or(path);
             if !path.starts_with(r"\\.\pipe\") { return None; }
             let mut pipe = fugue_cli::framed::FramedSocket::open(&path,timeout)?;
             let info = pipe.rpc("server.info", serde_json::json!({})).ok()?;
@@ -1146,7 +1151,12 @@ fn stop_service(
     };
     response?;
     for _ in 0..80 {
-        if !is_process_alive(pid) { return Ok(running_server_pid(dir).is_none()); }
+        if integrated::stopped(pid) {
+            if !restart && pid == std::process::id() {
+                integrated::keep_stopped_menu();
+            }
+            return Ok(running_server_pid(dir).is_none());
+        }
         std::thread::sleep(Duration::from_millis(75));
     }
     Err(if tray_menu::chinese() { "服务仍在退出，请稍后重试。" } else { "Server is still stopping. Try again later." }.to_owned())
@@ -1243,6 +1253,7 @@ unsafe fn set_edit_placeholder(hwnd: HWND, id: i32, placeholder: &str) {
 }
 
 unsafe fn add_or_update_tray(hwnd: HWND, icon: HICON, tip: &str, modify: bool) -> bool {
+    if integrated::hidden() { return false; }
     let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
     nid.cb_size = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
     nid.hwnd = hwnd;
@@ -1286,15 +1297,22 @@ fn settings_companion(server: &Path) -> Option<PathBuf> {
     }
 }
 
+fn agents_companion(server: &Path) -> Option<PathBuf> {
+    Some(settings_companion(server)?.with_file_name("Fugue Agents.exe"))
+}
+
 #[test]
 fn companion_resolution_skips_the_case_insensitive_cli_name() {
     let root = Path::new(r"C:\Fugue");
     for subdir in ["bin", "server"] {
-        assert_eq!(settings_companion(&root.join(subdir).join("fugue-server.exe")), Some(root.join("Fugue.exe")));
+        let server = root.join(subdir).join("fugue-server.exe");
+        assert_eq!(settings_companion(&server), Some(root.join("Fugue.exe")));
+        assert_eq!(agents_companion(&server), Some(root.join("Fugue Agents.exe")));
     }
     let dev = root.join("dist");
     assert_eq!(settings_companion(&dev.join("server").join(format!("windows-{}",std::env::consts::ARCH)).join("fugue-server.exe")), Some(dev.join("windows-dev/Fugue.exe")));
     assert_eq!(settings_companion(&root.join("fugue-server.exe")), None);
+    assert_eq!(agents_companion(&root.join("fugue-server.exe")), None);
 }
 
 // Only forward a page name, never the tray's other startup arguments.
@@ -1318,7 +1336,11 @@ fn companion_forwards_only_the_requested_settings_page() {
 }
 
 fn launch_companion(args: &[&str]) -> bool {
-    let Some(gui) = settings_companion(&self_exe_path()).filter(|p| p.is_file()) else {
+    launch_frontend(settings_companion(&self_exe_path()), args)
+}
+
+fn launch_frontend(path: Option<PathBuf>, args: &[&str]) -> bool {
+    let Some(gui) = path.filter(|p| p.is_file()) else {
         return false;
     };
     Command::new(gui).args(args).creation_flags(CREATE_NO_WINDOW)
@@ -2659,6 +2681,10 @@ unsafe extern "system" fn wnd_proc(
                     launch_companion(&["--show-window"]);
                     return 0;
                 }
+                IDM_OPEN_AGENTS => {
+                    launch_frontend(agents_companion(&self_exe_path()), &[]);
+                    return 0;
+                }
                 IDM_LOG => {
                     if let Some(dir) = UI.with(|c| c.borrow().as_ref().map(|s| s.state_dir.clone())) {
                         open_log_file(hwnd, &dir);
@@ -2669,7 +2695,7 @@ unsafe extern "system" fn wnd_proc(
                     // An upgrade can retry later. An explicit Quit waits for
                     // a running restart so it cannot strand a stopped daemon.
                     if service_job::defer_exit(l_param != 0) { return 1; }
-                    DestroyWindow(hwnd);
+                    integrated::quit_menu(hwnd);
                     return 0;
                 }
                 _ => {}
@@ -2719,12 +2745,24 @@ unsafe extern "system" fn wnd_proc(
             }
             0
         }
+        WM_REVEAL_TRAY => {
+            integrated::reveal(hwnd);
+            0
+        }
+        WM_YIELD_TRAY => {
+            integrated::yield_to_server(hwnd, w_param as u32);
+            0
+        }
         WM_SERVICE_EVENT => {
             service_job::poll(hwnd);
             0
         }
         WM_TIMER => {
             if w_param == TIMER_POLL_ID {
+                if integrated::should_exit() && !service_job::working() {
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
                 // Also drain if the posted wakeup was lost.
                 refresh_runtime_state(hwnd);
                 service_job::poll(hwnd);
@@ -2795,6 +2833,9 @@ unsafe fn replace_hidden_tray(hwnd: HWND) -> bool {
     GetWindowThreadProcessId(hwnd, &mut pid);
     let expected = std::env::args().find_map(|a| a.strip_prefix("--replace-tray=")?.parse::<u32>().ok());
     if expected != Some(pid) || pid == 0 || IsWindowVisible(hwnd) != 0 { return false; }
+    if running_server_pid(&crate::state_dirs::default_runtime_dir()) == Some(pid) {
+        return false;
+    }
     let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
     if process.is_null() { return false; }
     let mut buf = vec![0u16;32768];
@@ -2837,10 +2878,24 @@ fn tray_launch_distinguishes_manual_start_from_a_client_request() {
     assert!(!start_on_open(["--ui", "--page", "general"]));
 }
 
-pub fn run() {
+/// Scope development windows and IPC to the same disposable profile as GPUI.
+/// Never forward a menu command from a test to the installed tray.
+#[cfg(debug_assertions)]
+pub fn dev_profile() -> Option<(PathBuf, uuid::Uuid)> {
+    let root = PathBuf::from(std::env::var_os("FUGUE_GPUI_DEV_DIR")?);
+    let id = uuid::Uuid::parse_str(&std::env::var("FUGUE_GPUI_DEV_SERVER").ok()?).ok()?;
+    root.is_absolute().then(|| (root.join("diagnostic-server"), id))
+}
+
+fn run(integrated: bool) {
     enable_per_monitor_dpi();
 
     let class_name = to_wide("FugueServerUIWindowClass");
+    #[cfg(debug_assertions)]
+    let class_name = match dev_profile() {
+        Some((_, id)) => to_wide(&format!("FugueServerUIWindowClass-{id}")),
+        None => class_name,
+    };
     let title = to_wide("Fugue Server");
     let start_minimized = std::env::args().any(|a| a == "--minimized" || a == "--tray");
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -2849,16 +2904,23 @@ pub fn run() {
     let open_settings = || launch_companion(&settings_arguments(initial_page.as_deref()));
     // The config moves out of %LOCALAPPDATA%\Fugue before this window reads or writes it.
     let layout = crate::state_dirs::StateLayout::resolve_current(None);
+    #[cfg(debug_assertions)]
+    let layout = dev_profile().map(|(dir, _)| crate::state_dirs::StateLayout::single(dir)).unwrap_or(layout);
     let _ = layout.prepare();
     let state_dir = layout.runtime_dir.clone();
     let config_dir = layout.persistent_dir.clone();
-    if auto_start_srv {
-        let _ = start_service(&state_dir);
-    }
-
     unsafe {
         let existing = FindWindowW(class_name.as_ptr(), null());
-        if !existing.is_null() && !(start_minimized && !auto_start_srv && replace_hidden_tray(existing)) {
+        if integrated && !existing.is_null() {
+            // A stopped menu or the previous generation may still be completing
+            // a restart. It yields only after verifying our PID in its profile.
+            PostMessageW(existing, WM_YIELD_TRAY, std::process::id() as usize, 0);
+        } else if !integrated && existing.is_null() && auto_start_srv && start_minimized {
+            // Another launch won the instance lock but may not have created
+            // its window yet. Do not install a second icon.
+            return;
+        } else if !existing.is_null() && !(start_minimized && !auto_start_srv && replace_hidden_tray(existing)) {
+            PostMessageW(existing, WM_REVEAL_TRAY, 0, 0);
             // A tray started before an upgrade may still show its old form.
             // Prefer the companion shipped with the executable the user opened.
             if !start_minimized && !open_settings() {

@@ -53,7 +53,11 @@ impl Service {
             let exe = std::env::var_os("FUGUE_TEST_SERVER")
                 .map(PathBuf::from)
                 .unwrap_or(exe);
-            return Self::isolated(exe, dir);
+            let mut service = Self::isolated(exe, dir);
+            if let Some(pipe) = crate::remote::dev_server_pipe() {
+                service.pipe = pipe;
+            }
+            return service;
         }
         Self {
             exe,
@@ -141,6 +145,12 @@ impl Service {
             return Ok((client, false));
         }
         let _guard = START.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Terminal and Agents can cold-start together. Serialize the launch
+        // across processes and re-probe after the first app has connected.
+        fs::create_dir_all(&self.dir)?;
+        let guard = File::options().create(true).truncate(false).write(true).read(true)
+            .open(self.dir.join("frontend-start.lock"))?;
+        guard.lock()?;
         if let Some(client) = probe()? {
             return Ok((client, false));
         }
@@ -164,8 +174,8 @@ impl Service {
         {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x08000000);
-            // A bare fugue-server.exe opens its settings. Ask the tray to start the
-            // daemon, including when a previous helper is already running.
+            // The desktop service owns its tray on the main thread. An isolated
+            // runtime below must never join or display the desktop tray.
             if !self.isolated {
                 cmd.args(["--minimized", "--auto-start"]);
             }

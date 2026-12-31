@@ -21,11 +21,16 @@
 //! rollout as before.
 //!
 //! Cross-platform: Rust and tokio only; the app-server's watchdog wrapper (`/bin/sh`, so the
-//! app-server dies with a crashed server) is `cfg(unix)`; on Windows the child is killed when
-//! the server stops normally.
+//! app-server dies with a crashed server) is Unix only. Both desktop platforms
+//! use a shared, detached host for long-running app-servers by default.
 
 mod history;
+#[cfg(any(unix, windows))]
+mod keeper_types;
 #[cfg(unix)]
+pub mod keeper;
+#[cfg(windows)]
+#[path = "keeper_windows.rs"]
 pub mod keeper;
 #[cfg(unix)]
 pub mod upgrade;
@@ -166,7 +171,7 @@ pub struct AppServerHub {
     launch_override: Mutex<HashMap<Provider, supervisor::Launch>>,
     /// App-servers run under keepers that outlive this server (`keeper.rs`) when set; under the
     /// watchdog that ends them with it otherwise.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     keeper: Mutex<Option<keeper::KeeperConfig>>,
     /// Endpoints served again only for the terminals that still use them: an earlier server
     /// hosted them, new sessions of their provider no longer are (`enabled_for`), and the CLIs
@@ -193,7 +198,7 @@ impl AppServerHub {
             launch_override: Mutex::new(HashMap::new()),
             kept_for_terminals: Mutex::new(std::collections::HashSet::new()),
             retiring_stopped: Mutex::new(false),
-            #[cfg(unix)]
+            #[cfg(any(unix, windows))]
             keeper: Mutex::new(keeper::KeeperConfig::for_tests_from_environment()),
         }
     }
@@ -450,19 +455,19 @@ impl AppServerHub {
     }
 
     /// Run the app-servers under keepers from now on (`keeper.rs`), or under the watchdog (None).
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn set_keeper(&self, config: Option<keeper::KeeperConfig>) {
         *self.keeper.lock() = config;
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub(crate) fn keeper_config(&self) -> Option<keeper::KeeperConfig> {
         self.keeper.lock().clone()
     }
 
     /// The endpoints keepers left records for in this runtime directory (an earlier server's
     /// app-servers, to adopt).
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn kept_endpoint_keys(&self) -> Vec<EndpointKey> {
         let Ok(entries) = std::fs::read_dir(&self.dir) else { return Vec::new() };
         let mut keys: Vec<EndpointKey> = entries

@@ -398,7 +398,7 @@ impl Agents {
             open: None,
         });
     }
-    pub(super) fn drag_window(&self, section: Section) -> Option<WindowHandle<FugueWorkspace>> {
+    pub(super) fn drag_window(&self, section: Section) -> Option<SessionSource> {
         self.rows
             .iter()
             .find(|r| Section::of(r, false) == Some(section) && !self.pending.contains(r.key))
@@ -530,12 +530,12 @@ impl Agents {
 }
 
 struct Plan {
-    from: WindowHandle<FugueWorkspace>,
+    from: SessionSource,
     section: Section,
     tab: Uuid,
     all: Vec<Uuid>,
     order: Option<Vec<Uuid>>,
-    to: Option<(WindowHandle<FugueWorkspace>, Uuid)>,
+    to: Option<(SessionSource, Uuid)>,
     index: Option<usize>,
     name: Option<String>,
     server: Option<(

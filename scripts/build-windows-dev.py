@@ -1,4 +1,4 @@
-"""Build the native Windows development client, tray, CLI and daemon as one folder.
+"""Build the native Windows development clients, tray, CLI and daemon as one folder.
 
 Run python scripts/build-windows-dev.py [--offline] with native MSVC Rust and
 the Ghostty VT SDK from scripts/build-server.ps1 or FUGUE_GHOSTTY_VT_DIR.
@@ -19,12 +19,14 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(project, bins, env, *, offline, release=False):
+def build(project, bins, env, *, offline, release=False, frontend=None):
     args = ["cargo", "build", "--locked", "--message-format=json-render-diagnostics"]
     if offline:
         args.append("--offline")
     if release:
         args.append("--release")
+    if frontend:
+        args.extend(["--no-default-features", "--features", frontend])
     for name in bins:
         args.extend(["--bin", name])
     result = subprocess.run(args, cwd=ROOT / project, env=env, check=True, stdout=subprocess.PIPE)
@@ -39,6 +41,14 @@ def build(project, bins, env, *, offline, release=False):
     if set(outputs) != set(bins):
         raise RuntimeError(f"Missing outputs for {project}: {set(bins) - outputs.keys()}")
     return outputs
+
+
+def build_frontends(env, *, offline):
+    # Cargo unifies features within an invocation. Build separately so the
+    # terminal never links Deck/WebView2 and Agents omits the terminal view.
+    gui = build("clients/fugue-gpui", ["fugue-gpui"], env, offline=offline, frontend="terminal-ui")
+    agents = build("clients/fugue-gpui", ["fugue-agents-gpui"], env, offline=offline, frontend="agents-ui")
+    return gui["fugue-gpui"], agents["fugue-agents-gpui"]
 
 
 def digest(path):
@@ -65,15 +75,17 @@ def replace_file(source, target):
     retry_sharing_violation(source.replace, target)
 
 
-def package(folder, gui, server, cli, dll):
+def package(folder, gui, agents, server, cli, dll, host):
     # Windows names are case insensitive. The tray resolves the GUI one
     # directory above the CLI. Terminals need the CLI next to the server.
     files = {
         "Fugue.exe": gui,
+        "Fugue Agents.exe": agents,
         "SymbolsNerdFont-LICENSE": ROOT / "Sources/Fugue/SymbolFonts/SymbolsNerdFont-LICENSE",
         "server/fugue.exe": cli,
         "server/ghostty-vt.dll": dll,
-        "server/fugue-server.exe": server,
+        "server/Fugue Host.exe": host,
+        "server/Fugue Server.exe": server,
     }
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder, prefix="staging-") as tmp:
@@ -87,9 +99,10 @@ def package(folder, gui, server, cli, dll):
                 raise RuntimeError(f"Copy failed for {name}")
             if not (folder / name).is_file() or digest(folder / name) != expected:
                 changed.append(name)
-        daemon = "server/fugue-server.exe"
+        daemon = "server/Fugue Server.exe"
         probe = stage / daemon
-        subprocess.run([str(probe), "--version"], check=True)
+        subprocess.run([str(probe), "--version"], check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if daemon not in changed:
             # An unchanged probe never goes through replace_file. Release
             # it before committing the GUI, while a failure is still safe.
@@ -135,10 +148,10 @@ def main():
     zig = cache / f"zig-{arch}-windows-0.17.0/zig.exe"
     if zig.is_file():
         env.setdefault("FUGUE_ZIG_BIN", str(zig))
-    server = build("server", ["fugue-server", "fugue"], env, offline=args.offline, release=True)
-    gui = build("clients/fugue-gpui", ["fugue-gpui"], env, offline=args.offline)
+    server = build("server", ["fugue-server", "fugue-host", "fugue"], env, offline=args.offline, release=True)
+    gui, agents = build_frontends(env, offline=args.offline)
     output = ROOT / "dist/windows-dev"
-    package(output, gui["fugue-gpui"], server["fugue-server"], server["fugue"], dll)
+    package(output, gui, agents, server["fugue-server"], server["fugue"], dll, server["fugue-host"])
     print(f"Windows development client ready in {output}")
 
 

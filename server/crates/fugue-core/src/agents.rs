@@ -131,7 +131,7 @@ impl Agent {
         )
     }
 
-    /// The arguments that reopen conversation `id`, as [`super::command::build`] gives them.
+    /// The arguments that reopen conversation `id`, as `agent_launch::command::build` gives them.
     pub fn resume_words(self, id: &str) -> String {
         match self {
             Agent::Codex | Agent::Traex => format!("resume {id}"),

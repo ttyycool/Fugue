@@ -10,6 +10,7 @@ mod oauth;
 mod server_bot;
 mod host_editor;
 mod hosts;
+#[cfg(feature = "agents-ui")]
 pub(super) use hosts::HostTarget;
 mod link_qr;
 mod local;

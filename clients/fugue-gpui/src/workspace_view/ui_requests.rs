@@ -142,7 +142,7 @@ pub(super) fn init(isolated: bool, tray_only: bool, cx: &mut App) {
 }
 
 pub(super) fn attach(client: &Arc<FugueClient>, cx: &mut App) {
-    if client.host_id.is_some() {
+    if crate::agents_app() || client.host_id.is_some() {
         return;
     }
     let state = cx.global_mut::<Requests>();

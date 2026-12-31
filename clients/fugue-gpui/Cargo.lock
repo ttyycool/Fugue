@@ -1993,6 +1993,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fugue-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "fugue-feishu"
 version = "0.1.0"
 dependencies = [
@@ -2040,6 +2050,7 @@ dependencies = [
  "embed-resource",
  "flate2",
  "fugue-agents",
+ "fugue-core",
  "fugue-feishu",
  "fugue-protocol",
  "fugue-pty",

@@ -22,7 +22,7 @@
 //! local socket (the Terminal app, Deck, the CLI on this machine), never over `/v1/ws` (remote,
 //! mobile and relay clients) nor through the `control` method (`fugue --host` from elsewhere).
 
-pub mod address;
+pub use fugue_core::address;
 pub mod remotes_file;
 #[cfg(test)]
 mod tests;

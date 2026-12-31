@@ -59,7 +59,7 @@ try {
         if ($LASTEXITCODE) { throw "The server's tests failed." }
     }
     Write-Host "==> Building release fugue-server.exe"
-    cargo build --release --bin fugue-server --bin fugue
+    cargo build --release --bin fugue-server --bin fugue-host --bin fugue
     if ($LASTEXITCODE) { throw "The release build failed." }
 } finally {
     Pop-Location
@@ -67,6 +67,7 @@ try {
 
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 Copy-Item -Force (Join-Path $RepoDir "server\target\release\fugue-server.exe") $DistDir
+Copy-Item -Force (Join-Path $RepoDir "server\target\release\fugue-host.exe") (Join-Path $DistDir "Fugue Host.exe")
 # The `fugue` CLI beside the server: its terminals find it there.
 Copy-Item -Force (Join-Path $RepoDir "server\target\release\fugue.exe") $DistDir
 if (-not $Static -and (Test-Path (Join-Path $VtOut "bin\ghostty-vt.dll"))) {

@@ -33,7 +33,7 @@ fn main() {
     }
     // Windows ownership and pipe transport live beside the server handoff.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        for source in ["windows_holder.rs", "windows_holder/host.rs"] {
+        for source in ["windows_holder.rs", "windows_holder/host.rs", "windows_holder/shared.rs", "../app_server/keeper_windows.rs", "../app_server/keeper_types.rs"] {
             let path = manifest_dir.join("../fugue-server/src/state").join(source);
             if let Ok(bytes) = std::fs::read(&path) {
                 hash.update(bytes);

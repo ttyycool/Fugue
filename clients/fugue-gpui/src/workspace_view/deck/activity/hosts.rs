@@ -254,8 +254,15 @@ impl Agents {
                 }
                 owner.spawn_remote_connect(host.record.clone(), false);
             } else {
-                hotkey::show(w, cx);
-                owner.reveal_recovery(cx);
+                #[cfg(windows)]
+                if crate::agents_app() {
+                    let _ = desktop::companion::open(false, desktop::companion::Destination::Show);
+                    return;
+                }
+                if let Some(w) = w {
+                    hotkey::show(w, cx);
+                    owner.reveal_recovery(cx);
+                }
             }
             cx.notify();
         });

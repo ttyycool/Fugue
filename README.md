@@ -49,7 +49,10 @@ guarded by a token. Three features change that, and all are off until you config
 - **Web Shell on the network.** Serves your terminals in a browser from an HTTP listener on the
   local network, and optionally through a relay server you deploy (`relay/`). Anyone
   holding a valid link can read them, and a writable link can type into them.
-- **Remote hosts.** Connects to the hosts you add, over SSH or through a relay.
+- **Remote hosts.** Connects to the hosts you add, over SSH or through a relay. A link to
+  `localhost` or a local network address in a remote host's terminal or conversation opens through
+  that host; its server makes such a connection only for clients that hold its token, and only to
+  private addresses. Public addresses open directly.
 
 Coding agents themselves talk to their own providers, as they do in any terminal.
 

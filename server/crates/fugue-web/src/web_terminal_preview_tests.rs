@@ -1,6 +1,10 @@
 use super::*;
 use axum::http::{HeaderValue, Method};
 
+fn port(port: u16) -> Scope {
+    Scope::Site(Site { via: None, tls: false, host: "localhost".into(), port })
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("fg-pv-{name}-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]));
     std::fs::create_dir_all(&dir).unwrap();
@@ -10,21 +14,21 @@ fn scratch(name: &str) -> PathBuf {
 #[test]
 fn a_ticket_is_single_use_short_lived_and_for_its_own_mount() {
     let pv = PreviewState::default();
-    let t = pv.issue(Scope::Port(5173), "/".into(), None);
+    let t = pv.issue(port(5173), "/".into(), None);
     let (token, scope, target) = pv.redeem(&t, None).expect("first use");
-    assert_eq!((scope, target.as_str()), (Scope::Port(5173), "/"));
-    assert_eq!(pv.cap(&token), Some(Scope::Port(5173)));
+    assert_eq!((scope, target.as_str()), (port(5173), "/"));
+    assert_eq!(pv.cap(&token), Some(port(5173)));
     assert!(pv.redeem(&t, None).is_none(), "used once");
     assert!(pv.cap("not-a-token").is_none());
 
-    let t = pv.issue(Scope::Port(5173), "/".into(), None);
+    let t = pv.issue(port(5173), "/".into(), None);
     pv.expire_tickets();
     assert!(pv.redeem(&t, None).is_none(), "expired");
 
     // A ticket issued for a relay's tunnel is not good on another mount (nor directly).
-    let t = pv.issue(Scope::Port(5173), "/".into(), Some("mac-0123456789".into()));
+    let t = pv.issue(port(5173), "/".into(), Some("mac-0123456789".into()));
     assert!(pv.redeem(&t, None).is_none());
-    let t = pv.issue(Scope::Port(5173), "/".into(), Some("mac-0123456789".into()));
+    let t = pv.issue(port(5173), "/".into(), Some("mac-0123456789".into()));
     assert!(pv.redeem(&t, Some("mac-0123456789")).is_some());
 }
 
@@ -35,22 +39,6 @@ fn the_servers_own_ports_are_never_targets() {
     pv.set_listener_port(17778);
     assert!(pv.own_port(17777) && pv.own_port(17778) && pv.own_port(0));
     assert!(!pv.own_port(5173));
-}
-
-#[test]
-fn only_loopback_http_urls_are_previewed() {
-    assert_eq!(loopback_target("http://localhost:5173/app?x=1#top"), Ok((5173, "/app?x=1#top".to_string())));
-    assert_eq!(loopback_target("http://127.0.0.1:8000"), Ok((8000, "/".to_string())));
-    assert_eq!(loopback_target("http://[::1]:3000/"), Ok((3000, "/".to_string())));
-    assert_eq!(loopback_target("http://0.0.0.0:4000/a"), Ok((4000, "/a".to_string())));
-    assert_eq!(loopback_target("http://localhost/"), Ok((80, "/".to_string())));
-    assert_eq!(loopback_target("http://example.com:5173/"), Err("host"));
-    assert_eq!(loopback_target("http://10.0.0.2:5173/"), Err("host"));
-    assert_eq!(loopback_target("https://localhost:5173/"), Err("scheme"));
-    assert_eq!(loopback_target("file:///etc/passwd"), Err("scheme"));
-    if let Some(name) = host_names().last() {
-        assert_eq!(loopback_target(&format!("http://{name}:9000/")), Ok((9000, "/".to_string())));
-    }
 }
 
 #[test]
@@ -146,74 +134,6 @@ fn paths_round_trip_through_urls() {
     assert_eq!(decode_path("%zz"), None);
 }
 
-fn head(lines: &[(&str, &str)]) -> Head {
-    Head {
-        method: "GET".into(),
-        target: "/app?x=1".into(),
-        headers: lines.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
-    }
-}
-
-#[test]
-fn the_target_gets_its_own_host_and_no_fugue_cookie() {
-    let req = head(&[
-        ("Host", "relay.example:8766"),
-        ("Cookie", "fugue_pv=cap; app=1; fugue_wt_ws=session"),
-        ("Cookie", "fugue_pv_tunnel=mac-0123456789"),
-        ("Origin", "https://relay.example:8766"),
-        ("Referer", "https://relay.example:8766/app/page?q"),
-        ("X-Forwarded-Proto", "https"),
-        ("Connection", "keep-alive"),
-        ("Expect", "100-continue"),
-        ("Accept", "text/html"),
-    ]);
-    let out = request_head(&req, 5173);
-    assert!(out.starts_with("GET /app?x=1 HTTP/1.1\r\nHost: localhost:5173\r\n"), "{out}");
-    assert!(out.contains("\r\nCookie: app=1\r\n"), "{out}");
-    assert!(!out.contains("fugue_"), "{out}");
-    assert!(out.contains("\r\nOrigin: http://localhost:5173\r\n"), "{out}");
-    assert!(out.contains("\r\nReferer: http://localhost:5173/app/page?q\r\n"), "{out}");
-    assert!(out.contains("\r\nAccept: text/html\r\n"));
-    assert!(!out.to_ascii_lowercase().contains("x-forwarded") && !out.contains("Expect") && !out.contains("keep-alive"), "{out}");
-    assert!(out.ends_with("Connection: close\r\n\r\n"), "{out}");
-
-    let ws = head(&[("Host", "127.0.0.1:17778"), ("Upgrade", "websocket"), ("Connection", "Upgrade"), ("Origin", "http://elsewhere.example")]);
-    let out = request_head(&ws, 5173);
-    assert!(out.ends_with("Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n"), "{out}");
-    assert!(out.contains("Origin: http://elsewhere.example\r\n"), "another origin is left as it is: {out}");
-}
-
-#[test]
-fn answers_lose_frame_blocking_and_fugue_cookies() {
-    let raw = b"HTTP/1.1 302 Found\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; frame-ancestors 'none'; img-src *\r\n\
-Content-Security-Policy: frame-ancestors 'self'\r\nStrict-Transport-Security: max-age=1\r\nClear-Site-Data: \"cookies\"\r\n\
-Location: http://localhost:5173/next?a=1\r\nSet-Cookie: app=1; Domain=localhost; Path=/; HttpOnly\r\nSet-Cookie: fugue_wt_ws=x; Path=/\r\n\
-Connection: keep-alive\r\nKeep-Alive: timeout=5\r\nContent-Length: 0\r\n\r\n";
-    let out = response_head(raw, 5173, false);
-    assert!(out.starts_with("HTTP/1.1 302 Found\r\n"), "{out}");
-    assert!(out.contains("Content-Security-Policy: default-src 'self'; img-src *\r\n"), "{out}");
-    assert_eq!(out.matches("Content-Security-Policy").count(), 1, "one made of frame-ancestors only is dropped: {out}");
-    assert!(out.contains("Location: /next?a=1\r\n"), "{out}");
-    assert!(out.contains("Set-Cookie: app=1; Path=/; HttpOnly\r\n"), "{out}");
-    for gone in ["X-Frame-Options", "Strict-Transport", "Clear-Site-Data", "fugue_wt_ws", "keep-alive", "Keep-Alive"] {
-        assert!(!out.contains(gone), "{gone} in {out}");
-    }
-    assert!(out.ends_with("Content-Length: 0\r\nConnection: close\r\n\r\n"), "{out}");
-    // An upgrade keeps its Connection.
-    let out = response_head(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", 5173, true);
-    assert!(out.contains("Connection: Upgrade\r\n") && !out.contains("Connection: close"), "{out}");
-}
-
-#[test]
-fn only_the_targets_own_locations_become_paths() {
-    assert_eq!(relative_location("http://localhost:5173/a#b", 5173), "/a#b");
-    assert_eq!(relative_location("http://127.0.0.1:5173/", 5173), "/");
-    assert_eq!(relative_location("http://[::1]:5173/x", 5173), "/x");
-    assert_eq!(relative_location("http://localhost:3000/a", 5173), "http://localhost:3000/a");
-    assert_eq!(relative_location("https://example.com/a", 5173), "https://example.com/a");
-    assert_eq!(relative_location("/already", 5173), "/already");
-}
-
 #[test]
 fn the_main_origin_refuses_same_site_api_uploads_and_sockets() {
     let mut h = HeaderMap::new();
@@ -234,12 +154,4 @@ fn the_main_origin_refuses_same_site_api_uploads_and_sockets() {
         assert!(refused(&ws, Method::GET, "/s/abc/"), "{site} socket");
         assert!(refused(&ws, Method::GET, "/v1/ws"), "{site} socket");
     }
-}
-
-#[test]
-fn cookies_are_read_from_every_cookie_header() {
-    let req = head(&[("Cookie", "a=1; fugue_pv=one"), ("cookie", "fugue_pv=two; fugue_pv=")]);
-    assert_eq!(req.cookies(COOKIE).collect::<Vec<_>>(), vec!["one", "two"]);
-    assert_eq!(without_fugue_cookies("fugue_pv=1; a=2;  b=3 ; FUGUE_x=4"), "a=2; b=3");
-    assert_eq!(cleaned_set_cookie("Fugue_wt=1; Path=/"), None);
 }

@@ -376,6 +376,21 @@ impl FugueWorkspace {
         }
         self.links.request = None;
         let scheme = press.url.scheme();
+        if matches!(scheme, "https" | "http") {
+            let host = self.focused_pane().and_then(|p| p.host_id());
+            // A remote host's own page opens through it.
+            if let Some((host, local)) =
+                crate::remote_links::server_for(host, self.local_server.as_ref())
+            {
+                let url = press.url.to_string();
+                cx.spawn(async move |_, cx| {
+                    let url = crate::remote_links::reachable(url, host, local).await;
+                    let _ = cx.update(|cx| cx.open_url(&url));
+                })
+                .detach();
+                return;
+            }
+        }
         if matches!(scheme, "https" | "http" | "mailto") {
             cx.open_url(press.url.as_str());
             return;

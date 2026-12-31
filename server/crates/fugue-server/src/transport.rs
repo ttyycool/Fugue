@@ -30,6 +30,8 @@ struct ClientSession {
     /// This machine's socket or named pipe (true), or `/v1/ws` (false: remote, mobile and relay
     /// clients). Only local clients are given the saved remote hosts' tokens.
     local: bool,
+    /// Connections this client makes from this machine (`net.tunnel`).
+    tunnel: Option<crate::tunnel::FarEnd>,
 }
 
 impl ClientSession {
@@ -39,6 +41,7 @@ impl ClientSession {
             tx,
             streams: HashMap::new(),
             local,
+            tunnel: None,
         }
     }
 
@@ -51,6 +54,25 @@ impl ClientSession {
                             Some(resp) => resp,
                             None => return,
                         }
+                    }
+                    Ok(req) if req.method == crate::tunnel::METHOD => {
+                        self.tunnel = Some(crate::tunnel::FarEnd::open(state, self.tx.clone()));
+                        fugue_protocol::RpcResponse::ok(req.id, json!({}))
+                    }
+                    Ok(req) if req.method == crate::via_host::METHOD && self.local => {
+                        let state = Arc::clone(state);
+                        let tx = self.tx.clone();
+                        let stream_id = frame.stream_id;
+                        tokio::spawn(async move {
+                            let resp = match crate::via_host::open_url(state, &req.params).await {
+                                Ok(val) => fugue_protocol::RpcResponse::ok(req.id, val),
+                                Err(err) => fugue_protocol::RpcResponse::err(req.id, err.to_string()),
+                            };
+                            if let Ok(out) = Frame::json(FrameKind::RpcResponse, stream_id, &resp) {
+                                let _ = tx.send(out).await;
+                            }
+                        });
+                        return;
                     }
                     Ok(req) if req.method.starts_with("mesh.") => {
                         match crate::mesh::dispatch(state, &req.method, &req.params, self.local) {
@@ -314,6 +336,11 @@ impl ClientSession {
                     if let Some(block) = state.get_block(&req.block_id) {
                         block.unsubscribe_framed(self.sub_id, req.stream_id);
                     }
+                }
+            }
+            FrameKind::TunnelUp => {
+                if let Some(tunnel) = &self.tunnel {
+                    tunnel.push(frame.payload);
                 }
             }
             FrameKind::Ping => {

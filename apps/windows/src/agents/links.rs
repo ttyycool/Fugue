@@ -331,10 +331,39 @@ impl Agents {
         .detach();
     }
 
+    /// A web link of the conversation on screen, in the browser or the side panel. A remote host's own
+    /// page opens through it (`remote_links`).
+    fn open_web_link(&mut self, url: String, external: bool, cx: &mut Context<Self>) {
+        let show = move |v: &mut Self, url: &str, cx: &mut Context<Self>| {
+            if external {
+                cx.open_url(url)
+            } else {
+                v.open_web(url, cx)
+            }
+        };
+        let key = self.current().map(|row| row.key);
+        let server = self.owner.upgrade().and_then(|owner| {
+            let host = key.and_then(|key| key.host);
+            crate::remote_links::server_for(host, owner.read(cx).local_server.as_ref())
+        });
+        let Some((host, local)) = server else {
+            return show(self, &url, cx);
+        };
+        cx.spawn(async move |weak, cx| {
+            let url = crate::remote_links::reachable(url, host, local).await;
+            let _ = weak.update(cx, |v, cx| {
+                // The side panel is the conversation's on screen: not another one's by now.
+                if external || v.current().map(|row| row.key) == key {
+                    show(v, &url, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     pub(super) fn follow_link(&mut self, link: Link, external: bool, cx: &mut Context<Self>) {
         match link {
-            Link::Web(url) if external => cx.open_url(&url),
-            Link::Web(url) => self.open_web(&url, cx),
+            Link::Web(url) => self.open_web_link(url, external, cx),
             Link::File { path, line, .. } => self.preview_link(&path, line, cx),
         }
     }
@@ -361,7 +390,7 @@ impl Agents {
         };
         match (action, link) {
             (Action::Preview, link) => self.follow_link(link, false, cx),
-            (Action::Browser, Link::Web(url)) => cx.open_url(&url),
+            (Action::Browser, link @ Link::Web(_)) => self.follow_link(link, true, cx),
             (Action::CopyLink, Link::Web(url)) => {
                 self.copy_preview(gpui::ClipboardItem::new_string(url), Copied::Link, cx)
             }

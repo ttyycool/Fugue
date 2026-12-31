@@ -2881,8 +2881,8 @@ var FAIL_SAID={
   offline:['The host is not connected','主机未连接'],link:['The server cannot be reached; the message is still in the composer','连不上服务器，内容还在输入框里'],timeout:['It took too long','等待超时'],unreachable:['The host cannot be reached','连不上这台主机'],
   auth:['The host refused the sign-in','主机拒绝了登录'],ssh:['The SSH connection failed','SSH 连接失败'],address:['The address is not valid','地址无效'],
   duplicate:['That remote host is already saved.','该远程主机已保存。'],
-  relay:['This relay has no preview port','这个转发服务器没有预览端口'],scheme:['Only http addresses can be shown','只能显示 http 地址'],
-  host:['Only addresses of the computer running Fugue can be shown','只能显示运行 Fugue 的电脑上的地址'],port:['This port belongs to Fugue','这是 Fugue 自己的端口']};
+  relay:['This relay has no preview port','这个转发服务器没有预览端口'],scheme:['Only http and https addresses can be shown','只能显示 http 和 https 地址'],
+  host:['Only addresses of the tab’s computer and its local network can be shown','只能显示标签页所在电脑和它局域网里的地址'],port:['This port belongs to Fugue','这是 Fugue 自己的端口']};
 // Codes whose text names only an id, or says the same.
 var FAIL_ENOUGH=/^(gone|request|offline|link|timeout|duplicate|invalid)$/;
 // `own`: a caller's words for a code that means something else there, by code.
@@ -7898,7 +7898,7 @@ function linkClick(e){
   if(path!=null){e.preventDefault();e.stopPropagation();openPath(path);return;}
   var href=a.getAttribute('data-deck-link')||a.getAttribute('href');if(!/^https?:/i.test(href))return;
   e.preventDefault();e.stopPropagation();
-  // A phone cannot reach this computer's localhost: its pages open in the viewer, on the preview origin.
+  // A phone cannot reach the machine's own pages: they open in the viewer, on the preview origin.
   if(ui.phone&&pvOrigin({url:href}))return openPreview(href);
   if(e.metaKey||e.ctrlKey||ui.phone)openOut({url:href});else openPreview(href);
 }
@@ -7924,19 +7924,16 @@ function openPath(path){
   openInsp();insp.preview={file:p};insp.tab='preview';renderInspector(true);headEl._k=null;renderHead();
 }
 
-// ── The preview origin (web_terminal_preview.rs): this computer's own pages (localhost) and the
-// files a browser renders itself (HTML with its folder, PDF, SVG, video, audio) are shown from a
-// second port of the server, never from this page's origin: the server answers deckPreview with
-// a URL carrying a single-use ticket. A remote host's thread keeps the URL as it is. ──
+// ── The preview origin (web_terminal_preview.rs): pages on the loopback or the local network of the
+// thread's machine (index.html's viaServer) and the files a browser renders itself (HTML with its
+// folder, PDF, SVG, video, audio; this computer's only) are shown from a second port of the server,
+// never from this page's origin: the server answers deckPreview with a URL carrying a single-use
+// ticket. ──
 var PV_FILE=/\.(html?|xhtml|pdf|svg|mp4|m4v|webm|mov|ogv|mp3|wav|m4a|aac|ogg|oga|opus|flac)$/i;
-function pvLoopback(host){
-  var h=String(host||'').replace(/^\[|\]$/g,'').replace(/\.$/,'').toLowerCase();
-  return h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='0.0.0.0'||/\.localhost$/.test(h)||((P.tree()||{}).hostNames||[]).indexOf(h)>=0;
-}
 // What deckPreview is asked for this preview, or null when it is not one for the preview origin.
 function pvOrigin(pv){
+  if(pv.url)return !pv.direct&&P.viaServer(pv.url)?{url:pv.url}:null;
   var th=threadOf(cur);if(th&&th.s.host)return null;
-  if(pv.url){var u;try{u=new URL(pv.url);}catch(_e){return null;}return u.protocol==='http:'&&pvLoopback(u.hostname)?{url:pv.url}:null;}
   return pv.file&&PV_FILE.test(pv.file)?{file:pv.file}:null;
 }
 function pvAsk(what){return P.api('POST',Object.assign({action:'deckPreview',pane:cur},what));}
@@ -7949,8 +7946,8 @@ function pvError(e){
 // Open in Browser: the address itself where it works from here, else the preview origin's (a
 // fresh ticket; the tab is opened at once, before the answer, so no popup blocker stops it).
 function openOut(pv){
-  var what=pvOrigin(pv),here=pvLoopback(location.hostname);
-  if(!what||(pv.url&&here)){if(pv.url)window.open(pv.url,'_blank','noopener');return;}
+  if(pv.url)return P.openWeb(pv.url,cur,function(e){toast(pvError(e));});
+  var what=pvOrigin(pv);if(!what)return;
   var w=window.open('','_blank');if(w)w.opener=null;
   pvAsk(what).then(function(j){if(w)w.location.href=j.url;}).catch(function(e){if(w)w.close();toast(pvError(e));});
 }
@@ -9584,6 +9581,8 @@ function drawPreview(body){
       var fr=el('iframe','loading');fr.addEventListener('load',function(){fr.className='';});fr.src=j.url;fr.setAttribute('referrerpolicy','no-referrer');fr.setAttribute('allow','autoplay; fullscreen');fr.setAttribute('allowfullscreen','');wait.replaceWith(fr);
     }).catch(function(e){
       if(pane!==cur||!box.isConnected)return;
+      // Not a page this link may ask for: the browser tries itself.
+      if(pv.url&&/^(host|remote)$/.test(e&&e.message)){pv.direct=true;return renderInspector(true);}
       // Without the preview origin (an old relay): an HTML or SVG file shows its source as before.
       if(pv.file&&/\.(html?|xhtml|svg)$/i.test(pv.file)){var pre=el('pre',null,T('Loading…'));wait.replaceWith(pre);return drawFileText(pv,pre,btn);}
       wait.replaceWith(inspFailed(pvError(e)));
@@ -9872,7 +9871,7 @@ function linkSheet(a){
   if(path!=null)return menu([{label:T('Open'),run:function(){openPath(path);}},{label:T('Copy path'),run:function(){copy(path);toast(T('Path copied'));}}],0,0,path);
   if(!/^https?:/i.test(href))return;
   var items=[{label:T('Open in Browser'),run:function(){openOut({url:href});}},{label:T('Copy Link'),run:function(){copy(href);toast(T('Link copied'));}}];
-  // This computer's own page: the viewer shows it from the preview origin.
+  // The machine's own page: the viewer shows it from the preview origin.
   if(pvOrigin({url:href}))items.unshift({label:T('Open'),run:function(){openPreview(href);}});
   menu(items,0,0,href);
 }

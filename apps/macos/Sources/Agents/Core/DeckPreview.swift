@@ -295,7 +295,7 @@ extension DeckStore {
         if let scheme = url.scheme?.lowercased() {
             switch scheme {
             case "http", "https":
-                showPreview(.web(url))
+                showWebLink(url)
                 return true
             case "file":
                 openPathInPreview(DeckRemotePath.filePath(url) + (url.fragment.map { "#\($0)" } ?? ""))

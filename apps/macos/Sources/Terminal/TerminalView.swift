@@ -1699,7 +1699,9 @@ struct TerminalSurface: NSViewRepresentable {
     var smoothTerminalResizing = true
     var gridHold: TerminalGridHold?
     var layoutTarget: NSSize?
-    func makeNSView(context: Context) -> TerminalView { TerminalView(pane: pane) }
+    func makeNSView(context: Context) -> TerminalView {
+        TerminalView(pane: pane, openURL: { [weak pane] in RemoteHostLinks.open($0, hostID: pane?.serverClient?.remoteHostID) })
+    }
     static func dismantleNSView(_ view: TerminalView, coordinator: ()) {
         view.relinquishPresentation()
     }

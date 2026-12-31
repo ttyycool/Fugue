@@ -18,6 +18,14 @@ pub(crate) enum Query {
 impl TerminalPane {
     /// Only local terminals and the local pipe can have files opened by Windows.
     /// The displayed host label and path syntax cannot establish locality.
+    /// The saved host whose terminal this is; none for this machine's.
+    pub(crate) fn host_id(&self) -> Option<uuid::Uuid> {
+        match self.backend.lock().ok()?.as_ref()? {
+            Backend::Server { client, .. } => client.host_id,
+            Backend::Local { .. } => None,
+        }
+    }
+
     pub(crate) fn preview_is_local(&self) -> Result<bool> {
         let backend = self.backend.lock().map_err(|_| anyhow!("No terminal"))?;
         match backend.as_ref() {

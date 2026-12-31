@@ -148,7 +148,7 @@ extension DeckStore {
             }
             return true
         case .browser(let url):
-            openExternalURL(url)
+            withReachableURL(url, openExternalURL)
             return true
         case .deck(let url):
             return openLinkInPreview(url)
@@ -161,7 +161,7 @@ extension DeckStore {
         case .sidePanel:
             _ = openLinkInPreview(url)
         case .browser:
-            openExternalURL(url)
+            withReachableURL(url, openExternalURL)
         case .download:
             if let ref = remoteFileRef(forLink: url) {
                 downloadRemoteFile(ref)

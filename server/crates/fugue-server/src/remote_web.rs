@@ -680,7 +680,7 @@ pub fn split_id(id: &str) -> Option<(&str, &str)> {
     id.rsplit_once('@').filter(|(raw, host)| !raw.is_empty() && !host.is_empty())
 }
 
-fn fingerprint(host: &RemoteHost) -> String {
+pub(crate) fn fingerprint(host: &RemoteHost) -> String {
     format!("{}\u{1}{}\u{1}{}", host.address, host.kind.as_str(), host.token.as_deref().unwrap_or(""))
 }
 
@@ -694,9 +694,9 @@ fn query_encode(raw: &str) -> String {
 }
 
 /// Frames to and from a host, whatever carries them.
-struct Transport {
-    out: mpsc::UnboundedSender<Frame>,
-    incoming: mpsc::Receiver<Frame>,
+pub(crate) struct Transport {
+    pub(crate) out: mpsc::UnboundedSender<Frame>,
+    pub(crate) incoming: mpsc::Receiver<Frame>,
     tasks: Vec<tokio::task::JoinHandle<()>>,
     /// An SSH host's forward, ended with the transport.
     #[cfg(unix)]
@@ -740,7 +740,7 @@ fn socket_transport(
 }
 
 /// How long a first connection to `host` may take, before its first answers.
-fn connect_budget(host: &RemoteHost) -> Duration {
+pub(crate) fn connect_budget(host: &RemoteHost) -> Duration {
     match host.kind {
         AddressKind::Ssh => crate::remote_ssh::CONNECT_TIMEOUT,
         _ => CONNECT_TIMEOUT,
@@ -748,7 +748,7 @@ fn connect_budget(host: &RemoteHost) -> Duration {
 }
 
 /// `runtime_dir`: this server's, where an SSH host's control and forwarded sockets go.
-async fn open_transport(host: &RemoteHost, runtime_dir: &std::path::Path) -> Result<Transport, Failure> {
+pub(crate) async fn open_transport(host: &RemoteHost, runtime_dir: &std::path::Path) -> Result<Transport, Failure> {
     let (out, mut out_rx) = mpsc::unbounded_channel::<Frame>();
     let (in_tx, incoming) = mpsc::channel::<Frame>(4096);
     match host.kind {

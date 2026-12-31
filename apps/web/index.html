@@ -1814,6 +1814,12 @@ function _wbParseControlMessage(raw){
   }
 }
 
+// A web address clicked in a terminal. The workspace page opens one of the terminal's own machine
+// through the server (openWeb).
+function _wbOpenLink(uri,session){
+  if(window._wbOpenWeb)window._wbOpenWeb(uri,session);else window.open(uri,'_blank','noopener');
+}
+
 function FugueTerminalSession(cfg){
   this.cfg=cfg||{};
   this.hostEl=this.cfg.hostEl;
@@ -1878,12 +1884,16 @@ function FugueTerminalSession(cfg){
     // Text Contrast Correction (on unless turned off): the app keeps text at 4.5:1.
     minimumContrastRatio:_wbP('textContrast')===false?1:4.5,
     scrollback:typeof this.cfg.scrollback==='number'?this.cfg.scrollback:(this.isTouch?3000:10000),
-    allowProposedApi:true
+    allowProposedApi:true,
+    // A link whose text need not be its address (OSC 8): asked first, in xterm.js's own words.
+    linkHandler:{activate:function(_e,uri){
+      if(confirm('Do you want to navigate to '+uri+'?\n\nWARNING: This link could potentially be dangerous'))_wbOpenLink(uri,self);
+    }}
   };
   this.term=new Terminal(termOpts);
   this.fitAddon=typeof FitAddon!=='undefined'&&FitAddon.FitAddon?new FitAddon.FitAddon():null;
   if(this.fitAddon){try{this.term.loadAddon(this.fitAddon);}catch(_e){_wbLogError('addon:fit',_e);}}
-  try{if(typeof WebLinksAddon!=='undefined')this.term.loadAddon(new WebLinksAddon.WebLinksAddon());}catch(_e){_wbLogError('addon:links',_e);}
+  try{if(typeof WebLinksAddon!=='undefined')this.term.loadAddon(new WebLinksAddon.WebLinksAddon(function(_e,uri){_wbOpenLink(uri,self);}));}catch(_e){_wbLogError('addon:links',_e);}
   try{
     if(typeof Unicode11Addon!=='undefined'){
       this.term.loadAddon(new Unicode11Addon.Unicode11Addon());
@@ -5311,6 +5321,41 @@ function api(method,body,moved){
   return p.then(function(r){if(r.status<500)api.at=Date.now();part();return answerOf(r,part).catch(function(e){if(g.late)throw e;return{}}).then(function(j){if(!r.ok||!j.ok){var err=new Error(j.error||('HTTP '+r.status));err.detail=j.confirm||j.detail;err.key=j.key;throw err}return j})})
     .then(function(j){end();return j;},function(e){end();throw g.late?new Error('timeout'):e;});
 }
+// ── Web addresses that terminals and conversations name ──
+// One on the loopback or the local network of the pane's machine (this server's, or a remote host's)
+// is opened through the server, which gets it from that machine (deckPreview,
+// web_terminal_preview.rs); any other as it is. The server's own rule is site::is_private_host.
+function loopbackHost(host){
+  var h=String(host||'').replace(/^\[|\]$/g,'').replace(/\.$/,'').toLowerCase();
+  return h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='0.0.0.0'||/\.localhost$/.test(h)||((tree||{}).hostNames||[]).indexOf(h)>=0;
+}
+function privateHost(host){
+  var h=String(host||'').replace(/^\[|\]$/g,'').replace(/\.$/,'').toLowerCase(),m=/^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
+  if(loopbackHost(h))return true;
+  if(m){var a=+m[1],b=+m[2];return a===10||a===127||a===192&&b===168||a===172&&b>=16&&b<32||a===169&&b===254||a===100&&b>=64&&b<128;}
+  if(h.indexOf(':')>=0)return /^(f[cd]|fe[89ab])/.test(h);
+  return !!h&&(h.indexOf('.')<0||/\.(local|lan|internal|home\.arpa)$/.test(h));
+}
+function viaServer(url){
+  var u;try{u=new URL(url);}catch(_e){return false;}
+  return /^https?:$/.test(u.protocol)&&privateHost(u.hostname);
+}
+// A new browser tab on `url`, clicked in `pane`; opened before the answer, so no popup blocker
+// stops it. `failed` says why there is none.
+function openWeb(url,pane,failed){
+  var here=String(pane).indexOf('@')<0&&loopbackHost(location.hostname);
+  if(here||!viaServer(url)){window.open(url,'_blank','noopener');return;}
+  var w=window.open('','_blank');if(w)w.opener=null;
+  api('POST',{action:'deckPreview',pane:pane,url:url}).then(function(j){if(w)w.location.href=j.url;}).catch(function(e){
+    // Not one this page may ask for (a link to a single terminal): the browser tries itself.
+    if(w&&/^(host|remote)$/.test(e&&e.message)){w.location.href=url;return;}
+    if(w)w.close();failed(e);
+  });
+}
+window._wbOpenWeb=function(url,session){
+  var pane=Object.keys(pool).filter(function(id){return pool[id].session===session;})[0]||here;
+  openWeb(url,pane,fail);
+};
 var MESSAGES={gone:_wbT('msgGone','目标已关闭，列表已刷新'),create:_wbT('msgCreate','无法新建终端'),forbidden:_wbT('msgForbidden','会话已结束（远程控制已关闭、话题已结束或链接过期），请从飞书重新打开网页终端'),busy:_wbT('msgBusy','Fugue 正忙，请重试'),launch:_wbT('msgLaunch','不支持的启动方式'),last:_wbT('msgLast','不能关闭最后一个标签页或会话')};
 var STATES={working:_wbT('stateWorking','仍在工作'),blocked:_wbT('stateBlocked','在等你回复'),unseen:_wbT('stateUnseen','有还没看的回复'),running:_wbT('stateRunning','正在运行')};
 var ended=false;
@@ -7609,7 +7654,7 @@ window._wbPal={messages:MESSAGES,
   splitPane:splitPane,splitBestFit:splitBestFit,toggleZoomPane:toggleZoomPane,focusCycle:focusCycle,focusDirection:focusDirection,balanceSplits:balanceSplits,
   closeOtherPanes:closeOtherPanes,openFind:openFind,copyText:copyText,resetTerminal:resetTerminal,toggleSidebar:toggleSidebar,toggleActivity:toggleActivity,
   filterBtn:filterBtn,copyWebShellLink:copyWebShellLink,setFocused:function(id){focusedPaneId=id;},
-  term:function(id){var e=pool[id];return e&&e.session&&e.session.term;},findTab:findTab,findSession:findSession,tabTarget:tabTarget,open:open,go:go,api:api,hurry:hurryReads,fail:fail,
+  term:function(id){var e=pool[id];return e&&e.session&&e.session.term;},findTab:findTab,findSession:findSession,tabTarget:tabTarget,open:open,go:go,api:api,viaServer:viaServer,openWeb:openWeb,hurry:hurryReads,fail:fail,
   isDesktopDocked:isDesktopDocked,dkCloseFloating:dkCloseFloating,ensureCss:ensureCss,motionOff:function(){return motionStyle()==='off';},
   focusActivePaneTerm:focusActivePaneTerm,log:_wbLogError,
   entry:function(id){return pool[id];},stage:function(){return stageRoot;},paneMeta:function(id){return paneMetaById[id]||(locateId(id)||{}).pane;},

@@ -29,6 +29,9 @@ fugue-pty = { path = "../fugue-pty" }
 fugue-vt = { path = "../fugue-vt" }
 fugue-web = { path = "../fugue-web" }
 futures-util.workspace = true
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http2", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 parking_lot.workspace = true
 portable-pty.workspace = true
 serde.workspace = true
@@ -52,4 +55,5 @@ qrcode = { version = "0.14", default-features = false }
 [dev-dependencies]
 fugue-schedules = { path = "../fugue-schedules" }
 reqwest.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio-tungstenite.workspace = true

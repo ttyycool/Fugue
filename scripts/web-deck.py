@@ -953,7 +953,40 @@ def main():
                 assert bash and 'error[E0425]' in (bash[0]['output'] or ''), state['tools']
                 p.wait("(function(){var i=document.querySelector('#deck .dw-img img');return i&&/^data:image/.test(i.src)})()", 10)
                 p.shot('web-deck-remote')
-                return {'hosts': hosts, 'pane': pane, 'turns': len(state['turns']), 'source': state['source']}
+                # Links: the host's own page opens at the preview origin, which gets it through the host,
+                # from its conversation and from its terminal alike; a public one as it is.
+                site, site_port = rdir / 'site', ph.free_port()
+                site.mkdir()
+                (site / 'index.html').write_text('<title>far page</title>far page')
+                web = subprocess.Popen(['/usr/bin/python3', '-I', '-m', 'http.server', str(site_port), '--bind', '127.0.0.1', '--directory', str(site)],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                try:
+                    local = f'http://127.0.0.1:{site_port}/index.html'
+                    for _ in range(100):
+                        if subprocess.run(['/usr/bin/curl', '-sf', '-o', '/dev/null', local]).returncode == 0: break
+                        time.sleep(0.1)
+                    p.ev("(function(){window._opened=[];window._realOpen=window.open;window.open=function(u){var w={location:{href:u},close:function(){w.closed=true;}};window._opened.push(w);return w;};return 1})()")
+                    opened, at = {}, json.dumps(pane)
+                    # Its terminal on the page: Terminal mode shows the tab Agents had selected.
+                    p.ev("(function(){document.querySelector('#mode-switch [data-mode=terminal]').click();return 1})()")
+                    p.wait(f"(window._wbPal.entry({at})||{{}}).session", 15)
+                    for name, call in (('conversation', f"window._wbPal.openWeb({json.dumps(local)},{at},failed)"),
+                                       ('terminal', f"window._wbOpenWeb({json.dumps(local)},window._wbPal.entry({at}).session)"),
+                                       ('public', f"window._wbPal.openWeb('https://example.com/docs',{at},failed)")):
+                        p.ev("(function(){window._opened=[];window._failed='';function failed(e){window._failed=String(e.message);}%s;return 1})()" % call)
+                        p.wait("window._failed||window._opened[0]&&window._opened[0].location.href", 15)
+                        assert not p.ev("window._failed"), (name, p.ev("window._failed"))
+                        opened[name] = p.ev("window._opened[0].location.href")
+                    assert opened['public'] == 'https://example.com/docs', opened
+                    for name in ('conversation', 'terminal'):
+                        assert f':{site_port}/' not in opened[name], opened
+                        jar = str(rdir / f'jar-{name}')
+                        page = subprocess.run(['/usr/bin/curl', '-sL', '--max-time', '15', '-c', jar, '-b', jar, opened[name]], capture_output=True, text=True).stdout
+                        assert 'far page' in page, (name, page[:300])
+                finally:
+                    p.ev("(function(){if(window._realOpen)window.open=window._realOpen;document.querySelector('#mode-switch [data-mode=deck]').click();return 1})()")
+                    web.terminate()
+                return {'hosts': hosts, 'pane': pane, 'turns': len(state['turns']), 'source': state['source'], 'link': 'through the host'}
             finally:
                 if host:
                     try: ph.wp.socket_rpc(p.sock, 'remote_hosts.remove', {'id': host})

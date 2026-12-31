@@ -68,6 +68,10 @@ mod fonts;
 mod parts;
 #[path = "web_terminal_preview.rs"]
 pub mod preview;
+#[path = "web_terminal_site.rs"]
+pub mod site;
+#[path = "web_terminal_site_loopback.rs"]
+pub mod site_loopback;
 #[path = "web_terminal_diag.rs"]
 mod diag;
 use crate::web_terminal_i18n;
@@ -2664,7 +2668,7 @@ fn page_tree(state: &Arc<WebTerminalState>, session: &Grant, current: &str, gene
         tree["home"] = json!(home.to_string_lossy());
     }
     // This machine's names: a link to one of them is on this machine's loopback (`preview`).
-    tree["hostNames"] = json!(preview::host_names());
+    tree["hostNames"] = json!(site::host_names());
     // The page's preferences (`setPrefs`), as the page was rendered with them.
     tree["prefs"] = state.web_prefs();
     // The Feishu items of the menus (owner pages, `feishu`) and each pane's relay partner
@@ -2725,7 +2729,7 @@ async fn nav_answer(
         feishu::perform(&state, remote_ok, &request).await
     } else if preview::handles(&request) {
         let (worker_state, prefix) = (Arc::clone(&state), mount_prefix(uri.path()));
-        tokio::task::spawn_blocking(move || preview::perform(&worker_state, &request, &headers, &prefix))
+        tokio::task::spawn_blocking(move || preview::perform(&worker_state, remote_ok, &request, &headers, &prefix))
             .await
             .unwrap_or_else(|_| NavOutcome::failure("busy", StatusCode::SERVICE_UNAVAILABLE))
     } else {

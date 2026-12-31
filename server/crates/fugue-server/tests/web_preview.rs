@@ -250,13 +250,12 @@ async fn a_local_page_is_proxied_on_the_preview_origin_with_a_single_use_ticket(
     let resp = http().get(format!("{origin}/sw.js")).header("Cookie", &cap).header("Service-Worker", "script").send().await.unwrap();
     assert_eq!(resp.status().as_u16(), 403);
 
-    // Never the server's own ports, never another machine.
+    // Never the server's own ports, never the internet.
     for (url, error, status) in [
         (format!("http://127.0.0.1:{http_port}/"), "port", 403),
         (format!("http://localhost:{preview_port}/"), "port", 403),
         ("http://example.com:5173/".to_string(), "host", 400),
-        ("http://10.1.2.3:5173/".to_string(), "host", 400),
-        (format!("https://localhost:{app}/"), "scheme", 400),
+        ("ftp://localhost/".to_string(), "scheme", 400),
     ] {
         let (code, body) = shell.nav("", json!({ "action": "deckPreview", "pane": shell.page, "url": url }), &[]).await;
         assert_eq!((code, body["error"].as_str()), (status, Some(error)), "{url}: {body}");

@@ -32,6 +32,8 @@ pub enum FrameKind {
     SubscribeBlock = 0x04,
     UnsubscribeBlock = 0x05,
     Ping = 0x06,
+    /// Bytes of a tunnel (`net.tunnel`), after its request was granted.
+    TunnelUp = 0x07,
 
     // Server -> Client
     RpcResponse = 0x81,
@@ -42,6 +44,7 @@ pub enum FrameKind {
     PtyOutput = 0x86,
     BlockMeta = 0x87,
     Pong = 0x88,
+    TunnelDown = 0x89,
 }
 
 impl FrameKind {
@@ -53,6 +56,7 @@ impl FrameKind {
             0x04 => Ok(Self::SubscribeBlock),
             0x05 => Ok(Self::UnsubscribeBlock),
             0x06 => Ok(Self::Ping),
+            0x07 => Ok(Self::TunnelUp),
             0x81 => Ok(Self::RpcResponse),
             0x82 => Ok(Self::Event),
             0x83 => Ok(Self::SnapshotBegin),
@@ -61,6 +65,7 @@ impl FrameKind {
             0x86 => Ok(Self::PtyOutput),
             0x87 => Ok(Self::BlockMeta),
             0x88 => Ok(Self::Pong),
+            0x89 => Ok(Self::TunnelDown),
             other => Err(FrameError::UnknownKind(other)),
         }
     }

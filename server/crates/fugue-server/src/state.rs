@@ -87,6 +87,10 @@ pub const SERVER_FEATURES: &[&str] = &[
     crate::remote_hosts::FEATURE,
     // Mesh management over local IPC and encrypted links over /v1/mesh.
     "mesh.v1",
+    // `net.tunnel`: connections made from this machine for another one (`tunnel`); `net.open_url`:
+    // a remote host's local web pages on this machine's loopback (`via_host`).
+    crate::tunnel::FEATURE,
+    crate::via_host::FEATURE,
     // `block.search_history`: a Web Shell find bar's history matches (scrollback, transcript).
     crate::remote_web::HISTORY_FEATURE,
     fugue_protocol::vt_images::FEATURE,
@@ -1903,6 +1907,8 @@ pub struct ServerState {
     pub(crate) web_nav_push: OnceLock<()>,
     /// The Web Shell's links to the saved remote hosts (`remote_web`), closed when stopping.
     pub(crate) remote_hub: OnceLock<Arc<crate::remote_web::RemoteHub>>,
+    /// The remote hosts' web pages open on this machine (`via_host`).
+    via_host: OnceLock<Arc<crate::via_host::ViaHost>>,
     /// Shared through spawn and registry insertion. The stop path closes admission
     /// and waits for in-flight starts before taking the final set of terminals.
     accepting_terminals: RwLock<bool>,
@@ -2002,6 +2008,7 @@ impl ServerState {
             self_weak: OnceLock::new(),
             web_nav_push: OnceLock::new(),
             remote_hub: OnceLock::new(),
+            via_host: OnceLock::new(),
             accepting_terminals: RwLock::new(true),
             holder_config: RwLock::new(None),
             last_start: Mutex::new(None),
@@ -2021,6 +2028,10 @@ impl ServerState {
             bridge,
             web_bridge,
         ));
+        // The preview origin also shows the remote hosts' web pages (`via_host`).
+        if let Some(feishu) = state.feishu.get() {
+            feishu.web_terminal().preview().set_via(state.via_host().dialer());
+        }
         // The cards of a block whose CLI runs on the hosted app-server follow its events.
         if let Some(feishu) = state.feishu.get() {
             feishu.set_statusline_dir(Some(state.statusline_dir.clone()));
@@ -2037,6 +2048,10 @@ impl ServerState {
     /// The hosted Codex/TRAE app-server (`app_server/`), set up on first use.
     pub fn app_server(self: &Arc<Self>) -> Arc<crate::app_server::AppServerHub> {
         Arc::clone(self.app_server.get_or_init(|| Arc::new(crate::app_server::AppServerHub::new(self))))
+    }
+
+    pub(crate) fn via_host(self: &Arc<Self>) -> Arc<crate::via_host::ViaHost> {
+        Arc::clone(self.via_host.get_or_init(|| crate::via_host::ViaHost::new(Arc::downgrade(self))))
     }
 
     /// The hosted app-server when something used it already.
@@ -3763,6 +3778,9 @@ impl ServerState {
         // this server opened to its SSH hosts end (`remote_ssh`).
         if let Some(hub) = self.remote_hub.get() {
             hub.close_all();
+        }
+        if let Some(via) = self.via_host.get() {
+            via.close_all();
         }
         #[cfg(unix)]
         {

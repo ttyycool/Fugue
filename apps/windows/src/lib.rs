@@ -18,6 +18,7 @@ mod palette_options;
 mod palette_search;
 mod relay;
 mod remote;
+mod remote_links;
 mod server_settings;
 mod shell_directory;
 mod shortcuts;

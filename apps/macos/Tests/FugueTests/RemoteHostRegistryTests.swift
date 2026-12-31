@@ -63,6 +63,31 @@ final class RemoteHostRegistryTests: XCTestCase {
         return (client, sock)
     }
 
+    /// A link in a remote host's terminal: the host's own pages open at an address of this Mac, which
+    /// the server answers through the host; public ones, and those of this Mac's terminals, as they are.
+    func testARemoteTerminalsLocalLinksOpenThroughItsHost() throws {
+        let (client, _) = try startServer()
+        defer { client.disconnect() }
+        let hostID = UUID()
+        _ = try client.remoteHostsAdd(RemoteHostRecord(id: hostID, label: "box", address: "http://127.0.0.1:9", kind: .http, token: "tok"))
+        func opened(_ address: String, hostID: UUID?) throws -> URL {
+            var got: [URL] = []
+            XCTAssertTrue(RemoteHostLinks.open(try XCTUnwrap(URL(string: address)), hostID: hostID, server: client) { got.append($0); return true })
+            XCTAssertTrue(runLoop(until: 4) { !got.isEmpty }, "nothing opened for \(address)")
+            return try XCTUnwrap(got.first)
+        }
+        let lan = try opened("http://192.168.7.20:8080/a?b=1#c", hostID: hostID)
+        XCTAssertEqual(lan.host, "127.0.0.1")
+        XCTAssertNotNil(lan.port)
+        XCTAssertTrue(lan.absoluteString.hasSuffix("/a?b=1#c"), lan.absoluteString)
+        let page = try opened("http://localhost:5173/", hostID: hostID)
+        XCTAssertTrue(["localhost", "127.0.0.1"].contains(page.host), page.absoluteString)
+        for (address, host) in [("https://example.com/docs", hostID as UUID?), ("http://192.168.7.20:8080/", nil),
+                                ("mailto:a@b.com", hostID), ("http://localhost:5173/", UUID())] {
+            XCTAssertEqual(try opened(address, hostID: host).absoluteString, address)
+        }
+    }
+
     private func defaults(with records: [RemoteHostRecord]) throws -> UserDefaults {
         let suite = TestDefaults.name("fugue-rh-registry-\(UUID().uuidString.prefix(8))")
         suites.append(suite)

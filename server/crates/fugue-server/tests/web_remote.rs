@@ -794,3 +794,49 @@ async fn a_page_holding_the_grid_is_told_the_size_of_its_snapshot() {
     assert_eq!((told["cols"].clone(), told["rows"].clone()), (size["cols"].clone(), size["rows"].clone()));
     p.stop();
 }
+
+/// A page the remote host's terminal names, in the side panel: this server gets it from the host.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_remote_hosts_local_page_is_previewed_through_it() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let p = pair().await;
+    let seen = Seen::default();
+    let app = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = app.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = app.accept().await {
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).await.unwrap_or(0);
+            let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
+            let answer = if line.contains("/on") {
+                format!("HTTP/1.1 302 Found\r\nLocation: https://localhost:{port}/in\r\nContent-Length: 0\r\n\r\n")
+            } else {
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{line}", line.len())
+            };
+            let _ = stream.write_all(answer.as_bytes()).await;
+        }
+    });
+    let tree = tree_until(&seen, &p.base, &p.local_page, &p.owner, |t| !remote_sessions(t).is_empty()).await;
+    let pane = remote_sessions(&tree)[0]["tabs"][0]["focused"].as_str().unwrap().to_string();
+    let ask = |pane: &str, url: String| json!({ "action": "deckPreview", "pane": pane, "url": url });
+    let (status, body) = nav_post(&seen, &p.base, &p.local_page, &p.owner, ask(&pane, format!("http://127.0.0.1:{port}/a?b"))).await;
+    assert_eq!(status, 200, "{body}");
+    let entry = http().get(body["url"].as_str().unwrap()).send().await.unwrap();
+    assert_eq!(entry.headers()["location"], "/a?b");
+    let cap = format!("fugue_pv={}", cookie_value(entry.headers()["set-cookie"].to_str().unwrap()));
+    let origin = body["origin"].as_str().unwrap();
+    let page = http().get(format!("{origin}/a?b")).header("Cookie", &cap).send().await.unwrap();
+    assert_eq!(page.text().await.unwrap(), "GET /a?b HTTP/1.1");
+    // Sent on to another site of the host: a new ticket, for a page and not for its parts.
+    let on = http().get(format!("{origin}/on")).header("Cookie", &cap).send().await.unwrap();
+    assert!(on.headers()["location"].to_str().unwrap().starts_with("/_fugue_preview/enter?ticket="), "{on:?}");
+    let part = http().get(format!("{origin}/on")).header("Cookie", &cap).header("Sec-Fetch-Mode", "cors").send().await.unwrap();
+    assert_eq!(part.headers()["location"], format!("https://localhost:{port}/in").as_str());
+    // The host's network too; the internet never.
+    let (status, _) = nav_post(&seen, &p.base, &p.local_page, &p.owner, ask(&pane, "https://192.168.1.5/".into())).await;
+    assert_eq!(status, 200);
+    let (status, body) = nav_post(&seen, &p.base, &p.local_page, &p.owner, ask(&pane, "https://example.com/".into())).await;
+    assert_eq!((status, body["error"].as_str()), (400, Some("host")));
+    seen.assert_lacks(&p.remote_token);
+    p.stop();
+}

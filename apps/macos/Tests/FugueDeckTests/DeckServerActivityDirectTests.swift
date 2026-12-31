@@ -143,7 +143,8 @@ enum DeckTestFugueServer {
     static func connectedClient(_ server: RunningServer) async throws -> DeckServerClient {
         let host = DeckHostConfig(id: "r", name: "test", isLocal: false, url: "http://127.0.0.1:\(server.port)", token: "tok")
         let client = DeckServerClient(host: host)
-        for _ in 0..<50 {
+        // The first server of a run is a fresh copy of the program, which macOS scans for seconds.
+        for _ in 0..<250 {
             do { try await client.connect(); return client } catch { try await Task.sleep(nanoseconds: 100_000_000) }
         }
         XCTFail("the server did not come up")

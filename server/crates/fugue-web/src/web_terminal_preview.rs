@@ -5,22 +5,22 @@
 //! The listener serves nothing but previews:
 //! - `GET <prefix>/_fugue_preview/enter?ticket=…`: trades a single-use ticket (60 s, from the
 //!   page's `deckPreview` nav action) for a capability in the HttpOnly `fugue_pv` cookie, then
-//!   redirects to the preview. A capability is one local port, or one file's folder, never more.
+//!   redirects to the preview. A capability is one web site, or one file's folder, never more.
 //! - `<prefix>/_fugue_preview/f/<id>/<path>`: file mode. The bytes of a file inside the
 //!   capability's folder (`id` names the folder), with its MIME type and `Range` (video seeks).
 //!   The URL keeps the folder's structure, so an HTML file's relative links resolve. Its cookie's
 //!   `Path` is that folder's, so several file previews live side by side.
-//! - anything else: proxy mode. The request goes as it is (root-relative URLs just work) to
-//!   `localhost:<port>` of the browser's port capability (cookie `Path=/`: one per browser, the
-//!   port opened last wins), WebSocket upgrades included (hot reload). `X-Frame-Options`, the
-//!   CSP's `frame-ancestors`, HSTS and `Clear-Site-Data` are taken off the answers, a `Location`
-//!   naming the target's own `localhost:port` becomes a path, and Fugue's cookies never reach
-//!   the target nor come back from it (cookies are not separated by port).
+//! - anything else: proxy mode. The request goes as it is (root-relative URLs just work) to the
+//!   site of the browser's capability (cookie `Path=/`: one per browser, the site opened last
+//!   wins), WebSocket upgrades included (hot reload). A site is on the loopback or the local
+//!   network of the machine whose terminal named it: this one, or a saved remote host, which this
+//!   server then asks to connect (`site`, also for what the answers lose on the way).
 //!
 //! `<prefix>` is `/t/<tunnel>` through `fugue_relay.py` (its preview port routes such paths by
 //! path, and every other path by the `fugue_pv_tunnel` cookie the entry sets) and empty on a
 //! direct connection. Every request is one connection (`Connection: close`).
 
+use super::site::{self, origin_form, parse_request, read_head, respond, DialVia, Head, Onward, Site, HEAD_TIMEOUT};
 use super::{deck_ui, mount_prefix, random_token, render_error_page, NavOutcome, WebTerminalState};
 use crate::relay_client::RelayPreviewInfo;
 use axum::http::{HeaderMap, StatusCode};
@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 pub const PREFIX: &str = "/_fugue_preview";
@@ -43,23 +43,18 @@ const TICKET_TTL: Duration = Duration::from_secs(60);
 const CAP_TTL: Duration = Duration::from_secs(8 * 3600);
 const MAX_TICKETS: usize = 256;
 const MAX_CAPS: usize = 1024;
-const MAX_HEAD: usize = 64 * 1024;
-const HEAD_TIMEOUT: Duration = Duration::from_secs(15);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// How long a proxied page may take to start its answer.
-const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long a file of a previewed folder may take to open.
 const FILE_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Scope {
-    Port(u16),
+    Site(Site),
     Folder { id: String, dir: PathBuf },
 }
 
 struct Ticket {
     scope: Scope,
-    /// Where the entry redirects: a raw path for a port, the file's URL for a folder.
+    /// Where the entry redirects: a raw path for a site, the file's URL for a folder.
     target: String,
     tunnel: Option<String>,
     expires: Instant,
@@ -82,6 +77,8 @@ pub struct PreviewState {
     /// The relay's preview port, as its registration reply told it (`None`: an old relay, or no
     /// relay).
     relay: RwLock<Option<RelayPreviewInfo>>,
+    /// Reaches the sites of the saved remote hosts (`None`: this server has no remote hosts).
+    via: RwLock<Option<DialVia>>,
 }
 
 impl PreviewState {
@@ -105,7 +102,12 @@ impl PreviewState {
         self.relay.read().clone()
     }
 
-    fn own_port(&self, port: u16) -> bool {
+    pub fn set_via(&self, dial: DialVia) {
+        *self.via.write() = Some(dial);
+    }
+
+    /// A port this server itself answers web pages on (0 is no port).
+    pub fn own_port(&self, port: u16) -> bool {
         port == 0 || port == self.http_port.load(Ordering::Relaxed) || port == self.listener_port()
     }
 
@@ -163,12 +165,14 @@ pub(super) fn handles(request: &Value) -> bool {
 }
 
 /// `deckPreview {pane, url}` or `deckPreview {pane, file}`: the preview origin's URL for a page on
-/// this machine's loopback, or for a file (relative to the pane's folder, absolute or `~/…`).
+/// the loopback or the local network of the pane's machine, or for a file of this machine (relative
+/// to the pane's folder, absolute or `~/…`). `owner`: an owner's Web Shell page; any other reaches
+/// this machine's loopback only.
 /// `{url, open, origin}`: `url` carries the single-use ticket (for the side panel's frame),
 /// `open` is the same preview without it (a new browser tab, once the cookie is set).
 /// Errors: `relay` (the relay has no preview port), `unavailable` (no preview listener),
 /// `remote`, `scheme`, `host`, `port`, `path`.
-pub(super) fn perform(state: &WebTerminalState, request: &Value, headers: &HeaderMap, prefix: &str) -> NavOutcome {
+pub(super) fn perform(state: &WebTerminalState, owner: bool, request: &Value, headers: &HeaderMap, prefix: &str) -> NavOutcome {
     let pv = &state.preview;
     let origin = match origin_for(pv, headers, prefix) {
         Ok(origin) => origin,
@@ -176,17 +180,19 @@ pub(super) fn perform(state: &WebTerminalState, request: &Value, headers: &Heade
     };
     let tunnel = prefix.strip_prefix("/t/").map(str::to_string);
     let (scope, target) = if let Some(url) = request.get("url").and_then(Value::as_str) {
-        if super::remote::is_remote_id(deck_ui::field(request, "pane")) {
+        let host = super::remote::host_of(deck_ui::field(request, "pane"));
+        if host.is_some() && (!owner || pv.via.read().is_none()) {
             return NavOutcome::failure("remote", StatusCode::CONFLICT);
         }
-        let (port, path) = match loopback_target(url) {
+        let (site, path) = match Site::of(url, host) {
+            Ok((site, _)) if !owner && !site.is_loopback() => return NavOutcome::failure("host", StatusCode::BAD_REQUEST),
             Ok(target) => target,
             Err(error) => return NavOutcome::failure(error, StatusCode::BAD_REQUEST),
         };
-        if pv.own_port(port) {
+        if site.via.is_none() && site.is_loopback() && pv.own_port(site.port) {
             return NavOutcome::failure("port", StatusCode::FORBIDDEN);
         }
-        (Scope::Port(port), path)
+        (Scope::Site(site), path)
     } else if let Some(file) = request.get("file").and_then(Value::as_str) {
         let path = match deck_ui::file_target(state, request, file) {
             Ok(path) => path,
@@ -246,67 +252,6 @@ fn host_of_authority(authority: &str) -> &str {
     }
 }
 
-/// The port and request target of a URL on this machine's loopback (`localhost`, `127.0.0.1`,
-/// `[::1]`, `0.0.0.0`, this machine's name).
-fn loopback_target(url: &str) -> Result<(u16, String), &'static str> {
-    let parsed = reqwest::Url::parse(url.trim()).map_err(|_| "url")?;
-    if parsed.scheme() != "http" {
-        return Err("scheme");
-    }
-    if !parsed.host_str().is_some_and(is_loopback_host) {
-        return Err("host");
-    }
-    let port = parsed.port_or_known_default().ok_or("port")?;
-    let mut target = parsed.path().to_string();
-    if let Some(q) = parsed.query() {
-        target.push('?');
-        target.push_str(q);
-    }
-    if let Some(f) = parsed.fragment() {
-        target.push('#');
-        target.push_str(f);
-    }
-    Ok((port, target))
-}
-
-pub(super) fn is_loopback_host(host: &str) -> bool {
-    let host = host.trim().trim_start_matches('[').trim_end_matches(']').trim_end_matches('.').to_ascii_lowercase();
-    matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0")
-        || host.ends_with(".localhost")
-        || host_names().iter().any(|n| *n == host)
-}
-
-/// This machine's names (`name` and `name.local`), lowercased.
-pub(super) fn host_names() -> &'static [String] {
-    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    NAMES.get_or_init(|| {
-        let Some(name) = machine_name() else { return Vec::new() };
-        let base = name.trim().trim_end_matches('.').to_ascii_lowercase();
-        let base = base.strip_suffix(".local").unwrap_or(&base).to_string();
-        if base.is_empty() {
-            return Vec::new();
-        }
-        vec![format!("{base}.local"), base]
-    })
-}
-
-fn machine_name() -> Option<String> {
-    #[cfg(unix)]
-    {
-        let mut buf = [0u8; 256];
-        let rc = unsafe { libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len()) };
-        if rc == 0 {
-            let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-            return std::str::from_utf8(&buf[..end]).ok().map(str::to_string);
-        }
-        None
-    }
-    #[cfg(not(unix))]
-    {
-        std::env::var("COMPUTERNAME").ok()
-    }
-}
-
 fn folder_id(dir: &Path) -> String {
     let digest = Sha256::digest(dir.to_string_lossy().as_bytes());
     super::web_shell::hex(&digest[..8])
@@ -354,107 +299,13 @@ pub async fn serve(listener: TcpListener, state: Arc<WebTerminalState>) {
         let _ = stream.set_nodelay(true);
         let state = Arc::clone(&state);
         tokio::spawn(async move {
-            let _ = handle(stream, &state.preview).await;
+            let _ = handle(stream, &state).await;
         });
     }
 }
 
-#[derive(Debug)]
-struct Head {
-    method: String,
-    target: String,
-    headers: Vec<(String, String)>,
-}
-
-impl Head {
-    fn get(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
-    }
-
-    fn cookies<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-        self.headers
-            .iter()
-            .filter(|(k, _)| k.eq_ignore_ascii_case("cookie"))
-            .flat_map(|(_, v)| v.split(';'))
-            .filter_map(move |pair| {
-                let (k, v) = pair.trim().split_once('=')?;
-                (k.trim() == name && !v.trim().is_empty()).then(|| v.trim())
-            })
-    }
-
-    fn upgrade(&self) -> bool {
-        self.get("upgrade").is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
-    }
-
-    fn zh(&self) -> bool {
-        self.get("accept-language")
-            .and_then(|v| v.split(',').next())
-            .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("zh"))
-    }
-
-    fn https(&self) -> bool {
-        self.get("x-forwarded-proto")
-            .and_then(|v| v.split(',').next())
-            .is_some_and(|v| v.trim().eq_ignore_ascii_case("https"))
-    }
-}
-
-fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|w| w == needle)
-}
-
-/// A message head (up to its blank line) and the bytes read after it, starting from `buf`.
-async fn read_head<R: AsyncRead + Unpin>(r: &mut R, mut buf: Vec<u8>, timeout: Duration) -> Option<(Vec<u8>, Vec<u8>)> {
-    let mut chunk = [0u8; 8192];
-    tokio::time::timeout(timeout, async {
-        loop {
-            if let Some(i) = find(&buf, b"\r\n\r\n") {
-                let rest = buf.split_off(i + 4);
-                return Some((buf, rest));
-            }
-            if buf.len() > MAX_HEAD {
-                return None;
-            }
-            let n = r.read(&mut chunk).await.ok()?;
-            if n == 0 {
-                return None;
-            }
-            buf.extend_from_slice(&chunk[..n]);
-        }
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
-fn parse_headers<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<(String, String)> {
-    lines
-        .filter_map(|line| line.split_once(':'))
-        .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
-        .filter(|(k, _)| !k.is_empty())
-        .collect()
-}
-
-fn parse_request(raw: &[u8]) -> Option<Head> {
-    let text = std::str::from_utf8(raw).ok()?;
-    let mut lines = text.split("\r\n");
-    let mut first = lines.next()?.split(' ');
-    let (method, target, version) = (first.next()?, first.next()?, first.next()?);
-    if !version.starts_with("HTTP/1.") || method.is_empty() || target.is_empty() {
-        return None;
-    }
-    Some(Head { method: method.to_string(), target: target.to_string(), headers: parse_headers(lines) })
-}
-
-/// The path and query of a request target (an absolute-form target loses its scheme and host).
-fn origin_form(target: &str) -> &str {
-    if let Some(rest) = target.strip_prefix("http://").or_else(|| target.strip_prefix("https://")) {
-        return rest.find('/').map(|i| &rest[i..]).unwrap_or("/");
-    }
-    target
-}
-
-async fn handle(mut client: TcpStream, pv: &PreviewState) -> std::io::Result<()> {
+async fn handle(mut client: TcpStream, state: &Arc<WebTerminalState>) -> std::io::Result<()> {
+    let pv = &state.preview;
     let Some((raw, rest)) = read_head(&mut client, Vec::new(), HEAD_TIMEOUT).await else {
         return Ok(());
     };
@@ -494,11 +345,11 @@ async fn handle(mut client: TcpStream, pv: &PreviewState) -> std::io::Result<()>
     if inner == PREFIX || inner.starts_with(&format!("{PREFIX}/")) {
         return error(&mut client, &req, 404, Page::NotFound).await;
     }
-    let port = req.cookies(COOKIE).find_map(|token| match pv.cap(token) {
-        Some(Scope::Port(port)) => Some(port),
+    let site = req.cookies(COOKIE).find_map(|token| match pv.cap(token) {
+        Some(Scope::Site(site)) => Some(site),
         _ => None,
     });
-    let Some(port) = port.filter(|p| !pv.own_port(*p)) else {
+    let Some(site) = site else {
         return error(&mut client, &req, 403, Page::NotOpen).await;
     };
     // Every preview shares this origin: a service worker one page installed would answer for
@@ -506,7 +357,31 @@ async fn handle(mut client: TcpStream, pv: &PreviewState) -> std::io::Result<()>
     if req.get("service-worker").is_some_and(|v| v.eq_ignore_ascii_case("script")) {
         return error(&mut client, &req, 403, Page::Refused).await;
     }
-    proxy(client, &req, rest, port).await
+    let via = pv.via.read().clone();
+    let reached = site::reach(&site, via.as_ref(), &|port| pv.own_port(port)).await;
+    let onward = onward(state, &site, &req);
+    site::answer(client, &req, rest, &site, reached, onward.as_ref()).await
+}
+
+/// How a page's own redirects reach another site of its machine: through a new ticket, as the side
+/// panel would open it. Not for a page's parts, which would turn the whole preview to that site.
+fn onward(state: &Arc<WebTerminalState>, from: &Site, req: &Head) -> Option<Onward> {
+    if req.get("sec-fetch-mode").is_some_and(|mode| !mode.eq_ignore_ascii_case("navigate")) {
+        return None;
+    }
+    let prefix = req.cookies(TUNNEL_COOKIE).next().map(|tunnel| mount_prefix(&format!("/t/{tunnel}/"))).unwrap_or_default();
+    // Only an owner's page previews more than this machine's loopback.
+    let loopback_only = from.via.is_none() && from.is_loopback();
+    let state = Arc::clone(state);
+    Some(Arc::new(move |site: Site, path: String| {
+        let pv = &state.preview;
+        let own = site.via.is_none() && site.is_loopback() && pv.own_port(site.port);
+        let url = (!own && (site.is_loopback() || !loopback_only)).then(|| {
+            let ticket = pv.issue(Scope::Site(site), path, prefix.strip_prefix("/t/").map(str::to_string));
+            format!("{prefix}{PREFIX}/enter?ticket={ticket}")
+        });
+        Box::pin(async move { url })
+    }))
 }
 
 /// `GET <prefix>/_fugue_preview/enter?ticket=…`.
@@ -524,35 +399,18 @@ async fn enter(client: &mut TcpStream, req: &Head, pv: &PreviewState, target: &s
     };
     let secure = if req.https() { "; Secure" } else { "" };
     let cookie_path = match &scope {
-        Scope::Port(_) => "/".to_string(),
+        Scope::Site(_) => "/".to_string(),
         Scope::Folder { id, .. } => format!("{prefix}{PREFIX}/f/{id}/"),
     };
     let mut headers = vec![
         format!("Location: {location}"),
         format!("Set-Cookie: {COOKIE}={token}; HttpOnly; SameSite=Lax{secure}; Path={cookie_path}; Max-Age={}", CAP_TTL.as_secs()),
     ];
-    if let (Some(tunnel), Scope::Port(_)) = (tunnel, &scope) {
+    if let (Some(tunnel), Scope::Site(_)) = (tunnel, &scope) {
         headers.push(format!("Set-Cookie: {TUNNEL_COOKIE}={tunnel}; HttpOnly; SameSite=Lax{secure}; Path=/; Max-Age={}", CAP_TTL.as_secs()));
     }
     let refs: Vec<&str> = headers.iter().map(String::as_str).collect();
     respond(client, 302, "text/plain; charset=utf-8", b"", &refs).await
-}
-
-async fn respond(client: &mut TcpStream, status: u16, content_type: &str, body: &[u8], extra: &[&str]) -> std::io::Result<()> {
-    let reason = StatusCode::from_u16(status).ok().and_then(|s| s.canonical_reason()).unwrap_or("Status");
-    let mut head = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
-         X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n",
-        body.len()
-    );
-    for h in extra {
-        head.push_str(h);
-        head.push_str("\r\n");
-    }
-    head.push_str("\r\n");
-    client.write_all(head.as_bytes()).await?;
-    client.write_all(body).await?;
-    client.shutdown().await
 }
 
 #[derive(Clone, Copy)]
@@ -563,12 +421,10 @@ enum Page {
     /// The folder does not answer (`folder_wait`).
     Held,
     Refused,
-    Unreachable(u16),
 }
 
 async fn error(client: &mut TcpStream, req: &Head, status: u16, page: Page) -> std::io::Result<()> {
     let zh = req.zh();
-    let unreachable;
     let (title, detail) = match (page, zh) {
         (Page::NotOpen, false) => ("Preview Not Open", "Open this page again from the side panel of Fugue's Web Shell."),
         (Page::NotOpen, true) => ("预览未打开", "请在 Fugue Web Shell 的侧栏中重新打开此页面。"),
@@ -580,14 +436,6 @@ async fn error(client: &mut TcpStream, req: &Head, status: u16, page: Page) -> s
         (Page::Held, true) => ("文件夹没有回应", "macOS 可能正在运行 Fugue 的电脑屏幕上询问是否允许 Fugue 读取这个文件夹。请在那里点「允许」，再重新打开此页面。"),
         (Page::Refused, false) => ("Not Allowed", "The preview origin answers only Fugue's own pages."),
         (Page::Refused, true) => ("不允许", "预览来源只响应 Fugue 自己的页面。"),
-        (Page::Unreachable(port), false) => {
-            unreachable = format!("Nothing answers on localhost:{port} on the computer running Fugue.");
-            ("Page Not Reachable", unreachable.as_str())
-        }
-        (Page::Unreachable(port), true) => {
-            unreachable = format!("运行 Fugue 的电脑上 localhost:{port} 没有响应。");
-            ("页面无法访问", unreachable.as_str())
-        }
     };
     let html = render_error_page(status, title, detail, zh);
     respond(client, status, "text/html; charset=utf-8", html.as_bytes(), &[]).await
@@ -726,209 +574,6 @@ pub(super) fn mime_for(path: &Path) -> &'static str {
         "otf" => "font/otf",
         _ => "application/octet-stream",
     }
-}
-
-// MARK: - Proxy mode
-
-async fn connect_loopback(port: u16) -> Option<TcpStream> {
-    for addr in [std::net::SocketAddr::from(([127, 0, 0, 1], port)), std::net::SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, port))] {
-        if let Ok(Ok(stream)) = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
-            let _ = stream.set_nodelay(true);
-            return Some(stream);
-        }
-    }
-    None
-}
-
-async fn proxy(mut client: TcpStream, req: &Head, rest: Vec<u8>, port: u16) -> std::io::Result<()> {
-    let Some(mut upstream) = connect_loopback(port).await else {
-        return error(&mut client, req, 502, Page::Unreachable(port)).await;
-    };
-    let upgrade = req.upgrade();
-    upstream.write_all(request_head(req, port).as_bytes()).await?;
-    upstream.write_all(&rest).await?;
-    let (mut cr, mut cw) = client.into_split();
-    let (mut ur, mut uw) = upstream.into_split();
-    // The request's body (or a socket's frames) as it comes.
-    let up = tokio::spawn(async move {
-        let _ = tokio::io::copy(&mut cr, &mut uw).await;
-        let _ = uw.shutdown().await;
-    });
-    let mut buf = Vec::new();
-    loop {
-        let Some((raw, after)) = read_head(&mut ur, buf, ANSWER_TIMEOUT).await else {
-            up.abort();
-            let html = render_error_page(502, "Bad Gateway", &format!("localhost:{port}"), false);
-            let head = format!(
-                "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                html.len()
-            );
-            let _ = cw.write_all(head.as_bytes()).await;
-            let _ = cw.write_all(html.as_bytes()).await;
-            return cw.shutdown().await;
-        };
-        let status = std::str::from_utf8(&raw)
-            .ok()
-            .and_then(|t| t.split(' ').nth(1))
-            .and_then(|s| s.parse::<u16>().ok())
-            .unwrap_or(0);
-        cw.write_all(response_head(&raw, port, upgrade && status == 101).as_bytes()).await?;
-        // An interim answer (100, 103) is followed by the real one.
-        if (100..200).contains(&status) && status != 101 {
-            buf = after;
-            continue;
-        }
-        cw.write_all(&after).await?;
-        break;
-    }
-    let _ = tokio::io::copy(&mut ur, &mut cw).await;
-    up.abort();
-    cw.shutdown().await
-}
-
-/// The request as the target gets it: to `localhost:<port>`, one per connection (or upgraded),
-/// with no Fugue cookie, and the preview origin's `Origin`/`Referer` named as the target's own.
-fn request_head(req: &Head, port: u16) -> String {
-    let target = origin_form(&req.target);
-    let mine = req.get("host").unwrap_or("").to_string();
-    let own = format!("http://localhost:{port}");
-    let mut out = format!("{} {target} HTTP/1.1\r\nHost: localhost:{port}\r\n", req.method);
-    for (name, value) in &req.headers {
-        let lower = name.to_ascii_lowercase();
-        let value = match lower.as_str() {
-            "host" | "connection" | "keep-alive" | "proxy-connection" | "upgrade" | "expect" | "te" | "trailer"
-            | "forwarded" | "proxy-authorization" => continue,
-            l if l.starts_with("x-forwarded-") => continue,
-            "cookie" => {
-                let kept = without_fugue_cookies(value);
-                if kept.is_empty() {
-                    continue;
-                }
-                kept
-            }
-            "origin" | "referer" => rebase(value, &mine, &own),
-            _ => value.clone(),
-        };
-        out.push_str(&format!("{name}: {value}\r\n"));
-    }
-    if req.upgrade() {
-        out.push_str(&format!("Connection: Upgrade\r\nUpgrade: {}\r\n", req.get("upgrade").unwrap_or("websocket")));
-    } else {
-        out.push_str("Connection: close\r\n");
-    }
-    out.push_str("\r\n");
-    out
-}
-
-/// `value` (an Origin or Referer) on the preview origin `mine`, moved to `own`.
-fn rebase(value: &str, mine: &str, own: &str) -> String {
-    if mine.is_empty() {
-        return value.to_string();
-    }
-    for scheme in ["http://", "https://"] {
-        let origin = format!("{scheme}{mine}");
-        if let Some(rest) = value.strip_prefix(&origin) {
-            if rest.is_empty() || rest.starts_with('/') || rest.starts_with('?') {
-                return format!("{own}{rest}");
-            }
-        }
-    }
-    value.to_string()
-}
-
-fn is_fugue_cookie(name: &str) -> bool {
-    name.trim().to_ascii_lowercase().starts_with("fugue_")
-}
-
-fn without_fugue_cookies(value: &str) -> String {
-    value
-        .split(';')
-        .map(str::trim)
-        .filter(|pair| !pair.is_empty() && !is_fugue_cookie(pair.split('=').next().unwrap_or("")))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-/// The answer's head as the browser gets it (see the module comment).
-fn response_head(raw: &[u8], port: u16, upgraded: bool) -> String {
-    let text = String::from_utf8_lossy(raw);
-    let mut lines = text.split("\r\n");
-    let mut out = format!("{}\r\n", lines.next().unwrap_or("HTTP/1.1 502 Bad Gateway"));
-    for (name, value) in parse_headers(lines) {
-        let lower = name.to_ascii_lowercase();
-        let value = match lower.as_str() {
-            "x-frame-options" | "strict-transport-security" | "clear-site-data" | "public-key-pins" | "alt-svc" => continue,
-            "connection" | "keep-alive" if !upgraded => continue,
-            "content-security-policy" | "content-security-policy-report-only" => {
-                let kept = without_frame_ancestors(&value);
-                if kept.is_empty() {
-                    continue;
-                }
-                kept
-            }
-            "location" | "content-location" => relative_location(&value, port),
-            "set-cookie" => match cleaned_set_cookie(&value) {
-                Some(v) => v,
-                None => continue,
-            },
-            _ => value,
-        };
-        out.push_str(&format!("{name}: {value}\r\n"));
-    }
-    if !upgraded {
-        out.push_str("Connection: close\r\n");
-    }
-    out.push_str("\r\n");
-    out
-}
-
-fn without_frame_ancestors(csp: &str) -> String {
-    csp.split(';')
-        .map(str::trim)
-        .filter(|d| !d.is_empty() && !d.to_ascii_lowercase().starts_with("frame-ancestors"))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-/// A `Location` naming the target itself (`http://localhost:<port>/x`) as a path (`/x`).
-fn relative_location(value: &str, port: u16) -> String {
-    let Ok(url) = reqwest::Url::parse(value.trim()) else {
-        return value.to_string();
-    };
-    let own = matches!(url.scheme(), "http" | "https")
-        && url.host_str().is_some_and(is_loopback_host)
-        && url.port_or_known_default() == Some(port);
-    if !own {
-        return value.to_string();
-    }
-    let mut path = url.path().to_string();
-    if let Some(q) = url.query() {
-        path.push('?');
-        path.push_str(q);
-    }
-    if let Some(f) = url.fragment() {
-        path.push('#');
-        path.push_str(f);
-    }
-    path
-}
-
-/// A target's cookie, without its `Domain` (the browser's host is the preview origin's); none
-/// named like Fugue's own.
-fn cleaned_set_cookie(value: &str) -> Option<String> {
-    let mut parts = value.split(';');
-    let pair = parts.next()?.trim();
-    if is_fugue_cookie(pair.split('=').next().unwrap_or("")) {
-        return None;
-    }
-    let mut out = vec![pair.to_string()];
-    out.extend(
-        parts
-            .map(str::trim)
-            .filter(|a| !a.is_empty() && !a.to_ascii_lowercase().starts_with("domain="))
-            .map(str::to_string),
-    );
-    Some(out.join("; "))
 }
 
 #[cfg(test)]

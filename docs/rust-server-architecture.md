@@ -29,6 +29,7 @@ byte  0       1       2         4            8             12            12 + N
 | `SubscribeBlock` | `0x04` | C -> S | UTF-8 JSON `{ block_id, stream_id, format: "ghostsnp" \| "vt" }` |
 | `UnsubscribeBlock` | `0x05` | C -> S | UTF-8 JSON `{ block_id, stream_id }` |
 | `Ping` | `0x06` | C -> S | Opaque timestamp bytes |
+| `TunnelUp` | `0x07` | C -> S | HTTP/2 bytes of a `net.tunnel` link (§4b) |
 | `RpcResponse` | `0x81` | S -> C | UTF-8 JSON `{ id, ok, result?, error? }` |
 | `Event` | `0x82` | S -> C | UTF-8 JSON `{ seq, event, payload }` |
 | `SnapshotBegin` | `0x83` | S -> C | UTF-8 JSON `{ block_id, stream_id, seq, format, cols, rows, total_bytes }` |
@@ -37,6 +38,7 @@ byte  0       1       2         4            8             12            12 + N
 | `PtyOutput` | `0x86` | S -> C | Binary: `[seq: u64 LE][raw PTY bytes...]` |
 | `BlockMeta` | `0x87` | S -> C | UTF-8 JSON block metadata update (title, cwd, program, exited, statuses) |
 | `Pong` | `0x88` | S -> C | Echoed ping payload |
+| `TunnelDown` | `0x89` | S -> C | HTTP/2 bytes of a `net.tunnel` link (§4b) |
 
 ### Sequence Boundary & Lossless Handoff
 
@@ -83,6 +85,24 @@ server/
 - **Settings**: `web-shell.json` in the persistent directory (on/off, the permanent token, the Mac app's theme catalog for the page). RPCs: `webshell.status`, `webshell.set_enabled`, `webshell.rotate`, `webshell.adopt_token` (the Mac app hands over its pre-server token, once), `webshell.set_appearance`; `fugue web url|status|rotate|on|off` on the control socket.
 - **Sessions** are `<nonce>.<issuedAt>.<hmac>` (HMAC-SHA256 keyed by the permanent token), so they survive server restarts; they live 30 days and a `/w` visit renews one older than a day. Rotating the token or turning Web Shell off rejects them everywhere and closes open pages with 1008.
 - **Terminal size**: the server owns the PTY size. A writable page sizes it only while it holds the grid: on connect when no other client streams the block (the Mac app is closed or does not show it), when its user types, or when they pick Auto-fit. A resize from another client (the Mac app's user) takes the grid back; the page then draws that size scaled ("Follow").
+
+## 4b. A Remote Host's Local Web Pages
+
+`http://127.0.0.1:5173` in a remote host's conversation or terminal is that host's page. Loopback and
+local network addresses open through the host; public ones open directly. `site::is_private_host`
+(`fugue-web`) says which is which, by name: a public name stays direct whatever it resolves to.
+
+- **Apps on this machine** ask their own server, `net.open_url {host_id, url}` (`net.open_url.v1`, local
+  socket only). For a private address it opens a listener on this machine's loopback, at the page's own
+  port when that is free, and answers `{url, proxied}` (`via_host.rs`, `web_terminal_site_loopback.rs`). A
+  listener closes after two hours without use.
+- **The Web Shell** goes through its preview origin (`web_terminal_preview.rs`), as this machine's pages do.
+- **Between the servers** (`tunnel.rs`), `net.tunnel` (`net.tunnel.v1`) turns a connection of its own into
+  HTTP/2, one `CONNECT host:port` per TCP connection, whatever the transport to the host is (HTTP,
+  relay, SSH, mesh). The far end resolves the name, connects to private addresses only and never to
+  its own HTTP port. Both servers need the feature; an older one gives a page that says so.
+- Redirects to another private address of the same host are followed the same way. A page that names
+  another of its host's ports in its own scripts reaches it only once that port was opened too.
 
 ## 5. Where the Server Keeps Its Files
 

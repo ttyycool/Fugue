@@ -49,6 +49,87 @@ final class DeckRemoteFileTests: XCTestCase {
         XCTAssertTrue(reason.contains("Windows"), reason)
     }
 
+    /// `http://127.0.0.1:…` in a remote host's conversation is the host's own page: it opens through
+    /// this Mac's server, in the side panel and in the browser. A public address stays as it is.
+    func testARemoteHostsLocalPageOpensThroughIt() async throws {
+        let root = "/tmp/fg-rlink-\(UUID().uuidString.prefix(6))"
+        try FileManager.default.createDirectory(atPath: root + "/ws", withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        try Data("<title>far page</title>".utf8).write(to: URL(fileURLWithPath: root + "/ws/index.html"))
+        let far = try Server.startServer(environment: ["FUGUE_REMOTES_FILE": root + "/far.json"])
+        defer { far.stop() }
+        let near = try Server.startServer(environment: ["FUGUE_REMOTES_FILE": root + "/near.json"])
+        defer { near.stop() }
+
+        let pagePort = 40_000 + Int.random(in: 0..<20_000)
+        let site = Process()
+        site.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        site.arguments = ["-I", "-m", "http.server", "\(pagePort)", "--bind", "127.0.0.1", "--directory", root + "/ws"]
+        site.standardOutput = FileHandle.nullDevice
+        site.standardError = FileHandle.nullDevice
+        try site.run()
+        defer { site.terminate() }
+        // Listening before the address is asked for: this Mac's server takes the same port when it is free.
+        let page = try XCTUnwrap(URL(string: "http://127.0.0.1:\(pagePort)/index.html"))
+        try await Server.waitUntil("the site") { (try? await URLSession.shared.data(from: page)) != nil }
+
+        let farClient = try await Server.connectedClient(far)
+        defer { farClient.disconnect() }
+        let created = try await farClient.rpcRaw(method: "session.create", params: [
+            "cwd": root + "/ws", "command": Server.rawInput(["/usr/bin/perl", "-e", "$| = 1; print \"\\e]7501;state=working:app=claude-code\\a\"; sleep 600;"]),
+        ])
+        let session = try XCTUnwrap(JSONSerialization.jsonObject(with: created) as? [String: Any])
+        let sessionID = try XCTUnwrap(session["session_id"] as? String)
+        let windowID = try XCTUnwrap((session["windows"] as? [[String: Any]])?.first?["window_id"] as? String)
+
+        let store = DeckStore(autoStart: false, localControlDirectory: near.dir)
+        store.deckIsInFront = { false }
+        var opened: [URL] = []
+        store.openExternalURL = { opened.append($0) }
+        defer { store.shutdownAllTransports() }
+        try await Server.waitUntil("this Mac's server") {
+            await store.connectHost(id: DeckHostConfig.localMac.id)
+            return store.connectedClient(hostID: DeckHostConfig.localMac.id) != nil
+        }
+        let nearClient = try XCTUnwrap(store.connectedClient(hostID: DeckHostConfig.localMac.id))
+        let hostID = try await nearClient.addRemoteHost(name: "box", address: "http://127.0.0.1:\(far.port)", token: "tok").id
+        try await Server.waitUntil("the host's tab", timeout: 20) {
+            if store.connectedClient(hostID: hostID) == nil {
+                if !store.hosts.contains(where: { $0.id == hostID }) {
+                    store.hosts.append(DeckHostRuntime(config: DeckHostConfig(id: hostID, name: "box", isLocal: false, url: "http://127.0.0.1:\(far.port)", token: "tok")))
+                }
+                await store.connectHost(id: hostID)
+            }
+            await store.refreshHostState(id: hostID)
+            return store.hosts.first { $0.id == hostID }?.sessions.contains { $0.session_id == sessionID } == true
+        }
+        store.selectThread(hostID: hostID, sessionID: sessionID, windowID: windowID)
+        XCTAssertFalse(store.activeThreadIsLocal)
+
+        let link = try XCTUnwrap(URL(string: "http://127.0.0.1:\(pagePort)/index.html?a=1#top"))
+        XCTAssertTrue(store.openClickedLink(link, modifiers: .command))
+        try await Server.waitUntil("the browser") { !opened.isEmpty }
+        let reachable = try XCTUnwrap(opened.first)
+        XCTAssertNotEqual(reachable.port, pagePort, "this Mac's own port \(pagePort) is taken here, by the page itself")
+        XCTAssertTrue(reachable.absoluteString.hasSuffix("/index.html?a=1#top"), reachable.absoluteString)
+        try await Server.waitUntil("the page", timeout: 15) {
+            String(decoding: try await URLSession.shared.data(from: reachable).0, as: UTF8.self).contains("far page")
+        }
+
+        XCTAssertTrue(store.openClickedLink(link, modifiers: []))
+        try await Server.waitUntil("the side panel") { store.previewItem?.content == .web(reachable) }
+
+        let open = try XCTUnwrap(URL(string: "https://example.com/docs"))
+        store.performLinkMenuItem(.browser, url: open)
+        try await Server.waitUntil("the public page") { opened.count == 2 }
+        XCTAssertEqual(opened.last, open)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        store.linkPasteboard = { board }
+        store.performLinkMenuItem(.copy, url: link)
+        XCTAssertEqual(board.string(forType: .string), link.absoluteString, "复制链接 keeps the conversation's address")
+    }
+
     func testARemoteHostsImagePageAndBuildOpenAndDownload() async throws {
         let server = try Server.startServer()
         defer { server.stop() }

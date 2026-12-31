@@ -57,6 +57,26 @@ final class ServerSettingsParityTests: XCTestCase {
         store.stop()
     }
 
+    func testPersonalStatusDefaultsToCacheAndKeepsProviderFeedback() async throws {
+        let (store, transport) = SettingsFixtures.store(features: ["feishu_send_as_user.v1", "feishu_send_as_user_plugins.v1"])
+        await store.start()
+        defer { store.stop() }
+        func probe() -> Bool? {
+            let args = transport.lastParams("feishu.cli", subcommand: "user_send")?["args"] as? [String: Any]
+            return args?["probe"] as? Bool
+        }
+        transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": true,
+            "transient_error": "Offline", "detail": " Showing saved account. "]]
+        let cached = try await store.personalSendAuthorization("status")
+        XCTAssertEqual(probe(), false)
+        XCTAssertTrue(cached.account.authorized)
+        XCTAssertEqual(cached.statusNote, "Offline\nShowing saved account.")
+        transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": true, "detail": "  "]]
+        let refreshed = try await store.personalSendAuthorization("status", probe: true)
+        XCTAssertEqual(probe(), true)
+        XCTAssertNil(refreshed.statusNote)
+    }
+
     func testPersonalSendProvidersAndQRSignIn() async throws {
         let (store, transport) = SettingsFixtures.store(features: ["feishu_send_as_user.v1", "feishu_send_as_user_plugins.v1"])
         transport.replies["feishu.send_as_user.providers"] = ["providers": [

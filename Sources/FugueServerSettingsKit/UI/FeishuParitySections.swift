@@ -315,6 +315,7 @@ struct FeishuSendAsUserSection: View {
 
     @State private var providers: [FeishuSendAsUserProviderDTO] = []
     @State private var login: PersonalSendLogin?
+    @State private var statusNote: String?
 
     private var supportsPlugins: Bool { store.supports(ServerSettingsFeature.feishuSendAsUserPlugins) }
     private var selected: String {
@@ -352,6 +353,7 @@ struct FeishuSendAsUserSection: View {
         .task(id: selected) {
             account = nil
             audit = nil
+            statusNote = nil
             login = nil
             await update("status")
         }
@@ -389,7 +391,7 @@ struct FeishuSendAsUserSection: View {
         HStack(spacing: 8) {
             Button(active ? SL("Re-authorize") : SL("Authorize Send-as-Me")) { run("login", force: active) }
                 .accessibilityIdentifier("fugue-feishu-user-send-authorize")
-            Button(SL("Refresh")) { run("status") }
+            Button(SL("Refresh")) { run("status", probe: true) }
             if account?.user != nil {
                 Button(SL("Revoke")) { run("revoke") }
                     .accessibilityIdentifier("fugue-feishu-user-send-revoke")
@@ -405,6 +407,10 @@ struct FeishuSendAsUserSection: View {
                 .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
         }
         Text(verbatim: account?.user ?? SL("Not Authorized")).ssDetail().textSelection(.enabled)
+        if let statusNote {
+            Text(verbatim: statusNote).ssDetail().fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("fugue-feishu-user-send-status-note")
+        }
         if let login {
             HStack(alignment: .top, spacing: 12) {
                 if let image = ServerSettingsQRCode.image(for: login.qrContent, dimension: 144) {
@@ -439,7 +445,8 @@ struct FeishuSendAsUserSection: View {
                 }
             }
             if login == nil {
-                Button(SL("Refresh")) { run("status") }
+                Button(SL("Refresh")) { run("status", probe: true) }
+                    .accessibilityIdentifier("fugue-feishu-user-send-refresh")
                 if account?.authorized == true { Button(SL("Revoke")) { run("revoke") } }
             }
         }
@@ -487,19 +494,20 @@ struct FeishuSendAsUserSection: View {
         }
     }
 
-    private func run(_ action: String, force: Bool = false) {
-        Task { await update(action, force: force) }
+    private func run(_ action: String, force: Bool = false, probe: Bool = false) {
+        Task { await update(action, force: force, probe: probe) }
     }
 
-    private func update(_ action: String, force: Bool = false, deliverDM: Bool = false) async {
+    private func update(_ action: String, force: Bool = false, deliverDM: Bool = false, probe: Bool = false) async {
         guard !working, login == nil else { return }
         let provider = selected
         working = true
         defer { working = false }
         feedback = nil
         do {
-            let result = try await store.personalSendAuthorization(action, force: force, deliverDM: deliverDM)
+            let result = try await store.personalSendAuthorization(action, force: force, deliverDM: deliverDM, probe: probe)
             guard provider == selected else { return }
+            statusNote = result.statusNote
             if let next = result.login {
                 login = next
                 return

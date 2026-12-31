@@ -15,6 +15,9 @@ pub(super) struct Target {
     pub provider_target_ref: Option<Value>,
     #[serde(skip)]
     pub create_time_ms: Option<i64>,
+    /// Only used to disambiguate a reply during provider resolution.
+    #[serde(skip)]
+    pub text_excerpt: Option<String>,
     pub display_name: Option<String>,
     pub external: Option<bool>,
     pub member_count: Option<u64>,
@@ -64,14 +67,16 @@ pub(super) fn valid_numeric_id(s: &str) -> bool {
     (6..=25).contains(&s.len()) && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
 }
 
-fn summary(item: &Value) -> Option<String> {
+fn reply_text(item: &Value) -> Option<String> {
     let details = crate::bridge::quoted::extract_content_details(
         item.pointer("/body/content")?.as_str()?,
         item["msg_type"].as_str().unwrap_or("text"),
         item["message_id"].as_str().unwrap_or_default(),
     );
-    (!details.text.is_empty()).then(|| crate::redact::redact_secrets(&details.text).chars().take(120).collect())
+    (!details.text.is_empty()).then_some(details.text)
 }
+
+pub(super) const REPLY_PREVIEW_CHARS: usize = 120;
 
 pub(super) async fn resolve(svc: &FeishuService, cfg: &FeishuConfigDto, args: &Value) -> Result<Target, CliFailure> {
     hints(svc, cfg, args, false).await
@@ -109,6 +114,7 @@ pub(super) async fn hints(
         open_chat_id: None,
         provider_target_ref: None,
         create_time_ms: None,
+        text_excerpt: None,
         display_name: None,
         external: None,
         member_count: None,
@@ -133,7 +139,13 @@ pub(super) async fn hints(
                 target.chat_id = item["chat_id"].as_str().filter(|s| valid_id(s, "oc_")).map(String::from);
                 target.create_time_ms =
                     item["create_time"].as_str().and_then(|v| v.parse().ok()).or_else(|| item["create_time"].as_i64());
-                target.reply_preview = summary(item);
+                if let Some(text) = reply_text(item) {
+                    target.reply_preview =
+                        Some(crate::redact::redact_secrets(&text).chars().take(REPLY_PREVIEW_CHARS).collect());
+                    if native {
+                        target.text_excerpt = Some(text.chars().take(crate::bridge::quoted::MAX_EXTRACTED_TEXT).collect());
+                    }
+                }
             }
         }
     }

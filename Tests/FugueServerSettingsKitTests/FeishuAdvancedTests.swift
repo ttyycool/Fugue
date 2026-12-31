@@ -370,7 +370,12 @@ final class FeishuAdvancedTests: XCTestCase {
              "auth_methods": ["qr"], "warning": "This provider is maintained separately."]
         ]]
         transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": true,
+            "transient_error": "Offline", "detail": "Showing saved account.",
             "account": ["account_id": "123456", "display_name": "Example User"]]]
+        func lastProbe() -> Bool? {
+            let args = transport.lastParams("feishu.cli", subcommand: "user_send")?["args"] as? [String: Any]
+            return args?["probe"] as? Bool
+        }
         await store.start()
         defer { store.stop() }
         for dark in [false, true] {
@@ -383,6 +388,14 @@ final class FeishuAdvancedTests: XCTestCase {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             XCTAssertNotNil(element("fugue-feishu-user-send-provider", in: host))
             XCTAssertNil(element("fugue-feishu-user-send-authorize", in: host))
+            XCTAssertEqual(lastProbe(), false)
+            XCTAssertNotNil(element("fugue-feishu-user-send-status-note", in: host))
+            XCTAssertTrue(press(try XCTUnwrap(element("fugue-feishu-user-send-refresh", in: host))))
+            await settle(host)
+            XCTAssertEqual(lastProbe(), true)
+            NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+            await settle(host)
+            XCTAssertEqual(lastProbe(), false)
             let signIn = try XCTUnwrap(element("fugue-feishu-user-send-sign-in", in: host))
             let summary = transport.replies["feishu.cli/user_send"]
             transport.replies["feishu.cli/user_send"] = ["reply": ["status": "qr_required", "login_id": "example",

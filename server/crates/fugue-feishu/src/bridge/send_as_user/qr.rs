@@ -4,13 +4,16 @@ use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{DateTime, Utc};
 
+const MAX_TRANSIENT_RETRIES: u8 = 3;
+
 pub(super) struct Login {
     generation: u64,
     source: String,
     card_id: Option<String>,
     expires: DateTime<Utc>,
     result: Mutex<Value>,
-    polling: tokio::sync::Mutex<()>,
+    /// Serializes poll and cancel, and counts consecutive transient failures.
+    polling: tokio::sync::Mutex<u8>,
 }
 
 fn missing() -> CliFailure {
@@ -133,7 +136,7 @@ impl FeishuService {
     }
 
     async fn advance_login(self: &Arc<Self>, id: &str, login: &Login, cancel: bool) -> Result<Value, CliFailure> {
-        let _poll = login.polling.lock().await;
+        let mut failures = login.polling.lock().await;
         if !pending(&login.result.lock()) {
             return Ok(login.result.lock().clone());
         }
@@ -142,21 +145,39 @@ impl FeishuService {
         let result = if cancel {
             provider.auth_login_cancel(id).await
         } else if Utc::now() >= login.expires {
-            let _ = provider.auth_login_cancel(id).await;
             Ok(json!({"status":"expired"}))
         } else {
             provider.auth_login_poll(id).await
         };
         match &result {
             Ok(v) if pending(v) => {
+                *failures = 0;
                 let mut old = login.result.lock();
                 if pending(&old) {
                     *old = v.clone();
                 }
+                return result;
             }
-            Ok(v) => self.finish_login(&cfg, login, v.clone()),
-            Err(_) => self.finish_login(&cfg, login, json!({"status":"failed"})),
+            Err(error)
+                if !cancel
+                    && login.card_id.is_some()
+                    && Utc::now() < login.expires
+                    && *failures < MAX_TRANSIENT_RETRIES
+                    && error.details.as_ref().and_then(|d| d.get("reason")).and_then(Value::as_str)
+                        == Some("upstream_unavailable") =>
+            {
+                // The single DM poller will retry on the next scheduled tick.
+                *failures += 1;
+                return Ok(login.result.lock().clone());
+            }
+            _ => {}
         }
+        let terminal = result.as_ref().cloned().unwrap_or_else(|_| json!({"status":"failed"}));
+        if !cancel && terminal["status"] != "completed" {
+            // Best effort even if the plugin already discarded this login.
+            let _ = provider.auth_login_cancel(id).await;
+        }
+        self.finish_login(&cfg, login, terminal);
         result
     }
 

@@ -231,9 +231,11 @@ extension ServerSettingsStore {
         return object["reply"] as? [String: Any] ?? [:]
     }
 
-    func personalSendAuthorization(_ action: String, force: Bool = false, deliverDM: Bool = false) async throws
-        -> (account: FeishuUserOAuthStatus, audit: FeishuPermissionAudit?, consent: URL?, login: PersonalSendLogin?) {
+    func personalSendAuthorization(_ action: String, force: Bool = false, deliverDM: Bool = false,
+                                   probe: Bool = false) async throws
+        -> (account: FeishuUserOAuthStatus, audit: FeishuPermissionAudit?, consent: URL?, login: PersonalSendLogin?, statusNote: String?) {
         var args: [String: Any] = ["action": "auth_" + action, "force": force]
+        if action == "status" { args["probe"] = probe }
         if deliverDM { args["deliver_dm"] = true }
         let reply = try await feishuAuthCLI(args, subcommand: "user_send")
         let audit = (reply["user_scopes"] as? [String: Any]).map(FeishuPermissionAudit.init(reply:))
@@ -243,7 +245,14 @@ extension ServerSettingsStore {
             summary.user = [account["display_name"] as? String, account["company"] as? String, id]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         }
-        return (summary, audit, consent, PersonalSendLogin(reply))
+        var notes: [String] = []
+        for field in ["transient_error", "detail"] {
+            if let text = (reply[field] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !text.isEmpty, !notes.contains(text) {
+                notes.append(text)
+            }
+        }
+        return (summary, audit, consent, PersonalSendLogin(reply), notes.isEmpty ? nil : notes.joined(separator: "\n"))
     }
 
     /// Reads the user OAuth the server hosts (only with a bot).

@@ -9123,7 +9123,10 @@ def settings_page(page, dark=False):
             d.wait_server_settings()
             d.expect(lambda w: w['settingsWindow']['page'] == 'integrations'
                      and w['settingsWindow']['id'] == server_window and w['serverSettings']['connected']
-                     and not w['settingsWindow']['hasSheet'], 'return to the connected Integrations page')
+                     and w['serverSettings']['personalSendingBuiltIn']
+                     and not w['serverSettings']['personalSendingEnabled']
+                     and not w['settingsWindow']['hasSheet'],
+                     'reopening Integrations preserves the default personal delivery settings')
         if page == 'schedules':
             server_window = d.window()['settingsWindow']['id']
             # Exercise both the list's calendar/trigger metadata and its default

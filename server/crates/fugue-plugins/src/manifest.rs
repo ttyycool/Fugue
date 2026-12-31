@@ -63,13 +63,28 @@ pub fn validate_plugin_id(id: &str) -> bool {
         && !["builtin", "default", "system"].iter().any(|p| id.starts_with(p))
 }
 
+#[cfg(unix)]
+fn check_permissions(meta: &fs::Metadata) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    ensure!(meta.permissions().mode() & 0o022 == 0, "Unsafe plugin permissions");
+    Ok(())
+}
+
 fn read_manifest(root: &Path, id: &str) -> Result<PluginManifest> {
     ensure!(validate_plugin_id(id), "Invalid plugin ID");
     let dir = root.join(id);
-    ensure!(fs::symlink_metadata(&dir)?.is_dir(), "Invalid plugin directory");
+    let directory = fs::symlink_metadata(&dir)?;
+    ensure!(directory.is_dir(), "Invalid plugin directory");
+    #[cfg(unix)]
+    {
+        check_permissions(&root.metadata()?)?;
+        check_permissions(&directory)?;
+    }
     let file = dir.join("plugin.json");
     let meta = fs::symlink_metadata(&file)?;
     ensure!(meta.is_file() && meta.len() <= 256 * 1024, "Invalid plugin manifest");
+    #[cfg(unix)]
+    check_permissions(&meta)?;
     let mut manifest: PluginManifest = serde_json::from_slice(&fs::read(file)?)?;
     manifest.directory = dir.canonicalize()?;
     ensure!(manifest.id == id && manifest.directory.file_name() == Some(id.as_ref()), "Plugin ID mismatch");
@@ -114,13 +129,22 @@ pub(crate) fn inspect_manifest(root: &Path, id: &str) -> Result<PluginManifest> 
             && !command.split('/').any(|s| s == ".."),
         "Invalid plugin command"
     );
-    let path = manifest.directory.join(command).canonicalize().context("Missing plugin command")?;
+    let declared = manifest.directory.join(command);
+    let path = declared.canonicalize().context("Missing plugin command")?;
     ensure!(path.starts_with(&manifest.directory) && path.is_file(), "Invalid plugin entry point");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = path.metadata()?.permissions().mode();
-        ensure!(mode & 0o111 != 0 && mode & 0o022 == 0, "Unsafe plugin permissions");
+        // Check both the directory containing a link and the resolved path.
+        // A writable parent allows replacing even a read-only executable.
+        for entry in [&declared, &path] {
+            for parent in entry.ancestors().skip(1).take_while(|p| *p != manifest.directory) {
+                check_permissions(&parent.metadata()?)?;
+            }
+        }
+        let meta = path.metadata()?;
+        check_permissions(&meta)?;
+        ensure!(meta.permissions().mode() & 0o111 != 0, "Plugin command is not executable");
     }
     manifest.entrypoint = path;
     Ok(manifest)

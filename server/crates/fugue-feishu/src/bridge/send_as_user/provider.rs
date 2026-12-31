@@ -367,7 +367,7 @@ impl ExternalPluginProvider<'_> {
         let id = t.reply_to.as_deref().or(t.receive_id.as_deref()).ok_or_else(invalid)?;
         let params = json!({"domain":self.cfg.domain,"target":{"kind":t.kind,"id":id,"reply_in_thread":t.reply_in_thread},
             "hints":{"chat_id":t.chat_id.as_deref().filter(|s|valid_id(s,"oc_")),"display_name":t.display_name,
-            "text_excerpt":t.reply_preview,"create_time_ms":t.create_time_ms,"is_owner_self":id==effective_owner_open_id(self.cfg)}});
+            "text_excerpt":t.text_excerpt.take(),"create_time_ms":t.create_time_ms,"is_owner_self":id==effective_owner_open_id(self.cfg)}});
         let (r, caps) = self
             .call("resolve", params, 8, |c| {
                 contains(&c["target_types"], t.kind)
@@ -446,7 +446,9 @@ impl ExternalPluginProvider<'_> {
         };
         t.display_name = safe_text(&raw["display_name"]).or(t.display_name);
         t.member_count = t.member_count.max(raw["member_count"].as_u64());
-        t.reply_preview = safe_text(&raw["reply_preview"]).or(t.reply_preview);
+        t.reply_preview = safe_text(&raw["reply_preview"])
+            .map(|text| text.chars().take(resolve::REPLY_PREVIEW_CHARS).collect())
+            .or(t.reply_preview);
         t.provider_target_ref = Some(opaque.clone());
         self.remember(Some(account_id), false, None)?;
         identity.id = Some(account_id.into());

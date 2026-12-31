@@ -12,7 +12,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::{Child, ChildStdin, ChildStdout, Command},
+    process::{Child, ChildStdout, Command},
     sync::Mutex,
     task::JoinHandle,
     time::{sleep, timeout},
@@ -55,7 +55,6 @@ type Result<T> = std::result::Result<T, RpcError>;
 
 struct Session {
     child: Child,
-    input: ChildStdin,
     output: BufReader<ChildStdout>,
     stderr: JoinHandle<()>,
     diagnostics: Arc<std::sync::Mutex<VecDeque<u8>>>,
@@ -147,7 +146,6 @@ impl Session {
             }
         });
         Ok(Self {
-            input: child.stdin.take().unwrap(),
             output: BufReader::new(child.stdout.take().unwrap()),
             child,
             stderr,
@@ -178,8 +176,9 @@ impl Session {
         if bytes.len() > MAX_LINE {
             return Err(RpcError::Protocol);
         }
-        self.input.write_all(&bytes).await?;
-        self.input.flush().await?;
+        let input = self.child.stdin.as_mut().ok_or(RpcError::Unavailable)?;
+        input.write_all(&bytes).await?;
+        input.flush().await?;
         bytes.clear();
         let n = (&mut self.output).take(MAX_LINE as u64).read_until(b'\n', &mut bytes).await?;
         if n == 0 || bytes.last() != Some(&b'\n') || !self.output.buffer().is_empty() {
@@ -205,7 +204,7 @@ impl Session {
     }
 
     async fn stop(mut self) {
-        drop(self.input);
+        drop(self.child.stdin.take());
         if timeout(Duration::from_secs(2), self.child.wait()).await.is_err() {
             #[cfg(unix)]
             if let Some(pid) = self.child.id() {
@@ -218,14 +217,36 @@ impl Session {
                 let _ = self.child.kill().await;
             }
         }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Dropping a JoinHandle detaches its task, including on handshake failure.
         self.stderr.abort();
     }
 }
 
 #[derive(Default)]
 struct Slot {
+    idle_gen: u64,
     session: Option<Session>,
     idle: Option<JoinHandle<()>>,
+}
+
+async fn reap_idle(slot: &Mutex<Slot>, generation: u64) {
+    let child = {
+        let mut slot = slot.lock().await;
+        // An aborted timer can still be running on another worker.
+        if slot.idle_gen != generation {
+            return;
+        }
+        slot.idle.take();
+        slot.session.take()
+    };
+    if let Some(child) = child {
+        child.stop().await;
+    }
 }
 
 pub struct StdioJsonRpcHost {
@@ -264,8 +285,10 @@ impl StdioJsonRpcHost {
         if self.closed.load(Ordering::Acquire) {
             return Err(RpcError::Unavailable);
         }
+        slot.idle_gen = slot.idle_gen.wrapping_add(1);
+        let generation = slot.idle_gen;
         if let Some(timer) = slot.idle.take() {
-            timer.abort()
+            timer.abort();
         }
         let mut existing = slot.session.take();
         if let Some(s) = existing.as_mut() {
@@ -298,22 +321,28 @@ impl StdioJsonRpcHost {
         };
         if matches!(result, Err(RpcError::Timeout | RpcError::Protocol | RpcError::Unavailable)) {
             let _ = session.child.kill().await;
-            session.stderr.abort();
             return Err(result.unwrap_err());
         }
         let reply = result.map(|v| (v, session.initialized.clone()));
+        if self.closed.load(Ordering::Acquire) {
+            drop(slot);
+            session.stop().await;
+            return reply;
+        }
         slot.session = Some(session);
         let weak = Arc::downgrade(&self.slot);
         let idle = Duration::from_secs(self.manifest.runtime.idle_timeout_seconds);
         slot.idle = Some(tokio::spawn(async move {
             sleep(idle).await;
             if let Some(slot) = weak.upgrade() {
-                let mut slot = slot.lock().await;
-                if let Some(child) = slot.session.take() {
-                    child.stop().await;
-                }
+                reap_idle(&slot, generation).await;
             }
         }));
+        drop(slot);
+        // A synchronous retire may have missed try_lock while we installed the timer.
+        if self.closed.load(Ordering::Acquire) {
+            self.shutdown().await;
+        }
         reply
     }
 
@@ -323,8 +352,10 @@ impl StdioJsonRpcHost {
         if let Some(timer) = slot.idle.take() {
             timer.abort()
         }
-        if let Some(s) = slot.session.take() {
-            s.stop().await
+        let child = slot.session.take();
+        drop(slot);
+        if let Some(child) = child {
+            child.stop().await;
         }
     }
 
@@ -336,7 +367,91 @@ impl StdioJsonRpcHost {
                 self.shutdown().await;
             });
         } else if let Ok(mut slot) = self.slot.try_lock() {
+            if let Some(timer) = slot.idle.take() {
+                timer.abort();
+            }
             slot.session.take();
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::tests::{pid, Fixture};
+
+    async fn wait_for(path: &Path) {
+        timeout(Duration::from_secs(4), async {
+            while !path.exists() {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stale_timer_cannot_take_an_active_session() {
+        let fx = Fixture::new();
+        let host = fx.host();
+        let first = pid(&host).await;
+        let old = host.slot.lock().await.idle_gen;
+        assert_eq!(pid(&host).await, first);
+        // Simulate the old worker reaching the lock after the next RPC completed.
+        reap_idle(&host.slot, old).await;
+        assert_eq!(pid(&host).await, first);
+        host.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn idle_shutdown_releases_slot_before_waiting_for_exit() {
+        let fx = Fixture::new();
+        let host = fx.host();
+        let dir = &host.manifest.directory;
+        std::fs::write(dir.join("slow_exit"), "").unwrap();
+        let first = pid(&host).await;
+        let generation = host.slot.lock().await.idle_gen;
+        let slot = host.slot.clone();
+        let stopping = tokio::spawn(async move { reap_idle(&slot, generation).await });
+        wait_for(&dir.join("closing")).await;
+        assert!(host.slot.try_lock().is_ok());
+        assert_ne!(pid(&host).await, first);
+        std::fs::write(dir.join("finish"), "").unwrap();
+        stopping.await.unwrap();
+        host.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn retire_without_a_runtime_during_rpc_does_not_republish_child() {
+        let fx = Fixture::new();
+        let host = Arc::new(fx.host());
+        let active = host.clone();
+        let rpc = tokio::spawn(async move { active.call("hold", json!({}), Duration::from_secs(5), |_| true).await });
+        wait_for(&host.manifest.directory.join("waiting")).await;
+        let retiring = host.clone();
+        std::thread::spawn(move || retiring.retire()).join().unwrap();
+        std::fs::write(host.manifest.directory.join("release"), "").unwrap();
+        rpc.await.unwrap().unwrap();
+        let slot = host.slot.lock().await;
+        assert!(slot.session.is_none() && slot.idle.is_none());
+    }
+
+    #[tokio::test]
+    async fn dropping_uninitialized_session_aborts_drain() {
+        let fx = Fixture::new();
+        let host = fx.host();
+        let mut session = Session::spawn(&host.manifest, &host.data_root).unwrap();
+        // Model a pipe that never sees EOF, independently of child exit timing.
+        session.stderr.abort();
+        session.stderr = tokio::spawn(std::future::pending());
+        let drain = session.stderr.abort_handle();
+        drop(session);
+        timeout(Duration::from_secs(1), async {
+            while !drain.is_finished() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
     }
 }

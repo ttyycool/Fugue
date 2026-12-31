@@ -7,17 +7,20 @@ use std::{
     time::Duration,
 };
 
-struct Fixture(PathBuf);
+pub(super) struct Fixture(PathBuf);
 impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = PathBuf::from("/tmp").join(format!("plugin-test-{}", uuid::Uuid::new_v4()));
         let dir = root.join("plugins/example");
         fs::create_dir_all(&dir).unwrap();
+        for path in [root.join("plugins"), dir.clone()] {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
         let program = dir.join("run");
         fs::write(&program,r#"#!/usr/bin/python3
 import json, os, sys, time
@@ -28,15 +31,23 @@ for line in sys.stdin:
     method=q['method']
     if q['id']==1: assert method=='plugin.initialize'
     if method=='wrong_id': q['id'] += 1
+    if method=='hold':
+        from pathlib import Path
+        Path('waiting').touch()
+        while not Path('release').exists(): time.sleep(0.01)
     if method=='stall': time.sleep(60)
     if method=='large': print('x'*262145, flush=True)
     if method=='noise': sys.stderr.write('sensitive example'*50000)
     result={'plugin_id':'other' if q['params'].get('wrong') else 'example','protocol_version':1,'capabilities':{},'pid':os.getpid()}
     print(json.dumps({'jsonrpc':'2.0','id':q['id'],'result':result}), flush=True)
+if os.path.exists('slow_exit'):
+    open('closing', 'w').close()
+    while not os.path.exists('finish'): time.sleep(0.01)
 "#).unwrap();
         fs::set_permissions(program, fs::Permissions::from_mode(0o700)).unwrap();
         let fx = Self(root);
         fx.write(|_| {});
+        fs::set_permissions(dir.join("plugin.json"), fs::Permissions::from_mode(0o600)).unwrap();
         fx
     }
     fn write(&self, update: impl FnOnce(&mut Value)) {
@@ -49,7 +60,7 @@ for line in sys.stdin:
     fn registry(&self) -> PluginRegistry {
         PluginRegistry::new(self.0.join("plugins"), self.0.join("data"))
     }
-    fn host(&self) -> StdioJsonRpcHost {
+    pub(super) fn host(&self) -> StdioJsonRpcHost {
         self.registry().resolve_enabled("example", "sample").unwrap()
     }
 }
@@ -102,7 +113,39 @@ fn refuses_writable_or_escaped_program() {
     assert!(fx.registry().discover_with_contribution("sample").is_empty());
 }
 
-async fn pid(host: &StdioJsonRpcHost) -> u64 {
+#[test]
+fn refuses_writable_manifest_and_every_parent_of_the_command() {
+    let fx = Fixture::new();
+    let root = fx.0.join("plugins");
+    let dir = root.join("example");
+    let bin = dir.join("bin");
+    let nested = bin.join("tools");
+    let manifest = dir.join("plugin.json");
+    fs::create_dir_all(&nested).unwrap();
+    for path in [&bin, &nested] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fs::rename(dir.join("run"), nested.join("run")).unwrap();
+    fx.write(|m| m["runtime"]["command"] = json!("bin/tools/run"));
+    let registry = fx.registry();
+    let valid = || registry.resolve_enabled("example", "sample").is_ok();
+    assert!(valid());
+    for (path, mode) in
+        [(&manifest, 0o666), (&manifest, 0o664), (&root, 0o777), (&dir, 0o775), (&bin, 0o777), (&nested, 0o757)]
+    {
+        let original = path.metadata().unwrap().permissions();
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        assert!(!valid(), "accepted {path:?} with mode {mode:o}");
+        assert!(registry.discover_with_contribution("sample").is_empty());
+        fs::set_permissions(path, original).unwrap();
+        assert!(valid());
+    }
+    fs::rename(&manifest, dir.join("other.json")).unwrap();
+    symlink("other.json", &manifest).unwrap();
+    assert!(!valid());
+}
+
+pub(super) async fn pid(host: &StdioJsonRpcHost) -> u64 {
     host.call("noise", json!({}), Duration::from_secs(4), |_| true).await.unwrap().0["pid"].as_u64().unwrap()
 }
 

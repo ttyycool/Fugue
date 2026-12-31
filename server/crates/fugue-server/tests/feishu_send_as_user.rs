@@ -210,6 +210,9 @@ fn install_example(root: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
     let dir = root.join("plugins/example");
     fs::create_dir_all(&dir).unwrap();
+    for path in [root.join("plugins"), dir.clone()] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
     let caps = json!({"auth_methods":["qr","credential_import"],"supports_idempotency":true,
         "supports_post":true,"supports_reply_in_thread":true,"target_types":["chat","person","reply"],
         "supports_list_targets":true,"warning":"Example provider"});
@@ -217,6 +220,7 @@ fn install_example(root: &std::path::Path) {
         "version":"1.0.0","runtime":{"transport":"stdio-jsonrpc","command":"run","lifecycle":"on_demand"},
         "contributes":{"feishu.send_as_user":caps}});
     fs::write(dir.join("plugin.json"), manifest.to_string()).unwrap();
+    fs::set_permissions(dir.join("plugin.json"), fs::Permissions::from_mode(0o600)).unwrap();
     fs::write(
         dir.join("run"),
         r#"#!/usr/bin/python3
@@ -227,6 +231,8 @@ data = Path(os.environ['FUGUE_PLUGIN_DATA_DIR'])
 caps = json.loads(Path('plugin.json').read_text())['contributes']
 caps['feishu.send_as_user']['supports_idempotency'] = False
 ref = {'kind':'chat', 'chat_id':'234567', 'opaque':{'sample': True}}
+poll_plan = Path('poll-plan')
+polls = iter(poll_plan.read_text().split()) if poll_plan.exists() else None
 for line in sys.stdin:
     q = json.loads(line)
     p, method = q['params'], q['method']
@@ -246,9 +252,12 @@ for line in sys.stdin:
              'expires_at':(datetime.now(timezone.utc)+timedelta(minutes=2)).isoformat()}
     elif method == 'send_as_user.auth_login_poll':
         assert p['login_id'] in ('qr_example','qr_switch')
-        r = {'status':'completed','account':account}
+        step = next(polls) if polls is not None else 'completed'
+        if step in ('upstream_unavailable','login_not_found','not_authorized'):
+            answer['error'] = {'code':-32001, 'message':'Example error', 'data':{'error_code':step}}
+        r = {'status':step,'account':account}
     elif method == 'send_as_user.auth_login_cancel':
-        assert p == {'login_id':'qr_cancel'}
+        assert p == {'login_id':'qr_example' if polls is not None else 'qr_cancel'}
         r = {'cancelled':True}
     elif method == 'send_as_user.auth_import':
         assert p['credential_kind'] == 'cookie_header' and p['credential'] == 'sample'
@@ -258,6 +267,14 @@ for line in sys.stdin:
     elif method == 'send_as_user.list_targets':
         assert p['limit'] == 2 and p['query'] == 'Team'
         r = {'targets':[{'kind':'chat','id':'234567','display_name':'Example Team'}]}
+    elif method == 'send_as_user.resolve' and p['target']['kind'] == 'reply':
+        original = '@_user_1  DB_PASSWORD=samplevalue  ' + '界' * (180 if p['target']['id'] == 'om_long' else 4100)
+        assert p['hints']['text_excerpt'] == original[:4000]
+        assert p['hints']['chat_id'] == 'oc_team' and p['hints']['create_time_ms'] == 1234567890000
+        r = {'account_id':account['account_id'],'account_display_name':'Example','target':{
+            'kind':'reply','canonical_id':'345678','open_chat_id':'oc_team','display_name':'Example Team',
+            'external':False,'reply_in_thread':False,'reply_preview':original if len(original)>4000 else None,
+            'provider_target_ref':{'kind':'reply','message_id':'345678','chat_id':'234567'}}}
     elif method == 'send_as_user.resolve':
         assert p['target']['kind'] == 'chat'
         assert p['hints']['chat_id'] == (None if p['target']['id'].isdecimal() else p['target']['id'])
@@ -495,4 +512,93 @@ async fn plugin_timeout_or_invalid_receipt_never_retries_and_dm_cancel_clears_qr
     assert_eq!(calls.lines().filter(|m| *m == "plugin.initialize").count(), 2);
     state.shutdown_all();
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn long_reply_uses_original_text_for_matching_and_only_a_redacted_preview_for_consent() {
+    let root = std::path::Path::new("/tmp").join(format!("provider-{}", uuid::Uuid::new_v4().simple()));
+    install_example(&root);
+    let state = ServerState::new(root.clone(), None);
+    let svc = state.feishu();
+    let recorder = RecordingMessenger::new();
+    svc.set_messenger(recorder.clone());
+    svc.replace_config_quietly(FeishuConfigDto {
+        enabled: true,
+        app_id: "cli_sample".into(),
+        app_secret: "example".into(),
+        owner_open_id: OWNER.into(),
+        bridge: Some(json!({"send_as_user_provider":"plugin:example","allow_send_as_user":true})),
+        ..Default::default()
+    });
+    for (id, count) in [("om_long", 180), ("om_limit", 4100)] {
+        let text = format!("@_user_1  DB_PASSWORD=samplevalue  {}", "界".repeat(count));
+        recorder.set_message_items(
+            id,
+            vec![json!({
+                "message_id":id, "chat_id":"oc_team", "create_time":"1234567890000", "msg_type":"text",
+                "body":{"content":json!({"text":text}).to_string()}
+            })],
+        );
+        let args = json!({"action":"send","as_user":true,"reply_to":id,"text":"Reply"});
+        let ticket = svc.handle_feishu_cli("user_send", &args, None).await.unwrap();
+        assert_eq!(ticket["target"]["reply_to"], "345678");
+        let preview = ticket["target"]["reply_preview"].as_str().unwrap();
+        assert_eq!(preview.chars().count(), 120);
+        assert!(preview.contains("[REDACTED_SECRET]"));
+        assert!(ticket["target"].get("text_excerpt").is_none());
+        assert!(!ticket.to_string().contains("samplevalue"));
+        let Sent::Post { card, .. } = recorder.sent().pop().unwrap() else { panic!() };
+        assert!(card.to_string().contains(preview));
+        assert!(!card.to_string().contains("samplevalue"));
+    }
+    state.shutdown_all();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn dm_login_retries_only_consecutive_transient_failures_and_cancels_on_failure() {
+    for (plan, expected) in [
+        (
+            "upstream_unavailable upstream_unavailable scanned upstream_unavailable upstream_unavailable completed",
+            "completed",
+        ),
+        ("upstream_unavailable upstream_unavailable upstream_unavailable upstream_unavailable", "failed"),
+        ("login_not_found", "failed"),
+        ("not_authorized", "failed"),
+        ("expired", "expired"),
+    ] {
+        let root = std::path::Path::new("/tmp").join(format!("provider-{}", uuid::Uuid::new_v4().simple()));
+        install_example(&root);
+        std::fs::write(root.join("plugins/example/poll-plan"), plan).unwrap();
+        let state = ServerState::new(root.clone(), None);
+        let svc = state.feishu();
+        let recorder = RecordingMessenger::new();
+        svc.set_messenger(recorder.clone());
+        svc.replace_config_quietly(FeishuConfigDto {
+            enabled: true,
+            app_id: "cli_sample".into(),
+            app_secret: "example".into(),
+            owner_open_id: OWNER.into(),
+            bridge: Some(json!({"send_as_user_provider":"plugin:example","allow_send_as_user":true})),
+            ..Default::default()
+        });
+        let args = json!({"action":"auth_login","deliver_dm":true,"force":true});
+        let login = svc.handle_feishu_cli("user_send", &args, None).await.unwrap();
+        let (card_id, _) = button(&recorder, "send_as_user_login_cancel").unwrap();
+        until(|| recorder.sent().iter().any(|s| matches!(s, Sent::Patch { message_id, .. } if message_id == &card_id)))
+            .await;
+        let result = svc
+            .handle_feishu_cli("user_send", &json!({"action":"auth_poll","login_id":login["login_id"]}), None)
+            .await
+            .unwrap();
+        assert_eq!(result["status"], expected, "{plan}");
+        assert_eq!(recorder.sent().len(), 2);
+        let Sent::Patch { card, .. } = recorder.sent().pop().unwrap() else { panic!() };
+        assert!(!card.to_string().contains("img_sample"));
+        let calls = std::fs::read_to_string(root.join("plugin-data/example/calls")).unwrap();
+        assert_eq!(calls.matches("send_as_user.auth_login_poll").count(), plan.split_whitespace().count());
+        assert_eq!(calls.matches("send_as_user.auth_login_cancel").count(), usize::from(expected != "completed"));
+        state.shutdown_all();
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

@@ -226,30 +226,6 @@ final class FeishuBridgeTests: XCTestCase {
         XCTAssertEqual(reloaded.domain, .lark)
     }
 
-    func testTrackAClaudeAndCodexJSONLExtractorsForAgentRelay() throws {
-        let claudeJSONL = """
-        {"type":"user","message":{"role":"user","content":"Implement multi-segment terminal streaming"}}
-        {"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"Inspecting terminal capture"},{"type":"tool_use","name":"Read","input":{"file_path":"/Users/developer/repos/Fugue/Sources/Fugue/TerminalPane.swift"}},{"type":"tool_use","name":"Bash","input":{"command":"swift test --filter FeishuBridgeTests"}}]}}
-        {"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}
-        {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Implemented pure terminal segment streaming."}]}}
-        """
-        let extracted = try XCTUnwrap(FeishuTranscriptExtractor.parseClaudeJSONL(claudeJSONL))
-        XCTAssertEqual(extracted.userPrompt, "Implement multi-segment terminal streaming")
-        XCTAssertEqual(extracted.assistantMarkdown, "Implemented pure terminal segment streaming.")
-        XCTAssertEqual(extracted.recentTools.count, 2)
-        XCTAssertEqual(extracted.recentTools[0], FeishuToolSummary(name: "Read", detail: "TerminalPane.swift"))
-
-        let codexJSONL = """
-        {"type":"event_msg","payload":{"type":"user_message","message":"Fix the WebSocket reconnect"}}
-        {"type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\\"cmd\\":\\"git status -sb\\"}"}}
-        {"type":"event_msg","payload":{"type":"agent_message","message":"Reconnection backoff is now configured."}}
-        """
-        let codexExtracted = try XCTUnwrap(FeishuTranscriptExtractor.parseCodexJSONL(codexJSONL))
-        XCTAssertEqual(codexExtracted.userPrompt, "Fix the WebSocket reconnect")
-        XCTAssertEqual(codexExtracted.assistantMarkdown, "Reconnection backoff is now configured.")
-        XCTAssertEqual(codexExtracted.recentTools, [FeishuToolSummary(name: "exec_command", detail: "git status -sb")])
-    }
-
     func testSettingsSearchFindsFeishuBridgeInEnglishAndChinese() {
         defer { Localization.shared.set(.english) }
         for language in [AppLanguage.english, .simplifiedChinese] {
@@ -267,7 +243,7 @@ final class FeishuBridgeTests: XCTestCase {
         }
     }
 
-    func testTerminalOutputSegmenterStripsIdleChromeSplitsLogicalSegmentsAndPaginates() throws {
+    func testTheScreenCleanerStripsIdleChromeAndKeepsQuestions() throws {
         let rawCapture = """
         Claude Code v2.1.0 ~/repos/Fugue
 
@@ -293,19 +269,17 @@ final class FeishuBridgeTests: XCTestCase {
           ? for shortcuts
         """
 
-        let cleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(from: rawCapture)
+        let cleaned = AgentScreenCleaner.cleanTerminalLines(from: rawCapture)
         let joinedCleaned = cleaned.joined(separator: "\n")
         XCTAssertFalse(joinedCleaned.contains("? for shortcuts"), "Idle footer shortcut bar must be stripped")
         XCTAssertFalse(joinedCleaned.hasSuffix(">"), "Empty bottom TUI input box must be stripped")
 
-        let segments = FeishuTerminalOutputSegmenter.segment(lines: cleaned)
-        XCTAssertEqual(segments.count, 1, "One turn under the card limit must stay on ONE card with chronological content intact")
-        XCTAssertTrue(segments[0].contains("Analyze FocusTests.swift"))
-        XCTAssertTrue(segments[0].contains("⏺ Let me inspect FocusTests.swift"))
-        XCTAssertTrue(segments[0].contains("⏺ Read(Tests/FugueTests/FocusTests.swift)"))
-        XCTAssertTrue(segments[0].contains("⏺ Grep(makeFirstResponder)"))
-        XCTAssertTrue(segments[0].contains("⏺ Here is the root cause:"))
-        XCTAssertTrue(segments[0].contains("window.makeFirstResponder(surfaceView)"))
+        XCTAssertTrue(joinedCleaned.contains("Analyze FocusTests.swift"))
+        XCTAssertTrue(joinedCleaned.contains("⏺ Let me inspect FocusTests.swift"))
+        XCTAssertTrue(joinedCleaned.contains("⏺ Read(Tests/FugueTests/FocusTests.swift)"))
+        XCTAssertTrue(joinedCleaned.contains("⏺ Grep(makeFirstResponder)"))
+        XCTAssertTrue(joinedCleaned.contains("⏺ Here is the root cause:"))
+        XCTAssertTrue(joinedCleaned.contains("window.makeFirstResponder(surfaceView)"))
 
         // Interactive confirmation prompts at the bottom MUST be preserved (never stripped as idle chrome)
         let confirmCapture = """
@@ -314,51 +288,8 @@ final class FeishuBridgeTests: XCTestCase {
           ❯ 1. Yes
             2. No (esc)
         """
-        let confirmCleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(from: confirmCapture)
+        let confirmCleaned = AgentScreenCleaner.cleanTerminalLines(from: confirmCapture)
         XCTAssertTrue(confirmCleaned.joined(separator: "\n").contains("❯ 1. Yes"))
-
-        // Deterministic pagination: page 1 stays byte-for-byte identical while page 2 grows!
-        let paragraphChunk = (1...25).map { "Line \($0): Detailed terminal log output with diagnostics." }.joined(separator: "\n")
-        let mediumText = paragraphChunk
-        let longerText = paragraphChunk + "\n\n" + (26...45).map { "Line \($0): Additional streaming continuation." }.joined(separator: "\n")
-        let pagesBefore = FeishuTerminalOutputSegmenter.paginateDeterministically(mediumText, maxCharacters: 600)
-        let pagesAfter = FeishuTerminalOutputSegmenter.paginateDeterministically(longerText, maxCharacters: 600)
-        XCTAssertGreaterThanOrEqual(pagesBefore.count, 2)
-        XCTAssertGreaterThan(pagesAfter.count, pagesBefore.count)
-        XCTAssertEqual(pagesBefore[0], pagesAfter[0], "Completed pagination pages must remain immutable as tail grows")
-
-        // Alternate screen scroll-up stitching in FeishuTerminalStreamBuffer
-        var streamBuffer = FeishuTerminalStreamBuffer()
-        let screen0 = (1...10).map { "Row \($0)" }
-        streamBuffer.resetForNewTurn(currentCleanLines: screen0, freshCardID: "om_c1")
-        XCTAssertTrue(streamBuffer.ingest(cleanLines: screen0).isEmpty)
-
-        // Screen scrolls up by 3 lines (`Row 4 ... Row 13`)
-        let screen1 = (4...13).map { "Row \($0)" }
-        let delta1 = streamBuffer.ingest(cleanLines: screen1)
-        XCTAssertEqual(delta1, ["Row 11", "Row 12", "Row 13"])
-
-        // When earlier historical lines mutate/evict (breaking longestCommonPrefix at index 0),
-        // suffix-anchor recovery must keep old replies out of the active turn's delta.
-        var anchoredBuffer = FeishuTerminalStreamBuffer()
-        let oldTurnHistory = [
-            "› 构建先",
-            "已启动 sh scripts/build.sh 进行 Release 构建，等待完成。",
-            "已完成 Release 构建（sh scripts/build.sh，耗时 123.25s，退出码 0），生成并签名：",
-            "• dist/Fugue.app",
-            "或者你也可以直接运行 dist/Fugue.app 验证效果。",
-            "⠋ Thinking..."
-        ]
-        anchoredBuffer.resetForNewTurn(currentCleanLines: oldTurnHistory, freshCardID: "om_c2")
-        let nextTickAfterMutation = [
-            "已启动 sh scripts/build.sh 进行 Release 构建，等待完成。",
-            "已完成 Release 构建（sh scripts/build.sh，耗时 123.25s，退出码 0），生成并签名：",
-            "• dist/Fugue.app",
-            "或者你也可以直接运行 dist/Fugue.app 验证效果。",
-            "新的提问响应第一行"
-        ]
-        let recoveredDelta = anchoredBuffer.ingest(cleanLines: nextTickAfterMutation)
-        XCTAssertEqual(recoveredDelta, ["新的提问响应第一行"])
     }
 
     @MainActor
@@ -392,7 +323,7 @@ final class FeishuBridgeTests: XCTestCase {
         XCTAssertEqual(snap.cursorColumn, 2)
         XCTAssertTrue(snap.cursorVisible)
 
-        let cleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(
+        let cleaned = AgentScreenCleaner.cleanTerminalLines(
             from: pane.capture(),
             viewportSnapshot: snap
         )
@@ -400,7 +331,6 @@ final class FeishuBridgeTests: XCTestCase {
         XCTAssertFalse(joined.contains("随便输入任何需求"), "Cursor-geometry slicer must strip unknown placeholder text in any language")
         XCTAssertFalse(joined.contains("CustomStatusPlugin"), "Cursor-geometry slicer must strip arbitrary custom status bars below the composer")
         XCTAssertEqual(cleaned.last, "• 服务运行正常，监听端口 8080。")
-        XCTAssertEqual(FeishuTerminalOutputSegmenter.segment(lines: cleaned).count, 1)
 
         // Ensure interactive numbered approval menus (`❯ 1. 允许执行`) are NEVER stripped even if cursor sits nearby
         let menuScene = [
@@ -411,7 +341,7 @@ final class FeishuBridgeTests: XCTestCase {
         ].joined()
         let menuBytes = Array(menuScene.utf8)
         tc_terminal_write(pane.engine, menuBytes, menuBytes.count)
-        let menuClean = FeishuTerminalOutputSegmenter.cleanTerminalLines(
+        let menuClean = AgentScreenCleaner.cleanTerminalLines(
             from: pane.capture(),
             viewportSnapshot: pane.viewportCursorSnapshot()
         )
@@ -430,7 +360,7 @@ final class FeishuBridgeTests: XCTestCase {
         let draftSnap = try XCTUnwrap(pane.viewportCursorSnapshot())
         XCTAssertEqual(draftSnap.cursorRow, 20)
         XCTAssertGreaterThan(draftSnap.cursorColumn, 2)
-        let draftCleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(
+        let draftCleaned = AgentScreenCleaner.cleanTerminalLines(
             from: pane.capture(),
             viewportSnapshot: draftSnap
         ).joined(separator: "\n")
@@ -448,7 +378,7 @@ final class FeishuBridgeTests: XCTestCase {
         let replyBytes = Array(streamingReplyScene.utf8)
         tc_terminal_write(pane.engine, replyBytes, replyBytes.count)
         let replySnap = try XCTUnwrap(pane.viewportCursorSnapshot())
-        let replyCleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(
+        let replyCleaned = AgentScreenCleaner.cleanTerminalLines(
             from: pane.capture(),
             viewportSnapshot: replySnap
         ).joined(separator: "\n")
@@ -538,47 +468,6 @@ final class FeishuBridgeTests: XCTestCase {
         XCTAssertTrue(first === second, "Identical trimmed QR content and dimension must hit cache")
         XCTAssertFalse(first === differentSize, "Different dimension must generate its own image")
         XCTAssertFalse(first === differentURL, "Different URL must generate its own image")
-    }
-
-    func testTraexRolloutHistoryMutationAndTranscriptExtraction() throws {
-        let root = URL(fileURLWithPath: "/tmp/fugue-traex-rollout-\(UUID().uuidString)", isDirectory: true)
-        let sessionDir = root.appendingPathComponent(".trae/cli/sessions/2026/11/15", isDirectory: true)
-        try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-
-        let cwd = "/Users/developer/repos/Fugue"
-        let threadID = "019d8f34-1234-7000-8000-000000000099"
-        let rolloutURL = sessionDir.appendingPathComponent("rollout-2026-11-15T18-00-00-\(threadID).jsonl", isDirectory: false)
-        let jsonl = [
-            #"{"timestamp":"2026-11-15T10:00:00Z","type":"session_meta","payload":{"id":"\#(threadID)","cwd":"\#(cwd)"}}"#,
-            #"{"timestamp":"2026-11-15T10:00:01Z","type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","content":[{"type":"input_text","text":"\#(cwd)"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"帮我检查构建状态"}]},{"type":"custom_tool_call","name":"apply_patch","call_id":"call_1","input":"*** Begin Patch"},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"已完成构建检查。"}]}]}}"#,
-            #"{"timestamp":"2026-11-15T10:00:02Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":"构建已通过。"}}"#
-        ].joined(separator: "\n") + "\n"
-        try Data(jsonl.utf8).write(to: rolloutURL)
-
-        let transcript = try XCTUnwrap(FeishuTranscriptExtractor.parseCodexJSONL(jsonl))
-        XCTAssertEqual(transcript.userPrompt, "帮我检查构建状态")
-        XCTAssertEqual(transcript.assistantMarkdown, "已完成构建检查。")
-        XCTAssertEqual(transcript.turnState, .completed)
-        XCTAssertTrue(transcript.recentTools.contains(where: { $0.name == "apply_patch" }))
-
-        let fallbackTaskCompleteJSONL = [
-            #"{"timestamp":"2026-11-15T10:00:00Z","type":"session_meta","payload":{"id":"\#(threadID)","cwd":"\#(cwd)"}}"#,
-            #"{"timestamp":"2026-11-15T10:00:01Z","type":"history_mutation","payload":{"operation":"append","items":[{"type":"message","role":"user","content":[{"type":"input_text","text":"只运行测试"}]},{"type":"custom_tool_call","name":"apply_patch","call_id":"call_2","input":"*** Begin Patch"}]}}"#,
-            #"{"timestamp":"2026-11-15T10:00:02Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":"构建已通过。"}}"#
-        ].joined(separator: "\n") + "\n"
-        let fallbackTranscript = try XCTUnwrap(FeishuTranscriptExtractor.parseCodexJSONL(fallbackTaskCompleteJSONL))
-        XCTAssertEqual(fallbackTranscript.userPrompt, "只运行测试")
-        XCTAssertEqual(fallbackTranscript.assistantMarkdown, "构建已通过。")
-        XCTAssertEqual(fallbackTranscript.turnState, .completed)
-
-        // The TRAE adapter reads the rollout its process has open (located by thread ID).
-        let extracted = try XCTUnwrap(AgentTranscriptTailReader().read(
-            AgentSessionLocation(agent: .traex, sessionID: threadID, url: rolloutURL)
-        )?.summary)
-        XCTAssertEqual(extracted.userPrompt, "帮我检查构建状态")
-        XCTAssertEqual(extracted.assistantMarkdown, "已完成构建检查。")
-        XCTAssertTrue(extracted.recentTools.contains(where: { $0.name == "apply_patch" }))
     }
 
     func testCardFooterPreferencesRoundTripAndLegacyDefaults() throws {

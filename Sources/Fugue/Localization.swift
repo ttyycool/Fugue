@@ -1,5 +1,4 @@
 import Foundation
-import FugueCodingAgents
 import FugueServerSettingsKit
 import FugueSettingsUI
 import os
@@ -63,9 +62,6 @@ final class Localization: @unchecked Sendable {
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     private init() {
-        AgentLocalization.setTranslator { [weak self] english in
-            self?.string(english) ?? english
-        }
         // The shared Settings views (FugueSettingsUI) speak the Terminal's language wherever no
         // view tree hands them a localizer.
         SettingsLocalizer.fallback = SettingsLocalizer { [weak self] english in

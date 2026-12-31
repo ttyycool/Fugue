@@ -1,8 +1,8 @@
 //! The streaming sync, moved from the Mac app into fugue-server: every topic's agent output as
 //! Card 2.0 terminal segment cards, the topic root card's state, turn-complete notices with an
 //! @mention, finished-turn reposts, exit finalization and resume, the question cards, and
-//! auto-binding of agent blocks. A port of `FeishuBridgeSyncEngine`
-//! (Sources/Fugue/FeishuBridgeSyncEngine.swift) driven by the server's blocks.
+//! auto-binding of agent blocks. A port of the Mac app's former
+//! `FeishuBridgeSyncEngine`, driven by the server's blocks.
 //!
 //! What the server does differently from the app, and why:
 //! - The agent's state is the server's activity (`activity.v1`: hooks, status records and screen

@@ -218,8 +218,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func handleMemoryPressure() {
         TerminalGlyphShaper.shared.clearCache()
         TerminalMetalPipelineCache.shared.glyphAtlas()?.trimForMemoryPressure()
-        AgentTranscriptTailReader.shared.trimToRecent(maxCount: 8)
-        AntigravityConversationErrorReader.shared.clear()
         ProgramIconCatalog.clearCache()
         releaseBackgroundPaneRenderStates(includeVisible: false)
         for window in windows where window.isMiniaturized || !window.occlusionState.contains(.visible) {
@@ -234,12 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if allHiddenOrOccluded {
             TerminalGlyphShaper.shared.clearCache()
             TerminalMetalPipelineCache.shared.glyphAtlas()?.trimForMemoryPressure()
-            AgentTranscriptTailReader.shared.trimToRecent(maxCount: 12)
-            AntigravityConversationErrorReader.shared.clear()
             ProgramIconCatalog.clearCache()
             releaseBackgroundPaneRenderStates(includeVisible: true)
         } else {
-            AgentTranscriptTailReader.shared.trimToRecent(maxCount: 16)
             releaseBackgroundPaneRenderStates(includeVisible: false)
         }
         TerminalView.scheduleMallocPressureRelief()

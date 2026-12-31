@@ -1,7 +1,7 @@
 //! Sharing a live topic to a group (`/share`, the root card's "Share to Group…" button and its
 //! picker) and the root card's relay button, in fugue-server. Ports of the sharing part of
-//! `FeishuBridgeTopicSharing.swift` and `handleOpenRelayLauncher` of
-//! `FeishuBridgeSlashHandlers.swift`; the move itself is `sync::share`.
+//! `FeishuBridgeTopicSharing` and `handleOpenRelayLauncher` of
+//! `FeishuBridgeSlashHandlers`; the move itself is `sync::share`.
 //!
 //! The source of a top-level `/share` or `/relay` (`preferredSourceAgentPaneForRelay`) is the
 //! focused terminal of a session's active tab when it runs an agent, else the first terminal

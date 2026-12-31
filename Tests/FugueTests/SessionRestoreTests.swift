@@ -864,54 +864,6 @@ final class SessionRestoreTests: XCTestCase {
         )
     }
 
-    func testProcessGroupArgDetectionFindsPermissionBypassFlagsInLiveChild() throws {
-        let bypassProc = Process()
-        bypassProc.executableURL = URL(fileURLWithPath: "/bin/sh")
-        bypassProc.arguments = [
-            "-c",
-            "sleep 30",
-            "claude",
-            "--dangerously-skip-permissions",
-            "--permission-mode",
-            "bypass_permissions"
-        ]
-        try bypassProc.run()
-        defer {
-            bypassProc.terminate()
-            bypassProc.waitUntilExit()
-        }
-
-        let plainProc = Process()
-        plainProc.executableURL = URL(fileURLWithPath: "/bin/sh")
-        plainProc.arguments = ["-c", "sleep 30", "claude", "--resume", "abc123"]
-        try plainProc.run()
-        defer {
-            plainProc.terminate()
-            plainProc.waitUntilExit()
-        }
-
-        let bypassPID = bypassProc.processIdentifier
-        let plainPID = plainProc.processIdentifier
-
-        XCTAssertTrue(CodingAgent.claude.hasPermissionBypassArgument(pid: bypassPID, foregroundGroup: 0))
-        XCTAssertTrue(CodingAgent.agy.hasPermissionBypassArgument(pid: bypassPID, foregroundGroup: 0))
-        XCTAssertTrue(CodingAgent.traex.hasPermissionBypassArgument(pid: bypassPID, foregroundGroup: 0))
-        XCTAssertFalse(CodingAgent.codex.hasPermissionBypassArgument(pid: bypassPID, foregroundGroup: 0))
-        XCTAssertFalse(CodingAgent.claude.hasPermissionBypassArgument(pid: plainPID, foregroundGroup: 0))
-        XCTAssertFalse(CodingAgent.traex.hasPermissionBypassArgument(pid: plainPID, foregroundGroup: 0))
-
-        // Verify `flag=value` syntax is matched as well.
-        let eqProc = Process()
-        eqProc.executableURL = URL(fileURLWithPath: "/bin/sh")
-        eqProc.arguments = ["-c", "sleep 30", "claude", "--permission-mode=bypassPermissions"]
-        try eqProc.run()
-        defer {
-            eqProc.terminate()
-            eqProc.waitUntilExit()
-        }
-        XCTAssertTrue(CodingAgent.claude.hasPermissionBypassArgument(pid: eqProc.processIdentifier, foregroundGroup: 0))
-    }
-
     func testSanitizeAndBuildResumeCommandsPreservesAllReusableFlagsPerAgent() {
         let id = "123e4567-e89b-42d3-a456-426614174000"
 
@@ -1222,29 +1174,19 @@ final class SessionRestoreTests: XCTestCase {
         XCTAssertFalse(sanitized.contains(where: { $0.hasPrefix("--remote") }))
     }
 
-    func testCaptureResumeArgumentsFromLiveProcessAndRestoreTyping() throws {
+    func testRestoreTypesTheSessionsOwnArguments() throws {
         let dir = try makeFolder("live-args")
-        let fakeClaude = URL(fileURLWithPath: dir).appendingPathComponent("claude")
-        try "#!/bin/sh\nsleep 30\n".write(to: fakeClaude, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeClaude.path)
-
-        let proc = Process()
-        proc.executableURL = fakeClaude
-        proc.arguments = [
-            "--dangerously-skip-permissions",
-            "--model", "opus",
-            "--effort", "high",
-            "--add-dir", "/tmp/dir with spaces",
-            "--resume", "stale-id",
-            "ignore initial prompt"
-        ]
-        try proc.run()
-        defer {
-            proc.terminate()
-            proc.waitUntilExit()
-        }
-
-        let captured = CodingAgent.claude.captureResumeArguments(pid: proc.processIdentifier, foregroundGroup: 0)
+        let captured = CodingAgent.sanitizeResumeArguments(
+            [
+                "--dangerously-skip-permissions",
+                "--model", "opus",
+                "--effort", "high",
+                "--add-dir", "/tmp/dir with spaces",
+                "--resume", "stale-id",
+                "ignore initial prompt",
+            ],
+            for: .claude
+        )
         XCTAssertEqual(
             captured,
             ["--dangerously-skip-permissions", "--model", "opus", "--effort", "high", "--add-dir", "/tmp/dir with spaces"]

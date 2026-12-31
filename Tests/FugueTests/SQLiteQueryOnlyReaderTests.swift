@@ -228,7 +228,6 @@ final class SQLiteQueryOnlyReaderTests: XCTestCase {
 
         try backdate([dbURL])
         let stampBefore = try XCTUnwrap(SQLiteQueryOnlyReader.statPair(dbPath: dbURL.path, walPath: walURL.path))
-        let normalizedBefore = AgentTranscriptFileStamp(sqliteStamp: stampBefore)
         let dbBytesBefore = try Data(contentsOf: dbURL)
 
         var firstReadOnly: Int32 = -1
@@ -249,11 +248,6 @@ final class SQLiteQueryOnlyReaderTests: XCTestCase {
         XCTAssertEqual(stampAfterFirst.dbNsec, stampBefore.dbNsec)
         XCTAssertEqual(stampAfterFirst.walSize, 0)
         XCTAssertEqual(try Data(contentsOf: dbURL), dbBytesBefore)
-        XCTAssertEqual(
-            AgentTranscriptFileStamp(sqliteStamp: stampAfterFirst),
-            normalizedBefore,
-            "0-byte -wal materialization on clean WAL fallback must normalize identically to absent -wal"
-        )
 
         // Once sidecars are present on disk, subsequent opens stay on the pure READONLY path.
         var secondReadOnly: Int32 = -1

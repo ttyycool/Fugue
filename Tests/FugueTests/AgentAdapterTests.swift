@@ -53,67 +53,6 @@ final class AgentAdapterTests: XCTestCase {
         XCTAssertEqual(location.identityKey, "agy:conv-1")
     }
 
-    private func steps(_ objects: [[String: Any]]) -> [[String: Any]] { objects }
-
-    func testAntigravitySummaryNarratesBeforeToolsAndLeavesTheEndToHooks() {
-        let adapter = CodingAgent.agy.adapter
-        let running = steps([
-            ["type": "USER_INPUT", "content": "<USER_REQUEST>\n检查构建\n</USER_REQUEST>"],
-            ["type": "PLANNER_RESPONSE", "content": "I will build first.", "tool_calls": [["name": "run_command", "args": ["CommandLine": "swift build"]]]]
-        ])
-        let mid = try? XCTUnwrap(adapter.summarizeLatestTurn(running, fileAgeSeconds: 1))
-        XCTAssertEqual(mid?.userPrompt, "检查构建")
-        XCTAssertEqual(mid?.narrationSteps, ["I will build first."])
-        XCTAssertEqual(mid?.recentTools.first?.name, "Bash")
-        XCTAssertEqual(mid?.recentTools.first?.detail, "swift build")
-        XCTAssertEqual(mid?.turnState, .streaming, "waiting on a tool")
-        XCTAssertEqual(adapter.summarizeLatestTurn(running, fileAgeSeconds: 30)?.turnState, .completed, "a quiet record settles")
-
-        let done = running + [["type": "PLANNER_RESPONSE", "content": "Build passed."]]
-        let summary = adapter.summarizeLatestTurn(done, fileAgeSeconds: 1)
-        XCTAssertEqual(summary?.assistantMarkdown, "Build passed.")
-        XCTAssertEqual(summary?.turnState, .undetermined, "agy marks no turn end; the Stop hook or the screen decides")
-
-        let next = done + [["type": "USER_INPUT", "content": "<USER_REQUEST>\n下一个\n</USER_REQUEST>"]]
-        let fresh = adapter.summarizeLatestTurn(next, fileAgeSeconds: 1)
-        XCTAssertEqual(fresh?.userPrompt, "下一个")
-        XCTAssertNil(fresh?.assistantMarkdown)
-        XCTAssertEqual(fresh?.turnState, .streaming, "no reply yet")
-    }
-
-    func testCursorSummarySkipsReasoningAndRetries() {
-        let adapter = CodingAgent.cursor.adapter
-        let record: [[String: Any]] = [
-            ["role": "user", "content": [["type": "text", "text": "<user_query>\nRun the tests\n</user_query>"]]],
-            ["role": "assistant", "content": [["type": "text", "text": "Running them."], ["type": "tool-call", "toolName": "Shell", "args": ["command": "swift test"]]]],
-            ["role": "assistant", "content": [["type": "text", "text": "All passed."]]],
-            ["role": "user", "interruption": true],
-            ["role": "assistant", "content": [["type": "text", "text": "All passed."]]]
-        ]
-        let summary = adapter.summarizeLatestTurn(record, fileAgeSeconds: 1)
-        XCTAssertEqual(summary?.userPrompt, "Run the tests")
-        XCTAssertEqual(summary?.narrationSteps, ["Running them."])
-        XCTAssertEqual(summary?.recentTools.map(\.name), ["Shell"])
-        XCTAssertEqual(summary?.assistantMarkdown, "All passed.", "a reply repeated after a retry counts once")
-    }
-
-    func testReaderReturnsLinesSummaryAndModificationDate() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("adapter-read-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appendingPathComponent("session.jsonl")
-        let lines = [
-            #"{"type":"user","message":{"content":"Fix the bug"}}"#,
-            #"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Fixed."}]}}"#
-        ]
-        try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-        let reading = try XCTUnwrap(AgentTranscriptTailReader().read(AgentSessionLocation(agent: .claude, sessionID: "s", url: url)))
-        XCTAssertEqual(reading.lines, ["> Fix the bug", "", "  Fixed."])
-        XCTAssertEqual(reading.summary?.assistantMarkdown, "Fixed.")
-        XCTAssertEqual(reading.summary?.turnState, .completed)
-        XCTAssertLessThan(abs(reading.modifiedAt.timeIntervalSinceNow), 60)
-    }
-
     func testAPlainShellHasNoRecord() {
         XCTAssertNil(AgentRegistry.locateSession(programName: "zsh", pid: 1, foregroundGroup: 0, homeDirectory: URL(fileURLWithPath: "/tmp/none")))
     }
@@ -174,14 +113,6 @@ final class AgentAdapterTests: XCTestCase {
         XCTAssertEqual(String(decoding: try encoder.encode(CodingAgent.agy), as: UTF8.self), #""agy""#)
         XCTAssertEqual(String(decoding: try encoder.encode(CodingAgent.cursor), as: UTF8.self), #""cursor""#)
 
-        // Drift bug #3: resume patterns recognize `agy --conversation` and `cursor-agent --resume`.
-        XCTAssertTrue(CodingAgent.matchesResumedCommand("agy --conversation conv-123"))
-        XCTAssertTrue(CodingAgent.matchesResumedCommand("cursor-agent --resume sess-456"))
-        XCTAssertTrue(CodingAgent.matchesResumedCommand("agent --resume sess-456"))
-        XCTAssertFalse(CodingAgent.matchesResumedCommand("the agent resumed the migration"))
-        XCTAssertTrue(CodingAgent.matchesResumedCommand("claude --resume prev"))
-        XCTAssertFalse(CodingAgent.matchesResumedCommand("agy --model gemini"))
-
         // Drift bug #4: displayName prefix matching includes cursor / cursor-agent.
         XCTAssertEqual(CodingAgent.displayName(matchingPrefix: "cursor"), "Cursor")
         XCTAssertEqual(CodingAgent.displayName(matchingPrefix: "cursor-agent"), "Cursor")
@@ -189,8 +120,8 @@ final class AgentAdapterTests: XCTestCase {
 
         // Drift bug #5: shell launch token stripping includes `cursor-agent`.
         XCTAssertTrue(CodingAgent.allShellLaunchTokens.contains("cursor-agent"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("cursor-agent --model sonnet"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("~/repo $ cursor-agent"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("cursor-agent --model sonnet"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("~/repo $ cursor-agent"))
     }
 
     func testClaudeAdapterRespectsClaudeConfigDirEnvironment() throws {
@@ -429,165 +360,6 @@ final class AgentAdapterTests: XCTestCase {
         XCTAssertEqual(leaderLocated.url.standardizedFileURL, leaderTranscriptURL.standardizedFileURL)
     }
 
-    func testAgentTranscriptTailReaderCapsPerTurnStepsAndRetainedBytes() throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tail-reader-cap-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-
-        let url = dir.appendingPathComponent("session.jsonl")
-        var jsonl: [String] = [
-            #"{"type":"user","message":{"content":"Turn 1 prompt"}}"#,
-            #"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Turn 1 answer"}]}}"#,
-            #"{"type":"user","message":{"content":"Turn 2 prompt"}}"#
-        ]
-        for i in 0..<40 {
-            let stopReason = (i == 39) ? "end_turn" : "tool_use"
-            jsonl.append(#"{"type":"assistant","message":{"stop_reason":"\#(stopReason)","content":[{"type":"text","text":"Step \#(i)"}]}}"#)
-        }
-        try (jsonl.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-
-        let stepBoundedReader = AgentTranscriptTailReader(maxStepsPerTurn: 6, maxRetainedStepBytes: 256 * 1024)
-        let reading = try XCTUnwrap(stepBoundedReader.read(AgentSessionLocation(agent: .claude, sessionID: "s1", url: url), maxTurns: 2))
-        let cachedSteps = try XCTUnwrap(stepBoundedReader.cachedStepCount(for: url.path))
-        XCTAssertLessThanOrEqual(cachedSteps, 12, "Each turn must retain at most maxStepsPerTurn steps")
-        XCTAssertTrue(reading.lines.contains("> Turn 2 prompt"), "Turn user prompt must always be preserved")
-        XCTAssertTrue(reading.lines.contains("  Step 39"), "Latest step must always be preserved")
-        XCTAssertFalse(reading.lines.contains("  Step 1"), "Old intermediate steps beyond per-turn cap should be dropped")
-        XCTAssertEqual(reading.summary?.userPrompt, "Turn 2 prompt")
-        XCTAssertEqual(reading.summary?.assistantMarkdown, "Step 35\n\nStep 36\n\nStep 37\n\nStep 38\n\nStep 39")
-
-        // Byte-budget cap drops bulky middle steps while keeping the user prompt and final step.
-        let bigUrl = dir.appendingPathComponent("big-steps.jsonl")
-        let bigPayload = String(repeating: "x", count: 800)
-        var bigLines: [String] = [#"{"type":"user","message":{"content":"Keep my prompt"}}"#]
-        for i in 0..<12 {
-            bigLines.append(#"{"type":"assistant","message":{"content":[{"type":"text","text":"\#(bigPayload)-item-\#(i)"}]}}"#)
-        }
-        bigLines.append(#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Final concise reply"}]}}"#)
-        try (bigLines.joined(separator: "\n") + "\n").write(to: bigUrl, atomically: true, encoding: .utf8)
-
-        let byteBoundedReader = AgentTranscriptTailReader(maxStepsPerTurn: 64, maxRetainedStepBytes: 2048)
-        let byteReading = try XCTUnwrap(byteBoundedReader.read(AgentSessionLocation(agent: .claude, sessionID: "s2", url: bigUrl), maxTurns: 2))
-        let byteCachedCount = try XCTUnwrap(byteBoundedReader.cachedStepCount(for: bigUrl.path))
-        XCTAssertLessThan(byteCachedCount, 8, "Byte budget must trim older bulky steps within a turn")
-        XCTAssertTrue(byteReading.lines.contains("> Keep my prompt"))
-        XCTAssertTrue(byteReading.lines.contains("  Final concise reply"))
-    }
-
-    func testAgentTranscriptTailReaderMergeStepsLinearTwoPointer() {
-        let jsonlSteps: [[String: Any]] = [
-            ["step_index": 10, "tag": "j10"],
-            ["tag": "unindexed_between_10_and_20"],
-            ["step_index": 20, "tag": "j20"],
-            ["step_index": 30, "tag": "j30"]
-        ]
-        let dbErrors: [[String: Any]] = [
-            ["step_index": 5, "tag": "below_min_ignored"],
-            ["step_index": 20, "tag": "duplicate_ignored"],
-            ["step_index": 25, "tag": "e25"],
-            ["step_index": 15, "tag": "e15"],
-            ["step_index": 40, "tag": "e40"]
-        ]
-        let merged = AgentTranscriptTailReader.mergeSteps(jsonlSteps: jsonlSteps, dbErrorSteps: dbErrors)
-        let tags = merged.compactMap { $0["tag"] as? String }
-        XCTAssertEqual(tags, ["j10", "unindexed_between_10_and_20", "e15", "j20", "e25", "j30", "e40"])
-
-        // Large linear-time stress check (2,000 jsonl steps + 200 db error steps).
-        let bigJsonl: [[String: Any]] = (0..<2_000).map { ["step_index": $0 * 2] }
-        let bigErrors: [[String: Any]] = (0..<200).reversed().map { ["step_index": $0 * 20 + 1] }
-        let start = Date()
-        let bigMerged = AgentTranscriptTailReader.mergeSteps(jsonlSteps: bigJsonl, dbErrorSteps: bigErrors)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.25)
-        XCTAssertEqual(bigMerged.count, 2_200)
-        let indices = bigMerged.compactMap { $0["step_index"] as? Int }
-        XCTAssertEqual(indices, indices.sorted())
-    }
-
-    func testAgentTranscriptTailReaderPreFilterAndMultiChunkScan() throws {
-        // Pre-filter skips bulky ignored JSONL records and synthesizes lightweight markers without JSONSerialization.
-        let claudeProgress = Data(#"{"type":"progress","data":{"blob":"huge"}}"#.utf8)
-        if case .skip = AgentTranscriptTailReader.preFilterJSONLLine(claudeProgress, for: .claude) {} else {
-            XCTFail("Claude progress line must be skipped by pre-filter")
-        }
-        let claudeToolResult = Data(#"{"type":"user","toolUseResult":{"stdout":"megabytes"},"message":{"content":[]}}"#.utf8)
-        if case .synthetic(let obj) = AgentTranscriptTailReader.preFilterJSONLLine(claudeToolResult, for: .claude) {
-            XCTAssertEqual(obj["type"] as? String, "user")
-            XCTAssertEqual(obj["toolUseResult"] as? Bool, true)
-        } else {
-            XCTFail("Claude toolUseResult line should synthesize lightweight marker")
-        }
-        let claudeTurnDur = Data(#"{"type":"system","subtype":"turn_duration","durationMs":1200}"#.utf8)
-        if case .synthetic(let obj) = AgentTranscriptTailReader.preFilterJSONLLine(claudeTurnDur, for: .claude) {
-            XCTAssertEqual(obj["subtype"] as? String, "turn_duration")
-        } else {
-            XCTFail("Claude turn_duration line should synthesize lightweight marker")
-        }
-        let codexOutput = Data(#"{"type":"response_item","payload":{"type":"function_call_output","output":"huge"}}"#.utf8)
-        if case .skip = AgentTranscriptTailReader.preFilterJSONLLine(codexOutput, for: .codex) {} else {
-            XCTFail("Codex function_call_output must be skipped by pre-filter")
-        }
-        let codexStart = Data(#"{"type":"event_msg","payload":{"type":"task_started"}}"#.utf8)
-        if case .synthetic = AgentTranscriptTailReader.preFilterJSONLLine(codexStart, for: .codex) {} else {
-            XCTFail("Codex task_started should synthesize lightweight marker")
-        }
-        let agyGeneric = Data(#"{"type":"GENERIC","step_index":42,"content":"ignored"}"#.utf8)
-        if case .synthetic(let obj) = AgentTranscriptTailReader.preFilterJSONLLine(agyGeneric, for: .agy) {
-            XCTAssertEqual(obj["step_index"] as? Int, 42)
-        } else {
-            XCTFail("Antigravity non-rendered step with step_index should synthesize lightweight marker")
-        }
-
-        // Truncated or trailing-garbage JSON objects must fall through to `.parseJSON` (never synthesize).
-        let truncatedCases: [(CodingAgent, String)] = [
-            (.claude, #"{"type":"result""#),
-            (.claude, #"{"type":"user","toolUseResult":true"#),
-            (.claude, #"{"type":"result"} trailing"#),
-            (.agy, #"{"step_index":42"#),
-            (.codex, #"{"type":"event_msg","payload":{"type":"task_started"}"#),
-            (.codex, #"{"type":"event_msg","payload":{"type":"task_started""#)
-        ]
-        for (agent, raw) in truncatedCases {
-            if case .parseJSON = AgentTranscriptTailReader.preFilterJSONLLine(Data(raw.utf8), for: agent) {
-                // expected
-            } else {
-                XCTFail("Truncated/malformed line \(raw) for \(agent) must fall back to .parseJSON")
-            }
-        }
-
-        // `trimTurns` clamps non-positive `maxTurns` safely to 1 without trapping.
-        var clampSteps: [[String: Any]] = [
-            ["type": "user", "message": ["content": "First"]],
-            ["type": "user", "message": ["content": "Second"]]
-        ]
-        XCTAssertTrue(AgentTranscriptTailReader.trimTurns(&clampSteps, adapter: CodingAgent.claude.adapter, maxTurns: 0))
-        XCTAssertEqual(clampSteps.count, 1)
-
-        // Multi-chunk (>512 KiB) file with bulky ignored progress records crossing chunk boundaries
-        // plus a truncated malformed line that must be rejected rather than synthesized.
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tail-reader-chunks-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-
-        let url = dir.appendingPathComponent("chunked.jsonl")
-        let junk = String(repeating: "A", count: 80_000)
-        var lines: [String] = [
-            #"{"type":"user","message":{"content":"Chunked prompt"}}"#
-        ]
-        for _ in 0..<8 {
-            lines.append(#"{"type":"progress","payload":"\#(junk)"}"#)
-        }
-        lines.append(#"{"type":"result""#)
-        lines.append(#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"After chunks"}]}}"#)
-        try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-
-        let reader = AgentTranscriptTailReader()
-        let reading = try XCTUnwrap(reader.read(AgentSessionLocation(agent: .claude, sessionID: "chunks", url: url)))
-        XCTAssertEqual(reading.lines, ["> Chunked prompt", "", "  After chunks"])
-        XCTAssertEqual(reading.summary?.turnState, .completed)
-    }
-
     func testCodexRolloutWalksNewestDateDirFirstAndLengthenedNegativeTTL() throws {
         XCTAssertGreaterThanOrEqual(CodexAgentAdapter.negativeRolloutCacheTTL, 10.0)
 
@@ -619,255 +391,51 @@ final class AgentAdapterTests: XCTestCase {
 
         // Exercise every subsystem using compileStaticRegex so any bad pattern would fail fast here.
         _ = SecretRedaction.redactSecrets("DB_PASSWORD=placeholder")
-        _ = FeishuTerminalOutputSegmenter.stripANSI("\u{1B}[31mred\u{1B}[0m")
-        _ = FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("claude --model sonnet")
-        _ = FeishuViewportExtractor.detectLikelyWorking(in: ["⠋ Working (esc to interrupt)"])
-        _ = FeishuOutputClassifier.classifyNormalizedLines(["⏺ Done", "  Ran 2 commands"])
+        _ = AgentScreenCleaner.stripANSI("\u{1B}[31mred\u{1B}[0m")
+        _ = AgentScreenCleaner.isShellAgentLaunchCommand("claude --model sonnet")
+        _ = AgentScreenCleaner.cleanTerminalLines(from: "⏺ Done\n  Ran 2 commands\n⠋ Working (esc to interrupt)")
+        _ = AgentViewportExtractor.extract(from: "Do you want to proceed? [Y/n]")
         XCTAssertEqual(FeishuInboundParser.messageText(#"{"text":"@_user_1 hello"}"#), "hello")
         for agent in CodingAgent.allCases {
             _ = agent.adapter.screenChrome
         }
     }
 
-    func testConsolidatedShellQuotingAndNeutralAgentTypes() {
+    func testConsolidatedShellQuoting() {
         XCTAssertEqual(AgentShellQuoting.singleQuoted("a'b"), "'a'\\''b'")
         XCTAssertEqual(CodingAgent.shellQuoted("line1\nline2"), "$'line1\\nline2'")
         XCTAssertEqual(CodingAgent.shellQuotedIfNeeded("gpt-6.1-sol"), "gpt-6.1-sol")
         XCTAssertEqual(CodingAgent.shellQuotedIfNeeded("claude-opus-5-5[1m]"), "'claude-opus-5-5[1m]'")
         XCTAssertEqual(CodingAgent.shellQuoteArgument("--model=claude opus"), "--model='claude opus'")
         XCTAssertEqual(AgentHookFileStore.shellQuote("/tmp/it's here"), "'/tmp/it'\\''s here'")
-
-        // Neutral CodingAgents types match their Feishu compatibility shims identically.
-        XCTAssertTrue(AgentTrackATranscript.self == FeishuTrackATranscript.self)
-        XCTAssertTrue(AgentTrackBViewport.self == FeishuTrackBViewport.self)
-        XCTAssertTrue(AgentTranscriptExtractor.self == FeishuTranscriptExtractor.self)
-        XCTAssertTrue(AgentClassificationResult.self == FeishuClassificationResult.self)
         XCTAssertEqual(CodingAgent.traex.descriptor.iconGlyphID, "trae")
     }
 
-    func testWave3FastTruncateThinkingSummaryLaunchFilterAndActivityClassifier() throws {
+    func testTruncateInlineLaunchFilterAndTheRelaysViewport() throws {
         // 1. Streaming truncateInline matches multi-line trimming, internal spaces, exact boundaries, and huge inputs.
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("   \n\t \r\n ", maxLength: 10), "")
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("  hello  world \n\n  foo  ", maxLength: 40), "hello  world foo")
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("abc   \n", maxLength: 3), "abc")
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("abc   def", maxLength: 4), "abc…")
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("ab c", maxLength: 1), "a…")
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline("a\r\nb", maxLength: 10), "a b")
+        XCTAssertEqual(AgentTextScan.truncateInline("   \n\t \r\n ", maxLength: 10), "")
+        XCTAssertEqual(AgentTextScan.truncateInline("  hello  world \n\n  foo  ", maxLength: 40), "hello  world foo")
+        XCTAssertEqual(AgentTextScan.truncateInline("abc   \n", maxLength: 3), "abc")
+        XCTAssertEqual(AgentTextScan.truncateInline("abc   def", maxLength: 4), "abc…")
+        XCTAssertEqual(AgentTextScan.truncateInline("ab c", maxLength: 1), "a…")
+        XCTAssertEqual(AgentTextScan.truncateInline("a\r\nb", maxLength: 10), "a b")
         let huge = "  First line  \n" + String(repeating: "x", count: 100_000)
-        XCTAssertEqual(AgentTranscriptExtractor.truncateInline(huge, maxLength: 12), "First line …")
+        XCTAssertEqual(AgentTextScan.truncateInline(huge, maxLength: 12), "First line …")
 
-        // 2. Backwards last-paragraph thinkingSummary handles CRLF, trailing blanks, and odd backticks.
-        XCTAssertNil(AntigravityTranscriptRenderer.thinkingSummary(from: "   \r\n\n  "))
-        let thinking = "Early paragraph\nstill early\r\n\r\nFinal `code` line 1\r\nline 2 `unclosed\n\n  "
-        XCTAssertEqual(
-            AntigravityTranscriptRenderer.thinkingSummary(from: thinking, maxLength: 80),
-            "Final `code` line 1 line 2 unclosed"
-        )
+        // 2. UTF-8 pre-filter in isShellAgentLaunchCommand preserves launch matches and skips prose fast.
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("claude --model sonnet"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("~/repos ✔ agy --dangerously-skip-permissions"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("FOO=bar npx codex --full-auto"))
+        XCTAssertFalse(AgentScreenCleaner.isShellAgentLaunchCommand("> claude --model sonnet"))
+        XCTAssertFalse(AgentScreenCleaner.isShellAgentLaunchCommand("This is ordinary terminal output with no CLI launch"))
 
-        // 3. UTF-8 pre-filter in isShellAgentLaunchCommand preserves launch matches and skips prose fast.
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("claude --model sonnet"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("~/repos ✔ agy --dangerously-skip-permissions"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("FOO=bar npx codex --full-auto"))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("> claude --model sonnet"))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("This is ordinary terminal output with no CLI launch"))
-
-        // 4. Lightweight classifyActivity detects prompts, working markers, spinners, and ignores ASCII-art banners.
-        XCTAssertTrue(FeishuViewportExtractor.classifyActivity(from: ["Do you want to proceed? [Y/n]"]).hasInteractivePrompt)
-        XCTAssertTrue(FeishuViewportExtractor.classifyActivity(from: ["Running tests (ctrl+c to interrupt)"]).isLikelyWorking)
-        XCTAssertTrue(FeishuViewportExtractor.classifyActivity(from: ["✻ Thinking…"]).isLikelyWorking)
-        XCTAssertTrue(FeishuViewportExtractor.classifyActivity(from: ["⠋ Building target"]).isLikelyWorking)
-        XCTAssertFalse(FeishuViewportExtractor.classifyActivity(from: ["⣿⣷⣯⣟ Banner logo"]).isLikelyWorking)
-        XCTAssertEqual(FeishuViewportExtractor.classifyActivity(from: ["just an idle shell prompt"]).isLikelyWorking, false)
-
-        // 5. AgentTranscriptTailReader.trimToRecent evicts oldest cached sessions cleanly.
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wave3-trim-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let reader = AgentTranscriptTailReader(maxCachedSessions: 8)
-        for i in 0..<4 {
-            let file = dir.appendingPathComponent("s\(i).jsonl")
-            try #"{"type":"user","message":{"content":"Hi \#(i)"}}"#.appending("\n").write(to: file, atomically: true, encoding: .utf8)
-            _ = reader.read(AgentSessionLocation(agent: .claude, sessionID: "s\(i)", url: file), includeSummary: false)
-        }
-        XCTAssertEqual(reader.cachedSessionCount, 4)
-        reader.trimToRecent(maxCount: 2)
-        XCTAssertEqual(reader.cachedSessionCount, 2)
-    }
-
-    func testAntigravityLongTurnGenericStepsDoNotEvictRenderedPlannerResponses() throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("agy-long-turn-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-
-        let url = dir.appendingPathComponent("transcript_full.jsonl")
-        var jsonl: [String] = [
-            #"{"step_index":0,"type":"USER_INPUT","content":"<USER_REQUEST>\nImplement four features\n</USER_REQUEST>"}"#
-        ]
-        var stepIdx = 1
-        for i in 0..<140 {
-            jsonl.append(#"{"step_index":\#(stepIdx),"type":"PLANNER_RESPONSE","thinking":"Working on milestone \#(i)","tool_calls":[{"name":"run_command","args":{"CommandLine":"echo step-\#(i)"}}]}"#)
-            stepIdx += 1
-            // Interleave 3 non-rendered tool-result / system steps per planner response (560+ total lines).
-            jsonl.append(#"{"step_index":\#(stepIdx),"type":"GENERIC","content":"tool output \#(i)"}"#)
-            stepIdx += 1
-            jsonl.append(#"{"step_index":\#(stepIdx),"type":"GENERIC","content":"extra output \#(i)"}"#)
-            stepIdx += 1
-            if i % 4 == 0 {
-                jsonl.append(#"{"step_index":\#(stepIdx),"type":"SYSTEM_MESSAGE","content":"system reminder \#(i)"}"#)
-                stepIdx += 1
-            }
-        }
-        jsonl.append(#"{"step_index":\#(stepIdx),"type":"PLANNER_RESPONSE","content":"All four MRs have been submitted."}"#)
-        try (jsonl.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-
-        let reader = AgentTranscriptTailReader()
-        let location = AgentSessionLocation(agent: .agy, sessionID: "conv-long", url: url)
-        let reading = try XCTUnwrap(reader.read(location, maxTurns: 4, includeSummary: true, includeThinking: true))
-
-        XCTAssertTrue(reading.lines.contains("> Implement four features"))
-        XCTAssertTrue(reading.lines.contains("  💭 Working on milestone 0"), "Early planner responses must not be evicted by non-rendered GENERIC steps")
-        XCTAssertTrue(reading.lines.contains("  💭 Working on milestone 70"))
-        XCTAssertTrue(reading.lines.contains("  All four MRs have been submitted."))
-        XCTAssertEqual(reading.summary?.assistantMarkdown, "All four MRs have been submitted.")
-        let cachedSteps = try XCTUnwrap(reader.cachedStepCount(for: url.path))
-        XCTAssertLessThanOrEqual(cachedSteps, 150, "Non-rendered GENERIC/SYSTEM_MESSAGE placeholders must not bloat cached step count")
-
-        // Claude historical toolUseResult markers also must not consume step budget while a trailing one still signals streaming.
-        let claudeURL = dir.appendingPathComponent("claude-long.jsonl")
-        var claudeLines: [String] = [
-            #"{"type":"user","message":{"content":"Long Claude turn"}}"#
-        ]
-        for i in 0..<80 {
-            claudeLines.append(#"{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"Bash","input":{"command":"echo \#(i)"}}]}}"#)
-            claudeLines.append(#"{"type":"user","toolUseResult":{"stdout":"ok"},"message":{"content":[]}}"#)
-        }
-        try (claudeLines.joined(separator: "\n") + "\n").write(to: claudeURL, atomically: true, encoding: .utf8)
-
-        let claudeReader = AgentTranscriptTailReader(maxStepsPerTurn: 90, maxRetainedStepBytes: 256 * 1024)
-        let claudeLoc = AgentSessionLocation(agent: .claude, sessionID: "claude-long", url: claudeURL)
-        let claudeReading = try XCTUnwrap(claudeReader.read(claudeLoc, maxTurns: 2, includeSummary: true))
-        XCTAssertTrue(claudeReading.lines.contains("● Bash(echo 0)"), "Historical toolUseResult rows must not crowd out earlier tool calls")
-        XCTAssertEqual(claudeReading.summary?.turnState, .streaming, "Trailing toolUseResult must still keep turn streaming")
-    }
-
-    func testAgentSessionTitleResolutionAcrossAdapters() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("session-title-adapters-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        // 1. Claude Code: `custom-title` beats `ai-title` beats `summary`, including head fallback on >64 KB files.
-        let claudeFile = root.appendingPathComponent("claude-1.jsonl")
-        let claudeContent = [
-            #"{"type":"summary","summary":"Summary title"}"#,
-            #"{"type":"ai-title","aiTitle":"AI generated title"}"#,
-            #"{"type":"custom-title","customTitle":"Renamed Feishu Session"}"#
-        ].joined(separator: "\n") + "\n"
-        try claudeContent.write(to: claudeFile, atomically: true, encoding: .utf8)
-        XCTAssertEqual(
-            AgentRegistry.sessionTitle(for: AgentSessionLocation(agent: .claude, sessionID: "claude-1", url: claudeFile)),
-            "Renamed Feishu Session"
-        )
-
-        let claudeAIOnly = root.appendingPathComponent("claude-2.jsonl")
-        try (#"{"type":"summary","summary":"Old summary"}"# + "\n" + #"{"type":"ai-title","aiTitle":"Auto AI title"}"# + "\n")
-            .write(to: claudeAIOnly, atomically: true, encoding: .utf8)
-        XCTAssertEqual(
-            AgentRegistry.sessionTitle(for: AgentSessionLocation(agent: .claude, sessionID: "claude-2", url: claudeAIOnly)),
-            "Auto AI title"
-        )
-
-        let claudeLarge = root.appendingPathComponent("claude-large.jsonl")
-        let padding = String(repeating: #"{"type":"assistant","message":{"content":[{"type":"text","text":"0123456789abcdef"}]}}"# + "\n", count: 1000)
-        try (#"{"type":"summary","summary":"Leading summary beyond tail"}"# + "\n" + padding)
-            .write(to: claudeLarge, atomically: true, encoding: .utf8)
-        XCTAssertEqual(
-            AgentRegistry.sessionTitle(for: AgentSessionLocation(agent: .claude, sessionID: "claude-large", url: claudeLarge)),
-            "Leading summary beyond tail"
-        )
-
-        // 2. Codex / TRAE: resolves thread title from `<data>/state_5.sqlite` via rollout URL.
-        let codexRoot = root.appendingPathComponent("codex-data", isDirectory: true)
-        let codexSessionsDir = codexRoot.appendingPathComponent("sessions/2026/11/26", isDirectory: true)
-        try FileManager.default.createDirectory(at: codexSessionsDir, withIntermediateDirectories: true)
-        let codexThreadID = "0196a3f2-1111-2222-3333-444455556666"
-        let codexRollout = codexSessionsDir.appendingPathComponent("rollout-2026-11-26-\(codexThreadID).jsonl")
-        try "{}\n".write(to: codexRollout, atomically: true, encoding: .utf8)
-        try createSQLiteDB(
-            at: codexRoot.appendingPathComponent("state_5.sqlite"),
-            statements: [
-                "CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT, title TEXT, first_user_message TEXT);",
-                "INSERT INTO threads (id, name, title, first_user_message) VALUES ('\(codexThreadID)', 'Codex Thread Title', 'Fallback Title', 'First prompt');"
-            ]
-        )
-        XCTAssertEqual(
-            AgentRegistry.sessionTitle(for: AgentSessionLocation(agent: .codex, sessionID: codexThreadID, url: codexRollout)),
-            "Codex Thread Title"
-        )
-
-        // 3. Antigravity: resolves title from `<data>/conversation_summaries.db` via brain transcript URL.
-        let agyRoot = root.appendingPathComponent("agy-data", isDirectory: true)
-        let agyConvID = "7c2c60ec-dc8f-4a58-ba97-e2c2e4bb379b"
-        let agyLogs = agyRoot.appendingPathComponent("brain/\(agyConvID)/.system_generated/logs", isDirectory: true)
-        try FileManager.default.createDirectory(at: agyLogs, withIntermediateDirectories: true)
-        let agyTranscript = agyLogs.appendingPathComponent("transcript_full.jsonl")
-        try "{}\n".write(to: agyTranscript, atomically: true, encoding: .utf8)
-        try createSQLiteDB(
-            at: agyRoot.appendingPathComponent("conversation_summaries.db"),
-            statements: [
-                "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT, preview TEXT, parent_conversation_id TEXT);",
-                "INSERT INTO conversation_summaries (conversation_id, title, preview, parent_conversation_id) VALUES ('\(agyConvID)', 'Antigravity Session Title', 'Preview text', '');"
-            ]
-        )
-        XCTAssertEqual(
-            AgentRegistry.sessionTitle(for: AgentSessionLocation(agent: .agy, sessionID: agyConvID, url: agyTranscript)),
-            "Antigravity Session Title"
-        )
-    }
-
-    func testAntigravitySummarizeLatestTurnResetsUsageOnNewUserInput() throws {
-        let adapter = AntigravityAgentAdapter()
-        let stepsWithTurn5WithoutUsage: [[String: Any]] = [
-            ["step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\n第四轮\n</USER_REQUEST>"],
-            [
-                "step_index": 1,
-                "type": "PLANNER_RESPONSE",
-                "content": "第四轮回答。",
-                "model": "gemini-4-neon-high",
-                "input_tokens": 47_000,
-                "output_tokens": 250
-            ],
-            ["step_index": 2, "type": "USER_INPUT", "content": "<USER_REQUEST>\n第五轮\n</USER_REQUEST>"],
-            ["step_index": 3, "type": "PLANNER_RESPONSE", "content": "第五轮回答。"]
-        ]
-        let summaryNoUsage = try XCTUnwrap(adapter.summarizeLatestTurn(stepsWithTurn5WithoutUsage, fileAgeSeconds: 1.0))
-        XCTAssertEqual(summaryNoUsage.userPrompt, "第五轮")
-        XCTAssertEqual(summaryNoUsage.assistantMarkdown, "第五轮回答。")
-        XCTAssertNil(summaryNoUsage.usage, "Turn 5 without usage must not inherit Turn 4's model/inputTokens")
-
-        var stepsWithTurn5Usage = stepsWithTurn5WithoutUsage
-        stepsWithTurn5Usage.append([
-            "step_index": 4,
-            "type": "PLANNER_RESPONSE",
-            "content": "第五轮补充。",
-            "model": "gemini-4-neon-high",
-            "input_tokens": 1_800,
-            "output_tokens": 90
-        ])
-        let summaryWithUsage = try XCTUnwrap(adapter.summarizeLatestTurn(stepsWithTurn5Usage, fileAgeSeconds: 1.0))
-        XCTAssertEqual(summaryWithUsage.usage?.model, "gemini-4-neon-high")
-        XCTAssertEqual(summaryWithUsage.usage?.inputTokens, 1_800)
-        XCTAssertEqual(summaryWithUsage.usage?.outputTokens, 90)
-    }
-
-    private func createSQLiteDB(at url: URL, statements: [String]) throws {
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        defer { sqlite3_close(db) }
-        for sql in statements {
-            XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, "SQL failed: \(sql)")
-        }
+        // 3. What a relay hands over of the screen: its last lines, and the question it ends with.
+        let viewport = try XCTUnwrap(AgentViewportExtractor.extract(
+            from: "one\n\n\ntwo   \nEdit App.swift\nDo you want to proceed? [Y/n]\n\n", maxLines: 3
+        ))
+        XCTAssertEqual(viewport.viewportTail, "two\nEdit App.swift\nDo you want to proceed? [Y/n]")
+        XCTAssertEqual(viewport.interactivePromptHint, "Do you want to proceed? [Y/n]")
+        XCTAssertNil(AgentViewportExtractor.extract(from: "just an idle shell prompt")?.interactivePromptHint)
+        XCTAssertNil(AgentViewportExtractor.extract(from: " \n\n"))
     }
 }

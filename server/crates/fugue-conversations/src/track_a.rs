@@ -1,9 +1,8 @@
 //! Track A: the agent's own record of the conversation, rendered as the "virtual screen" the
 //! stream buffer follows (`> prompt`, two-space-indented reply text, `● Tool(detail)` rows), as
-//! the app's `AgentVirtualScreenBuilder` (Sources/FugueCodingAgents/AgentTranscriptTrackA.swift)
-//! writes it. The transcripts are read by the server's own readers
+//! the Mac app's former `AgentVirtualScreenBuilder` wrote it. The transcripts are read by the server's own readers
 //! (`dual_track::extract_structured_transcript`: Claude Code, Codex/TRAE, Antigravity, Cursor),
-//! not by a port of the app's incremental tail reader.
+//! not by a port of the app's former incremental tail reader.
 
 use std::path::Path;
 use std::time::SystemTime;

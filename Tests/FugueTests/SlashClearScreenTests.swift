@@ -24,7 +24,7 @@ final class SlashClearScreenTests: XCTestCase {
                 isScrolledToBottom: true
             )
             XCTAssertEqual(
-                FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+                AgentScreenCleaner.submittedSlashClearCommand(
                     fromInputBytes: enterBytes,
                     viewportSnapshot: snap,
                     agent: .claude
@@ -43,7 +43,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\r".utf8),
                 viewportSnapshot: codexSnap,
                 agent: .codex
@@ -51,7 +51,7 @@ final class SlashClearScreenTests: XCTestCase {
             "/new fix tests"
         )
         XCTAssertNil(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\r".utf8),
                 viewportSnapshot: codexSnap,
                 agent: .claude
@@ -67,7 +67,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\r".utf8),
                 viewportSnapshot: agyResetSnap,
                 agent: .agy
@@ -75,7 +75,7 @@ final class SlashClearScreenTests: XCTestCase {
             "/reset"
         )
         XCTAssertNil(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\r".utf8),
                 viewportSnapshot: agyResetSnap,
                 agent: .codex
@@ -97,7 +97,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\r".utf8),
                 viewportSnapshot: popupSnap,
                 agent: .claude
@@ -120,7 +120,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.composerClearCommandTail(in: hiddenCursorBox, agent: .claude),
+            AgentScreenCleaner.composerClearCommandTail(in: hiddenCursorBox, agent: .claude),
             "/clear"
         )
 
@@ -137,7 +137,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.composerClearCommandTail(in: hiddenCursorPopup, agent: .claude),
+            AgentScreenCleaner.composerClearCommandTail(in: hiddenCursorPopup, agent: .claude),
             "/clear"
         )
 
@@ -156,7 +156,7 @@ final class SlashClearScreenTests: XCTestCase {
             cursorVisible: false,
             isScrolledToBottom: true
         )
-        XCTAssertNil(FeishuTerminalOutputSegmenter.composerClearCommandTail(in: hiddenCursorEmptyActive, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.composerClearCommandTail(in: hiddenCursorEmptyActive, agent: .claude))
 
         // Hidden cursor when scrolled up away from bottom must return nil.
         let hiddenCursorScrolledUp = TerminalViewportCursorSnapshot(
@@ -170,11 +170,11 @@ final class SlashClearScreenTests: XCTestCase {
             cursorVisible: false,
             isScrolledToBottom: false
         )
-        XCTAssertNil(FeishuTerminalOutputSegmenter.composerClearCommandTail(in: hiddenCursorScrolledUp, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.composerClearCommandTail(in: hiddenCursorScrolledUp, agent: .claude))
 
         // Inline command submission and bracketed paste.
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("/clear\r".utf8),
                 viewportSnapshot: nil,
                 agent: .claude
@@ -182,7 +182,7 @@ final class SlashClearScreenTests: XCTestCase {
             "/clear"
         )
         XCTAssertEqual(
-            FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+            AgentScreenCleaner.submittedSlashClearCommand(
                 fromInputBytes: Data("\u{1b}[200~/new\u{1b}[201~\r".utf8),
                 viewportSnapshot: nil,
                 agent: .codex
@@ -198,10 +198,10 @@ final class SlashClearScreenTests: XCTestCase {
             cursorVisible: true,
             isScrolledToBottom: true
         )
-        XCTAssertNil(FeishuTerminalOutputSegmenter.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}[13;2u".utf8), viewportSnapshot: activeSnap, agent: .claude))
-        XCTAssertNil(FeishuTerminalOutputSegmenter.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}\r".utf8), viewportSnapshot: activeSnap, agent: .claude))
-        XCTAssertNil(FeishuTerminalOutputSegmenter.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}[13;1:3u".utf8), viewportSnapshot: activeSnap, agent: .claude))
-        XCTAssertNil(FeishuTerminalOutputSegmenter.submittedSlashClearCommand(fromInputBytes: Data("/clear\nhello\r".utf8), viewportSnapshot: nil, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}[13;2u".utf8), viewportSnapshot: activeSnap, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}\r".utf8), viewportSnapshot: activeSnap, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.submittedSlashClearCommand(fromInputBytes: Data("\u{1b}[13;1:3u".utf8), viewportSnapshot: activeSnap, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.submittedSlashClearCommand(fromInputBytes: Data("/clear\nhello\r".utf8), viewportSnapshot: nil, agent: .claude))
 
         let menuSnap = TerminalViewportCursorSnapshot(
             viewportLines: ["❯ 1. Yes"],
@@ -210,16 +210,16 @@ final class SlashClearScreenTests: XCTestCase {
             cursorVisible: true,
             isScrolledToBottom: true
         )
-        XCTAssertNil(FeishuTerminalOutputSegmenter.submittedSlashClearCommand(fromInputBytes: Data("\r".utf8), viewportSnapshot: menuSnap, agent: .claude))
+        XCTAssertNil(AgentScreenCleaner.submittedSlashClearCommand(fromInputBytes: Data("\r".utf8), viewportSnapshot: menuSnap, agent: .claude))
 
         // Banner and error detection helpers.
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.containsSlashCommandError(in: ["❯ /new", "Unknown skill: new"]))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.containsSlashCommandError(in: ["Unknown command: /reset"]))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.containsSlashCommandError(in: ["All tests passed."]))
+        XCTAssertTrue(AgentScreenCleaner.containsSlashCommandError(in: ["❯ /new", "Unknown skill: new"]))
+        XCTAssertTrue(AgentScreenCleaner.containsSlashCommandError(in: ["Unknown command: /reset"]))
+        XCTAssertFalse(AgentScreenCleaner.containsSlashCommandError(in: ["All tests passed."]))
 
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.containsClearConfirmationBanner(in: ["Conversation cleared."]))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.containsClearConfirmationBanner(in: ["Claude Code v2.1", "(no content)"]))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.containsClearConfirmationBanner(in: ["Editing Sources/App.swift"]))
+        XCTAssertGreaterThan(AgentScreenCleaner.clearConfirmationBannerLineCount(in: ["Conversation cleared."]), 0)
+        XCTAssertGreaterThan(AgentScreenCleaner.clearConfirmationBannerLineCount(in: ["Claude Code v2.1", "(no content)"]), 0)
+        XCTAssertEqual(AgentScreenCleaner.clearConfirmationBannerLineCount(in: ["Editing Sources/App.swift"]), 0)
     }
 
     func testHiddenCursorComposerClearCommandIgnoresHistoricalClearAboveBoxAndOutput() {
@@ -239,7 +239,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertNil(
-            FeishuTerminalOutputSegmenter.composerClearCommandTail(
+            AgentScreenCleaner.composerClearCommandTail(
                 in: wrappedComposerWithHistoricalClear,
                 agent: .claude
             ),
@@ -262,7 +262,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertNil(
-            FeishuTerminalOutputSegmenter.composerClearCommandTail(
+            AgentScreenCleaner.composerClearCommandTail(
                 in: permissionMenuWithHistoricalClear,
                 agent: .claude
             ),
@@ -283,7 +283,7 @@ final class SlashClearScreenTests: XCTestCase {
             isScrolledToBottom: true
         )
         XCTAssertNil(
-            FeishuTerminalOutputSegmenter.composerClearCommandTail(
+            AgentScreenCleaner.composerClearCommandTail(
                 in: historicalClearWithOutputBelow,
                 agent: .claude
             ),

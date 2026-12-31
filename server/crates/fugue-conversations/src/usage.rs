@@ -1,9 +1,8 @@
 //! The latest turn's token use and plan limits, read from the agent's own record: the model,
 //! context use, output tokens, quota windows and turn duration the card footer shows. Ports of
-//! the usage parts of `AgentTranscriptExtractor.summarizeClaude` / `summarizeCodex`
-//! (Sources/FugueCodingAgents/FeishuDualTrackExtractor.swift) and
-//! `AntigravityAgentAdapter.summarizeLatestTurn` (CodingAgentAdapters.swift). Cursor's record
-//! carries no usage, as in the app.
+//! the usage parts of the Mac app's former `AgentTranscriptExtractor.summarizeClaude` /
+//! `summarizeCodex` and `AntigravityAgentAdapter.summarizeLatestTurn`. Cursor's record carries no
+//! usage.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

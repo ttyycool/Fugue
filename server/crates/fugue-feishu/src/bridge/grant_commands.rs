@@ -1,5 +1,5 @@
 //! `/grant`, `/ungrant` (`/revoke`) and `/grants` (`/grant list`): the decision part of the app's
-//! `handleCollaboratorCommand` (`Sources/Fugue/FeishuBridgeSlashHandlers.swift`), as a pure
+//! `handleCollaboratorCommand`, as a pure
 //! function. The caller checks that the sender is the owner (the app only routes owner messages
 //! here), applies the returned changes to the grant store and posts the reply as a launcher
 //! status card (`crate::card20::build_launcher_status_card_object`), into the session's topic when

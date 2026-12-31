@@ -1,8 +1,8 @@
-//! Semantic classification of coding-agent terminal output for Feishu cards, as the Mac app
-//! does it: every line of a capture is tagged (startup banner, user prompt, thinking, timing,
+//! Semantic classification of coding-agent terminal output for Feishu cards, as the Mac
+//! app did it: every line of a capture is tagged (startup banner, user prompt, thinking, timing,
 //! tool call, narrative, interactive prompt, chrome noise), consecutive tool calls fold into one
-//! batch, and a turn is sliced into card-sized segments. A port of `FeishuOutputClassifier`
-//! (Sources/FugueCodingAgents/FeishuOutputClassifier.swift).
+//! batch, and a turn is sliced into card-sized segments. A port of the app's
+//! former `FeishuOutputClassifier`.
 //!
 //! Character counts are Unicode scalar counts where Swift counts grapheme clusters; they differ
 //! only for combining sequences (`⚠️`, flags), which can only nudge where a card splits.

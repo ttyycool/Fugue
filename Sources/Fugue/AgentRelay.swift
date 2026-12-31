@@ -367,7 +367,7 @@ struct AgentRelayPacket: Codable, Equatable, Identifiable {
     var role: AgentRelayRolePreset
     var customInstruction: String
     var conversation: AgentRelayConversation?
-    var trackB: FeishuTrackBViewport?
+    var trackB: AgentTrackBViewport?
     var gitContext: AgentRelayGitContext?
     var savedFilePath: String?
     var savedArchiveRelativePath: String? = nil
@@ -501,7 +501,7 @@ struct AgentRelayPacket: Codable, Equatable, Identifiable {
         if let relativeFilePath, !relativeFilePath.isEmpty {
             parts.append("Read `\(relativeFilePath)` first for the full handoff packet (original user request, previous agent output, tool trajectory, git status, and terminal viewport).")
         } else if let summary = conversation?.reply ?? trackB?.viewportTail, !summary.isEmpty {
-            let inline = FeishuTranscriptExtractor.truncateInline(summary, maxLength: 320)
+            let inline = AgentTextScan.truncateInline(summary, maxLength: 320)
             parts.append("Prior context: \(inline)")
         }
         parts.append(role.promptDirective)
@@ -549,7 +549,7 @@ struct AgentRelaySourceSnapshot: Sendable {
 
 struct AgentRelayCapturedContext: Sendable {
     var conversation: AgentRelayConversation?
-    var trackB: FeishuTrackBViewport?
+    var trackB: AgentTrackBViewport?
     var gitContext: AgentRelayGitContext?
 }
 
@@ -606,8 +606,8 @@ enum AgentRelayBuilder {
             snapshot.serverBlockID.flatMap { ServedConversation.read(blockID: $0, from: server) }
         }.map(AgentRelayConversation.init)
 
-        let trackB: FeishuTrackBViewport? = snapshot.preferences.includeViewport
-            ? snapshot.rawViewportCapture.flatMap { FeishuViewportExtractor.extract(from: $0, maxLines: 22) }
+        let trackB: AgentTrackBViewport? = snapshot.preferences.includeViewport
+            ? snapshot.rawViewportCapture.flatMap { AgentViewportExtractor.extract(from: $0, maxLines: 22) }
             : nil
 
         let gitContext: AgentRelayGitContext? = snapshot.preferences.includeGitContext && !snapshot.isRemote

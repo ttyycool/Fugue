@@ -1,5 +1,5 @@
 //! Group messages that do not @mention the bot: a port of `FeishuGroupMentionRules` and
-//! `FeishuGroupBotRoster` (`Sources/Fugue/FeishuBridgeGroupMentions.swift`).
+//! `FeishuGroupBotRoster`.
 //!
 //! Members may talk to a bound session without an @mention (`groupMentionFree`), unless the
 //! group has other bots: then the bot waits for its @mention, unless it is the group's primary

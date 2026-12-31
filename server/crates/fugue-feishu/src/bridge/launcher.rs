@@ -1,7 +1,7 @@
 //! The session launcher in the server: the card the owner gets for a new message (or `/new`,
 //! `/launch`), its pickers, and starting the chosen agent in a Fugue session with its topic.
-//! A port of the launcher parts of `FeishuBridgeSlashHandlers.swift` (drafts, catalog, card) and
-//! `FeishuBridgeTopicSharing.swift` (the launcher callbacks, `handleLauncherSubmit`,
+//! A port of the launcher parts of `FeishuBridgeSlashHandlers` (drafts, catalog, card) and
+//! `FeishuBridgeTopicSharing` (the launcher callbacks, `handleLauncherSubmit`,
 //! `launchAgentAndBindTopic`), on top of `agent.catalog` / `agent.launch` (contract C3).
 //!
 //! Differences from the app: sessions are the server's (the first one counts as the active

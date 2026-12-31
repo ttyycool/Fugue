@@ -24,7 +24,7 @@ extension CodingAgent {
 public enum AgentConfigFolder {
     /// The usual folder.
     public static func usual(of agent: CodingAgent) -> URL {
-        agent == .traex ? CodexTitleResolver.defaultTraexDataDirectory() : CodexTitleResolver.defaultDataDirectory()
+        agent == .traex ? CodexThreadLocator.defaultTraexDataDirectory() : CodexThreadLocator.defaultDataDirectory()
     }
 
     /// The folder `agent` has with `environment`, for a user whose home is `home` unless that names one.

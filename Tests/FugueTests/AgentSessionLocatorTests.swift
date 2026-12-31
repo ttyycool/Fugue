@@ -6,9 +6,7 @@ import SQLite3
 import XCTest
 @testable import Fugue
 
-final class AntigravityTitleTests: XCTestCase {
-    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
+final class AgentSessionLocatorTests: XCTestCase {
     private func execSQL(_ db: OpaquePointer, _ sql: String) throws {
         var errMsg: UnsafeMutablePointer<CChar>?
         let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
@@ -20,256 +18,7 @@ final class AntigravityTitleTests: XCTestCase {
         }
     }
 
-    private func upsertRow(
-        db: OpaquePointer,
-        id: String,
-        title: String,
-        preview: String,
-        parent: String = ""
-    ) throws {
-        let sql = """
-        INSERT INTO conversation_summaries (conversation_id, title, preview, parent_conversation_id)
-        VALUES (?1, ?2, ?3, ?4)
-        ON CONFLICT(conversation_id) DO UPDATE SET
-            title = excluded.title,
-            preview = excluded.preview,
-            parent_conversation_id = excluded.parent_conversation_id;
-        """
-        var stmt: OpaquePointer?
-        XCTAssertEqual(sqlite3_prepare_v2(db, sql, -1, &stmt, nil), SQLITE_OK)
-        defer { sqlite3_finalize(stmt) }
-        guard let stmt else { return }
-
-        _ = id.withCString { sqlite3_bind_text(stmt, 1, $0, -1, Self.transient) }
-        _ = title.withCString { sqlite3_bind_text(stmt, 2, $0, -1, Self.transient) }
-        _ = preview.withCString { sqlite3_bind_text(stmt, 3, $0, -1, Self.transient) }
-        _ = parent.withCString { sqlite3_bind_text(stmt, 4, $0, -1, Self.transient) }
-        XCTAssertEqual(sqlite3_step(stmt), SQLITE_DONE)
-    }
-
-    func testResolvesTitlePreviewParentChainWALUpdateAndOpenPresenceFD() throws {
-        let root = URL(fileURLWithPath: "/tmp/fugue-agy-title-\(UUID().uuidString)", isDirectory: true)
-        let dataDir = root.appendingPathComponent("antigravity-cli", isDirectory: true)
-        let presenceDir = dataDir.appendingPathComponent("presence", isDirectory: true)
-        try FileManager.default.createDirectory(at: presenceDir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-
-        let dbURL = dataDir.appendingPathComponent("conversation_summaries.db", isDirectory: false)
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
-        guard let db else { return XCTFail("Failed to open temp sqlite DB") }
-        defer { sqlite3_close(db) }
-
-        try execSQL(db, "PRAGMA journal_mode=WAL;")
-        try execSQL(db, """
-        CREATE TABLE conversation_summaries (
-            conversation_id TEXT PRIMARY KEY,
-            title TEXT NOT NULL DEFAULT '',
-            preview TEXT NOT NULL DEFAULT '',
-            parent_conversation_id TEXT NOT NULL DEFAULT ''
-        );
-        """)
-
-        let rootID = "11111111-2222-3333-4444-555555555555"
-        let childID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-        let previewOnlyID = "99999999-8888-7777-6666-555555555555"
-
-        // Empty title initially falls back to cleaned single-line preview.
-        try upsertRow(db: db, id: rootID, title: "", preview: "\n[plan review]\n调研飞书集成方案\n第二行补充")
-        try upsertRow(db: db, id: childID, title: "子代理任务", preview: "child preview", parent: rootID)
-        try upsertRow(db: db, id: previewOnlyID, title: "", preview: "修复 Antigravity Tab 标题显示问题")
-
-        let resolver = AntigravityTitleResolver.shared
-        XCTAssertEqual(resolver.resolveTitle(conversationID: rootID, dataDirectory: dataDir), "调研飞书集成方案")
-        XCTAssertEqual(resolver.resolveTitle(conversationID: previewOnlyID, dataDirectory: dataDir), "修复 Antigravity Tab 标题显示问题")
-
-        // Child subagent walks up parent_conversation_id to root conversation's title/preview.
-        XCTAssertEqual(resolver.resolveTitle(conversationID: childID, dataDirectory: dataDir), "调研飞书集成方案")
-
-        // Updating title in WAL mode invalidates statPair cache even without WAL checkpoint.
-        usleep(20_000)
-        try upsertRow(db: db, id: rootID, title: "飞书机器人与Agent双向联动调研", preview: "调研飞书集成方案")
-        XCTAssertEqual(resolver.resolveTitle(conversationID: rootID, dataDirectory: dataDir), "飞书机器人与Agent双向联动调研")
-        XCTAssertEqual(resolver.resolveTitle(conversationID: childID, dataDirectory: dataDir), "飞书机器人与Agent双向联动调研")
-
-        // End-to-end FD lookup on current process with an open presence/<uuid>.lock descriptor.
-        let lockURL = presenceDir.appendingPathComponent("\(rootID).lock", isDirectory: false)
-        let fd = Darwin.open(lockURL.path, O_CREAT | O_RDWR, 0o600)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { if fd >= 0 { Darwin.close(fd) } }
-
-        let resolvedViaProcess = resolver.title(forProcess: getpid())
-        XCTAssertEqual(resolvedViaProcess, "飞书机器人与Agent双向联动调研")
-    }
-
-    private func upsertCodexThread(
-        db: OpaquePointer,
-        id: String,
-        name: String,
-        title: String,
-        firstUserMessage: String = "",
-        parentID: String = ""
-    ) throws {
-        let sql = """
-        INSERT INTO threads (id, name, title, first_user_message, attached_thread_parent_id)
-        VALUES (?1, ?2, ?3, ?4, ?5)
-        ON CONFLICT(id) DO UPDATE SET
-            name = excluded.name,
-            title = excluded.title,
-            first_user_message = excluded.first_user_message,
-            attached_thread_parent_id = excluded.attached_thread_parent_id;
-        """
-        var stmt: OpaquePointer?
-        XCTAssertEqual(sqlite3_prepare_v2(db, sql, -1, &stmt, nil), SQLITE_OK)
-        defer { sqlite3_finalize(stmt) }
-        guard let stmt else { return }
-
-        _ = id.withCString { sqlite3_bind_text(stmt, 1, $0, -1, Self.transient) }
-        _ = name.withCString { sqlite3_bind_text(stmt, 2, $0, -1, Self.transient) }
-        _ = title.withCString { sqlite3_bind_text(stmt, 3, $0, -1, Self.transient) }
-        _ = firstUserMessage.withCString { sqlite3_bind_text(stmt, 4, $0, -1, Self.transient) }
-        _ = parentID.withCString { sqlite3_bind_text(stmt, 5, $0, -1, Self.transient) }
-        XCTAssertEqual(sqlite3_step(stmt), SQLITE_DONE)
-    }
-
-    func testCodexTitleResolverReadsWALStateDBOpenLockFDAndOSCUUID() throws {
-        let root = URL(fileURLWithPath: "/tmp/fugue-codex-title-\(UUID().uuidString)", isDirectory: true)
-        let codexDir = root.appendingPathComponent(".codex", isDirectory: true)
-        let locksDir = codexDir.appendingPathComponent("thread-writer-locks", isDirectory: true)
-        try FileManager.default.createDirectory(at: locksDir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-
-        let dbURL = codexDir.appendingPathComponent("state_5.sqlite", isDirectory: false)
-        let walURL = codexDir.appendingPathComponent("state_5.sqlite-wal", isDirectory: false)
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
-        guard let db else { return XCTFail("Failed to open temp codex sqlite DB") }
-        defer { sqlite3_close(db) }
-
-        try execSQL(db, "PRAGMA journal_mode=WAL;")
-        try execSQL(db, """
-        CREATE TABLE threads (
-            id TEXT PRIMARY KEY,
-            name TEXT,
-            title TEXT NOT NULL DEFAULT '',
-            first_user_message TEXT NOT NULL DEFAULT '',
-            attached_thread_parent_id TEXT
-        );
-        """)
-
-        let emptyID = "01a1a420-5d4e-709d-9f76-ee02583d496f"
-        let promptOnlyID = "01a181e6-9fde-7ae3-9762-4654c2111ad3"
-        let namedID = "01a18803-0986-7b6e-873d-12282a92c08d"
-        let childID = "01a19999-1111-2222-3333-444444444444"
-
-        try upsertCodexThread(db: db, id: emptyID, name: "", title: "")
-        try upsertCodexThread(db: db, id: promptOnlyID, name: "", title: "--NATIVE-AUTOMATION--\n你知道Fugue这个终端么")
-        try upsertCodexThread(db: db, id: namedID, name: "了解 Fugue 终端", title: "你知道Fugue这个终端么")
-        try upsertCodexThread(db: db, id: childID, name: "子会话", title: "child prompt", parentID: namedID)
-
-        let resolver = CodexTitleResolver.shared
-        let stampBefore = SQLiteQueryOnlyReader.statPair(dbPath: dbURL.path, walPath: walURL.path)
-
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "Idle · Fugue · \(emptyID)",
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "Codex"
-        )
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "",
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "Codex"
-        )
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "Working · \(promptOnlyID)",
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "你知道Fugue这个终端么"
-        )
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "⠋ Working · 了解 Fugue 终端 · Fugue · \(namedID)",
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "了解 Fugue 终端"
-        )
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: childID,
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "了解 Fugue 终端"
-        )
-
-        // Read-only query must leave SQLite and WAL timestamps/sizes completely unchanged.
-        let stampAfter = SQLiteQueryOnlyReader.statPair(dbPath: dbURL.path, walPath: walURL.path)
-        XCTAssertEqual(stampBefore, stampAfter)
-
-        // WAL update invalidates cached DB result without requiring checkpoint.
-        usleep(20_000)
-        try upsertCodexThread(db: db, id: namedID, name: "统一 Codex 会话标题", title: "你知道Fugue这个终端么")
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "Idle · Fugue · \(namedID)",
-                cwd: "/Users/developer/repos/Fugue",
-                dataDirectory: codexDir
-            ),
-            "统一 Codex 会话标题"
-        )
-
-        // End-to-end FD lookup on current process via open thread-writer-locks/<uuid>.lock.
-        let lockURL = locksDir.appendingPathComponent("\(namedID).lock", isDirectory: false)
-        let fd = Darwin.open(lockURL.path, O_CREAT | O_RDWR, 0o600)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { if fd >= 0 { Darwin.close(fd) } }
-
-        let location = resolver.threadLocation(forProcess: getpid(), bypassCache: true)
-        XCTAssertEqual(location?.threadID, namedID)
-        XCTAssertEqual(location?.dataDirectory?.standardizedFileURL.path, codexDir.standardizedFileURL.path)
-    }
-
-    /// Two Codex tabs in one folder: the app-server holds both threads, and a new conversation
-    /// (nothing written yet) matched the other tab's busy thread and showed its name. Codex's own
-    /// title names its thread id, cut short; a thread found otherwise must start with it.
-    func testCodexTitleThreadIDPrefixRejectsAnotherTabsThread() {
-        let newTab = "build-tools-platform | 01a25e98-f090-7c9c-bb16-d264e..."
-        let busyTab = "⠼ 分析 build 脚本并配置默认模型 | build-tools-platform | 01a25e90-e1ef-76d4-a517-06ba8..."
-        XCTAssertEqual(AgentTitleNormalizer.codexThreadIDPrefix(in: newTab), "01a25e98-f090-7c9c-bb16-d264e")
-        XCTAssertEqual(AgentTitleNormalizer.codexThreadIDPrefix(in: busyTab), "01a25e90-e1ef-76d4-a517-06ba8")
-        XCTAssertEqual(
-            AgentTitleNormalizer.codexThreadIDPrefix(in: "Codex | 01A25E98-F090-7C9C-BB16-D264E1234567"),
-            "01a25e98-f090-7c9c-bb16-d264e1234567"
-        )
-        XCTAssertNil(AgentTitleNormalizer.codexThreadIDPrefix(in: "分析 build 脚本 | build-tools-platform"))
-
-        let busyThread = "01a25e90-e1ef-76d4-a517-06ba8aaaaaaa"
-        let newThread = "01a25e98-f090-7c9c-bb16-d264ebbbbbbb"
-        XCTAssertFalse(AgentTitleNormalizer.codexTitleAdmitsThread(busyThread, oscTitle: newTab),
-                       "the other tab's thread is not this Codex's")
-        XCTAssertTrue(AgentTitleNormalizer.codexTitleAdmitsThread(newThread, oscTitle: newTab))
-        XCTAssertTrue(AgentTitleNormalizer.codexTitleAdmitsThread(busyThread, oscTitle: "分析 build 脚本 | build-tools-platform"),
-                      "a title without an id leaves the correlation as it was")
-        // Until Codex names the new conversation, the tab shows the fallback, not a borrowed name.
-        XCTAssertEqual(AgentTitleNormalizer.sanitizedCodexOSCTitle(newTab, cwd: "/tmp/build-tools-platform"), "Codex")
-    }
-
-    func testClaudeAndCodexOSCTitleSanitizationAndCodingAgentTitlePath() {
+    func testClaudeAndCodexOSCTitleSanitization() {
         XCTAssertEqual(AgentTitleNormalizer.sanitizedClaudeTitle("✳ 移动端首页加载优化"), "移动端首页加载优化")
         XCTAssertEqual(AgentTitleNormalizer.sanitizedClaudeTitle("✢ 移动端首页加载优化"), "移动端首页加载优化")
         XCTAssertEqual(AgentTitleNormalizer.sanitizedClaudeTitle("⠋ 移动端首页加载优化"), "移动端首页加载优化")
@@ -295,6 +44,19 @@ final class AntigravityTitleTests: XCTestCase {
             "Codex"
         )
 
+        XCTAssertEqual(
+            AgentTitleNormalizer.sanitizedCodexOSCTitle("TRAE CLI · Fugue", cwd: "/Users/developer/repos/Fugue", fallbackTitle: "TRAE"),
+            "TRAE"
+        )
+        // Until Codex names a new conversation, its title holds the thread id cut short: the fallback shows.
+        XCTAssertEqual(
+            AgentTitleNormalizer.sanitizedCodexOSCTitle(
+                "build-tools-platform | 01a25e98-f090-7c9c-bb16-d264e...",
+                cwd: "/tmp/build-tools-platform"
+            ),
+            "Codex"
+        )
+
         XCTAssertTrue(AgentTitleNormalizer.showsDirectoryBesideReportedTitle(programName: "claude", oscTitle: "✳ 移动端首页加载优化"))
         XCTAssertTrue(AgentTitleNormalizer.showsDirectoryBesideReportedTitle(programName: "node", oscTitle: "✳ 移动端首页加载优化"))
         XCTAssertTrue(AgentTitleNormalizer.showsDirectoryBesideReportedTitle(programName: "codex", oscTitle: "Idle · Fugue"))
@@ -305,77 +67,29 @@ final class AntigravityTitleTests: XCTestCase {
         XCTAssertFalse(AgentTitleNormalizer.showsDirectoryBesideReportedTitle(programName: "sh", oscTitle: "SCRIPT_TITLE"))
     }
 
-    func testTraexTitleResolverReadsLockFDAndSQLiteWithoutAttachedParentColumn() throws {
+    func testTraexThreadIsFoundFromItsOpenLock() throws {
         let root = URL(fileURLWithPath: "/tmp/fugue-traex-title-\(UUID().uuidString)", isDirectory: true)
         let traexDir = root.appendingPathComponent(".trae/cli", isDirectory: true)
         let locksDir = traexDir.appendingPathComponent("thread-lifecycle-locks", isDirectory: true)
         try FileManager.default.createDirectory(at: locksDir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
 
-        let dbURL = traexDir.appendingPathComponent("state_5.sqlite", isDirectory: false)
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
-        guard let db else { return XCTFail("Failed to open temp traex sqlite DB") }
-        defer { sqlite3_close(db) }
-
-        try execSQL(db, "PRAGMA journal_mode=WAL;")
-        // traex state_5.sqlite omits attached_thread_parent_id.
-        try execSQL(db, """
-        CREATE TABLE threads (
-            id TEXT PRIMARY KEY,
-            name TEXT,
-            title TEXT NOT NULL DEFAULT '',
-            first_user_message TEXT NOT NULL DEFAULT ''
-        );
-        """)
-
         let namedID = "019d8f34-1234-7000-8000-000000000001"
-        let promptOnlyID = "019d8f34-1234-7000-8000-000000000002"
-        try execSQL(db, """
-        INSERT INTO threads(id, name, title, first_user_message) VALUES
-            ('\(namedID)', '修复 TRAE 会话标题', 'fallback prompt', 'first message'),
-            ('\(promptOnlyID)', '', '', '帮我查看这个仓库');
-        """)
 
         let lockURL = locksDir.appendingPathComponent("\(namedID).lock", isDirectory: false)
         let fd = Darwin.open(lockURL.path, O_CREAT | O_RDWR, 0o600)
         XCTAssertGreaterThanOrEqual(fd, 0)
         defer { if fd >= 0 { Darwin.close(fd) } }
 
-        let resolver = CodexTitleResolver.shared
-        let location = resolver.threadLocation(forProcess: getpid(), bypassCache: true)
+        let resolver = CodexThreadLocator.shared
+        let location = resolver.resolvedThreadLocation(forProcess: getpid(), bypassCache: true)
         XCTAssertEqual(location?.threadID, namedID)
         XCTAssertEqual(location?.dataDirectory?.standardizedFileURL.path, traexDir.standardizedFileURL.path)
-
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: getpid(),
-                oscTitle: "TRAE CLI",
-                cwd: "/Users/developer/repos/Fugue",
-                defaultDirectory: traexDir,
-                fallbackTitle: "TRAE"
-            ),
-            "修复 TRAE 会话标题"
-        )
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: 0,
-                oscTitle: "Idle · Fugue · \(promptOnlyID)",
-                cwd: "/Users/developer/repos/Fugue",
-                defaultDirectory: traexDir,
-                fallbackTitle: "TRAE"
-            ),
-            "帮我查看这个仓库"
-        )
-        XCTAssertEqual(
-            AgentTitleNormalizer.sanitizedCodexOSCTitle("TRAE CLI · Fugue", cwd: "/Users/developer/repos/Fugue", fallbackTitle: "TRAE"),
-            "TRAE"
-        )
     }
 
     func testAntigravityAndCodexFDCachesRespectTTLOnTwoSecondCadence() throws {
-        XCTAssertGreaterThan(CodexTitleResolver.fdCacheTTL, 2.0)
-        XCTAssertGreaterThan(AntigravityTitleResolver.fdCacheTTL, 2.0)
+        XCTAssertGreaterThan(CodexThreadLocator.fdCacheTTL, 2.0)
+        XCTAssertGreaterThan(AntigravitySessionLocator.fdCacheTTL, 2.0)
 
         let root = URL(fileURLWithPath: "/tmp/fugue-fdcache-\(UUID().uuidString)", isDirectory: true)
         let agyPresence = root.appendingPathComponent("antigravity-cli/presence", isDirectory: true)
@@ -396,38 +110,38 @@ final class AntigravityTitleTests: XCTestCase {
         }
 
         var now: TimeInterval = 100.0
-        let agy = AntigravityTitleResolver(uptime: { now })
-        let codex = CodexTitleResolver(uptime: { now })
+        let agy = AntigravitySessionLocator(uptime: { now })
+        let codex = CodexThreadLocator(uptime: { now })
 
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 1)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 1)
 
         // 2.0 s and 8.0 s later: both caches must still hit instead of rescanning FDs.
         now = 102.0
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 1)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 1)
 
         now = 108.0
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 1)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 1)
 
         // Past aligned TTL (12 s): both caches refresh.
-        now = 100.0 + max(AntigravityTitleResolver.fdCacheTTL, CodexTitleResolver.fdCacheTTL) + 0.5
+        now = 100.0 + max(AntigravitySessionLocator.fdCacheTTL, CodexThreadLocator.fdCacheTTL) + 0.5
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 2)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 2)
 
         // Explicit bypass always scans immediately.
         _ = agy.conversationLocation(forProcess: getpid(), bypassCache: true)
         XCTAssertEqual(agy.fdScanCountForTesting, 3)
-        _ = codex.threadLocation(forProcess: getpid(), bypassCache: true)
+        _ = codex.resolvedThreadLocation(forProcess: getpid(), bypassCache: true)
         XCTAssertEqual(codex.fdScanCountForTesting, 3)
 
         // Explicit invalidation (used on `/clear` and `/resume`) forces an immediate rescan within TTL.
@@ -435,7 +149,7 @@ final class AntigravityTitleTests: XCTestCase {
         codex.invalidateFDCache(forProcess: getpid())
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 4)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 4)
     }
 
@@ -459,18 +173,18 @@ final class AntigravityTitleTests: XCTestCase {
         }
 
         var now: TimeInterval = 200.0
-        let agy = AntigravityTitleResolver(uptime: { now })
-        let codex = CodexTitleResolver(uptime: { now })
+        let agy = AntigravitySessionLocator(uptime: { now })
+        let codex = CodexThreadLocator(uptime: { now })
 
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 1)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 1)
 
         // Within TTL, cache serves without rescanning.
         now = 202.0
         _ = agy.conversationLocation(forProcess: getpid())
-        _ = codex.threadLocation(forProcess: getpid())
+        _ = codex.resolvedThreadLocation(forProcess: getpid())
         XCTAssertEqual(agy.fdScanCountForTesting, 1)
         XCTAssertEqual(codex.fdScanCountForTesting, 1)
 
@@ -479,7 +193,7 @@ final class AntigravityTitleTests: XCTestCase {
         codex.invalidateProcess(getpid())
         XCTAssertEqual(agy.conversationLocation(forProcess: getpid())?.conversationID, agyID)
         XCTAssertEqual(agy.fdScanCountForTesting, 2)
-        XCTAssertEqual(codex.threadLocation(forProcess: getpid())?.threadID, codexID)
+        XCTAssertEqual(codex.resolvedThreadLocation(forProcess: getpid())?.threadID, codexID)
         XCTAssertEqual(codex.fdScanCountForTesting, 2)
 
         // Foreground-group negative cache entry (-group) is also cleared by invalidateProcess(_:foregroundGroup:).
@@ -570,7 +284,7 @@ final class AntigravityTitleTests: XCTestCase {
         defer { if staleDBFD >= 0 { Darwin.close(staleDBFD) } }
 
         var now: TimeInterval = 500.0
-        let resolver = AntigravityTitleResolver(uptime: { now })
+        let resolver = AntigravitySessionLocator(uptime: { now })
         XCTAssertNil(
             AgentOpenFileMatcher.locateAntigravityConversation(forProcess: getpid()),
             "Open conversations/*.db without a presence/*.lock must never hijack a new session"
@@ -592,7 +306,7 @@ final class AntigravityTitleTests: XCTestCase {
         let located = AgentOpenFileMatcher.locateAntigravityConversation(forProcess: getpid())
         XCTAssertEqual(located?.conversationID, uuidA, "Presence lock must resolve even when unrelated conversations/*.db is open")
 
-        now += AntigravityTitleResolver.negativeFDCacheTTL + 0.1
+        now += AntigravitySessionLocator.negativeFDCacheTTL + 0.1
         XCTAssertEqual(resolver.conversationLocation(forProcess: getpid())?.conversationID, uuidA)
         XCTAssertEqual(resolver.fdScanCountForTesting, 2)
         let session = try XCTUnwrap(adapter.locateSession(pid: getpid(), foregroundGroup: 0, homeDirectory: root))
@@ -617,7 +331,7 @@ final class AntigravityTitleTests: XCTestCase {
             CodexDaemonThreadCandidate(threadID: idSubagent, cwd: cwdA, originator: "", source: #"{"subagent":{"thread_spawn":{}}}"#, createdAt: 1001),
             CodexDaemonThreadCandidate(threadID: idA1, cwd: cwdA, originator: "codex-tui", source: "vscode", createdAt: 500, updatedAt: 1005)
         ]
-        let singleMatch = CodexTitleResolver.selectDaemonThreadCandidate(
+        let singleMatch = CodexThreadLocator.selectDaemonThreadCandidate(
             candidates: mixed,
             tuiCWD: cwdA,
             tuiStartTime: 1000
@@ -633,10 +347,10 @@ final class AntigravityTitleTests: XCTestCase {
         // before it started: the daemon holds that thread, but it is not this TUI's (it took that
         // tab's title).
         let otherTabsIdleThread = CodexDaemonThreadCandidate(threadID: idA1, cwd: cwdA, originator: "codex-tui", source: "vscode", createdAt: 500, updatedAt: 520)
-        XCTAssertNil(CodexTitleResolver.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: 1000))
-        XCTAssertNil(CodexTitleResolver.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: nil))
+        XCTAssertNil(CodexThreadLocator.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: 1000))
+        XCTAssertNil(CodexThreadLocator.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: nil))
         XCTAssertEqual(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: 1000, argvThreadID: idA1)?.threadID,
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: [otherTabsIdleThread], tuiCWD: cwdA, tuiStartTime: 1000, argvThreadID: idA1)?.threadID,
             idA1, "`codex resume <id>` still names its thread")
 
         // 2. Two concurrent TUI threads in the same cwd: disambiguate cleanly by launch timestamp proximity.
@@ -645,11 +359,11 @@ final class AntigravityTitleTests: XCTestCase {
             CodexDaemonThreadCandidate(threadID: idA2, cwd: cwdA, originator: "codex-tui", source: "vscode", createdAt: 1062, lockTimestamp: 1062)
         ]
         XCTAssertEqual(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: twoSameCWD, tuiCWD: cwdA, tuiStartTime: 1000)?.threadID,
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: twoSameCWD, tuiCWD: cwdA, tuiStartTime: 1000)?.threadID,
             idA1
         )
         XCTAssertEqual(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: twoSameCWD, tuiCWD: cwdA, tuiStartTime: 1060)?.threadID,
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: twoSameCWD, tuiCWD: cwdA, tuiStartTime: 1060)?.threadID,
             idA2
         )
 
@@ -659,11 +373,11 @@ final class AntigravityTitleTests: XCTestCase {
             CodexDaemonThreadCandidate(threadID: idA2, cwd: cwdA, originator: "codex-tui", source: "vscode", createdAt: 1004, lockTimestamp: 1004)
         ]
         XCTAssertNil(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: ambiguous, tuiCWD: cwdA, tuiStartTime: 1000),
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: ambiguous, tuiCWD: cwdA, tuiStartTime: 1000),
             "Ambiguous concurrent sessions must fall back to nil instead of guessing the wrong pane"
         )
         XCTAssertEqual(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: ambiguous, tuiCWD: cwdA, tuiStartTime: 1000, argvThreadID: idA2)?.threadID,
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: ambiguous, tuiCWD: cwdA, tuiStartTime: 1000, argvThreadID: idA2)?.threadID,
             idA2
         )
 
@@ -679,7 +393,7 @@ final class AntigravityTitleTests: XCTestCase {
             verifiedHeldByDaemon: false
         )
         XCTAssertNil(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: [staleLock], tuiCWD: cwdA, tuiStartTime: 1000),
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: [staleLock], tuiCWD: cwdA, tuiStartTime: 1000),
             "Stale leftover lock files from before TUI launch must not match in unverified fallback mode"
         )
         let freshLock = CodexDaemonThreadCandidate(
@@ -693,7 +407,7 @@ final class AntigravityTitleTests: XCTestCase {
             verifiedHeldByDaemon: false
         )
         XCTAssertEqual(
-            CodexTitleResolver.selectDaemonThreadCandidate(candidates: [staleLock, freshLock], tuiCWD: cwdA, tuiStartTime: 1000)?.threadID,
+            CodexThreadLocator.selectDaemonThreadCandidate(candidates: [staleLock, freshLock], tuiCWD: cwdA, tuiStartTime: 1000)?.threadID,
             idA2
         )
 
@@ -704,19 +418,19 @@ final class AntigravityTitleTests: XCTestCase {
 
         let pidFile = tmp.appendingPathComponent("daemon.pid")
         try #"{"pid":31919,"processIdentity":{"startSeconds":1795481632,"startMicroseconds":647057}}"#.write(to: pidFile, atomically: true, encoding: .utf8)
-        let parsedPID = CodexTitleResolver.parseDaemonPIDFile(at: pidFile)
+        let parsedPID = CodexThreadLocator.parseDaemonPIDFile(at: pidFile)
         XCTAssertEqual(parsedPID?.pid, 31919)
         XCTAssertEqual(parsedPID?.startSeconds, 1795481632)
 
         let badPIDFile = tmp.appendingPathComponent("bad.pid")
         try "not-json".write(to: badPIDFile, atomically: true, encoding: .utf8)
-        XCTAssertNil(CodexTitleResolver.parseDaemonPIDFile(at: badPIDFile))
+        XCTAssertNil(CodexThreadLocator.parseDaemonPIDFile(at: badPIDFile))
 
         let hugeInstructions = String(repeating: "A", count: 70_000)
         let oversizedRollout = tmp.appendingPathComponent("rollout-oversized.jsonl")
         let line0 = #"{"timestamp":"2026-11-24T02:18:21.552Z","type":"session_meta","payload":{"id":"\#(idA1)","timestamp":"2026-11-24T02:18:19.160Z","cwd":"\#(cwdA)","originator":"codex-tui","source":"vscode","base_instructions":{"text":"\#(hugeInstructions)"}}}"# + "\n"
         try line0.write(to: oversizedRollout, atomically: true, encoding: .utf8)
-        let meta = try XCTUnwrap(CodexTitleResolver.parseRolloutSessionMeta(at: oversizedRollout))
+        let meta = try XCTUnwrap(CodexThreadLocator.parseRolloutSessionMeta(at: oversizedRollout))
         XCTAssertEqual(meta.threadID, idA1)
         XCTAssertEqual(meta.cwd, cwdA)
         XCTAssertEqual(meta.originator, "codex-tui")
@@ -855,9 +569,9 @@ final class AntigravityTitleTests: XCTestCase {
         // Ensure lock mtime reflects post-start activity.
         try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: targetLock.path)
 
-        let resolver = CodexTitleResolver()
+        let resolver = CodexThreadLocator()
 
-        // Layer 2 (daemon.pid + state_5.sqlite): exact match + direct rolloutURL + title lookup!
+        // Layer 2 (daemon.pid + state_5.sqlite): exact match + direct rolloutURL.
         let located = try XCTUnwrap(resolver.resolvedThreadLocation(
             forProcess: clientProc.processIdentifier,
             foregroundGroup: 0,
@@ -866,22 +580,6 @@ final class AntigravityTitleTests: XCTestCase {
         ))
         XCTAssertEqual(located.threadID, targetThreadID)
         XCTAssertEqual(located.rolloutURL?.resolvingSymlinksInPath().path, targetRollout.resolvingSymlinksInPath().path)
-        XCTAssertEqual(
-            resolver.resolveDisplayTitle(
-                process: clientProc.processIdentifier,
-                oscTitle: "",
-                cwd: canonicalProjectPath,
-                dataDirectory: codexDir
-            ),
-            "Respond to greeting"
-        )
-
-        // Verify Track A reads the located rollout cleanly (no startup banner, clean UserMessage/AgentMessage).
-        let reading = try XCTUnwrap(AgentTranscriptTailReader().read(
-            AgentSessionLocation(agent: .codex, sessionID: located.threadID, url: try XCTUnwrap(located.rolloutURL)),
-            includeSummary: true
-        ))
-        XCTAssertEqual(reading.lines, ["> hi", "", "  Hi! What can I help you with?"])
 
         // Fallback test A: remove `state_5.sqlite` completely -> line-0 `session_meta` fallback STILL resolves!
         try FileManager.default.removeItem(at: dbURL)
@@ -916,43 +614,6 @@ final class AntigravityTitleTests: XCTestCase {
                 bypassCache: true
             ),
             "Stale lock without a validated live daemon must return nil so sync degrades cleanly to Track B"
-        )
-    }
-
-    func testCodexLocateSessionAndActiveSessionIdentityKeyShareFDCacheOnMissingRollout() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("codex-fd-cache-share-\(UUID().uuidString)", isDirectory: true)
-        let locksDir = root.appendingPathComponent(".codex/thread-writer-locks", isDirectory: true)
-        try FileManager.default.createDirectory(at: locksDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let threadID = "019d9c00-4444-7777-8888-111122223333"
-        let lockURL = locksDir.appendingPathComponent("\(threadID).lock")
-        try Data().write(to: lockURL)
-        let fd = open(lockURL.path, O_RDONLY)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { if fd >= 0 { close(fd) } }
-
-        let pid = getpid()
-        CodexTitleResolver.shared.invalidateFDCache(forProcess: pid)
-        defer { CodexTitleResolver.shared.invalidateFDCache(forProcess: pid) }
-
-        let scansBefore = CodexTitleResolver.shared.fdScanCountForTesting
-        // 1. Normal locateSession returns nil when rollout file has not been written yet.
-        let located = CodexAgentAdapter(agent: .codex).locateSession(pid: pid, foregroundGroup: 0, homeDirectory: root)
-        XCTAssertNil(located)
-        // 2. Follow-up activeSessionIdentityKey must hit the exact same fdCache slot (no 2nd FD scan).
-        let liveKey = AgentRegistry.activeSessionIdentityKey(
-            programName: "codex",
-            pid: pid,
-            foregroundGroup: 0,
-            homeDirectory: root
-        )
-        XCTAssertEqual(liveKey, "codex:\(threadID)")
-        XCTAssertEqual(
-            CodexTitleResolver.shared.fdScanCountForTesting - scansBefore,
-            1,
-            "locateSession + activeSessionIdentityKey must share a single FD scan when rollout is absent"
         )
     }
 }

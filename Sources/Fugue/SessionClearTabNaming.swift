@@ -589,13 +589,13 @@ enum SessionClearConfirmationEvaluator {
         postViewportSnapshot: TerminalViewportCursorSnapshot?,
         isWorkingNow: Bool
     ) -> SessionClearConfirmationDecision {
-        if FeishuTerminalOutputSegmenter.composerClearCommandTail(
+        if AgentScreenCleaner.composerClearCommandTail(
             in: postViewportSnapshot,
             agent: detectedAgent
         ) != nil {
             return .rejected
         }
-        if FeishuTerminalOutputSegmenter.containsSlashCommandError(in: postScreenLines) {
+        if AgentScreenCleaner.containsSlashCommandError(in: postScreenLines) {
             return .rejected
         }
 
@@ -620,16 +620,16 @@ enum SessionClearConfirmationEvaluator {
            postScreenLines.count <= preSubmitScreenLines.count {
             return .confirmed(newSessionID: distinctNewSessionID)
         }
-        let preBannerCount = FeishuTerminalOutputSegmenter.clearConfirmationBannerLineCount(
+        let preBannerCount = AgentScreenCleaner.clearConfirmationBannerLineCount(
             in: preSubmitScreenLines
         )
-        let postBannerCount = FeishuTerminalOutputSegmenter.clearConfirmationBannerLineCount(
+        let postBannerCount = AgentScreenCleaner.clearConfirmationBannerLineCount(
             in: postScreenLines
         )
         if (postScreenLines != preSubmitScreenLines || postGeneration != preSubmitGeneration),
            postBannerCount > preBannerCount,
            (postScreenLines.count <= preSubmitScreenLines.count
-            || FeishuTerminalOutputSegmenter.hasTrailingClearConfirmationBanner(in: postScreenLines)) {
+            || AgentScreenCleaner.hasTrailingClearConfirmationBanner(in: postScreenLines)) {
             return .confirmed(newSessionID: distinctNewSessionID)
         }
         if !isBareClear,
@@ -748,7 +748,7 @@ final class LocalTabSessionClearMonitor {
         let detectedAgent = CodingAgent.detect(programName: pane.programName)
             ?? CodingAgent.detect(text: pane.title)
         let snapshot = captureViewportSnapshot(for: pane)
-        guard let command = FeishuTerminalOutputSegmenter.submittedSlashClearCommand(
+        guard let command = AgentScreenCleaner.submittedSlashClearCommand(
             fromInputBytes: data,
             viewportSnapshot: snapshot,
             agent: detectedAgent
@@ -952,7 +952,7 @@ final class LocalTabSessionClearMonitor {
             raw = pane.captureTail(maxRows: maxRows)
         }
         let snapshot = captureViewportSnapshot(for: pane)
-        return FeishuTerminalOutputSegmenter.extractCleanAndActivityTailLines(
+        return AgentScreenCleaner.extractCleanAndActivityTailLines(
             from: raw,
             viewportSnapshot: snapshot,
             maxActivityLines: 1
@@ -978,8 +978,8 @@ final class LocalTabSessionClearMonitor {
         let programName = pane.programName
         let pid = pane.controlMetrics.pid
         let foregroundGroup = pane.foregroundGroup
-        AntigravityTitleResolver.shared.invalidateProcess(pid)
-        CodexTitleResolver.shared.invalidateProcess(pid, foregroundGroup: foregroundGroup)
+        AntigravitySessionLocator.shared.invalidateProcess(pid)
+        CodexThreadLocator.shared.invalidateProcess(pid, foregroundGroup: foregroundGroup)
         guard pid > 0 || foregroundGroup > 0 else { return nil }
         return await Task.detached(priority: .userInitiated) {
             AgentRegistry.locateSession(

@@ -1,8 +1,8 @@
 //! The incremental record of one bound terminal's lines across syncs: which lines are already
 //! history (the baseline), what the active turn added since (the delta), and which Feishu cards
-//! show the turn's segments. A port of `FeishuTerminalStreamBuffer`
-//! (Sources/FugueCodingAgents/FeishuDualTrackExtractor.swift), handling primary-screen scrollback,
-//! alternate-screen scrolling and in-place TUI redraws as the app does.
+//! show the turn's segments. A port of the Mac app's former
+//! `FeishuTerminalStreamBuffer`, handling primary-screen scrollback, alternate-screen scrolling
+//! and in-place TUI redraws as it did.
 
 use std::collections::{HashMap, HashSet};
 

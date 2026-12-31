@@ -1,5 +1,5 @@
-//! Cleaning and slicing of a terminal capture for Feishu cards, as the Mac app does it. A port of
-//! `FeishuTerminalOutputSegmenter` (Sources/FugueCodingAgents/FeishuDualTrackExtractor.swift).
+//! Cleaning and slicing of a terminal capture for Feishu cards, as the Mac app did it. A port of
+//! its `FeishuTerminalOutputSegmenter` (what is left of it there is `AgentScreenCleaner`).
 //!
 //! Character counts are Unicode scalar counts; Swift counts grapheme clusters. They differ only
 //! for combining sequences (e.g. `⚠️`, flags), which only nudges where a page or card splits.

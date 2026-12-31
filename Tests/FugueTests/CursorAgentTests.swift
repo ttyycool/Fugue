@@ -3,12 +3,11 @@ import Foundation
 import FugueCodingAgents
 import FugueControlProtocol
 import FugueFoundation
-import SQLite3
 import XCTest
 @testable import Fugue
 
-/// Cursor CLI (`cursor-agent` / `agent`) support: process recognition, the chat store Track A reads,
-/// the session-start and turn-end hooks, and the Feishu launcher.
+/// Cursor CLI (`cursor-agent` / `agent`) support: process recognition, the session it has open,
+/// the session-start and turn-end hooks, and what its screen draws around the conversation.
 final class CursorAgentTests: XCTestCase {
     // MARK: Process
 
@@ -85,114 +84,6 @@ final class CursorAgentTests: XCTestCase {
         try h2.close()
         let remaining = try XCTUnwrap(adapter.locateSession(pid: getpid(), foregroundGroup: 0, homeDirectory: home))
         XCTAssertEqual(remaining.sessionID, firstID)
-    }
-
-    // MARK: Chat store
-
-    /// Messages as the CLI stores them (taken from a real `store.db`, ids shortened).
-    private static let messages: [(String, String)] = [
-        ("a1", #"{"role":"system","content":"You are an AI coding assistant"}"#),
-        ("a2", #"{"role":"user","content":"<user_info>\nOS Version: darwin\n</user_info>"}"#),
-        ("a3", #"{"role":"user","content":[{"type":"text","text":"<timestamp>Tuesday</timestamp>\n<user_query>\nRun three commands\n</user_query>"}]}"#),
-        ("a4", #"{"role":"assistant","content":[{"type":"reasoning","text":"**Executing Sequential Commands**\n\nthinking"},{"type":"text","text":"正在执行第一条命令。"},{"type":"tool-call","toolCallId":"t1","toolName":"Shell","args":{"command":"sleep 4; echo one","description":"first"}}]}"#),
-        ("a5", #"{"role":"tool","content":[{"type":"tool-result","toolCallId":"t1","toolName":"Shell","result":"one"}]}"#),
-        ("a6", #"{"role":"user","content":[{"type":"text","text":"Your previous response was interrupted. Continue from where you left off."}]}"#),
-        ("a7", #"{"role":"assistant","content":[{"type":"tool-call","toolName":"StrReplace","args":{"path":"/repo/Sources/App.swift","old_string":"a","new_string":"b"}},{"type":"text","text":"FINISHED"},{"type":"reasoning","text":""}]}"#),
-        // A dropped connection: Cursor asks to continue (as a plain string) and the model repeats itself.
-        ("a8", #"{"role":"user","content":"Your previous response was interrupted. Continue from where you left off."}"#),
-        ("a9", #"{"role":"assistant","content":[{"type":"text","text":"FINISHED"},{"type":"reasoning","text":""}]}"#)
-    ]
-
-    private func makeStore(ids: [String], name: String = "Shell Commands") throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("cursor-store-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("store.db")
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        defer { sqlite3_close(db) }
-        sqlite3_exec(db, "CREATE TABLE blobs (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);", nil, nil, nil)
-        func blobID(_ short: String) -> String { String(repeating: short, count: 32).prefix(64).lowercased() }
-        func insert(_ id: String, _ data: Data) {
-            var statement: OpaquePointer?
-            sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO blobs VALUES (?, ?)", -1, &statement, nil)
-            sqlite3_bind_text(statement, 1, id, -1, SQLiteQueryOnlyReader.transient)
-            _ = data.withUnsafeBytes { sqlite3_bind_blob(statement, 2, $0.baseAddress, Int32(data.count), SQLiteQueryOnlyReader.transient) }
-            sqlite3_step(statement); sqlite3_finalize(statement)
-        }
-        for (short, json) in Self.messages { insert(blobID(short), Data(json.utf8)) }
-        // Root: field 1 (32-byte id) per message, plus unrelated fields Cursor also writes.
-        var root = Data()
-        for short in ids {
-            root.append(contentsOf: [0x0A, 0x20])
-            let hex = blobID(short)
-            var index = hex.startIndex
-            while index < hex.endIndex {
-                let next = hex.index(index, offsetBy: 2)
-                root.append(UInt8(hex[index..<next], radix: 16)!)
-                index = next
-            }
-        }
-        root.append(contentsOf: [0x50, 0x01, 0x2A, 0x03, 0x61, 0x62, 0x63])
-        let rootID = "f" + String(repeating: "0", count: 62) + String(ids.count)
-        insert(rootID, root)
-        let meta = try JSONSerialization.data(withJSONObject: ["agentId": "x", "latestRootBlobId": rootID, "name": name])
-        let hex = meta.map { String(format: "%02x", $0) }.joined()
-        sqlite3_exec(db, "INSERT OR REPLACE INTO meta VALUES ('0', '\(hex)')", nil, nil, nil)
-        return url
-    }
-
-    func testChatStoreRendersPromptRepliesAndToolsWithoutThinking() throws {
-        let url = try makeStore(ids: Self.messages.map(\.0))
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let snapshot = try XCTUnwrap(CursorChatStoreReader.shared.snapshot(at: url))
-        XCTAssertEqual(snapshot.title, "Shell Commands")
-        let screen = try XCTUnwrap(AgentTranscriptTailReader.shared.virtualScreen(at: url, agent: .cursor))
-        XCTAssertEqual(screen, [
-            "> Run three commands",
-            "",
-            "  正在执行第一条命令。",
-            "",
-            "● Shell(sleep 4; echo one)",
-            "● Edit(App.swift)",
-            "",
-            "  FINISHED"
-        ])
-        let joined = screen.joined(separator: "\n")
-        XCTAssertFalse(joined.contains("Executing Sequential Commands"), "reasoning never reaches the screen")
-        XCTAssertFalse(joined.contains("interrupted"), "retry notices are not user turns")
-        XCTAssertFalse(joined.contains("user_info"))
-    }
-
-    func testChatStoreFollowsTheRootAsTheTurnAdvances() throws {
-        let url = try makeStore(ids: ["a1", "a2", "a3", "a4"])
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let first = try XCTUnwrap(AgentTranscriptTailReader.shared.virtualScreen(at: url, agent: .cursor))
-        XCTAssertEqual(first.last, "● Shell(sleep 4; echo one)")
-        Thread.sleep(forTimeInterval: 0.01)
-        _ = try makeStoreReplacing(url, ids: Self.messages.map(\.0))
-        let second = try XCTUnwrap(AgentTranscriptTailReader.shared.virtualScreen(at: url, agent: .cursor))
-        XCTAssertEqual(second.last, "  FINISHED")
-        XCTAssertEqual(Array(second.prefix(first.count)), first, "earlier steps stay put")
-    }
-
-    private func makeStoreReplacing(_ url: URL, ids: [String]) throws -> URL {
-        let fresh = try makeStore(ids: ids)
-        defer { try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent()) }
-        try FileManager.default.removeItem(at: url)
-        try FileManager.default.copyItem(at: fresh, to: url)
-        return url
-    }
-
-    func testMetaAcceptsHexAndPlainJSON() {
-        XCTAssertEqual(CursorChatStoreReader.decodeMeta("7b226e616d65223a2278227d")?["name"] as? String, "x")
-        XCTAssertEqual(CursorChatStoreReader.decodeMeta(#"{"name":"y"}"#)?["name"] as? String, "y")
-        XCTAssertNil(CursorChatStoreReader.decodeMeta("zz"))
-    }
-
-    func testRootParserSkipsOtherFieldsAndTruncation() {
-        var root = Data([0x0A, 0x20]) + Data(repeating: 0xAB, count: 32)
-        root += Data([0x08, 0x96, 0x01, 0x12, 0x02, 0x00, 0x00, 0x0A, 0x20]) + Data(repeating: 0xCD, count: 10)
-        XCTAssertEqual(CursorChatStoreReader.messageIDs(inRoot: root), [String(repeating: "ab", count: 32)])
     }
 
     // MARK: Hooks
@@ -277,17 +168,6 @@ final class CursorAgentTests: XCTestCase {
         XCTAssertEqual(AgentRelayHarness.parse("cursor-agent"), .cursor)
     }
 
-    func testCursorWorkingFooterCountsAsWorking() {
-        XCTAssertTrue(FeishuViewportExtractor.detectLikelyWorking(in: [
-            " ⠘⠆ Running  86 tokens",
-            "  → Add a follow-up                                       ctrl+c to stop"
-        ]))
-        XCTAssertFalse(FeishuViewportExtractor.detectLikelyWorking(in: [
-            "  → Add a follow-up",
-            "  Gemini 4 Argon High · 1.9%                              Run Everything"
-        ]))
-    }
-
     func testScreenChromeIsStripped() {
         let idle = """
           Cursor Agent
@@ -302,7 +182,7 @@ final class CursorAgentTests: XCTestCase {
           Gemini 4 Argon High · 1.9%                                            Run Everything
           /private/tmp/cursor-probe
         """
-        let lines = FeishuTerminalOutputSegmenter.cleanTerminalLines(from: idle)
+        let lines = AgentScreenCleaner.cleanTerminalLines(from: idle)
         XCTAssertEqual(lines.first?.trimmingCharacters(in: .whitespaces), "Run these three shell commands one at a time.")
         XCTAssertEqual(lines.last?.trimmingCharacters(in: .whitespaces), "所有三条命令均已依次执行完毕。 FINISHED")
         XCTAssertFalse(lines.contains {
@@ -334,15 +214,15 @@ final class CursorAgentTests: XCTestCase {
           Gemini 4 Neon 1M Extra High · MAX · 25.7%                             Run Everything
           ~/repos/Fugue · fix/session-restore-last-window
         """
-        let runningLines = FeishuTerminalOutputSegmenter.cleanTerminalLines(from: running)
+        let runningLines = AgentScreenCleaner.cleanTerminalLines(from: running)
         XCTAssertEqual(runningLines, ["  正在执行第一条命令。", "  $ sleep 4; echo one 0ms"])
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isAgentStatusLine("Gemini 4 Argon High · 1.9%"), "Allowlist mode has no label")
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isAgentStatusLine("Gemini 4 Neon 1M Extra High · MAX"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isAgentStatusLine("Composer 2.5 · 12%          Auto-review"))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.isAgentStatusLine("All tests passed"))
+        XCTAssertTrue(AgentScreenCleaner.isAgentStatusLine("Gemini 4 Argon High · 1.9%"), "Allowlist mode has no label")
+        XCTAssertTrue(AgentScreenCleaner.isAgentStatusLine("Gemini 4 Neon 1M Extra High · MAX"))
+        XCTAssertTrue(AgentScreenCleaner.isAgentStatusLine("Composer 2.5 · 12%          Auto-review"))
+        XCTAssertFalse(AgentScreenCleaner.isAgentStatusLine("All tests passed"))
 
         // Freshly launched Cursor CLI in a git repo: shell launch + welcome header + tips + composer
-        // + status bar + `path · branch` must produce zero card lines.
+        // + status bar + `path · branch` leave no line.
         let freshGitRepo = """
         \u{E0B6}\u{F0035} ~/repos/Fugue \u{E0B0} \u{F418} fix/session-restore-last-window !? \u{E0B4} ✔ agent --yolo
 
@@ -355,10 +235,7 @@ final class CursorAgentTests: XCTestCase {
           Gemini 4 Neon 1M Extra High · MAX                                     Run Everything
           ~/repos/Fugue · fix/session-restore-last-window
         """
-        XCTAssertEqual(FeishuTerminalOutputSegmenter.cleanTerminalLines(from: freshGitRepo), [])
-        XCTAssertTrue(FeishuOutputClassifier.classifyTerminalOutput(freshGitRepo).coalescedItems(
-            hiding: FeishuOutputClassifier.defaultFeishuHiddenCategories
-        ).isEmpty)
+        XCTAssertEqual(AgentScreenCleaner.cleanTerminalLines(from: freshGitRepo), [])
 
         // Fresh Allowlist mode (no `%`, no approval mode label) + persistent-session welcome lines.
         let freshPersistentAllowlist = """
@@ -373,7 +250,7 @@ final class CursorAgentTests: XCTestCase {
           Gemini 4 Argon High
           ~/repos/Fugue · main
         """
-        XCTAssertEqual(FeishuTerminalOutputSegmenter.cleanTerminalLines(from: freshPersistentAllowlist), [])
+        XCTAssertEqual(AgentScreenCleaner.cleanTerminalLines(from: freshPersistentAllowlist), [])
 
         // Post-trust fresh screen: old Workspace Trust box above Cursor Agent header is also stripped.
         let postTrustFresh = """
@@ -395,20 +272,14 @@ final class CursorAgentTests: XCTestCase {
           Gemini 4 Neon 1M Extra High · MAX                                     Run Everything
           /private/tmp/work
         """
-        XCTAssertEqual(FeishuTerminalOutputSegmenter.cleanTerminalLines(from: postTrustFresh), [])
+        XCTAssertEqual(AgentScreenCleaner.cleanTerminalLines(from: postTrustFresh), [])
 
         // Shell launch detection recognizes `cursor-agent` and `agent` with prompt/flags, but never
         // treats ordinary prose starting with "agent" as a launch command.
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("~/repos/Fugue ✔ cursor-agent --yolo"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("~/repos/Fugue ✔ agent --yolo"))
-        XCTAssertTrue(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("cd /tmp && cursor-agent"))
-        XCTAssertFalse(FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("agent finished the migration cleanly"))
-
-        // Glob tool `glob_pattern` summarizes cleanly in Track A.
-        XCTAssertEqual(
-            AgentTranscriptExtractor.summarizeToolInput(name: "Glob", input: ["glob_pattern": "Sources/**/*.swift"]),
-            "Sources/**/*.swift"
-        )
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("~/repos/Fugue ✔ cursor-agent --yolo"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("~/repos/Fugue ✔ agent --yolo"))
+        XCTAssertTrue(AgentScreenCleaner.isShellAgentLaunchCommand("cd /tmp && cursor-agent"))
+        XCTAssertFalse(AgentScreenCleaner.isShellAgentLaunchCommand("agent finished the migration cleanly"))
 
         // Ink redraws on resize can re-print the Cursor Agent + version + Tip welcome block mid-scrollback.
         let duplicatedWelcome = """
@@ -424,14 +295,9 @@ final class CursorAgentTests: XCTestCase {
 
           已定位并修复完成。
         """
-        let dedupCleaned = FeishuTerminalOutputSegmenter.cleanTerminalLines(from: duplicatedWelcome)
+        let dedupCleaned = AgentScreenCleaner.cleanTerminalLines(from: duplicatedWelcome)
         XCTAssertFalse(dedupCleaned.contains { $0.contains("Cursor Agent") || $0.contains("v2026.11.22") || $0.contains("Tip:") })
         XCTAssertTrue(dedupCleaned.contains { $0.contains("已定位并修复完成。") })
-        let dedupClassified = FeishuOutputClassifier.classifyTerminalOutput(duplicatedWelcome).coalescedItems(
-            hiding: FeishuOutputClassifier.defaultFeishuHiddenCategories
-        )
-        XCTAssertFalse(dedupClassified.description.contains("v2026.11.22"))
-        XCTAssertFalse(dedupClassified.description.contains("Tip: Use /plan"))
     }
 
     // MARK: Spinner row
@@ -439,212 +305,10 @@ final class CursorAgentTests: XCTestCase {
     func testASpinnerRowIsRecognised() {
         for frame in CursorSpinner.frames {
             XCTAssertTrue(CursorSpinner.isStatusLine("\(frame) Running  42 tokens"), "frame \(frame)")
-            XCTAssertTrue(FeishuViewportExtractor.detectLikelyWorking(in: [" \(frame) Running  42 tokens"]), "frame \(frame)")
         }
         XCTAssertTrue(CursorSpinner.isStatusLine("⠠⠛ Running subagent  1.73k tokens"))
         XCTAssertTrue(CursorSpinner.isStatusLine("⠰⠰ Thinking  908 tokens"))
         // `cursor-agent --resume` draws it while it loads the chat: not a turn.
         XCTAssertFalse(CursorSpinner.isStatusLine("⠀⠞ Loading conversation"))
-    }
-
-    func testChatStoreReaderCachesRenderedReadingAndEnforcesLRUCapAndEviction() throws {
-        let reader = CursorChatStoreReader(maxCachedEntries: 2)
-        let url1 = try makeStore(ids: ["a1", "a2", "a3", "a4"], name: "First")
-        let url2 = try makeStore(ids: ["a1", "a2", "a3", "a4", "a7"], name: "Second")
-        let url3 = try makeStore(ids: Self.messages.map(\.0), name: "Third")
-        defer {
-            try? FileManager.default.removeItem(at: url1.deletingLastPathComponent())
-            try? FileManager.default.removeItem(at: url2.deletingLastPathComponent())
-            try? FileManager.default.removeItem(at: url3.deletingLastPathComponent())
-        }
-
-        let adapter = CodingAgent.cursor.adapter
-        let noSummary = try XCTUnwrap(reader.reading(at: url1, maxTurns: 4, includeSummary: false, adapter: adapter))
-        XCTAssertNil(noSummary.summary, "includeSummary: false must skip summary computation")
-        XCTAssertEqual(noSummary.lines.last, "● Shell(sleep 4; echo one)")
-        XCTAssertEqual(reader.cachedEntryCount, 1)
-
-        let withSummary = try XCTUnwrap(reader.reading(at: url1, maxTurns: 4, includeSummary: true, adapter: adapter))
-        XCTAssertEqual(withSummary.lines, noSummary.lines)
-        XCTAssertEqual(withSummary.summary?.userPrompt, "Run three commands")
-
-        // Stamp hit returns identical cached reading.
-        let cachedHit = try XCTUnwrap(reader.reading(at: url1, maxTurns: 4, includeSummary: true, adapter: adapter))
-        XCTAssertEqual(cachedHit.lines, withSummary.lines)
-        XCTAssertEqual(cachedHit.summary, withSummary.summary)
-
-        // LRU cap keeps at most 2 entries; touching url1 before inserting url3 evicts url2.
-        _ = reader.snapshot(at: url2)
-        XCTAssertEqual(reader.cachedEntryCount, 2)
-        _ = reader.snapshot(at: url1)
-        _ = reader.snapshot(at: url3)
-        XCTAssertEqual(reader.cachedEntryCount, 2)
-
-        reader.evict(path: url1.path)
-        XCTAssertEqual(reader.cachedEntryCount, 1)
-        reader.clear()
-        XCTAssertEqual(reader.cachedEntryCount, 0)
-    }
-
-    func testChatStoreReaderSameRootStampBumpUpdatesTitleWithoutDroppingCachedReading() throws {
-        let reader = CursorChatStoreReader(maxCachedEntries: 4)
-        let url = try makeStore(ids: ["a1", "a2", "a3", "a4"], name: "Initial Title")
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-
-        let adapter = CodingAgent.cursor.adapter
-        let first = try XCTUnwrap(reader.reading(at: url, maxTurns: 4, includeSummary: true, adapter: adapter))
-        XCTAssertEqual(first.lines.last, "● Shell(sleep 4; echo one)")
-        XCTAssertEqual(reader.snapshot(at: url)?.title, "Initial Title")
-
-        // Bump DB stamp with the exact same rootID (changing only meta name).
-        Thread.sleep(forTimeInterval: 0.02)
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        let sameRootID = "f" + String(repeating: "0", count: 62) + "4"
-        let meta = try JSONSerialization.data(withJSONObject: ["agentId": "x", "latestRootBlobId": sameRootID, "name": "Renamed Title"])
-        let hex = meta.map { String(format: "%02x", $0) }.joined()
-        XCTAssertEqual(sqlite3_exec(db, "INSERT OR REPLACE INTO meta VALUES ('0', '\(hex)')", nil, nil, nil), SQLITE_OK)
-        sqlite3_close(db)
-
-        XCTAssertEqual(reader.snapshot(at: url)?.title, "Renamed Title")
-        let second = try XCTUnwrap(reader.reading(at: url, maxTurns: 4, includeSummary: true, adapter: adapter))
-        XCTAssertEqual(second.lines, first.lines)
-        XCTAssertEqual(second.summary, first.summary)
-        XCTAssertEqual(reader.cachedEntryCount, 1)
-
-        // Concurrent reads + eviction must leave cache empty after final evict.
-        let group = DispatchGroup()
-        for _ in 0..<8 {
-            group.enter()
-            DispatchQueue.global(qos: .userInitiated).async {
-                _ = reader.reading(at: url, maxTurns: 4, includeSummary: true, adapter: adapter)
-                group.leave()
-            }
-        }
-        group.wait()
-        reader.evict(path: url.path)
-        XCTAssertEqual(reader.cachedEntryCount, 0)
-    }
-
-    func testHexStringLookupTableMatchesAllByteValues() {
-        XCTAssertEqual(CursorChatStoreReader.hexString(for: Data()), "")
-        let allBytes = Data((0...255).map { UInt8($0) })
-        let actual = CursorChatStoreReader.hexString(for: allBytes)
-        let expected = (0...255).map { String(format: "%02x", $0) }.joined()
-        XCTAssertEqual(actual, expected)
-
-        let idBytes = Data([0x00, 0x0A, 0x1F, 0xAB, 0xFF])
-        XCTAssertEqual(CursorChatStoreReader.hexString(for: idBytes), "000a1fabff")
-    }
-
-    func testChatStoreReaderCapsRetainedTurnsPerChat() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cursor-turn-cap-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appendingPathComponent("store.db")
-
-        var db: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        defer { sqlite3_close(db) }
-        sqlite3_exec(db, "CREATE TABLE blobs (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);", nil, nil, nil)
-
-        func insert(_ id: String, _ data: Data) {
-            var statement: OpaquePointer?
-            sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO blobs VALUES (?, ?)", -1, &statement, nil)
-            sqlite3_bind_text(statement, 1, id, -1, SQLiteQueryOnlyReader.transient)
-            _ = data.withUnsafeBytes { sqlite3_bind_blob(statement, 2, $0.baseAddress, Int32(data.count), SQLiteQueryOnlyReader.transient) }
-            sqlite3_step(statement); sqlite3_finalize(statement)
-        }
-
-        // Write 6 turns (user + assistant + tool-result per turn = 18 message blobs).
-        var root = Data()
-        var blobSeq = 1
-        func appendBlob(_ json: String) {
-            let bytes = Data((0..<31).map { _ in UInt8(0) } + [UInt8(blobSeq)])
-            blobSeq += 1
-            let id = CursorChatStoreReader.hexString(for: bytes)
-            insert(id, Data(json.utf8))
-            root.append(contentsOf: [0x0A, 0x20])
-            root.append(bytes)
-        }
-
-        for turn in 1...6 {
-            appendBlob(#"{"role":"user","content":[{"type":"text","text":"<user_query>\nTurn \#(turn) prompt\n</user_query>"}]}"#)
-            appendBlob(#"{"role":"tool","content":[{"type":"tool-result","toolName":"Shell","result":"ignored"}]}"#)
-            appendBlob(#"{"role":"assistant","content":[{"type":"text","text":"Turn \#(turn) answer"}]}"#)
-        }
-        let rootID = String(repeating: "f", count: 64)
-        insert(rootID, root)
-        let meta = try JSONSerialization.data(withJSONObject: ["agentId": "cap", "latestRootBlobId": rootID, "name": "Six Turns"])
-        let hexMeta = CursorChatStoreReader.hexString(for: meta)
-        sqlite3_exec(db, "INSERT OR REPLACE INTO meta VALUES ('0', '\(hexMeta)')", nil, nil, nil)
-
-        let reader = CursorChatStoreReader(maxCachedEntries: 4, maxRetainedTurns: 2)
-        let adapter = CodingAgent.cursor.adapter
-        let reading2 = try XCTUnwrap(reader.reading(at: url, maxTurns: 2, includeSummary: true, adapter: adapter))
-        let screen2 = reading2.lines.joined(separator: "\n")
-        XCTAssertTrue(screen2.contains("Turn 5 prompt"))
-        XCTAssertTrue(screen2.contains("Turn 6 answer"))
-        XCTAssertFalse(screen2.contains("Turn 1 prompt"))
-        XCTAssertFalse(screen2.contains("Turn 4 prompt"))
-        let cachedCount2 = try XCTUnwrap(reader.cachedMessageCount(for: url.path))
-        XCTAssertLessThanOrEqual(cachedCount2, 6, "Must stop scanning SQLite blobs once requiredTurns are retained")
-
-        // Requesting a larger maxTurns transparently expands retained turns to satisfy the caller.
-        let reading4 = try XCTUnwrap(reader.reading(at: url, maxTurns: 4, includeSummary: false, adapter: adapter))
-        let screen4 = reading4.lines.joined(separator: "\n")
-        XCTAssertTrue(screen4.contains("Turn 3 prompt"))
-        XCTAssertTrue(screen4.contains("Turn 6 answer"))
-        XCTAssertFalse(screen4.contains("Turn 2 prompt"))
-    }
-
-    /// T16: When a Cursor SQLite `-wal` file has a newer mtime than `store.db` and is later removed
-    /// (checkpoint/close), `CursorChatStoreReader` must adopt the new on-disk stamp for the same
-    /// `rootID` rather than returning the stale WAL stamp (which would otherwise cause a zero-delay
-    /// spin in Feishu's Track A stamp comparison).
-    func testChatStoreReaderWALDeletionAdoptsFreshFileStampWithoutStaleMismatch() throws {
-        let storeURL = try makeStore(ids: ["a3", "a4"], name: "WAL Test")
-        defer { try? FileManager.default.removeItem(at: storeURL.deletingLastPathComponent()) }
-        let walURL = URL(fileURLWithPath: storeURL.path + "-wal")
-
-        // Switch the DB to real SQLite WAL mode and write while holding a connection open so a
-        // valid non-empty `-wal` file exists on disk (not truncated by SQLite on read).
-        var writerDB: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(storeURL.path, &writerDB), SQLITE_OK)
-        defer { if let db = writerDB { sqlite3_close(db) } }
-        XCTAssertEqual(sqlite3_exec(writerDB, "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;", nil, nil, nil), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(writerDB, "INSERT OR REPLACE INTO blobs VALUES ('wal_probe', X'7B7D');", nil, nil, nil), SQLITE_OK)
-
-        let past = Date(timeIntervalSinceNow: -20)
-        let newer = Date(timeIntervalSinceNow: -2)
-        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: storeURL.path)
-        try FileManager.default.setAttributes([.modificationDate: newer], ofItemAtPath: walURL.path)
-
-        let reader = CursorChatStoreReader(maxCachedEntries: 4, maxRetainedTurns: 4)
-        let adapter = CodingAgent.cursor.adapter
-        let location = AgentSessionLocation(agent: .cursor, sessionID: "cursor-wal", url: storeURL)
-
-        let readingWithWAL = try XCTUnwrap(reader.reading(at: storeURL, maxTurns: 4, includeSummary: false, adapter: adapter))
-        let expectedWithWAL = try XCTUnwrap(AgentTranscriptTailReader.fileStamp(for: location))
-        XCTAssertEqual(readingWithWAL.fileStamp, expectedWithWAL)
-        XCTAssertGreaterThan(expectedWithWAL.walSize, 0)
-
-        // Checkpoint and close writerDB so SQLite removes `-wal`, then set `store.db`'s mtime older
-        // than the removed WAL's mtime (`past < newer`) to exercise the backwards-mtime case.
-        XCTAssertEqual(sqlite3_exec(writerDB, "PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil), SQLITE_OK)
-        sqlite3_close(writerDB)
-        writerDB = nil
-        try? FileManager.default.removeItem(at: walURL)
-        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: storeURL.path)
-
-        let readingAfterCheckpoint = try XCTUnwrap(reader.reading(at: storeURL, maxTurns: 4, includeSummary: false, adapter: adapter))
-        let expectedAfterCheckpoint = try XCTUnwrap(AgentTranscriptTailReader.fileStamp(for: location))
-        XCTAssertEqual(expectedAfterCheckpoint.walSize, 0)
-        XCTAssertEqual(
-            readingAfterCheckpoint.fileStamp,
-            expectedAfterCheckpoint,
-            "WAL deletion must update the returned fileStamp so Feishu sync converges cleanly instead of spinning"
-        )
     }
 }

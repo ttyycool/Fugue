@@ -1,6 +1,6 @@
 //! Flat groups follow their session's name: a port of `scheduleFlatGroupAutoRenames`,
-//! `followSessionName` and `isPermanentGroupRenameFailure` of `FeishuBridgeSyncEngine`
-//! (Sources/Fugue/FeishuBridgeSyncEngine.swift).
+//! `followSessionName` and `isPermanentGroupRenameFailure` of the Mac app's
+//! former `FeishuBridgeSyncEngine`.
 //!
 //! With groups in the flat layout, a group bound
 //! to a tab takes the name of the session that streams into it, once a new name has held for

@@ -18,12 +18,6 @@ public func compileStaticRegex(
     }
 }
 
-/// Structured `os.Logger` categories for the coding-agent layer (decoupled from FeishuBridge).
-public enum AgentLogger: Sendable {
-    private static let subsystem = Bundle.main.bundleIdentifier ?? "com.fugue.app"
-    public static let trackA = Logger(subsystem: subsystem, category: "agents.track-a")
-}
-
 /// Canonical POSIX shell quoting helpers delegating to `FugueFoundation.POSIXShell`.
 public enum AgentShellQuoting: Sendable {
     /// Strict POSIX single-quoting safe for `/bin/sh -c` and all Bourne-compatible shells.
@@ -35,11 +29,6 @@ public enum AgentShellQuoting: Sendable {
     /// otherwise standard POSIX single quotes.
     public static func quoted(_ text: String) -> String {
         POSIXShell.quoteANSI(text)
-    }
-
-    /// True when `value` consists solely of ASCII shell-safe bare characters (never empty, never leading `=`).
-    public static func isBareSafe(_ value: String, allowAtCommaEquals: Bool = false) -> Bool {
-        POSIXShell.isBareSafe(value, allowEqualsAndAt: allowAtCommaEquals)
     }
 
     /// Leaves bare ASCII identifiers (`gpt-6.1-sol`, `vendor/gpt-6-luna`) unquoted while quoting
@@ -297,18 +286,6 @@ public extension CodingAgent {
             .filter { seen.insert($0).inserted }
             .sorted { $0.count > $1.count }
     }()
-    static let allResumePatterns: [String] = allCases.flatMap { $0.descriptor.resumePatterns }
-
-    /// Whether a captured terminal command or screen snippet shows an agent resumed from a prior session.
-    static func matchesResumedCommand(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        for pattern in allResumePatterns {
-            if lower.contains(pattern) {
-                return true
-            }
-        }
-        return false
-    }
 
     /// Friendly agent display name matching a program name or title prefix (e.g. `"cursor-agent"` -> `"Cursor"`).
     static func displayName(matchingPrefix rawName: String) -> String? {
@@ -519,70 +496,6 @@ public extension CodingAgent {
 
 /// Shared executable discovery and fingerprinting used by agent integrations, launcher, and drawer.
 public enum AgentExecutableLocator: Sendable {
-    public static func searchPath(from existingPath: String? = ProcessInfo.processInfo.environment["PATH"]) -> String {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var entries: [String] = [
-            "\(home)/.gemini/antigravity-cli/bin",
-            "\(home)/.antigravity/bin",
-            "\(home)/.bun/bin",
-            "\(home)/.local/bin",
-            "\(home)/.cargo/bin"
-        ]
-
-        let nvmVersionsDir = "\(home)/.nvm/versions/node"
-        if let versions = try? FileManager.default.contentsOfDirectory(atPath: nvmVersionsDir) {
-            let sorted = versions.sorted { lhs, rhs in
-                lhs.compare(rhs, options: .numeric) == .orderedDescending
-            }
-            for version in sorted {
-                entries.append("\(nvmVersionsDir)/\(version)/bin")
-            }
-        }
-
-        entries += [
-            "\(home)/Library/pnpm",
-            "/opt/homebrew/bin",
-            "/opt/homebrew/sbin",
-            "/usr/local/bin",
-            "/usr/bin",
-            "/bin"
-        ]
-        if let existingPath, !existingPath.isEmpty {
-            entries += existingPath.split(separator: ":").map(String.init)
-        }
-
-        var seen = Set<String>()
-        return entries.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ":")
-    }
-
-    public static func resolveExecutable(_ name: String, searchPath: String) -> String? {
-        if name.contains("/") {
-            return FileManager.default.isExecutableFile(atPath: name) ? name : nil
-        }
-        for dir in searchPath.split(separator: ":") {
-            let candidate = "\(dir)/\(name)"
-            if FileManager.default.isExecutableFile(atPath: candidate) {
-                return candidate
-            }
-        }
-        return nil
-    }
-
-    public static func executableFingerprint(_ name: String, searchPath: String? = nil) -> String? {
-        let resolvedSearchPath = searchPath ?? Self.searchPath()
-        guard let rawPath = resolveExecutable(name, searchPath: resolvedSearchPath) else {
-            return nil
-        }
-        let resolvedPath = URL(fileURLWithPath: rawPath).resolvingSymlinksInPath().path
-        let fm = FileManager.default
-        let targetAttrs = try? fm.attributesOfItem(atPath: resolvedPath)
-        let linkAttrs = (resolvedPath == rawPath) ? targetAttrs : (try? fm.attributesOfItem(atPath: rawPath))
-        let targetMtime = Int64(((targetAttrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000)
-        let linkMtime = Int64(((linkAttrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000)
-        let size = (targetAttrs?[.size] as? NSNumber)?.uint64Value ?? 0
-        return "\(resolvedPath)|\(targetMtime)|\(linkMtime)|\(size)"
-    }
-
     public static func isAgentInstalled(
         _ agent: CodingAgent,
         in root: URL,
@@ -601,36 +514,6 @@ public enum AgentExecutableLocator: Sendable {
                 FileManager.default.isExecutableFile(atPath: String(dir) + "/" + $0)
             }
         }
-    }
-}
-
-// MARK: - Step Reduction Helper
-
-public enum AgentTranscriptStepReduction: Sendable {
-    private static let preferredToolInputKeys = [
-        "command", "cmd", "CommandLine", "file_path", "path", "Path", "pattern", "query"
-    ]
-
-    public static func reduceToolInput(_ input: [String: Any]?) -> [String: Any]? {
-        guard let input, !input.isEmpty else { return nil }
-        var kept: [String: Any] = [:]
-        for key in preferredToolInputKeys {
-            if let value = input[key] as? String {
-                kept[key] = value
-            }
-        }
-        // Preserve `AgentVirtualScreenBuilder.detail` fallback (first sorted non-empty String value)
-        // when `summarizeToolInput` does not produce a non-empty summary.
-        if AgentTranscriptExtractor.summarizeToolInput(name: "", input: kept).isEmpty {
-            for key in input.keys.sorted() {
-                if let value = input[key] as? String,
-                   !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    kept[key] = AgentTranscriptExtractor.truncateInline(value, maxLength: 120)
-                    break
-                }
-            }
-        }
-        return kept.isEmpty ? nil : kept
     }
 }
 
@@ -653,77 +536,21 @@ public struct AgentSessionLocation: Equatable, Sendable {
     public var identityKey: String { agent.rawValue + ":" + sessionID }
 }
 
-public enum AgentTranscriptStorage: Sendable {
-    /// An append-only `.jsonl` log, tailed incrementally.
-    case jsonLines
-    /// Cursor's content-addressed SQLite chat store (`CursorChatStoreReader`).
-    case cursorChatStore
-}
-
-/// Everything Fugue knows about one coding agent's own files. Bridge, relay and session tracking go
-/// through this instead of checking agent names themselves; adding an agent means adding an adapter.
+/// What the app knows about one coding agent's own files: which session a process runs, and what the
+/// agent draws around the conversation. The conversation itself is read by fugue-server
+/// (server/crates/fugue-conversations).
 public protocol CodingAgentAdapter: Sendable {
     var agent: CodingAgent { get }
 
     /// The record of the session the pane's process (or its foreground group) is running, or nil when
     /// the agent keeps none Fugue can read.
     func locateSession(pid: Int32, foregroundGroup: Int32, homeDirectory: URL) -> AgentSessionLocation?
-    /// The agent's own title/name for the conversation at `location`, or nil when unavailable.
-    func sessionTitle(for location: AgentSessionLocation) -> String?
-    var transcriptStorage: AgentTranscriptStorage { get }
-    /// Strips bulky unused fields from a raw transcript step; returns nil for steps never rendered or summarized.
-    func reduceStep(_ step: [String: Any]) -> [String: Any]?
-    /// Whether a record step is a prompt the user typed (turn boundaries for trimming and summaries).
-    func isUserTurnStart(_ step: [String: Any]) -> Bool
-    /// The record as the agent-style virtual screen (`> prompt`, reply text, `● Tool(…)`).
-    func render(_ steps: [[String: Any]]) -> [String]
-    /// The record as the agent-style virtual screen, optionally including thinking/reasoning summaries.
-    func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String]
-    /// Renders the virtual screen together with exact user-turn line indices and byte offsets.
-    func renderWithTurnBoundaries(
-        _ steps: [[String: Any]],
-        includeThinking: Bool
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64])
-    /// The latest turn's prompt, reply, tools and whether it is still running.
-    func summarizeLatestTurn(_ steps: [[String: Any]], fileAgeSeconds: TimeInterval) -> AgentTrackATranscript?
     /// What the agent's TUI draws around the conversation, for the screen fallback.
     var screenChrome: AgentScreenChrome { get }
 }
 
 public extension CodingAgentAdapter {
-    var transcriptStorage: AgentTranscriptStorage { .jsonLines }
     var screenChrome: AgentScreenChrome { AgentScreenChrome() }
-    func sessionTitle(for location: AgentSessionLocation) -> String? { nil }
-    func reduceStep(_ step: [String: Any]) -> [String: Any]? { step }
-    func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String] { render(steps) }
-
-    func renderWithTurnBoundaries(
-        _ steps: [[String: Any]],
-        includeThinking: Bool
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64]) {
-        (render(steps, includeThinking: includeThinking), [], [])
-    }
-
-    /// The last `maxTurns` user turns of `steps`, rendered.
-    func renderVirtualScreen(
-        steps: [[String: Any]],
-        maxTurns: Int = AgentTranscriptReading.defaultMaxTurns,
-        includeThinking: Bool = false
-    ) -> [String] {
-        renderVirtualScreenWithTurnBoundaries(steps: steps, maxTurns: maxTurns, includeThinking: includeThinking).lines
-    }
-
-    /// The last `maxTurns` user turns of `steps`, rendered together with each turn's exact line
-    /// index and starting byte offset (aligned 1:1 from `AgentVirtualScreenBuilder`).
-    func renderVirtualScreenWithTurnBoundaries(
-        steps: [[String: Any]],
-        maxTurns: Int = AgentTranscriptReading.defaultMaxTurns,
-        includeThinking: Bool = false
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64]) {
-        let turnStarts = steps.indices.filter { isUserTurnStart(steps[$0]) }
-        let firstIndex = turnStarts.count > maxTurns ? turnStarts[turnStarts.count - maxTurns] : 0
-        return renderWithTurnBoundaries(Array(steps[firstIndex...]), includeThinking: includeThinking)
-    }
 }
 
 public enum AgentRegistry: Sendable {
@@ -756,55 +583,6 @@ public enum AgentRegistry: Sendable {
         }
         guard let agent = CodingAgent.detect(programName: programName), agent != .claude else { return nil }
         return adapter(for: agent).locateSession(pid: pid, foregroundGroup: foregroundGroup, homeDirectory: homeDirectory)
-    }
-
-    public static func sessionTitle(for location: AgentSessionLocation) -> String? {
-        adapter(for: location.agent).sessionTitle(for: location)
-    }
-
-    /// Invalidates per-process open-descriptor session caches (Antigravity / Codex / TRAE) so
-    /// `/clear` or `/resume` immediately observes the new session instead of waiting for the 12s TTL.
-    public static func invalidateSessionLocationCaches(pid: Int32, foregroundGroup: Int32) {
-        AntigravityTitleResolver.shared.invalidateFDCache(forProcess: pid, foregroundGroup: foregroundGroup)
-        CodexTitleResolver.shared.invalidateFDCache(forProcess: pid, foregroundGroup: foregroundGroup)
-    }
-
-    /// Returns the live session identity key (e.g. `agy:<conversation_id>`, `codex:<thread_id>`)
-    /// directly from open process descriptors even before a brand-new session writes its first
-    /// transcript file, so desktop `/clear` can reset stale Track A state immediately.
-    public static func activeSessionIdentityKey(
-        programName: String,
-        pid: Int32,
-        foregroundGroup: Int32,
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> String? {
-        guard let agent = CodingAgent.detect(programName: programName) else { return nil }
-        switch agent {
-        case .agy:
-            for candidate in [pid, foregroundGroup] where candidate > 0 {
-                if let loc = AntigravityTitleResolver.shared.conversationLocation(forProcess: candidate),
-                   !loc.conversationID.isEmpty {
-                    return "\(CodingAgent.agy.rawValue):\(loc.conversationID)"
-                }
-            }
-            return nil
-        case .codex, .traex:
-            // Use the exact same `fallbackDirectory` as `CodexAgentAdapter.locateSession` so both
-            // calls share the same `CodexTitleResolver.fdCache` slot and never double-scan FDs when
-            // the rollout file is missing.
-            let fallbackDirectory = (agent == .traex ? CodexTitleResolver.defaultTraexDataDirectory() : nil)
-                ?? homeDirectory.appendingPathComponent(".codex", isDirectory: true)
-            if let loc = CodexTitleResolver.shared.resolvedThreadLocation(
-                forProcess: pid,
-                foregroundGroup: foregroundGroup,
-                defaultDirectory: fallbackDirectory
-            ), !loc.threadID.isEmpty {
-                return "\(agent.rawValue):\(loc.threadID)"
-            }
-            return nil
-        default:
-            return nil
-        }
     }
 }
 
@@ -977,200 +755,6 @@ public struct ClaudeAgentAdapter: CodingAgentAdapter {
         return nil
     }
 
-    public func reduceStep(_ step: [String: Any]) -> [String: Any]? {
-        guard let type = step["type"] as? String else { return nil }
-        switch type {
-        case "user":
-            if ClaudeTranscriptRenderer.isSyntheticCompactionStep(step) {
-                return nil
-            }
-            if step["toolUseResult"] != nil {
-                return ["type": "user", "toolUseResult": true]
-            }
-            if let message = step["message"] as? [String: Any],
-               let blocks = message["content"] as? [[String: Any]],
-               blocks.contains(where: { ($0["type"] as? String) == "tool_result" }) {
-                return ["type": "user", "toolUseResult": true]
-            }
-            var out: [String: Any] = ["type": "user"]
-            if let isSidechain = step["isSidechain"] as? Bool { out["isSidechain"] = isSidechain }
-            if let isMeta = step["isMeta"] as? Bool { out["isMeta"] = isMeta }
-            if let message = step["message"] as? [String: Any] {
-                if let contentStr = message["content"] as? String {
-                    out["message"] = ["content": contentStr]
-                } else if let blocks = message["content"] as? [[String: Any]] {
-                    let reducedBlocks: [[String: Any]] = blocks.compactMap { block in
-                        guard (block["type"] as? String) == "text",
-                              let text = block["text"] as? String else { return nil }
-                        return ["type": "text", "text": text]
-                    }
-                    out["message"] = ["content": reducedBlocks]
-                }
-            }
-            return out
-
-        case "assistant":
-            var out: [String: Any] = ["type": "assistant"]
-            if let isSidechain = step["isSidechain"] as? Bool { out["isSidechain"] = isSidechain }
-            if let message = step["message"] as? [String: Any] {
-                var reducedMsg: [String: Any] = [:]
-                if let stopReason = message["stop_reason"] as? String {
-                    reducedMsg["stop_reason"] = stopReason
-                }
-                if let model = message["model"] as? String, !model.isEmpty {
-                    reducedMsg["model"] = model
-                }
-                if let rawUsage = message["usage"] as? [String: Any] {
-                    var reducedUsage: [String: Any] = [:]
-                    for key in ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"] {
-                        if let value = rawUsage[key] as? NSNumber {
-                            reducedUsage[key] = value
-                        }
-                    }
-                    if !reducedUsage.isEmpty {
-                        reducedMsg["usage"] = reducedUsage
-                    }
-                }
-                if let blocks = message["content"] as? [[String: Any]] {
-                    let reducedBlocks: [[String: Any]] = blocks.compactMap { block in
-                        guard let blockType = block["type"] as? String else { return nil }
-                        switch blockType {
-                        case "text":
-                            return ["type": "text", "text": (block["text"] as? String) ?? ""]
-                        case "thinking":
-                            guard let thinking = block["thinking"] as? String else { return nil }
-                            let trimmed = thinking.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !trimmed.isEmpty else { return nil }
-                            let summary = AntigravityTranscriptRenderer.thinkingSummary(from: trimmed)
-                                ?? AgentTranscriptExtractor.truncateInline(trimmed, maxLength: 180)
-                            return [
-                                "type": "thinking",
-                                "thinking": summary
-                            ]
-                        case "tool_use":
-                            var reduced: [String: Any] = ["type": "tool_use"]
-                            if let name = block["name"] as? String { reduced["name"] = name }
-                            if let input = AgentTranscriptStepReduction.reduceToolInput(block["input"] as? [String: Any]) {
-                                reduced["input"] = input
-                            }
-                            return reduced
-                        default:
-                            return nil
-                        }
-                    }
-                    reducedMsg["content"] = reducedBlocks
-                }
-                out["message"] = reducedMsg
-            }
-            return out
-
-        case "result":
-            return ["type": "result"]
-
-        case "system":
-            if let subtype = step["subtype"] as? String,
-               subtype == "turn_duration" || subtype == "stop_hook_summary" {
-                var out: [String: Any] = ["type": "system", "subtype": subtype]
-                if let durationMs = step["durationMs"] as? NSNumber {
-                    out["durationMs"] = durationMs
-                }
-                return out
-            }
-            return nil
-
-        default:
-            return nil
-        }
-    }
-
-    public func isUserTurnStart(_ step: [String: Any]) -> Bool { ClaudeTranscriptRenderer.promptText(step) != nil }
-    public func render(_ steps: [[String: Any]]) -> [String] { ClaudeTranscriptRenderer.render(steps) }
-    public func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String] {
-        ClaudeTranscriptRenderer.render(steps, includeThinking: includeThinking)
-    }
-    public func renderWithTurnBoundaries(
-        _ steps: [[String: Any]],
-        includeThinking: Bool
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64]) {
-        ClaudeTranscriptRenderer.renderWithTurnBoundaries(steps, includeThinking: includeThinking)
-    }
-    public func summarizeLatestTurn(_ steps: [[String: Any]], fileAgeSeconds: TimeInterval) -> AgentTrackATranscript? {
-        AgentTranscriptExtractor.summarizeClaude(steps, fileAgeSeconds: fileAgeSeconds)
-    }
-
-    /// Reads the newest session title from a Claude Code transcript (`custom-title` > `ai-title` >
-    /// `summary`), bounded to at most 64 KB from the tail (and 16 KB from the head when larger).
-    public func sessionTitle(for location: AgentSessionLocation) -> String? {
-        guard location.agent == .claude else { return nil }
-        return Self.readTranscriptSessionTitle(at: location.url)
-    }
-
-    private static let titleTailReadLimit: UInt64 = 65_536
-    private static let titleHeadReadLimit: Int = 16_384
-
-    static func readTranscriptSessionTitle(at url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
-        let fileSize = (try? handle.seekToEnd()) ?? 0
-        guard fileSize > 0 else { return nil }
-
-        let tailOffset = fileSize > titleTailReadLimit ? (fileSize - titleTailReadLimit) : 0
-        try? handle.seek(toOffset: tailOffset)
-        let tailData = (try? handle.read(upToCount: Int(min(fileSize - tailOffset, titleTailReadLimit)))) ?? Data()
-        if let found = extractTitleFromJSONLines(tailData, dropLeadingPartialLine: tailOffset > 0) {
-            return found
-        }
-        guard tailOffset > 0 else { return nil }
-        try? handle.seek(toOffset: 0)
-        let headData = (try? handle.read(upToCount: titleHeadReadLimit)) ?? Data()
-        return extractTitleFromJSONLines(headData, dropLeadingPartialLine: false)
-    }
-
-    private static func extractTitleFromJSONLines(_ data: Data, dropLeadingPartialLine: Bool) -> String? {
-        guard !data.isEmpty, var text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self) as String? else {
-            return nil
-        }
-        if dropLeadingPartialLine, let newline = text.firstIndex(of: "\n") {
-            text = String(text[text.index(after: newline)...])
-        }
-        var latestAITitle: String?
-        var latestSummary: String?
-        for rawLine in text.split(separator: "\n").reversed() {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty,
-                  line.contains("custom-title") || line.contains("ai-title") || line.contains("\"summary\"") else {
-                continue
-            }
-            guard let lineData = line.data(using: .utf8),
-                  let obj = (try? JSONSerialization.jsonObject(with: lineData)) as? [String: Any],
-                  let type = obj["type"] as? String else {
-                continue
-            }
-            switch type {
-            case "custom-title":
-                if let raw = obj["customTitle"] as? String,
-                   let clean = AgentTitleNormalizer.normalizedSingleLineTitle(raw, maxLength: 120) {
-                    return clean
-                }
-            case "ai-title":
-                if latestAITitle == nil,
-                   let raw = (obj["aiTitle"] as? String) ?? (obj["title"] as? String),
-                   let clean = AgentTitleNormalizer.normalizedSingleLineTitle(raw, maxLength: 120) {
-                    latestAITitle = clean
-                }
-            case "summary":
-                if latestSummary == nil,
-                   let raw = obj["summary"] as? String,
-                   let clean = AgentTitleNormalizer.normalizedSingleLineTitle(raw, maxLength: 120) {
-                    latestSummary = clean
-                }
-            default:
-                continue
-            }
-        }
-        return latestAITitle ?? latestSummary
-    }
-
     /// Candidate `<configDir>/projects/<encoded cwd>` directories.
     /// Claude Code encodes every non-ASCII-alphanumeric character (`/`, `.`, `_`, spaces, etc.)
     /// as `-` (matching JS `/[^a-zA-Z0-9]/g`); legacy `/`+`.` and `/`-only encodings and symlink-resolved
@@ -1258,23 +842,18 @@ public struct CodexAgentAdapter: CodingAgentAdapter {
         defaultTTL: 15.0
     )
 
-    public static var cachedRolloutCount: Int {
-        rolloutURLCache.count
-    }
-
-    public static var cachedNegativeRolloutCount: Int {
-        negativeRolloutCache.count
-    }
-
+    /// Tests of the cache's limits.
+    public static var cachedRolloutCount: Int { rolloutURLCache.count }
+    public static var cachedNegativeRolloutCount: Int { negativeRolloutCache.count }
     public static func clearRolloutCache() {
         rolloutURLCache.removeAll()
         negativeRolloutCache.invalidateAll(keepingCapacity: false)
     }
 
     public func locateSession(pid: Int32, foregroundGroup: Int32, homeDirectory: URL) -> AgentSessionLocation? {
-        let fallbackDirectory = (agent == .traex ? CodexTitleResolver.defaultTraexDataDirectory() : nil)
+        let fallbackDirectory = (agent == .traex ? CodexThreadLocator.defaultTraexDataDirectory() : nil)
             ?? homeDirectory.appendingPathComponent(".codex", isDirectory: true)
-        guard let location = CodexTitleResolver.shared.resolvedThreadLocation(
+        guard let location = CodexThreadLocator.shared.resolvedThreadLocation(
             forProcess: pid,
             foregroundGroup: foregroundGroup,
             defaultDirectory: fallbackDirectory
@@ -1287,16 +866,6 @@ public struct CodexAgentAdapter: CodingAgentAdapter {
         }
         guard let url = Self.rollout(threadID: location.threadID, dataDirectory: dataDirectory) else { return nil }
         return AgentSessionLocation(agent: agent, sessionID: location.threadID, url: url)
-    }
-
-    public func sessionTitle(for location: AgentSessionLocation) -> String? {
-        guard location.agent == agent else { return nil }
-        let dataDirectory = Self.dataDirectory(forRolloutURL: location.url)
-            ?? (agent == .traex ? CodexTitleResolver.defaultTraexDataDirectory() : CodexTitleResolver.defaultDataDirectory())
-        return CodexTitleResolver.shared.resolveThreadTitle(
-            threadID: location.sessionID,
-            dataDirectory: dataDirectory
-        ).title
     }
 
     private static func dataDirectory(forRolloutURL url: URL) -> URL? {
@@ -1379,239 +948,14 @@ public struct CodexAgentAdapter: CodingAgentAdapter {
         }
         return nil
     }
-
-    public func reduceStep(_ step: [String: Any]) -> [String: Any]? {
-        guard let type = step["type"] as? String else { return nil }
-        let payload = (step["payload"] as? [String: Any]) ?? step
-        switch type {
-        case "event_msg":
-            guard let payloadType = payload["type"] as? String else { return nil }
-            switch payloadType {
-            case "item_completed":
-                guard let item = payload["item"] as? [String: Any],
-                      let itemType = item["type"] as? String else { return nil }
-                var reducedItem: [String: Any] = ["type": itemType]
-                switch itemType {
-                case "UserMessage", "AgentMessage":
-                    if let content = item["content"] { reducedItem["content"] = content }
-                case "Reasoning":
-                    // Preserve `item_completed` marker for `usesItemEvents` and a bounded summary
-                    // so enabling Feishu thinking output can surface Codex reasoning summaries.
-                    if let summary = CodexTranscriptRenderer.reasoningSummary(from: item) {
-                        reducedItem["summary_text"] = [summary]
-                    }
-                case "CommandExecution":
-                    if let cmd = item["command"] { reducedItem["command"] = cmd }
-                case "FileChange":
-                    if let changes = item["changes"] as? [[String: Any]] {
-                        reducedItem["changes"] = changes.compactMap { change -> [String: Any]? in
-                            guard let path = change["path"] as? String else { return nil }
-                            return ["path": path]
-                        }
-                    }
-                case "McpToolCall":
-                    if let server = item["server"] as? String { reducedItem["server"] = server }
-                    if let tool = item["tool"] as? String { reducedItem["tool"] = tool }
-                case "WebSearch":
-                    if let query = item["query"] as? String { reducedItem["query"] = query }
-                case "Extension":
-                    if let kind = item["kind"] as? String { reducedItem["kind"] = kind }
-                    if let query = item["query"] as? String { reducedItem["query"] = query }
-                    if let action = item["action"] as? [String: Any], let q = action["query"] as? String {
-                        reducedItem["action"] = ["query": q]
-                    }
-                default:
-                    break
-                }
-                return ["type": "event_msg", "payload": ["type": "item_completed", "item": reducedItem]]
-
-            case "user_message", "agent_message":
-                var reducedPayload: [String: Any] = ["type": payloadType]
-                if let msg = payload["message"] as? String { reducedPayload["message"] = msg }
-                return ["type": "event_msg", "payload": reducedPayload]
-
-            case "task_started", "turn_started":
-                return ["type": "event_msg", "payload": ["type": payloadType]]
-
-            case "task_complete", "turn_complete", "turn_aborted":
-                var reducedPayload: [String: Any] = ["type": payloadType]
-                if let lastMsg = payload["last_agent_message"] as? String {
-                    reducedPayload["last_agent_message"] = lastMsg
-                }
-                return ["type": "event_msg", "payload": reducedPayload]
-
-            case "token_count":
-                var reducedPayload: [String: Any] = ["type": "token_count"]
-                if let info = payload["info"] as? [String: Any] {
-                    var reducedInfo: [String: Any] = [:]
-                    if let lastUsage = info["last_token_usage"] as? [String: Any] {
-                        var reducedLast: [String: Any] = [:]
-                        for key in ["input_tokens", "cached_input_tokens", "output_tokens", "total_tokens"] {
-                            if let value = lastUsage[key] as? NSNumber {
-                                reducedLast[key] = value
-                            }
-                        }
-                        if !reducedLast.isEmpty {
-                            reducedInfo["last_token_usage"] = reducedLast
-                        }
-                    }
-                    if let window = info["model_context_window"] as? NSNumber {
-                        reducedInfo["model_context_window"] = window
-                    }
-                    if !reducedInfo.isEmpty {
-                        reducedPayload["info"] = reducedInfo
-                    }
-                }
-                if let rateLimits = payload["rate_limits"] as? [String: Any] {
-                    var reducedLimits: [String: Any] = [:]
-                    for slot in ["primary", "secondary"] {
-                        if let win = rateLimits[slot] as? [String: Any] {
-                            var reducedWin: [String: Any] = [:]
-                            for key in ["used_percent", "window_minutes", "resets_at"] {
-                                if let value = win[key] as? NSNumber {
-                                    reducedWin[key] = value
-                                }
-                            }
-                            if !reducedWin.isEmpty {
-                                reducedLimits[slot] = reducedWin
-                            }
-                        }
-                    }
-                    if !reducedLimits.isEmpty {
-                        reducedPayload["rate_limits"] = reducedLimits
-                    }
-                }
-                guard reducedPayload["info"] != nil || reducedPayload["rate_limits"] != nil else { return nil }
-                return ["type": "event_msg", "payload": reducedPayload]
-
-            default:
-                return nil
-            }
-
-        case "turn_context", "session_meta":
-            if let model = payload["model"] as? String, !model.isEmpty {
-                return ["type": type, "payload": ["model": model]]
-            }
-            return nil
-
-        case "response_item":
-            guard let itemType = payload["type"] as? String else { return nil }
-            switch itemType {
-            case "function_call":
-                var reducedPayload: [String: Any] = ["type": itemType]
-                if let name = payload["name"] as? String {
-                    reducedPayload["name"] = name
-                    if name == "request_user_input", let callID = payload["call_id"] as? String, !callID.isEmpty {
-                        reducedPayload["call_id"] = callID
-                    }
-                }
-                if let args = payload["arguments"] as? String { reducedPayload["arguments"] = args }
-                return ["type": "response_item", "payload": reducedPayload]
-            case "function_call_output":
-                // Keep only the tiny call_id marker (drop the output payload) so summarizeCodex
-                // knows when a pending `request_user_input` call has been answered.
-                guard let callID = payload["call_id"] as? String, !callID.isEmpty else { return nil }
-                return ["type": "response_item", "payload": ["type": itemType, "call_id": callID]]
-            case "custom_tool_call":
-                var reducedPayload: [String: Any] = ["type": itemType]
-                if let name = payload["name"] as? String { reducedPayload["name"] = name }
-                if let input = payload["input"] as? String { reducedPayload["input"] = input }
-                if let args = payload["arguments"] as? String { reducedPayload["arguments"] = args }
-                return ["type": "response_item", "payload": reducedPayload]
-            case "local_shell_call":
-                var reducedPayload: [String: Any] = ["type": itemType]
-                if let action = payload["action"] as? [String: Any], let cmd = action["command"] {
-                    reducedPayload["action"] = ["command": cmd]
-                }
-                return ["type": "response_item", "payload": reducedPayload]
-            case "message":
-                guard (payload["role"] as? String) == "assistant",
-                      let content = payload["content"] as? [[String: Any]] else { return nil }
-                let reducedParts: [[String: Any]] = content.compactMap { part in
-                    if let text = part["text"] as? String { return ["text": text] }
-                    if let output = part["output_text"] as? String { return ["output_text": output] }
-                    return nil
-                }
-                guard !reducedParts.isEmpty else { return nil }
-                return ["type": "response_item", "payload": ["type": "message", "role": "assistant", "content": reducedParts]]
-            case "reasoning":
-                guard let summary = CodexTranscriptRenderer.reasoningSummary(from: payload) else { return nil }
-                return ["type": "response_item", "payload": ["type": "reasoning", "summary": [["text": summary]]]]
-            default:
-                // Drop `function_call_output`, `custom_tool_call_output`, etc.
-                return nil
-            }
-
-        case "history_mutation":
-            guard (payload["operation"] as? String) == "append",
-                  let items = payload["items"] as? [[String: Any]] else { return nil }
-            let reducedItems: [[String: Any]] = items.compactMap { item in
-                guard let itemType = item["type"] as? String else { return nil }
-                switch itemType {
-                case "function_call":
-                    var r: [String: Any] = ["type": itemType]
-                    if let name = item["name"] as? String {
-                        r["name"] = name
-                        if name == "request_user_input", let callID = item["call_id"] as? String, !callID.isEmpty {
-                            r["call_id"] = callID
-                        }
-                    }
-                    if let args = item["arguments"] as? String { r["arguments"] = args }
-                    return r
-                case "function_call_output":
-                    guard let callID = item["call_id"] as? String, !callID.isEmpty else { return nil }
-                    return ["type": itemType, "call_id": callID]
-                case "custom_tool_call":
-                    var r: [String: Any] = ["type": itemType]
-                    if let name = item["name"] as? String { r["name"] = name }
-                    if let input = item["input"] as? String { r["input"] = input }
-                    if let args = item["arguments"] as? String { r["arguments"] = args }
-                    return r
-                case "message":
-                    guard let role = item["role"] as? String,
-                          role == "assistant" || role == "user",
-                          let content = item["content"] as? [[String: Any]] else { return nil }
-                    let reducedParts: [[String: Any]] = content.compactMap { part in
-                        if let text = part["text"] as? String { return ["text": text] }
-                        if let output = part["output_text"] as? String { return ["output_text": output] }
-                        return nil
-                    }
-                    guard !reducedParts.isEmpty else { return nil }
-                    return ["type": "message", "role": role, "content": reducedParts]
-                default:
-                    return nil
-                }
-            }
-            guard !reducedItems.isEmpty else { return nil }
-            return ["type": "history_mutation", "payload": ["operation": "append", "items": reducedItems]]
-
-        default:
-            return nil
-        }
-    }
-
-    public func isUserTurnStart(_ step: [String: Any]) -> Bool { CodexTranscriptRenderer.promptText(step) != nil }
-    public func render(_ steps: [[String: Any]]) -> [String] { CodexTranscriptRenderer.render(steps) }
-    public func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String] {
-        CodexTranscriptRenderer.render(steps, includeThinking: includeThinking)
-    }
-    public func renderWithTurnBoundaries(
-        _ steps: [[String: Any]],
-        includeThinking: Bool
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64]) {
-        CodexTranscriptRenderer.renderWithTurnBoundaries(steps, includeThinking: includeThinking)
-    }
-    public func summarizeLatestTurn(_ steps: [[String: Any]], fileAgeSeconds: TimeInterval) -> AgentTrackATranscript? {
-        AgentTranscriptExtractor.summarizeCodex(steps, fileAgeSeconds: fileAgeSeconds)
-    }
 }
 
 // MARK: - Antigravity (`agy`): `<data>/brain/<conversation>/.system_generated/logs/transcript_full.jsonl`
 
 public struct AntigravityAgentAdapter: CodingAgentAdapter {
-    private let resolver: AntigravityTitleResolver
+    private let resolver: AntigravitySessionLocator
 
-    public init(resolver: AntigravityTitleResolver = .shared) {
+    public init(resolver: AntigravitySessionLocator = .shared) {
         self.resolver = resolver
     }
     public var agent: CodingAgent { .agy }
@@ -1634,15 +978,6 @@ public struct AntigravityAgentAdapter: CodingAgentAdapter {
         return nil
     }
 
-    public func sessionTitle(for location: AgentSessionLocation) -> String? {
-        guard location.agent == .agy else { return nil }
-        let dataDirectory = Self.dataDirectory(forTranscriptURL: location.url)
-        return AntigravityTitleResolver.shared.resolveTitle(
-            conversationID: location.sessionID,
-            dataDirectory: dataDirectory
-        )
-    }
-
     private static func dataDirectory(forTranscriptURL url: URL) -> URL? {
         var current = url.standardizedFileURL.deletingLastPathComponent()
         for _ in 0..<8 {
@@ -1655,209 +990,6 @@ public struct AntigravityAgentAdapter: CodingAgentAdapter {
         }
         return nil
     }
-
-    public func reduceStep(_ step: [String: Any]) -> [String: Any]? {
-        let type = (step["type"] as? String) ?? ""
-        var out: [String: Any] = [:]
-        if let idx = step["step_index"] as? Int {
-            out["step_index"] = idx
-        }
-        switch type {
-        case "USER_INPUT":
-            out["type"] = type
-            if let content = step["content"] as? String { out["content"] = content }
-            return out
-        case "PLANNER_RESPONSE":
-            out["type"] = type
-            if let model = step["model"] as? String, !model.isEmpty {
-                out["model"] = model
-            }
-            for key in ["input_tokens", "cache_read_tokens", "output_tokens"] {
-                if let value = step[key] as? NSNumber {
-                    out[key] = value
-                }
-            }
-            let trimmedContent = (step["content"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if let content = step["content"] as? String, !trimmedContent.isEmpty {
-                out["content"] = content
-            }
-            if let rawThinking = step["thinking"] as? String,
-               let summary = AntigravityTranscriptRenderer.thinkingSummary(from: rawThinking) {
-                out["thinking"] = summary
-            }
-            if let rawCalls = step["tool_calls"] as? [[String: Any]], !rawCalls.isEmpty {
-                out["tool_calls"] = rawCalls.map { call -> [String: Any] in
-                    var reducedCall: [String: Any] = [:]
-                    if let name = call["name"] as? String { reducedCall["name"] = name }
-                    if let args = AgentTranscriptStepReduction.reduceToolInput(call["args"] as? [String: Any]) {
-                        reducedCall["args"] = args
-                    }
-                    return reducedCall
-                }
-            }
-            return out
-        case "ERROR_MESSAGE":
-            out["type"] = type
-            if let content = step["content"] as? String { out["content"] = content }
-            if let errorID = step["error_id"] as? String { out["error_id"] = errorID }
-            return out
-        default:
-            // Keep only `step_index` so `mergeSteps` preserves ordering & `minIndex` without retaining huge tool outputs.
-            return out["step_index"] != nil ? out : nil
-        }
-    }
-
-    public func isUserTurnStart(_ step: [String: Any]) -> Bool { AntigravityTranscriptRenderer.isUserTurnStart(step) }
-    public func render(_ steps: [[String: Any]]) -> [String] { AntigravityTranscriptRenderer.render(steps) }
-    public func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String] {
-        AntigravityTranscriptRenderer.render(steps, includeThinking: includeThinking)
-    }
-    public func renderWithTurnBoundaries(
-        _ steps: [[String: Any]],
-        includeThinking: Bool
-    ) -> (lines: [String], turnLineIndices: [Int], turnByteOffsets: [UInt64]) {
-        AntigravityTranscriptRenderer.renderWithTurnBoundaries(steps, includeThinking: includeThinking)
-    }
-
-    public func summarizeLatestTurn(_ steps: [[String: Any]], fileAgeSeconds: TimeInterval) -> AgentTrackATranscript? {
-        var summary = AgentTurnSummaryBuilder()
-        var usageSnapshot = AgentUsageSnapshot()
-        for step in steps {
-            let content = (step["content"] as? String) ?? ""
-            switch (step["type"] as? String) ?? "" {
-            case "USER_INPUT":
-                let prompt = AntigravityTranscriptRenderer.unwrapUserRequest(content)
-                if !prompt.isEmpty {
-                    summary.startTurn(prompt: prompt)
-                    usageSnapshot = AgentUsageSnapshot()
-                }
-            case "PLANNER_RESPONSE":
-                if let model = step["model"] as? String, !model.isEmpty {
-                    usageSnapshot.model = model
-                }
-                let input = (step["input_tokens"] as? NSNumber)?.intValue ?? 0
-                let cacheRead = (step["cache_read_tokens"] as? NSNumber)?.intValue ?? 0
-                let output = (step["output_tokens"] as? NSNumber)?.intValue ?? 0
-                if input > 0 || cacheRead > 0 {
-                    usageSnapshot.inputTokens = input + cacheRead
-                    usageSnapshot.cacheReadTokens = cacheRead
-                }
-                if output > 0 {
-                    usageSnapshot.outputTokens = (usageSnapshot.outputTokens ?? 0) + output
-                }
-                let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmedContent.isEmpty {
-                    summary.reply(trimmedContent)
-                } else if let thinking = step["thinking"] as? String,
-                          let preview = AntigravityTranscriptRenderer.thinkingSummary(from: thinking) {
-                    summary.thinking(preview)
-                }
-                for call in (step["tool_calls"] as? [[String: Any]]) ?? [] {
-                    let name = (call["name"] as? String) ?? "tool"
-                    summary.tool(name: AntigravityTranscriptRenderer.displayName(forTool: name),
-                                 detail: AgentTranscriptExtractor.summarizeToolInput(name: name, input: call["args"] as? [String: Any]))
-                }
-            default:
-                continue
-            }
-        }
-        return summary.build(fileAgeSeconds: fileAgeSeconds, usage: usageSnapshot.isEmpty ? nil : usageSnapshot)
-    }
-
-    /// Classifies a historical `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`
-    /// file using the `AgentOutputCategory` taxonomy and tool-batch coalescing rules.
-    public static func classifyTranscriptJSONL(_ content: String) -> AgentClassificationResult {
-        var blocks: [AgentClassifiedBlock] = []
-        var lineIndex = 0
-
-        func appendBlock(
-            category: AgentOutputCategory,
-            rawText: String,
-            toolSummary: AgentClassifiedToolSummary? = nil
-        ) {
-            let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-            let splitLines = trimmed.components(separatedBy: .newlines)
-            let start = lineIndex
-            lineIndex += splitLines.count
-            blocks.append(AgentClassifiedBlock(
-                category: category,
-                lines: splitLines,
-                lineRange: start..<lineIndex,
-                toolSummary: toolSummary
-            ))
-        }
-
-        for rawLine in content.split(separator: "\n", omittingEmptySubsequences: true) {
-            autoreleasepool {
-                guard let data = String(rawLine).data(using: .utf8),
-                      let step = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    return
-                }
-
-                let stepType = (step["type"] as? String) ?? ""
-                let textContent = (step["content"] as? String) ?? ""
-
-                switch stepType {
-                case "USER_INPUT":
-                    let unwrapped = AntigravityTranscriptRenderer.unwrapUserRequest(textContent)
-                    appendBlock(category: .userPrompt, rawText: unwrapped)
-
-                case "PLANNER_RESPONSE":
-                    if let thinking = step["thinking"] as? String {
-                        appendBlock(category: .thinking, rawText: thinking)
-                    }
-                    if !textContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        appendBlock(category: .narrative, rawText: textContent)
-                    }
-                    if let toolCalls = step["tool_calls"] as? [[String: Any]] {
-                        for tc in toolCalls {
-                            let name = (tc["name"] as? String) ?? "tool"
-                            let args = (tc["args"] as? [String: Any]) ?? [:]
-                            let detail = AgentTranscriptExtractor.summarizeToolInput(name: name, input: args)
-                            let header = detail.isEmpty ? "● \(name)()" : "● \(name)(\(detail))"
-                            let category: AgentOutputCategory = (name == "ask_question") ? .interactivePrompt : .toolCall
-                            let summary = AgentClassifiedToolSummary(name: name, detail: detail, sourceLine: header)
-                            appendBlock(category: category, rawText: header, toolSummary: category == .toolCall ? summary : nil)
-                        }
-                    }
-
-                case "GENERIC":
-                    let snippet = AgentTranscriptExtractor.truncateInline(
-                        textContent.replacingOccurrences(of: "\r\n", with: "\n"),
-                        maxLength: 140
-                    )
-                    guard !snippet.isEmpty else { return }
-                    if let lastIdx = blocks.indices.last, blocks[lastIdx].category == .toolCall {
-                        let resultLine = "  ⎿ \(snippet)"
-                        blocks[lastIdx].lines.append(resultLine)
-                        blocks[lastIdx].lineRange = blocks[lastIdx].lineRange.lowerBound..<(blocks[lastIdx].lineRange.upperBound + 1)
-                        lineIndex += 1
-                    } else {
-                        appendBlock(
-                            category: .toolCall,
-                            rawText: "  ⎿ \(snippet)",
-                            toolSummary: AgentClassifiedToolSummary(name: "tool_result", detail: snippet, sourceLine: snippet)
-                        )
-                    }
-
-                case "ERROR_MESSAGE":
-                    appendBlock(category: .interactivePrompt, rawText: textContent)
-
-                case "SYSTEM_MESSAGE", "CHECKPOINT":
-                    let compact = AgentTranscriptExtractor.truncateInline(textContent, maxLength: 120)
-                    appendBlock(category: .chromeNoise, rawText: compact.isEmpty ? "[\(stepType)]" : compact)
-
-                default:
-                    if !textContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        appendBlock(category: .chromeNoise, rawText: textContent)
-                    }
-                }
-            }
-        }
-
-        return AgentClassificationResult(blocks: blocks)
-    }
 }
 
 // MARK: - Cursor CLI: `~/.cursor/chats/<md5 of workspace>/<chat id>/store.db`
@@ -1865,7 +997,6 @@ public struct AntigravityAgentAdapter: CodingAgentAdapter {
 public struct CursorAgentAdapter: CodingAgentAdapter {
     public init() {}
     public var agent: CodingAgent { .cursor }
-    public var transcriptStorage: AgentTranscriptStorage { .cursorChatStore }
     public var screenChrome: AgentScreenChrome { .cursor }
 
     /// The chat store the Cursor CLI process has open; none exists until the chat's first message.
@@ -1875,125 +1006,12 @@ public struct CursorAgentAdapter: CodingAgentAdapter {
         let url = URL(fileURLWithPath: value)
         return AgentSessionLocation(agent: .cursor, sessionID: url.deletingLastPathComponent().lastPathComponent, url: url)
     }
-
-    public func sessionTitle(for location: AgentSessionLocation) -> String? {
-        guard location.agent == .cursor,
-              let raw = CursorChatStoreReader.shared.snapshot(at: location.url)?.title,
-              let clean = AgentTitleNormalizer.normalizedSingleLineTitle(raw, maxLength: 120),
-              clean.caseInsensitiveCompare("New Agent") != .orderedSame else {
-            return nil
-        }
-        return clean
-    }
-
-    public func reduceStep(_ step: [String: Any]) -> [String: Any]? {
-        let reduced = CursorChatStoreReader.reduced(step)
-        return reduced.isEmpty ? nil : reduced
-    }
-
-    public func isUserTurnStart(_ step: [String: Any]) -> Bool { CursorTranscriptRenderer.promptText(step) != nil }
-    public func render(_ steps: [[String: Any]]) -> [String] { CursorTranscriptRenderer.render(steps) }
-    public func render(_ steps: [[String: Any]], includeThinking: Bool) -> [String] {
-        CursorTranscriptRenderer.render(steps, includeThinking: includeThinking)
-    }
-
-    public func summarizeLatestTurn(_ steps: [[String: Any]], fileAgeSeconds: TimeInterval) -> AgentTrackATranscript? {
-        var summary = AgentTurnSummaryBuilder()
-        for step in steps {
-            if CursorTranscriptRenderer.isInterruption(step) { continue }
-            if let prompt = CursorTranscriptRenderer.promptText(step) {
-                summary.startTurn(prompt: prompt)
-                continue
-            }
-            guard (step["role"] as? String) == "assistant", let parts = step["content"] as? [[String: Any]] else { continue }
-            for part in parts {
-                switch (part["type"] as? String) ?? "" {
-                case "text":
-                    summary.reply((part["text"] as? String) ?? "")
-                case "tool-call":
-                    let name = (part["toolName"] as? String) ?? "Tool"
-                    let args = part["args"] as? [String: Any]
-                    summary.tool(name: CursorTranscriptRenderer.displayName(forTool: name, args: args),
-                                 detail: AgentTranscriptExtractor.summarizeToolInput(name: name, input: args))
-                default:
-                    continue
-                }
-            }
-        }
-        return summary.build(fileAgeSeconds: fileAgeSeconds)
-    }
-}
-
-// MARK: - Turn summaries for records without explicit turn markers
-
-/// Builds `AgentTrackATranscript` the way the Claude and Codex summaries do: text before a tool call
-/// is narration, text after the last tool call is the deliverable. Neither agy's transcript nor
-/// Cursor's store marks the end of a turn, so a turn whose last step is a reply is `.undetermined`
-/// (completion then comes from the agent's Stop hook or the screen settling); a turn still waiting on
-/// a tool or the first reply is `.streaming` until the record has been quiet for 10 s.
-public struct AgentTurnSummaryBuilder: Sendable {
-    public static let quietSeconds: TimeInterval = 10
-    private var prompt: String?
-    private var deliverables: [String] = []
-    private var narration: [String] = []
-    private var thinkingPreview: String?
-    private var tools: [AgentToolSummary] = []
-    private var lastWasTool = false
-
-    public init() {}
-
-    public mutating func startTurn(prompt: String) {
-        self = AgentTurnSummaryBuilder()
-        self.prompt = prompt
-    }
-
-    public mutating func reply(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if deliverables.last != trimmed { deliverables.append(trimmed) }
-        lastWasTool = false
-    }
-
-    public mutating func thinking(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        thinkingPreview = AgentTranscriptExtractor.truncateInline(trimmed, maxLength: AntigravityTranscriptRenderer.maxThinkingSummaryLength)
-    }
-
-    public mutating func tool(name: String, detail: String) {
-        for segment in deliverables {
-            let compact = AgentTranscriptExtractor.truncateInline(segment, maxLength: 140)
-            if !compact.isEmpty, narration.last != compact { narration.append(compact) }
-        }
-        deliverables.removeAll()
-        tools.append(AgentToolSummary(name: name, detail: detail))
-        lastWasTool = true
-    }
-
-    public func build(fileAgeSeconds: TimeInterval, usage: AgentUsageSnapshot? = nil) -> AgentTrackATranscript? {
-        let waiting = lastWasTool || (prompt != nil && deliverables.isEmpty && tools.isEmpty)
-        let state: AgentTranscriptTurnState = waiting
-            ? (fileAgeSeconds < Self.quietSeconds ? .streaming : .completed)
-            : .undetermined
-        let markdown = deliverables.isEmpty ? nil : deliverables.joined(separator: "\n\n")
-        let result = AgentTrackATranscript(
-            userPrompt: prompt.map { AgentTranscriptExtractor.truncateInline($0, maxLength: 240) },
-            assistantMarkdown: markdown,
-            thinkingPreview: markdown == nil ? thinkingPreview : nil,
-            recentTools: Array(tools.suffix(8)),
-            narrationSteps: Array(narration.suffix(6)),
-            totalToolCount: tools.count,
-            turnState: state,
-            usage: usage
-        )
-        return result.isEmpty ? nil : result
-    }
 }
 
 // MARK: - Screen chrome (Track B)
 
 /// What an agent's TUI draws around the conversation, as data. The screen cleaner
-/// (`FeishuTerminalOutputSegmenter`, `FeishuViewportExtractor`) keeps its algorithm agent-neutral and
+/// (`AgentScreenCleaner`, `AgentViewportExtractor`) keeps its algorithm agent-neutral and
 /// reads the union of every adapter's chrome plus its own generic rules, so adding an agent's chrome
 /// here never changes how another agent's screen is cleaned.
 public struct AgentScreenChrome: Sendable {
@@ -2279,11 +1297,6 @@ public extension CodingAgent {
         case dropVariadic
     }
 
-    private struct ArgvCaptureState {
-        let agent: CodingAgent
-        var extracted: [String]? = nil
-    }
-
     private struct ArgvSessionFallbackState {
         let candidates: [CodingAgent]
         var match: (CodingAgent, String)? = nil
@@ -2433,17 +1446,6 @@ public extension CodingAgent {
             }
         }
         return true
-    }
-
-    /// Returns true if the running agent process group (`pid` / `foregroundGroup`) was started with
-    /// any of this agent's permission-bypass ("YOLO") flags in its argv.
-    func hasPermissionBypassArgument(pid: Int32, foregroundGroup: Int32) -> Bool {
-        detectPermissionBypassInProcessGroup(pid: pid, foregroundGroup: foregroundGroup)
-    }
-
-    /// Captures all reusable, non-sensitive CLI launch arguments from the running agent process group.
-    func captureResumeArguments(pid: Int32, foregroundGroup: Int32) -> [String] {
-        detectResumeArgumentsInProcessGroup(pid: pid, foregroundGroup: foregroundGroup)
     }
 
     /// Fallback session locator when the agent's session registry / lockfile is not yet written
@@ -2629,31 +1631,6 @@ public extension CodingAgent {
             }
         }
         return matchedID
-    }
-
-    private func detectResumeArgumentsInProcessGroup(pid: Int32, foregroundGroup: Int32) -> [String] {
-        guard pid > 0 || foregroundGroup > 0 else { return [] }
-        var state = ArgvCaptureState(agent: self)
-        withUnsafeMutablePointer(to: &state) { statePtr in
-            _ = tc_process_group_foreach_argv(pid, foregroundGroup, { execPtr, argc, argvPtr, rawCtx in
-                guard let rawCtx, let argvPtr, argc > 0 else { return false }
-                let state = rawCtx.assumingMemoryBound(to: ArgvCaptureState.self)
-                let execPath = execPtr.map { String(cString: $0) } ?? ""
-                var argv: [String] = []
-                argv.reserveCapacity(Int(argc))
-                for index in 0..<Int(argc) {
-                    if let argPtr = argvPtr[index] {
-                        argv.append(String(cString: argPtr))
-                    }
-                }
-                guard let cliArgs = state.pointee.agent.extractCLIArguments(execPath: execPath, argv: argv) else {
-                    return false
-                }
-                state.pointee.extracted = CodingAgent.sanitizeResumeArguments(cliArgs, for: state.pointee.agent)
-                return true
-            }, statePtr)
-        }
-        return state.extracted ?? []
     }
 
     /// Extracts the CLI arguments belonging to `self` from a process's `(execPath, argv)` pair,
@@ -3347,35 +2324,6 @@ public extension CodingAgent {
     /// and quotes only the value part of `--flag=value` when the flag name is bare-safe.
     static func shellQuoteArgument(_ value: String) -> String {
         AgentShellQuoting.quotedArgument(value)
-    }
-
-    private func detectPermissionBypassInProcessGroup(pid: Int32, foregroundGroup: Int32) -> Bool {
-        guard pid > 0 || foregroundGroup > 0 else { return false }
-        func hasFlag(_ flag: String, value: String? = nil) -> Bool {
-            flag.withCString { fPtr in
-                if let value {
-                    return value.withCString { vPtr in
-                        tc_process_group_has_arg(pid, foregroundGroup, fPtr, vPtr)
-                    }
-                }
-                return tc_process_group_has_arg(pid, foregroundGroup, fPtr, nil)
-            }
-        }
-        switch self {
-        case .claude:
-            return hasFlag("--dangerously-skip-permissions")
-                || hasFlag("--permission-mode", value: "bypassPermissions")
-        case .agy:
-            return hasFlag("--dangerously-skip-permissions")
-        case .codex:
-            return hasFlag("--dangerously-bypass-approvals-and-sandbox") || hasFlag("--yolo")
-        case .traex:
-            return hasFlag("--permission-mode", value: "bypass_permissions")
-                || hasFlag("--dangerously-bypass-approvals-and-sandbox")
-                || hasFlag("-y")
-        case .cursor:
-            return hasFlag("--yolo") || hasFlag("--force") || hasFlag("-f")
-        }
     }
 
     /// Flags that start the agent without asking before each tool call or command ("YOLO").

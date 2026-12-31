@@ -64,29 +64,6 @@ public enum AgentTitleNormalizer: Sendable {
         return fallbackTitle
     }
 
-    /// The thread id Codex shows in its title, whole or cut short ("… | build-tools-platform |
-    /// 01a25e98-f090-7c9c-bb16-d264e..."), lowercased: the start of the id of the conversation this
-    /// Codex runs. Nil when the title shows none.
-    public static func codexThreadIDPrefix(in title: String) -> String? {
-        if let full = extractUUID36(from: title) { return full.lowercased() }
-        for segment in splitCodexSegments(title) {
-            let clean = collapseWhitespace(stripEdgeSpinnersAndSpaces(segment))
-            if isShortenedUUID(clean) {
-                return clean.trimmingCharacters(in: CharacterSet(charactersIn: ".…")).lowercased()
-            }
-        }
-        return nil
-    }
-
-    /// Whether a thread found by correlating the Codex process with the threads its app-server
-    /// holds can be this Codex's: its id must start as the title shows. The app-server holds the
-    /// threads of every Codex in the folder, and a new conversation with nothing written yet
-    /// otherwise matched another tab's busy thread and took its title.
-    public static func codexTitleAdmitsThread(_ threadID: String, oscTitle: String) -> Bool {
-        guard let prefix = codexThreadIDPrefix(in: oscTitle) else { return true }
-        return threadID.lowercased().hasPrefix(prefix)
-    }
-
     /// A thread id Codex cut short for a title ("01a24b98-088d-7c7b-84ac-56aa7..."): a new
     /// conversation, not a name.
     public static func isShortenedUUID(_ text: String) -> Bool {
@@ -100,37 +77,6 @@ public enum AgentTitleNormalizer: Sendable {
         let bytes = Array(text.utf8)
         guard bytes.count == 36 else { return false }
         return isUUID36Bytes(bytes, at: 0)
-    }
-
-    public static func extractUUID36(from text: String) -> String? {
-        let bytes = Array(text.utf8)
-        guard bytes.count >= 36 else { return nil }
-        for start in 0...(bytes.count - 36) {
-            if start > 0 && isHexByte(bytes[start - 1]) { continue }
-            let end = start + 36
-            if end < bytes.count && isHexByte(bytes[end]) { continue }
-            if isUUID36Bytes(bytes, at: start) {
-                return String(bytes: bytes[start..<end], encoding: .utf8)
-            }
-        }
-        return nil
-    }
-
-    public static func normalizedSingleLineTitle(_ raw: String, maxLength: Int = 80) -> String? {
-        let singleLine = collapseWhitespace(raw)
-        guard !singleLine.isEmpty else { return nil }
-        return truncate(singleLine, maxLength: maxLength)
-    }
-
-    public static func normalizedPreviewLine(_ raw: String, maxLength: Int = 48) -> String? {
-        for line in raw.components(separatedBy: .newlines) {
-            let clean = collapseWhitespace(line)
-            if clean.isEmpty { continue }
-            if clean.hasPrefix("[plan review]") || clean.hasPrefix("<") || clean.hasPrefix("--NATIVE-AUTOMATION--") { continue }
-            if clean.hasPrefix("/") && !clean.contains(" ") { continue }
-            return truncate(clean, maxLength: maxLength)
-        }
-        return nil
     }
 
     public static func collapseWhitespace(_ text: String) -> String {
@@ -508,36 +454,24 @@ public enum AgentOpenFileMatcher: Sendable {
     }
 }
 
-/// Resolves the live conversation title for an Antigravity CLI (`agy`) process
-/// from its open `presence/<conversation_id>.lock` descriptor and SQLite WAL
-/// summary store (`conversation_summaries.db`).
-public final class AntigravityTitleResolver: @unchecked Sendable {
-    public static let shared = AntigravityTitleResolver()
+/// Finds the conversation an Antigravity CLI (`agy`) process has open, from its
+/// `presence/<conversation_id>.lock` descriptor.
+public final class AntigravitySessionLocator: @unchecked Sendable {
+    public static let shared = AntigravitySessionLocator()
     public static let fdCacheTTL: TimeInterval = 12.0
     /// Short TTL for misses so a newly started `agy` process picks up its `presence/<id>.lock`
     /// promptly once the user starts or resumes a conversation.
     public static let negativeFDCacheTTL: TimeInterval = 2.0
     private static let maxFDCacheEntries = 128
-    private static let maxTitleCacheEntries = 256
-
-    private struct CacheKey: Hashable {
-        let directory: String
-        let conversationID: String
-    }
-
-    private struct CachedTitle {
-        let stamp: SQLiteQueryOnlyReader.FileStamp
-        let title: String?
-    }
 
     private struct CachedFDLocation {
         let location: (conversationID: String, dataDirectory: URL?)?
     }
 
-    private let titleCache = LockedLRUCache<CacheKey, CachedTitle>(capacity: maxTitleCacheEntries)
     private let fdCache: LockedTTLCache<Int32, CachedFDLocation>
     private let scanCounter = OSAllocatedUnfairLock(initialState: 0)
 
+    /// How often open files were scanned (tests of the cache).
     public var fdScanCountForTesting: Int {
         scanCounter.withLock { $0 }
     }
@@ -574,65 +508,6 @@ public final class AntigravityTitleResolver: @unchecked Sendable {
         }
         if foregroundGroup > 0, foregroundGroup != pid {
             _ = fdCache.removeValue(forKey: foregroundGroup)
-        }
-    }
-
-    public func title(forProcess pid: Int32, bypassCache: Bool = false) -> String? {
-        guard let location = conversationLocation(forProcess: pid, bypassCache: bypassCache) else { return nil }
-        return resolveTitle(conversationID: location.conversationID, dataDirectory: location.dataDirectory)
-    }
-
-    public func resolveTitle(conversationID: String, dataDirectory: URL? = nil) -> String? {
-        guard !conversationID.isEmpty else { return nil }
-        let directory = (dataDirectory ?? FuguePaths.effectiveHomeDirectoryURL()
-            .appendingPathComponent(".gemini/antigravity-cli", isDirectory: true)).standardizedFileURL
-        let dbURL = directory.appendingPathComponent("conversation_summaries.db", isDirectory: false)
-        let walURL = directory.appendingPathComponent("conversation_summaries.db-wal", isDirectory: false)
-
-        guard let stamp = SQLiteQueryOnlyReader.statPair(dbPath: dbURL.path, walPath: walURL.path) else {
-            return nil
-        }
-
-        let key = CacheKey(directory: directory.path, conversationID: conversationID)
-        if let cached = titleCache.value(for: key), cached.stamp == stamp {
-            return cached.title
-        }
-
-        let resolved = Self.queryTitle(dbPath: dbURL.path, conversationID: conversationID)
-        titleCache.set(CachedTitle(stamp: stamp, title: resolved), for: key)
-        return resolved
-    }
-
-    private static func queryTitle(dbPath: String, conversationID: String) -> String? {
-        SQLiteQueryOnlyReader.withConnection(dbPath: dbPath) { db in
-            let sql = "SELECT title, preview, parent_conversation_id FROM conversation_summaries WHERE conversation_id = ?1 LIMIT 1;"
-            return SQLiteQueryOnlyReader.withStatement(db, sql: sql) { stmt in
-                var currentID = conversationID
-                var visited: Set<String> = []
-                var bestFallbackRow: (title: String, preview: String)?
-
-                for _ in 0..<4 {
-                    guard !currentID.isEmpty, visited.insert(currentID).inserted else { break }
-                    sqlite3_reset(stmt)
-                    sqlite3_clear_bindings(stmt)
-                    guard SQLiteQueryOnlyReader.bindText(stmt, index: 1, value: currentID) == SQLITE_OK,
-                          sqlite3_step(stmt) == SQLITE_ROW else { break }
-
-                    let titleText = SQLiteQueryOnlyReader.columnString(stmt, index: 0)
-                    let previewText = SQLiteQueryOnlyReader.columnString(stmt, index: 1)
-                    let parentID = SQLiteQueryOnlyReader.columnString(stmt, index: 2).trimmingCharacters(in: .whitespacesAndNewlines)
-
-                    bestFallbackRow = (titleText, previewText)
-                    if parentID.isEmpty { break }
-                    currentID = parentID
-                }
-
-                guard let row = bestFallbackRow else { return nil }
-                if let cleanTitle = AgentTitleNormalizer.normalizedSingleLineTitle(row.title) {
-                    return cleanTitle
-                }
-                return AgentTitleNormalizer.normalizedPreviewLine(row.preview)
-            }
         }
     }
 }
@@ -690,19 +565,18 @@ public struct CodexDaemonThreadCandidate: Equatable, Sendable {
     }
 }
 
-/// Resolves the clean session title and live thread location for a Codex CLI / TRAE CLI process
+/// Finds the thread a Codex CLI / TRAE CLI process has open,
 /// across both standalone processes (open `thread-writer-locks/<uuid>.lock` / `rollout-*.jsonl`)
 /// and managed `codex app-server` daemon clients, with schema-adaptive SQLite and `session_meta`
 /// fallbacks so any unavailable or changed layer degrades cleanly without failing Track B.
-public final class CodexTitleResolver: @unchecked Sendable {
-    public static let shared = CodexTitleResolver()
+public final class CodexThreadLocator: @unchecked Sendable {
+    public static let shared = CodexThreadLocator()
     public static let fdCacheTTL: TimeInterval = 12.0
     /// Shorter TTL for negative (`nil`) lookups so newly launched Codex sessions pick up Track A
     /// promptly once `app-server` finishes `thread/start`.
     public static let negativeFDCacheTTL: TimeInterval = 2.0
     private static let maxFDCacheEntries = 128
     private static let maxDBPathCacheEntries = 32
-    private static let maxTitleCacheEntries = 256
 
     public struct DaemonPIDInfo: Equatable, Sendable {
         public let pid: Int32
@@ -736,11 +610,6 @@ public final class CodexTitleResolver: @unchecked Sendable {
         }
     }
 
-    private struct CacheKey: Hashable {
-        let dbPath: String
-        let threadID: String
-    }
-
     private struct DirectoryStamp: Equatable {
         let sec: Int
         let nsec: Int
@@ -751,11 +620,6 @@ public final class CodexTitleResolver: @unchecked Sendable {
         let dbURL: URL?
     }
 
-    private struct CachedThreadTitle {
-        let stamp: SQLiteQueryOnlyReader.FileStamp
-        let result: (foundInDB: Bool, title: String?)
-    }
-
     private struct CachedFDEntry {
         let group: Int32
         let defaultDirPath: String
@@ -763,10 +627,10 @@ public final class CodexTitleResolver: @unchecked Sendable {
     }
 
     private let dbPathCache = LockedLRUCache<String, CachedDBPath>(capacity: maxDBPathCacheEntries)
-    private let titleCache = LockedLRUCache<CacheKey, CachedThreadTitle>(capacity: maxTitleCacheEntries)
     private let fdCache: LockedTTLCache<Int32, CachedFDEntry>
     private let scanCounter = OSAllocatedUnfairLock(initialState: 0)
 
+    /// How often open files were scanned (tests of the cache).
     public var fdScanCountForTesting: Int {
         scanCounter.withLock { $0 }
     }
@@ -797,22 +661,6 @@ public final class CodexTitleResolver: @unchecked Sendable {
         return FuguePaths.effectiveHomeDirectoryURL().appendingPathComponent(".trae/cli", isDirectory: true).standardizedFileURL
     }
 
-    public func threadLocation(
-        forProcess pid: Int32,
-        foregroundGroup: Int32 = 0,
-        bypassCache: Bool = false
-    ) -> (threadID: String, dataDirectory: URL?)? {
-        guard let resolved = resolvedThreadLocation(
-            forProcess: pid,
-            foregroundGroup: foregroundGroup,
-            defaultDirectory: nil,
-            bypassCache: bypassCache
-        ) else {
-            return nil
-        }
-        return (resolved.threadID, resolved.dataDirectory)
-    }
-
     /// Multi-layer Codex / TRAE thread locator:
     /// 1. Direct open vnode scan on `(pid, foregroundGroup)` (standalone / legacy Codex & TRAE).
     /// 2. Managed `codex app-server` daemon FD scan (`app-server-daemon/daemon.pid`) correlated
@@ -838,6 +686,7 @@ public final class CodexTitleResolver: @unchecked Sendable {
             return cached.location
         }
 
+        scanCounter.withLock { $0 += 1 }
         // Layer 1: direct open lock / rollout on the TUI process group itself.
         let directScan = AgentOpenFileMatcher.locateCodexThreadAndDataDirectory(
             forProcess: pid,
@@ -856,7 +705,6 @@ public final class CodexTitleResolver: @unchecked Sendable {
             )
         }
 
-        scanCounter.withLock { $0 += 1 }
         let ttl = resolved == nil ? Self.negativeFDCacheTTL : Self.fdCacheTTL
         fdCache.set(
             CachedFDEntry(group: foregroundGroup, defaultDirPath: defaultDirPath, location: resolved),
@@ -1421,114 +1269,5 @@ public final class CodexTitleResolver: @unchecked Sendable {
 
         dbPathCache.set(CachedDBPath(stamp: stamp, dbURL: dbURL), for: dirPath)
         return dbURL
-    }
-
-    public func resolveThreadTitle(threadID: String, dataDirectory: URL? = nil) -> (foundInDB: Bool, title: String?) {
-        guard !threadID.isEmpty else { return (false, nil) }
-        let directory = (dataDirectory ?? Self.defaultDataDirectory()).standardizedFileURL
-        guard let dbURL = resolveDatabaseURL(in: directory) else { return (false, nil) }
-        let walURL = URL(fileURLWithPath: dbURL.path + "-wal", isDirectory: false)
-
-        guard let stamp = SQLiteQueryOnlyReader.statPair(dbPath: dbURL.path, walPath: walURL.path) else {
-            return (false, nil)
-        }
-
-        let key = CacheKey(dbPath: dbURL.path, threadID: threadID)
-        if let cached = titleCache.value(for: key), cached.stamp == stamp {
-            return cached.result
-        }
-
-        let resolved = Self.queryThreadTitle(dbPath: dbURL.path, threadID: threadID)
-        titleCache.set(CachedThreadTitle(stamp: stamp, result: resolved), for: key)
-        return resolved
-    }
-
-    public func resolveDisplayTitle(
-        process: Int32,
-        foregroundGroup: Int32 = 0,
-        oscTitle: String,
-        cwd: String,
-        dataDirectory: URL? = nil,
-        defaultDirectory: URL? = nil,
-        fallbackTitle: String = "Codex"
-    ) -> String {
-        let oscUUID = AgentTitleNormalizer.extractUUID36(from: oscTitle)
-        let fdLocation: (threadID: String, dataDirectory: URL?)?
-        if let oscUUID {
-            fdLocation = (oscUUID, dataDirectory ?? defaultDirectory)
-        } else if process > 0 || foregroundGroup > 0 {
-            if let resolved = resolvedThreadLocation(
-                forProcess: process,
-                foregroundGroup: foregroundGroup,
-                defaultDirectory: dataDirectory ?? defaultDirectory
-            ), AgentTitleNormalizer.codexTitleAdmitsThread(resolved.threadID, oscTitle: oscTitle) {
-                fdLocation = (resolved.threadID, resolved.dataDirectory)
-            } else {
-                fdLocation = nil
-            }
-        } else {
-            fdLocation = nil
-        }
-
-        if let location = fdLocation, !location.threadID.isEmpty {
-            let resolvedDir = dataDirectory ?? location.dataDirectory ?? defaultDirectory
-            let lookup = resolveThreadTitle(threadID: location.threadID, dataDirectory: resolvedDir)
-            if let dbTitle = lookup.title, !dbTitle.isEmpty {
-                return dbTitle
-            }
-            if lookup.foundInDB {
-                return oscTitle.isEmpty ? fallbackTitle : AgentTitleNormalizer.sanitizedCodexOSCTitle(oscTitle, cwd: cwd, fallbackTitle: fallbackTitle)
-            }
-        }
-
-        if !oscTitle.isEmpty {
-            return AgentTitleNormalizer.sanitizedCodexOSCTitle(oscTitle, cwd: cwd, fallbackTitle: fallbackTitle)
-        }
-        return fallbackTitle
-    }
-
-    private static func queryThreadTitle(dbPath: String, threadID: String) -> (foundInDB: Bool, title: String?) {
-        let queries = [
-            "SELECT COALESCE(name, ''), COALESCE(title, ''), COALESCE(first_user_message, ''), COALESCE(attached_thread_parent_id, '') FROM threads WHERE id = ?1 LIMIT 1;",
-            "SELECT COALESCE(name, ''), COALESCE(title, ''), COALESCE(first_user_message, ''), '' FROM threads WHERE id = ?1 LIMIT 1;",
-            "SELECT '', COALESCE(title, ''), COALESCE(first_user_message, ''), '' FROM threads WHERE id = ?1 LIMIT 1;"
-        ]
-
-        return SQLiteQueryOnlyReader.withConnection(dbPath: dbPath) { db in
-            SQLiteQueryOnlyReader.withFirstPreparableStatement(db, queries: queries) { stmt in
-                var currentID = threadID
-                var visited: Set<String> = []
-                var bestRow: (name: String, title: String, firstUserMessage: String)?
-
-                for _ in 0..<4 {
-                    guard !currentID.isEmpty, visited.insert(currentID).inserted else { break }
-                    sqlite3_reset(stmt)
-                    sqlite3_clear_bindings(stmt)
-                    guard SQLiteQueryOnlyReader.bindText(stmt, index: 1, value: currentID) == SQLITE_OK,
-                          sqlite3_step(stmt) == SQLITE_ROW else { break }
-
-                    let nameText = SQLiteQueryOnlyReader.columnString(stmt, index: 0)
-                    let titleText = SQLiteQueryOnlyReader.columnString(stmt, index: 1)
-                    let firstMessage = SQLiteQueryOnlyReader.columnString(stmt, index: 2)
-                    let parentID = SQLiteQueryOnlyReader.columnString(stmt, index: 3).trimmingCharacters(in: .whitespacesAndNewlines)
-
-                    bestRow = (nameText, titleText, firstMessage)
-                    if parentID.isEmpty { break }
-                    currentID = parentID
-                }
-
-                guard let row = bestRow else { return (false, nil) }
-                if let cleanName = AgentTitleNormalizer.normalizedSingleLineTitle(row.name) {
-                    return (true, cleanName)
-                }
-                if let cleanTitle = AgentTitleNormalizer.normalizedPreviewLine(row.title) {
-                    return (true, cleanTitle)
-                }
-                if let cleanFirst = AgentTitleNormalizer.normalizedPreviewLine(row.firstUserMessage) {
-                    return (true, cleanFirst)
-                }
-                return (true, nil)
-            }
-        } ?? (false, nil)
     }
 }

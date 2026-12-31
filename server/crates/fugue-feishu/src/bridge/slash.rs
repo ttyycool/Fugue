@@ -1,4 +1,4 @@
-//! The bridge's slash commands: a port of `FeishuSlashCommand` (`Sources/Fugue/FeishuSlashCommand.swift`)
+//! The bridge's slash commands: a port of `FeishuSlashCommand`
 //! and its helpers: `/web`, `/esc`, `/relay`, `/share`, `/grant`, `/ungrant`, `/grants`,
 //! `/schedule`, `/auth`, plus `/bind`, `/unbind`, `/primary`, `/new` and the grant arguments
 //! (durations and message quotas).

@@ -365,7 +365,7 @@ final class AgentRelayTests: XCTestCase {
         let flag = FlagBox()
         AgentRelayBuilder.testCaptureContextHook.set { snapshot in
             flag.record(offMain: !Thread.isMainThread)
-            let trackB = snapshot.rawViewportCapture.flatMap { FeishuViewportExtractor.extract(from: $0, maxLines: 22) }
+            let trackB = snapshot.rawViewportCapture.flatMap { AgentViewportExtractor.extract(from: $0, maxLines: 22) }
             let gitCtx = AgentRelayGitContext.capture(in: snapshot.cwd)
             return AgentRelayCapturedContext(conversation: nil, trackB: trackB, gitContext: gitCtx)
         }
@@ -427,7 +427,7 @@ final class AgentRelayTests: XCTestCase {
             counter.record(offMain: !Thread.isMainThread)
             return AgentRelayCapturedContext(
                 conversation: nil,
-                trackB: FeishuTrackBViewport(viewportTail: "shared viewport line"),
+                trackB: AgentTrackBViewport(viewportTail: "shared viewport line"),
                 gitContext: AgentRelayGitContext(branch: "main", statusShort: "M Foo.swift", diffStat: "Foo.swift | 2 +-")
             )
         }

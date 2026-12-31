@@ -6735,6 +6735,23 @@ function fetchNow(){clearTimeout(timer);timer=0;tick();}
 // phone's main thread from the list (user report 2026-12-19, build 853). Nothing of it is read or
 // drawn then; opening it draws what was kept at once and reads on from its hash.
 function convHidden(){return ui.phone&&ph.screen==='list';}
+// Report the visible conversation independently of terminal output and read-ahead.
+// One live socket owns the selection, even when the terminal tab has several panes.
+var viewSocket=null,viewPane=null;
+function syncView(){
+  var pane=on&&cur&&!convHidden()&&!pendingTab(cur)?cur:null;
+  if(viewSocket&&viewSocket.readyState!==1){viewSocket=null;viewPane=null;}
+  if(pane===viewPane)return;
+  var ws=viewSocket,primary=G._wbPrimarySession;
+  if(!ws&&primary&&primary.ws&&primary.ws.readyState===1)ws=primary.ws;
+  if(!ws)P.shownIds().some(function(id){
+    var e=P.entry(id),s=e&&e.session;
+    if(s&&s.ws&&s.ws.readyState===1){ws=s.ws;return true;}
+  });
+  if(!ws)return;
+  try{ws.send(JSON.stringify({type:'deck_view',pane:pane}));viewSocket=pane?ws:null;viewPane=pane;}
+  catch(e){P.log('deck:view',e);}
+}
 // One read of a conversation at a time. A read that has not answered in STALL_MS (a request lost on
 // the way: a phone that switched networks, a relay tunnel that reconnected; fetch has no timeout of
 // its own) no longer holds the next one back: it used to, for good, and the thread stayed on "Syncing
@@ -6802,7 +6819,7 @@ function tick(){
       renderSide();renderHead();if(!cur){var first=(late&&threadOf(P.focusedPaneId()))||threads(t)[0];if(first){late=false;select(first.p.id);}else renderBody();}
     }
   }catch(e){P.log('deck:tree',e);}
-  try{tick0();}catch(e){P.log('deck:tick',e);}
+  try{syncView();tick0();}catch(e){P.log('deck:tick',e);}
   try{if(cur&&!pendingTab(cur)&&document.visibilityState!=='hidden'&&!convHidden())fetchT(cur);}catch(e){P.log('deck:read',e);}
   try{readAhead();}catch(e){P.log('deck:ahead',e);}
   var quick=false;try{quick=busy();}catch(e){}
@@ -7631,7 +7648,7 @@ function closePane(pane){closeWith({action:'closePane',pane:pane});}
 function closeRow(id){var d=pendingTab(id);if(d){dropDraft(id);return;}var x=threadAt(id);if(!x)return;
   // A split tab closes its pane, a tab of one pane the tab (DeckStore.closeWindow).
   if(x.tab.panes.length>1)closePane(x.p.id);else closeTab(x);}
-function selectAfterClose(){var first=threads(P.tree())[0];cur=null;if(first)select(first.p.id);else{renderSide();renderHead();renderBody(true);}}
+function selectAfterClose(){var first=threads(P.tree())[0];cur=null;if(first)select(first.p.id);else{syncView();renderSide();renderHead();renderBody(true);}}
 
 // ── New tabs and sessions (DeckStore.createNewTab / createNewSession): a draft until its first
 // message starts the agent chosen in the composer (agent.launch through nav deckLaunch) ──
@@ -7785,7 +7802,7 @@ function select(pane){
   if(!pane||pane===cur)return;
   if(comp.picker)closePicker();
   if(cur)drafts[cur]=ta.value;
-  cur=pane;lastConvKey='';ta.value=drafts[cur]||'';autosize();ui.renaming=null;
+  cur=pane;syncView();lastConvKey='';ta.value=drafts[cur]||'';autosize();ui.renaming=null;
   lastSideKey='';renderSide();renderHead();renderBody(true);renderInspector();if(!pendingTab(pane)){fetchNow();markSeen(pane);}
   syncSend();focusComposer();
 }
@@ -9713,7 +9730,7 @@ function phoneSync(entering){
     root.style.height=root.style.top='';root.classList.remove('kb','on-thread','dragging');ph.vh=ph.vt=0;
     if(ph.sheet)ph.sheet.close();
   }
-  applyScreen();phoneViewport();
+  syncView();applyScreen();phoneViewport();
   lastSideKey='';lastConvKey='';headEl._k=null;footEl._k=null;heroHead._k=null;
   if(comp.picker)closePicker();
   renderSide();renderHead();renderBody();renderInspector(true);autosize();syncPhoneTop();
@@ -9727,7 +9744,7 @@ function applyScreen(){
 // swipe) comes back to the list.
 function phShow(screen,fromHistory){
   if(!ui.phone||ph.screen===screen&&!fromHistory)return;
-  ph.screen=screen;
+  ph.screen=screen;syncView();
   if(screen==='thread'){
     // The conversation is drawn before its screen slides in and before its history entry is
     // pushed (pushThread), at its latest (the user's choice, 2026-12-21), however it was left.
@@ -10017,7 +10034,7 @@ function setMode(m){
   if(!on)return;
   if(ph.pushed){ph.pushed=false;try{history.back();}catch(_e){P.log('deck:history',_e);}}if(ph.sheet)ph.sheet.close();if(document.activeElement&&root&&root.contains(document.activeElement))document.activeElement.blur();
   var left=ui.phone&&listPlace(listEl);
-  on=false;clearTimeout(timer);timer=0;if(root)root.hidden=true;closePalette();closePicker();
+  on=false;syncView();clearTimeout(timer);timer=0;if(root)root.hidden=true;closePalette();closePicker();
   // Terminal mode shows the tab Deck showed.
   if(cur&&P.locateId(cur)&&window._wbShowPane)window._wbShowPane(cur);
   if(left)placeList(left,document.getElementById('nav-panel'));
@@ -10126,7 +10143,7 @@ function dgWrap(label,fn){
 // The settings panel's Send Diagnostics: every record kept, sent; answers how many.
 G._wbDeckDiag={list:dgList,send:function(){var l=dgList();return l.length?dgSend(l).then(function(){return l.length;}):Promise.resolve(0);}};
 
-G._wbDeck={mode:setMode,key:deckKey,
+G._wbDeck={mode:setMode,key:deckKey,syncView:syncView,
   // The page read a tree: the first one is drawn at once. Shown before it (this file ran as the
   // tree was on its way), the list stayed empty until the next tick, 2.5 s later.
   tree:function(){if(on&&!treeSeen)fetchNow();},

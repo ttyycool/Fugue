@@ -146,6 +146,8 @@ pub trait ServerBridge: Send + Sync + 'static {
     fn subscribe_frames(&self, _block_id: &str, _sub_id: u64, _tx: mpsc::Sender<Frame>) -> Result<()> {
         Err(anyhow!("streaming is not supported"))
     }
+    /// A workspace page reads one Agents conversation independently of its PTY stream.
+    fn note_deck_view(&self, _sub_id: u64, _block_id: Option<&str>) {}
     fn unsubscribe_frames(&self, _block_id: &str, _sub_id: u64) {}
     /// Every connection that streams the block now (the Mac app, Fugue Agents, pages).
     fn block_subscriber_ids(&self, _block_id: &str) -> Vec<u64> {

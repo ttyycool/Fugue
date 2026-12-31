@@ -48,6 +48,21 @@ impl ClientSession {
         match frame.kind {
             FrameKind::RpcRequest => {
                 let resp = match serde_json::from_slice::<RpcRequest>(&frame.payload) {
+                    // A Web Shell link multiplexes pages. A Deck stream protects one
+                    // block without replacing the link's terminal subscriptions.
+                    Ok(req) if req.method == "window.note_view" && req.params.get("view_id").is_none()
+                        && req.params.get("stream_id").is_some() => {
+                        let stream = req.params["stream_id"].as_u64().and_then(|n| u32::try_from(n).ok());
+                        match (stream, req.params.get("block_id")) {
+                            (Some(id), Some(value))
+                                if !self.streams.contains_key(&id) && (value.is_string() || value.is_null()) => {
+                                let block = value.as_str().and_then(|b| state.get_block(b));
+                                state.note_stream_view(self.sub_id, id, block.as_ref().map(|b| b.id.as_str()));
+                                fugue_protocol::RpcResponse::ok(req.id, json!({}))
+                            }
+                            _ => fugue_protocol::RpcResponse::err(req.id, "invalid view stream"),
+                        }
+                    }
                     Ok(req) if req.method == "window.note_view" => {
                         let view = req.params["view_id"].as_str().and_then(|id| uuid::Uuid::parse_str(id).ok());
                         let window = req.params["window_id"].as_str();
@@ -828,6 +843,14 @@ mod tests {
         assert!(!bridge.close_idle_trigger_block(&tab, None).unwrap());
         client.cleanup(&state);
         assert!(!bridge.trigger_tab_viewed(&tab));
+        let web = bridge.next_subscriber_id();
+        let (tx, _frames) = mpsc::channel(128);
+        bridge.subscribe_frames(&other.block_id, web, tx).unwrap();
+        bridge.note_deck_view(web, Some(&tab.block_id));
+        assert!(!bridge.close_idle_trigger_block(&tab, None).unwrap());
+        bridge.note_deck_view(web, None);
+        assert!(!bridge.trigger_tab_viewed(&tab) && bridge.trigger_tab_viewed(other));
+        bridge.unsubscribe_frames(&other.block_id, web);
         state.focus_block(&tab.block_id).unwrap();
         assert!(bridge.trigger_tab_viewed(&tab));
         state.focus_window(&other.window_id).unwrap();

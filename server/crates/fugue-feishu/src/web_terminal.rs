@@ -2283,8 +2283,20 @@ async fn run_terminal_socket(
                     Message::Text(text) if is_ping(text.as_str()) => {
                         if sink.send(Message::Text(control_pong().into())).await.is_err() { break; }
                     }
-                    Message::Text(text) if !exited => {
-                        handle_client_message(&state, &block_id, conn_id, writable, text.as_str(), &mut scroll_window);
+                    Message::Text(text) => {
+                        let Ok(obj) = serde_json::from_str::<Value>(&text) else { continue };
+                        // The Agents conversation may be another tab, even after the
+                        // underlying terminal exits. Only workspace pages can pick it.
+                        if obj["type"] == "deck_view" && session.workspace && writable {
+                            let pane = match obj.get("pane") {
+                                Some(Value::Null) => None,
+                                Some(Value::String(id)) => state.resolve_block(id),
+                                _ => continue,
+                            };
+                            state.bridge.note_deck_view(sub_id, pane.as_ref().map(|b| b.block_id.as_str()));
+                        } else if !exited {
+                            handle_client_message(&state, &block_id, conn_id, writable, &obj, &mut scroll_window);
+                        }
                     }
                     Message::Close(_) => break,
                     _ => {}
@@ -2351,10 +2363,9 @@ fn handle_client_message(
     block_id: &str,
     conn_id: u64,
     writable: bool,
-    text: &str,
+    obj: &Value,
     scroll_window: &mut (Instant, u32),
 ) {
-    let Ok(obj) = serde_json::from_str::<Value>(text) else { return };
     let str_field = |k: &str| obj.get(k).and_then(Value::as_str);
     match str_field("type") {
         Some("input") if writable => {
@@ -4136,7 +4147,7 @@ mod tests {
     #[test]
     fn grid_take_claims_the_grid_but_not_for_a_follower() {
         let state = WebTerminalState::new(Arc::new(PrefsBridge));
-        let take = r#"{"type":"grid_take"}"#;
+        let take = &json!({"type":"grid_take"});
         let mut window = (Instant::now(), 0u32);
         let (first, mut first_rx) = grid_page(&state, GridMode::Auto, false);
         assert!(state.grid_is_owner("block:A", first));
@@ -4177,7 +4188,7 @@ mod tests {
         assert!(state.grid_is_owner("block:A", second));
 
         // Follow, then Auto-fit, then a take: the explicit claim ended following.
-        handle_client_message(&state, "block:A", follower, true, r#"{"type":"grid_mode","mode":"owner"}"#, &mut window);
+        handle_client_message(&state, "block:A", follower, true, &json!({"type":"grid_mode","mode":"owner"}), &mut window);
         assert!(state.grid_is_owner("block:A", follower));
         assert_eq!(grid_types(&mut second_rx), vec!["grid_pin"]);
         handle_client_message(&state, "block:A", second, true, take, &mut window);

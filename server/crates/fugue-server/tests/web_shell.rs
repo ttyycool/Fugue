@@ -520,6 +520,52 @@ async fn a_page_follows_the_grid_until_its_user_types_and_a_closed_terminal_ends
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deck_view_protects_only_the_selected_conversation_alongside_the_terminal() {
+    let dir = temp_dir();
+    let (state, base) = start(&dir).await;
+    let bridge = state.feishu().web_terminal().bridge().clone();
+    let pane = || {
+        let id = first_block(&rpc(&state, "session.create", json!({ "command": ["/bin/cat"] })));
+        bridge.get_block(&id).unwrap()
+    };
+    let (a, b, c) = (pane(), pane(), pane());
+    let url = rpc(&state, "webshell.set_enabled", json!({ "enabled": true }))["url"].as_str().unwrap().to_owned();
+    let entry = http().get(&url).send().await.unwrap();
+    let token = cookie_value(&header(&entry, "set-cookie"));
+    let mut ws = open_ws(&base, &page_id(&a.block_id), &format!("?token={token}"), None).await.unwrap();
+    wait_text(&mut ws, "grid_owner").await;
+    let viewed = || [&a, &b, &c].map(|block| bridge.trigger_tab_viewed(block));
+    assert_eq!(viewed(), [true, false, false]);
+    let second = page_id(&b.block_id);
+    let third = page_id(&c.block_id);
+    // HTTP reads (including prefetch) never stand in for a visible conversation.
+    nav_post(&base, &page_id(&a.block_id), &token, json!({"action":"deckTranscript", "pane":third})).await;
+    assert_eq!(viewed(), [true, false, false]);
+    for (selected, expected) in [
+        (Some(&second), [true, true, false]),
+        (Some(&third), [true, false, true]),
+        (None, [true, false, false]),
+        (Some(&second), [true, true, false]),
+    ] {
+        let view = json!({"type":"deck_view", "pane":selected});
+        ws.send(Message::Text(view.to_string().into())).await.unwrap();
+        // The pong is ordered after processing the view on this socket.
+        ws.send(Message::Text(r#"{"type":"ping"}"#.into())).await.unwrap();
+        wait_text(&mut ws, "pong").await;
+        assert_eq!(viewed(), expected);
+    }
+    assert!(bridge.block_last_user_input_ms(&b.block_id).is_none());
+    ws.close(None).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while viewed() != [false; 3] {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
+    state.shutdown_all();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// What a program draws in one write (an Ink app such as Cursor's agent erases its last frame and
 /// writes the next in one go) reaches the page in one message: the terminal hands it over in 1 KiB
 /// pieces on macOS, and a page that got them as messages of their own drew the frame half done

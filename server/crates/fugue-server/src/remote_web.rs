@@ -319,6 +319,8 @@ struct Link {
     out: Mutex<Option<mpsc::UnboundedSender<Frame>>>,
     pending: Mutex<HashMap<String, Reply>>,
     streams: Mutex<HashMap<u32, Stream>>,
+    // Page subscriber -> (link stream, host block). No PTY data for a conversation.
+    deck_views: Mutex<HashMap<u64, (u32, String)>>,
     sessions: RwLock<Vec<SessionSnapshot>>,
     /// The host's blocks (its own ids) showing the alternate screen, from their streams.
     alt: Mutex<HashMap<String, bool>>,
@@ -351,6 +353,7 @@ impl Link {
             out: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
             streams: Mutex::new(HashMap::new()),
+            deck_views: Mutex::new(HashMap::new()),
             sessions: RwLock::new(Vec::new()),
             alt: Mutex::new(HashMap::new()),
             features: RwLock::new(None),
@@ -510,6 +513,11 @@ impl Link {
         if let Ok(list) = self.call_blocking("session.list", json!({})) {
             self.set_sessions(&list);
         }
+    }
+
+    fn report_deck_view(&self, stream: u32, block: Option<&str>) {
+        // Older hosts require a view_id and ignore this form without changing focus.
+        self.request("window.note_view", json!({"stream_id":stream, "block_id":block}), Box::new(|_| {}));
     }
 
     /// Ends the streams `which` picks: their pages are told the terminal is gone.
@@ -1045,6 +1053,10 @@ impl RemoteHub {
                         match l.call("session.list", json!({})).await {
                             Ok(list) => {
                                 l.set_sessions(&list);
+                                // The page's socket may have stayed local while this link reconnected.
+                                for (stream, block) in l.deck_views.lock().values() {
+                                    l.report_deck_view(*stream, Some(block));
+                                }
                                 l.failures.lock().connected(&l.host_id);
                                 l.set_status(LinkStatus::Connected, &hub);
                                 hub.refresh_agents(&l);
@@ -1438,6 +1450,22 @@ impl RemoteHub {
             return Err(anyhow!("offline: the host is not connected"));
         }
         Ok(())
+    }
+
+    fn note_deck_view(&self, sub_id: u64, block: Option<&str>) {
+        let target = block.and_then(split_id).filter(|_| allowed());
+        let links: Vec<_> = self.links.lock().values().cloned().collect();
+        for link in links {
+            let mut views = link.deck_views.lock();
+            if let Some((raw, _)) = target.filter(|(_, host)| link.host_id.eq_ignore_ascii_case(host)) {
+                let stream = views.get(&sub_id).map(|v| v.0)
+                    .unwrap_or_else(|| self.next_stream.fetch_add(1, Ordering::Relaxed));
+                views.insert(sub_id, (stream, raw.into()));
+                link.report_deck_view(stream, Some(raw));
+            } else if let Some((stream, _)) = views.remove(&sub_id) {
+                link.report_deck_view(stream, None);
+            }
+        }
     }
 
     fn unsubscribe(&self, id: &str, sub_id: u64) {
@@ -1920,13 +1948,19 @@ impl ServerBridge for RoutingBridge {
         }
     }
 
+    fn note_deck_view(&self, sub_id: u64, block_id: Option<&str>) {
+        self.hub.note_deck_view(sub_id, block_id);
+        self.local.note_deck_view(sub_id, block_id.filter(|id| !id.contains('@')));
+    }
+
     fn unsubscribe_frames(&self, block_id: &str, sub_id: u64) {
         // Also outside the owner scope: a page's stream always ends.
         if block_id.contains('@') {
             self.hub.unsubscribe(block_id, sub_id);
-        } else {
-            self.local.unsubscribe_frames(block_id, sub_id);
         }
+        self.hub.note_deck_view(sub_id, None);
+        // A remote terminal can own a local conversation view too.
+        self.local.unsubscribe_frames(block_id, sub_id);
     }
 
     fn block_subscriber_ids(&self, block_id: &str) -> Vec<u64> {

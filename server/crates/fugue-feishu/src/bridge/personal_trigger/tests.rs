@@ -1176,3 +1176,92 @@ async fn a_failed_final_delivery_anchors_the_current_turn_after_settling() {
     svc.shutdown();
     svc.wait_for_trigger_shutdown().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_shell_left_behind_keeps_its_tab_but_follow_ups_use_the_replacement_agent() {
+    for private in [false, true] {
+        let fx = provider_fixture(json!({}));
+        let svc = &fx.svc;
+        listen(svc).await;
+        for (i, id) in ["410001", "410002", "410003"].into_iter().enumerate() {
+            let root = if !private && i == 2 { "410001" } else { "" };
+            let mut p = event(id, root, false);
+            if private {
+                p["message"]["chat_type"] = "p2p".into();
+            }
+            if i == 0 || (!private && i == 1) {
+                p["message"]["thread_id"] = "420001".into();
+                p["provider_reply_ref"]["thread_id"] = "420001".into();
+            } else if private {
+                // Both private messages quote the first reply, with no thread or root.
+                p["message"]["parent_id"] = "600001".into();
+            }
+            svc.inbound_trigger(&p, false);
+            until(|| {
+                let book = svc.personal_trigger.ledger.lock();
+                let t = book.runs.last().unwrap().current().unwrap();
+                t.trigger_message_id == id && t.status == Status::Running
+            }).await;
+            let run = svc.personal_trigger.ledger.lock().runs.last().unwrap().clone();
+            assert_eq!(run.anchor_root_id, "410001");
+            assert_eq!(run.thread_id, "420001");
+            if i == 2 {
+                assert_eq!(run.turns.len(), 2);
+                until(|| fx.bridge.writes.lock().iter().any(|(b, s)| b == &run.block_id && s.contains("Follow-up"))).await;
+                break;
+            }
+            let token = fx.bridge.launches.lock()[i]["env"]["FUGUE_TRIGGER_SESSION_TOKEN"].clone();
+            fx.bridge.sessions.lock().last_mut().unwrap().windows.last_mut().unwrap().blocks[0].agent = Some("agy".into());
+            svc.trigger_reply(&json!({"session_token":token,"text":"Reply"}), Some(&run.block_id)).await.unwrap();
+            if i == 0 {
+                fx.bridge.sessions.lock().last_mut().unwrap().windows[0].blocks[0].agent = None;
+            }
+        }
+        assert_eq!(fx.bridge.launches.lock().len(), 2);
+        let book = Ledger::load(&svc.state_dir);
+        assert_eq!(book.runs.len(), 2);
+        assert!(fx.bridge.get_block(&book.runs[0].block_id).unwrap().agent.is_none());
+        assert_ne!(book.runs[0].block_id, book.runs[1].block_id);
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
+}
+
+#[test]
+fn a_follow_up_observes_a_temporary_split_before_the_next_sweep() {
+    let fx = fixture();
+    limits(&fx, 1, 0);
+    let id = managed(&fx, now_ms() - 120_000, Status::Completed);
+    let block = fx.bridge.get_block(&id).unwrap();
+    let original = fx.bridge.sessions.lock().clone();
+    let sibling = original[0].windows[0].blocks[0].clone();
+    fx.bridge.sessions.lock()[0].windows[1].blocks.push(sibling);
+    fx.svc.observe_trigger_owner(&mut fx.svc.personal_trigger.ledger.lock().runs[0], &block);
+    *fx.bridge.sessions.lock() = original;
+    fx.svc.reclaim_trigger_tabs(now_ms());
+    assert!(fx.svc.personal_trigger.ledger.lock().runs[0].taken_over);
+    assert!(fx.bridge.get_block(&id).is_some());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_stop_during_launch_does_not_leave_a_managed_block() {
+    let fx = provider_fixture(json!({}));
+    let svc = &fx.svc;
+    listen(svc).await;
+    let service = svc.clone();
+    *fx.bridge.on_launch.lock() = Some(Box::new(move || {
+        service.inbound_trigger(&event("430002", "430001", true), true);
+    }));
+    svc.inbound_trigger(&event("430001", "", false), false);
+    until(|| !fx.bridge.launches.lock().is_empty()).await;
+    // Wait for the blocking launch, including its failed mark_running cleanup.
+    let _workspace = svc.personal_trigger.workspace.lock().await;
+    let book = svc.personal_trigger.ledger.lock().clone();
+    assert_eq!(book.runs[0].current().unwrap().status, Status::Stopped);
+    assert!(svc.personal_trigger.managed_blocks.read().is_empty());
+    assert!(fx.bridge.get_block("block:launched").is_none());
+    svc.shutdown();
+    svc.wait_for_trigger_shutdown().await;
+}

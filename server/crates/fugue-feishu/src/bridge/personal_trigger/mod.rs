@@ -282,7 +282,21 @@ impl FeishuService {
         // Retain one conversation record after a close. In particular a private
         // chat may identify it solely by the parent of any earlier reply.
         let i = index.filter(|_| live.is_none() || reuse.is_some()).unwrap_or_else(|| {
-            let anchor = if root.is_empty() { msg } else { root };
+            let mut anchor = if root.is_empty() { msg } else { root }.to_owned();
+            let mut thread = field(m, "thread_id").to_owned();
+            let mut sent_reply_ids = Vec::new();
+            if let Some(prev) = index {
+                // Keep the old shell for cleanup, but route even a parent-only
+                // quote of an earlier reply to the replacement conversation.
+                let old = &mut book.runs[prev];
+                if root.is_empty() {
+                    anchor = old.anchor_root_id.clone();
+                }
+                if thread.is_empty() {
+                    thread = old.thread_id.clone();
+                }
+                sent_reply_ids = std::mem::take(&mut old.sent_reply_ids);
+            }
             book.runs.push(TriggerRun {
                 run_id: uuid::Uuid::new_v4().to_string(),
                 domain: field(params, "domain").into(),
@@ -292,8 +306,9 @@ impl FeishuService {
                 open_chat_id: field(m, "open_chat_id").into(),
                 chat_type: field(m, "chat_type").into(),
                 is_thread_chat: m["is_thread_chat"] == true,
-                anchor_root_id: anchor.into(),
-                thread_id: field(m, "thread_id").into(),
+                anchor_root_id: anchor,
+                thread_id: thread,
+                sent_reply_ids,
                 ..Default::default()
             });
             book.runs.len() - 1
@@ -526,6 +541,7 @@ impl FeishuService {
                 svc.register_trigger_pane(&new_run.block_id);
                 if svc.mark_running(&id, &new_run, 0, 0).is_err() {
                     let _ = svc.bridge.close_block(&new_run.block_id);
+                    svc.personal_trigger.managed_blocks.write().remove(&new_run.block_id);
                 }
                 Ok(())
             })

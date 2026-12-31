@@ -23,6 +23,7 @@ pub(super) struct Bridge {
     pub(super) sessions: Mutex<Vec<SessionSnapshot>>,
     pub(super) last_input: Mutex<std::collections::HashMap<String, i64>>,
     pub(super) on_close: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub(super) on_launch: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     pub(super) on_probe: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     pub(super) launches: Mutex<Vec<Value>>,
     catalog_calls: Mutex<usize>,
@@ -125,6 +126,12 @@ impl ServerBridge for Bridge {
         session.windows.retain(|w| w.blocks.as_slice() != std::slice::from_ref(block));
         Ok(session.windows.len() != before)
     }
+    fn close_block(&self, id: &str) -> Result<()> {
+        for session in self.sessions.lock().iter_mut() {
+            session.windows.retain(|w| w.blocks.len() != 1 || w.blocks[0].block_id != id);
+        }
+        Ok(())
+    }
     fn launch_agent(&self, params: &Value) -> Result<Value> {
         self.launches.lock().push(params.clone());
         let session_id = match params["target"].get("session_id").and_then(Value::as_str) {
@@ -142,6 +149,8 @@ impl ServerBridge for Bridge {
         let mut sessions = self.sessions.lock();
         let target = sessions.iter_mut().find(|s| s.session_id == session_id).unwrap();
         target.windows.push(session(&session_id, "", vec![new_block]).windows.remove(0));
+        drop(sessions);
+        if let Some(check) = self.on_launch.lock().take() { check(); }
         Ok(json!({ "session_id": session_id, "window_id": format!("window:{id}"), "block_id": id }))
     }
     fn agent_catalog(&self, params: &Value) -> Result<Value> {
@@ -185,6 +194,7 @@ pub(super) fn fixture() -> Fixture {
             vec![block("block:w1", "session:work", &repo.to_string_lossy())],
         )]),
         on_close: Default::default(),
+        on_launch: Default::default(),
         on_probe: Default::default(),
         last_input: Default::default(),
         launches: Mutex::new(Vec::new()),

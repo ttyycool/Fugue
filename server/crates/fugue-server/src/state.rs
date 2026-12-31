@@ -4092,6 +4092,11 @@ impl ServerBridge for StateBridge {
         result
     }
 
+    fn note_deck_view(&self, sub_id: u64, block_id: Option<&str>) {
+        // Stream 1 belongs to the terminal. Both views end with the page.
+        self.0.note_stream_view(sub_id, 2, block_id);
+    }
+
     fn unsubscribe_frames(&self, block_id: &str, sub_id: u64) {
         self.0.forget_window_views(sub_id);
         if let Some(block) = self.0.get_block(block_id) {

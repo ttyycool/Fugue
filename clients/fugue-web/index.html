@@ -2721,6 +2721,7 @@ FugueTerminalSession.prototype.connect=function(){
     try{self.applyAutoFontSize();}catch(_e){_wbLogError('ws:openFont',_e);}
     self.lastC=0;self.lastR=0;
     if(typeof self.cfg.onOpen==='function'){self.cfg.onOpen();}
+    if(window._wbDeck&&window._wbDeck.syncView)window._wbDeck.syncView();
     if(self.takeOn===ws)self.takeGrid();
   };
 
@@ -2740,6 +2741,7 @@ FugueTerminalSession.prototype.connect=function(){
     self.needsResetOnSnapshot=false;
     self.pendingHistoryAnchor=null;
     if(typeof self.cfg.onClose==='function'){self.cfg.onClose(ev);}
+    if(window._wbDeck&&window._wbDeck.syncView)window._wbDeck.syncView();
     if(self.disposed)return;
 
     var code=ev&&typeof ev.code==='number'?ev.code:1006;

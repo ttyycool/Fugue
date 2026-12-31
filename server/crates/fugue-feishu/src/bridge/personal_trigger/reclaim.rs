@@ -97,6 +97,7 @@ impl FeishuService {
 
     pub(super) fn observe_trigger_owner(&self, run: &mut TriggerRun, block: &BlockSnapshot) {
         run.observe_owner(block, self.bridge.block_last_user_input_ms(&run.block_id));
+        run.taken_over |= !self.bridge.trigger_tab_is_single(block);
     }
 
     fn retire_trigger_tab(&self, book: &mut Ledger, id: &str, block: &str) {

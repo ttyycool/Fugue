@@ -241,6 +241,40 @@ impl Pair {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_deck_selection_can_cross_hosts_in_either_direction() {
+    let p = pair().await;
+    let tree = tree_until(&Seen::default(), &p.base, &p.local_page, &p.owner, |t| !remote_sessions(t).is_empty()).await;
+    let far = remote_sessions(&tree)[0]["tabs"][0]["focused"].as_str().unwrap().to_owned();
+    let local = p.local.feishu().web_terminal().bridge().clone();
+    let remote = p.remote.feishu().web_terminal().bridge().clone();
+    let a = local.get_block(&format!("block:{}", p.local_page.to_uppercase())).unwrap();
+    let b = remote.get_block(&format!("block:{}", far.split('@').next().unwrap().to_uppercase())).unwrap();
+    let viewed = || [local.trigger_tab_viewed(&a), remote.trigger_tab_viewed(&b)];
+    let wait = |expected: [bool; 2]| async move {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while viewed() != expected {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.unwrap();
+    };
+    for (terminal, deck, initial) in [
+        (&p.local_page, &far, [true, false]),
+        (&far, &p.local_page, [false, true]),
+    ] {
+        let mut ws = open_ws(&p.base, terminal, &format!("?token={}", p.owner)).await.unwrap();
+        wait(initial).await;
+        for (pane, expected) in [(Some(deck), [true, true]), (None, initial), (Some(deck), [true, true])] {
+            let view = json!({"type":"deck_view","pane":pane});
+            ws.send(Message::Text(view.to_string().into())).await.unwrap();
+            wait(expected).await;
+        }
+        ws.close(None).await.unwrap();
+        wait([false, false]).await;
+    }
+    p.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_owner_page_lists_opens_types_into_and_acts_on_a_remote_hosts_terminals() {
     let p = pair().await;
     let seen = Seen::default();

@@ -710,14 +710,33 @@ def main():
             p.wait("window._wbDeck&&window._wbDeck.state().on&&window._wbDeck.state().turns", 15)
             on = p.ev("[document.body.classList.contains('deck-mode'),localStorage.getItem('fugue.wt.mode'),getComputedStyle(document.getElementById('workspace-shell')).visibility]")
             assert on == [True, 'deck', 'hidden'], on
-            # Remembered by the browser.
+            # Remembered by the browser. Reading other agents ahead must never report a view.
+            watch = p.do(cmd='init', source="""(() => {
+              const send = WebSocket.prototype.send;
+              window.deckViews = [];
+              WebSocket.prototype.send = function(data) {
+                if (typeof data === 'string' && data.includes('deck_view')) {
+                  const msg = JSON.parse(data);
+                  if (msg.type === 'deck_view') window.deckViews.push(msg.pane);
+                }
+                return send.apply(this, arguments);
+              };
+            })()""")
             p.do(cmd='reload'); p.wait("window._wbDeck&&window._wbDeck.state().on&&window._wbDeck.state().turns", 20)
+            p.do(cmd='uninit', id=watch)
+            p.wait("window.deckViews&&window.deckViews.length", 10)
+            assert p.ev("window.deckViews") == [a]
             state = p.deck()
             assert state['pane'] == a, state['pane']
             # Another thread, then Terminal mode: the page shows that tab.
             p.ev("(function(){document.querySelector('#deck .dw-row[data-pane=\"%s\"]').click();return 1})()" % b)
             p.wait("window._wbDeck.state().pane===%s&&window._wbDeck.state().turns" % json.dumps(b), 10)
+            assert p.ev("window.deckViews") == [a, b]
+            p.ev("window._wbPrimarySession.ws.close()")
+            p.wait("window.deckViews.length>=3", 15)
+            assert p.ev("window.deckViews") == [a, b, b]
             p.ev("(function(){document.querySelector('#mode-switch [data-mode=terminal]').click();return 1})()")
+            assert p.ev("window.deckViews") == [a, b, b, None]
             time.sleep(0.8)
             back = p.ev("[document.body.classList.contains('deck-mode'),document.getElementById('deck').hidden,window._wbPal.focusedPaneId(),location.pathname,localStorage.getItem('fugue.wt.mode')]")
             assert back[:3] == [False, True, b] and back[3].endswith('/' + b) and back[4] == 'terminal', back

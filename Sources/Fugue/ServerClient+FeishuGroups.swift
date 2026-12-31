@@ -10,7 +10,6 @@ struct ServerFeishuGroupBindingDTO: Codable, Equatable, Sendable {
     var chat_id: String
     var chat_name: String?
     var block_id: String
-    var bound_at_ms: Int64? = nil
 }
 
 extension FugueServerClient {

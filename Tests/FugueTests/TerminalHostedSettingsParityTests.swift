@@ -960,7 +960,6 @@ final class ParityWorld {
     private let suite: String
     let defaults: UserDefaults
     let terminal: FugueServerClient
-    let messaging: MockFeishuMessaging
     let coordinator: FeishuBridgeCoordinator
     let model: WorkspaceModel
     let store: ServerSettingsStore
@@ -969,7 +968,7 @@ final class ParityWorld {
 
     private init(seed: Seed, language: AppLanguage, directory: URL, process: Process, shim: SettingsParityServerShim, suite: String,
                  defaults: UserDefaults, terminal: FugueServerClient, coordinator: FeishuBridgeCoordinator, model: WorkspaceModel,
-                 store: ServerSettingsStore, messaging: MockFeishuMessaging, port: Int) {
+                 store: ServerSettingsStore, port: Int) {
         self.seed = seed
         self.language = language
         self.directory = directory
@@ -981,7 +980,6 @@ final class ParityWorld {
         self.coordinator = coordinator
         self.model = model
         self.store = store
-        self.messaging = messaging
         self.port = port
     }
 
@@ -1091,9 +1089,8 @@ final class ParityWorld {
 
         let suite = TestDefaults.name("fugue-settings-host-parity-" + UUID().uuidString)
         let defaults = try XCTUnwrap(TestDefaults.suite(suite))
-        let messaging = MockFeishuMessaging()
         if !seed.tasks.isEmpty { try seedAppSchedules(seed.tasks, runs: seed.runs.reversed(), in: defaults) }
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: messaging, modelsProvider: { [] })
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: { [] })
         coordinator.workCalendarFileURL = nil
         if let feishu = seed.feishu {
             var prefs = coordinator.preferences
@@ -1104,7 +1101,7 @@ final class ParityWorld {
         coordinator.applyLifecycle()
         await eventually("the Terminal handed its settings over") { ((try? terminal.feishuGetConfigObject())?["saved"] as? Bool) == true }
         if seed.feishu != nil {
-            await eventually("the Terminal reads the bot's state") { coordinator.connectionState == (seed.botConnected ? .connected : coordinator.connectionState) && coordinator.serverScheduleClient != nil }
+            await eventually("the Terminal knows the server runs the tasks") { coordinator.serverScheduleClient != nil }
             await eventually("the Terminal shows the server's tasks") { coordinator.scheduledTasks.count == seed.tasks.count }
         }
 
@@ -1157,7 +1154,7 @@ final class ParityWorld {
             coordinator.serverWebShellStatus != nil && coordinator.preferences.webShellEnabled == seed.webShell
         }
         return ParityWorld(seed: seed, language: language, directory: directory, process: process, shim: shim, suite: suite, defaults: defaults,
-                           terminal: terminal, coordinator: coordinator, model: model, store: store, messaging: messaging, port: port)
+                           terminal: terminal, coordinator: coordinator, model: model, store: store, port: port)
     }
 
     /// What a scratch server cannot be, put into its replies for every client alike.

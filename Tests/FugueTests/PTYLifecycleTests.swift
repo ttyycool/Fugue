@@ -125,32 +125,6 @@ final class PTYLifecycleTests: XCTestCase {
                              "Single-turn observerBatch must coalesce multiple ~1 KB PTY reads into larger batches (chunks=\(chunks.map(\.count)))")
     }
 
-    func testOutputActivityObserverFiresWithoutByteObserverAndCleansUp() throws {
-        let pane = try TerminalPane(cwd: "/tmp", shell: fixtureShell)
-        defer { pane.close() }
-
-        var activitySignals = 0
-        let token = pane.addOutputActivityObserver {
-            activitySignals += 1
-        }
-        pane.send(Data("printf 'activity-wakeup-1\\n'\n".utf8))
-        let deadline = Date().addingTimeInterval(3)
-        while activitySignals == 0, Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-        }
-        XCTAssertGreaterThan(activitySignals, 0, "Activity observer must fire on PTY output even with 0 raw byte observers")
-
-        pane.removeOutputActivityObserver(token)
-        let countAfterRemove = activitySignals
-        let marker = "POST_REMOVE_" + UUID().uuidString
-        let ready = expectation(description: "Post-remove title arrives")
-        let sub = pane.$reportedTitle.filter { $0 == marker }.prefix(1).sink { _ in ready.fulfill() }
-        defer { sub.cancel() }
-        pane.send(Data("builtin printf '\\033]2;\(marker)\\007'\n".utf8))
-        wait(for: [ready], timeout: 3)
-        XCTAssertEqual(activitySignals, countAfterRemove, "Removed activity observer must not fire again")
-    }
-
     func testTerminalPaneCachesDisplayPathAndDerivedStatusProperties() throws {
         let pane = try TerminalPane(cwd: "/tmp", shell: fixtureShell)
         defer { pane.close() }

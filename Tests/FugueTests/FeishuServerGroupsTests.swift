@@ -6,11 +6,10 @@ import FugueTestDefaults
 
 /// Flat groups, `/share`, `/primary` and the owner kept by fugue-server (`feishu_groups.v1`):
 /// the tab menu's group binding goes to `feishu.groups.*` and shows the server's bindings, and
-/// the app adopts the owner the server recorded; without the feature the app's own topic store
-/// answers as before.
+/// the app adopts the owner the server recorded.
 /// Runs a scratch `fugue-server` (`server/target/debug`) in its own state directory, with the
-/// Feishu bridge off on the server so nothing reaches Feishu. The app's coordinators use a mock
-/// messaging layer and a no-op long connection, and never push an enabled bridge to the server.
+/// Feishu bridge off on the server so nothing reaches Feishu. The app's coordinators never push an
+/// enabled bridge to the server.
 @MainActor
 final class FeishuServerGroupsTests: XCTestCase {
     private var proc: Process?
@@ -20,13 +19,6 @@ final class FeishuServerGroupsTests: XCTestCase {
     private var previousRuntime: FugueServerClient?
     private var coordinators: [FeishuBridgeCoordinator] = []
     private var models: [WorkspaceModel] = []
-
-    private final class NoOpTransport: FeishuLongConnectionTransport, @unchecked Sendable {
-        var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-        var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-        func start(preferences: FeishuBridgePreferences) {}
-        func stop() {}
-    }
 
     override func setUp() async throws {
         try await super.setUp()
@@ -126,23 +118,11 @@ final class FeishuServerGroupsTests: XCTestCase {
     /// no server is the runtime: preferences changed in server mode are pushed to the server.
     private func makeCoordinator(
         models: [WorkspaceModel],
-        enabled: Bool = false,
-        messaging: MockFeishuMessaging = MockFeishuMessaging(),
-        bind binding: FeishuTopicBinding? = nil
+        enabled: Bool = false
     ) -> FeishuBridgeCoordinator {
         XCTAssertFalse(enabled && FugueServerRuntime.shared != nil, "an enabled bridge must not reach the server")
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: messaging,
-            transport: NoOpTransport(),
-            modelsProvider: { models }
-        )
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: { models })
         coordinators.append(coordinator)
-        coordinator.terminalCaptureProvider = { _ in "" }
-        if let binding {
-            coordinator.topicStore.setBinding(binding, for: binding.paneID)
-            coordinator.topicStore.persistBindings(immediate: true)
-        }
         var prefs = Self.preferences
         prefs.enabled = enabled
         coordinator.setPreferences(prefs)
@@ -176,9 +156,7 @@ final class FeishuServerGroupsTests: XCTestCase {
         let (model, pane) = try serverPane(client)
         let blockID = try XCTUnwrap(pane.serverBlockID)
         let coordinator = makeCoordinator(models: [model])
-        // The app's own store binds the pane to another group: with the server it is not consulted.
-        _ = coordinator.topicStore.setGroupBinding(chatID: "oc_app", chatName: "App", paneID: pane.id)
-        XCTAssertEqual(coordinator.groupBinding(forPane: pane.id)?.chatID, "oc_app", "no server yet: the app's binding")
+        XCTAssertNil(coordinator.groupBinding(forPane: pane.id), "no server yet")
 
         FugueServerRuntime.shared = client
         coordinator.noteServerGroups(status(groups: [ServerFeishuGroupBindingDTO(chat_id: "oc_server", chat_name: "Server Group", block_id: blockID)]))
@@ -188,7 +166,6 @@ final class FeishuServerGroupsTests: XCTestCase {
         // Releasing goes to the server (which has no such group) and refreshes from its status.
         await coordinator.unbindGroupFromTabMenu(chatID: "oc_server")
         XCTAssertNil(coordinator.groupBinding(forPane: pane.id), "the server's empty list replaced the stale one")
-        XCTAssertNotNil(coordinator.topicStore.groupBinding(forChat: "oc_app"), "the app's store was left alone")
     }
 
     func testTheAppAdoptsTheOwnerTheServerRecorded() throws {
@@ -235,13 +212,21 @@ final class FeishuServerGroupsTests: XCTestCase {
         XCTAssertNil(unknown, "a pane the server does not host stays the app's")
     }
 
-    func testWithoutTheFeatureTheAppsStoreAnswers() throws {
+    /// Without a server the tab menu's items change nothing and say so.
+    func testWithoutAServerNothingIsTakenAndAChangeIsRefused() async {
         let coordinator = makeCoordinator(models: [])
-        let paneID = UUID()
-        _ = coordinator.topicStore.setGroupBinding(chatID: "oc_app", chatName: "App", paneID: paneID)
         coordinator.noteServerGroups(status(groups: [ServerFeishuGroupBindingDTO(chat_id: "oc_x", chat_name: nil, block_id: "block:x")]))
         XCTAssertTrue(coordinator.serverGroupBindings.isEmpty, "no server: nothing taken")
-        XCTAssertEqual(coordinator.groupBinding(forPane: paneID)?.chatID, "oc_app")
+
+        await coordinator.bindGroupFromTabMenu(chatID: "oc_x", chatName: "X", paneID: UUID())
+        XCTAssertEqual(coordinator.statusBanner?.message, "Could not bind this group to the terminal tab.")
+        XCTAssertEqual(coordinator.statusBanner?.isError, true)
+        coordinator.statusBanner = nil
+        await coordinator.createGroupAndBindFromTabMenu(paneID: UUID())
+        XCTAssertEqual(coordinator.statusBanner?.isError, true)
+        coordinator.statusBanner = nil
+        await coordinator.unbindGroupFromTabMenu(chatID: "oc_x")
+        XCTAssertEqual(coordinator.statusBanner?.isError, true)
     }
 
     func testRestoringSessionsOnServerMigratesFlatGroupBindingsAcrossTabsSplitsAndFloatingPanes() throws {
@@ -363,7 +348,7 @@ final class FeishuServerGroupsTests: XCTestCase {
         XCTAssertFalse(compatBlock.block_id.isEmpty)
     }
 
-    func testExternalServerGroupBindUpdatesAppAndStaleLocalBindingNeverUnbindsLiveTab() async throws {
+    func testAGroupBoundElsewhereShowsInTheApp() async throws {
         let oldPaneID = UUID()
         let chatID = "oc_ext_team"
         let client = try startServer { dir in
@@ -396,10 +381,7 @@ final class FeishuServerGroupsTests: XCTestCase {
         let pane = try XCTUnwrap(model.focusedPane)
         let blockID = try XCTUnwrap(pane.serverBlockID)
 
-        let messaging = MockFeishuMessaging()
-        let coordinator = makeCoordinator(models: [model], messaging: messaging)
-        // Put a stale pre-reboot binding in the app's own local store for the same chat.
-        _ = coordinator.topicStore.setGroupBinding(chatID: chatID, chatName: "Stale Group", paneID: UUID())
+        let coordinator = makeCoordinator(models: [model])
 
         FugueServerRuntime.shared = client
         // App refreshes server group bindings when settings.changed announces `feishu_routes`.
@@ -411,131 +393,7 @@ final class FeishuServerGroupsTests: XCTestCase {
             coordinator.groupBinding(forPane: pane.id)?.chatID == chatID
         }
         XCTAssertTrue(synced, "app must learn server group binding changes via settings.changed")
-        XCTAssertEqual(coordinator.serverGroupBinding(forChat: chatID, client: client)?.paneID, pane.id)
         XCTAssertEqual(coordinator.serverGroupBindings.first { $0.chat_id == chatID }?.block_id, blockID)
-
-        // Even if the app receives an inbound message for a chat whose server binding points at
-        // another (unopened) block, it must never fall back to stale local topicStore state to
-        // post "Terminal Tab Closed" or unbind the group.
-        coordinator.noteServerGroups(status(groups: [
-            ServerFeishuGroupBindingDTO(chat_id: chatID, chat_name: "External Group", block_id: "block:\(UUID().uuidString)")
-        ]))
-        let msg = FeishuInboundMessage(
-            eventID: "ev_stale_guard",
-            messageID: "om_stale_guard",
-            rootID: nil,
-            parentID: nil,
-            chatID: chatID,
-            chatType: "group",
-            senderOpenID: Self.preferences.ownerOpenID,
-            text: "still alive"
-        )
-        _ = await coordinator.handleInboundEvent(.message(msg))
-        let sentText = (
-            messaging.postedCards.map(\.data)
-            + messaging.repliedCards.map(\.data)
-            + messaging.patchedCards.map(\.data)
-        )
-            .map { String(decoding: $0, as: UTF8.self) }
-            .joined(separator: "\n")
-            + messaging.repliedTexts.map(\.text).joined(separator: "\n")
-        XCTAssertFalse(sentText.contains("Terminal Tab Closed"), "app must never post false Terminal Tab Closed in server mode: \(sentText)")
-        XCTAssertNotNil(coordinator.topicStore.groupBinding(forChat: chatID), "stale local store must not be mutated into an unbind")
     }
 
-    func testServerModeMentionRequiredNoticePostsOncePerBindingEvenWithoutBoundAtFromOlderServer() async throws {
-        let chatID = "oc_srv_multibot"
-        let client = try startServer()
-        defer { client.disconnect() }
-
-        let session = try client.createSession(label: "work", cwd: "/tmp", command: ["/bin/cat"], cols: 80, rows: 24)
-        let model = WorkspaceModel(
-            cwd: "/tmp", defaults: defaults, startShell: false,
-            sessionStore: WorkspaceSessionStore(), controlID: session.uuid, serverClient: client
-        )
-        model.attachToServerSession(session, client: client)
-        models.append(model)
-        let pane1 = try XCTUnwrap(model.focusedPane)
-        let block1 = try XCTUnwrap(pane1.serverBlockID)
-
-        let secondWindow = try client.newWindow(sessionID: session.session_id, cwd: "/tmp", command: ["/bin/cat"])
-        model.attachToServerSession(try client.fetchState().sessions.first { $0.session_id == session.session_id } ?? session, client: client)
-        let block2 = secondWindow.block_id
-
-        let messaging = MockFeishuMessaging()
-        messaging.chatBotsByChat[chatID] = [
-            FeishuChatBot(openID: "ou_bot_fugue", name: "Fugue"),
-            FeishuChatBot(openID: "ou_other_bot", name: "Helper"),
-        ]
-        let coordinator = makeCoordinator(models: [model], enabled: true, messaging: messaging)
-        coordinator.botOpenID = "ou_bot_fugue"
-        coordinator.botDisplayName = "Fugue"
-        coordinator.updatePreferences {
-            $0.allowInboundControl = true
-            $0.groupSessionLayout = .flat
-            $0.groupMentionFree = true
-        }
-
-        FugueServerRuntime.shared = client
-        // Simulate an older server (e.g. 5d29701) that omits `bound_at_ms` and forwards unmentioned
-        // multi-bot group messages to the App.
-        coordinator.noteServerGroups(status(groups: [
-            ServerFeishuGroupBindingDTO(chat_id: chatID, chat_name: "Multi-Bot Team", block_id: block1)
-        ]))
-        let firstLookup = try XCTUnwrap(coordinator.serverGroupBinding(forChat: chatID, client: client))
-        try await Task.sleep(nanoseconds: 10_000_000)
-        let secondLookup = try XCTUnwrap(coordinator.serverGroupBinding(forChat: chatID, client: client))
-        XCTAssertEqual(firstLookup.boundAt, secondLookup.boundAt, "serverGroupBinding boundAt must stay stable across lookups")
-
-        func plainGroupMsg(_ id: String, _ text: String) -> FeishuInboundMessage {
-            FeishuInboundMessage(
-                eventID: "ev_\(id)",
-                messageID: "om_\(id)",
-                rootID: nil,
-                parentID: nil,
-                chatID: chatID,
-                chatType: "group",
-                senderOpenID: Self.preferences.ownerOpenID,
-                text: text
-            )
-        }
-
-        func mentionRequiredCount() -> Int {
-            messaging.quotedReplies.filter {
-                String(decoding: $0.data, as: UTF8.self).contains("Mention Required")
-            }.count
-        }
-
-        messaging.quotedReplies.removeAll()
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("1", "hello first")))
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("2", "hello second")))
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("3", "hello third")))
-        XCTAssertEqual(mentionRequiredCount(), 1, "server mode must post Mention Required at most once per binding")
-
-        // Refreshing the same binding from the server must keep the dedupe key stable.
-        coordinator.noteServerGroups(status(groups: [
-            ServerFeishuGroupBindingDTO(chat_id: chatID, chat_name: "Multi-Bot Team", block_id: block1)
-        ]))
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("4", "hello after status refresh")))
-        XCTAssertEqual(mentionRequiredCount(), 1, "status refresh for the same binding must not re-post Mention Required")
-
-        // Rebinding to another tab allows one fresh Mention Required notice for the new binding.
-        coordinator.noteServerGroups(status(groups: [
-            ServerFeishuGroupBindingDTO(chat_id: chatID, chat_name: "Multi-Bot Team", block_id: block2)
-        ]))
-        messaging.quotedReplies.removeAll()
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("5", "hello new tab 1")))
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("6", "hello new tab 2")))
-        XCTAssertEqual(mentionRequiredCount(), 1, "rebind to a new tab must notify once and not spam")
-
-        // Unbinding and rebinding to the same tab also resets the notice cleanly.
-        coordinator.noteServerGroups(status(groups: []))
-        coordinator.noteServerGroups(status(groups: [
-            ServerFeishuGroupBindingDTO(chat_id: chatID, chat_name: "Multi-Bot Team", block_id: block2)
-        ]))
-        messaging.quotedReplies.removeAll()
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("7", "hello after unbind rebind 1")))
-        _ = await coordinator.handleInboundEvent(.message(plainGroupMsg("8", "hello after unbind rebind 2")))
-        XCTAssertEqual(mentionRequiredCount(), 1, "unbind + rebind to the same tab must notify once again")
-    }
 }

@@ -279,19 +279,13 @@ final class CursorAgentTests: XCTestCase {
         XCTAssertEqual(cursorStdin, ControlCLIParser.SessionStartHookPayload(source: nil, sessionID: "cur-conv-1", hookEventName: "sessionStart"))
     }
 
-    // MARK: Feishu
+    // MARK: Launching
 
-    func testLauncherAndModelCatalog() {
-        XCTAssertEqual(FeishuLauncherAgent.cursor.buildLaunchCommandLine(), "cursor-agent")
-        XCTAssertEqual(FeishuLauncherAgent.cursor.buildLaunchCommandLine(model: "gpt-5.3-codex-high", effort: "high", fastMode: true, initialPrompt: "fix it"),
+    func testLaunchCommandLine() {
+        XCTAssertEqual(CodingAgent.cursor.buildLaunchCommandLine(), "cursor-agent")
+        XCTAssertEqual(CodingAgent.cursor.buildLaunchCommandLine(model: "gpt-5.3-codex-high", effort: "high", fastMode: true, initialPrompt: "fix it"),
                        "cursor-agent --model gpt-5.3-codex-high -- 'fix it'")
-        XCTAssertEqual(FeishuLauncherAgent.cursor.relayHarness, .cursor)
         XCTAssertEqual(AgentRelayHarness.parse("cursor-agent"), .cursor)
-        let output = "Available models\n\nauto - Auto (default)\ngpt-5.3-codex-high - Codex 5.3 High\ngrok-4.7-low-fast - Grok 4.7  Low Fast\u{200B}\u{200B}\n"
-        let options = FeishuAgentModelCatalog.parseCursor(output)
-        XCTAssertEqual(options.map(\.id), ["auto", "gpt-5.3-codex-high", "grok-4.7-low-fast"])
-        XCTAssertEqual(options.map(\.label), ["Auto", "Codex 5.3 High", "Grok 4.7 Low Fast"])
-        XCTAssertEqual(options.map(\.isDefault), [true, false, false])
     }
 
     func testCursorWorkingFooterCountsAsWorking() {

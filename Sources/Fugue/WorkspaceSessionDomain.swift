@@ -528,13 +528,6 @@ final class WorkspaceSession: ObservableObject {
             cwd: pane.cwd,
             template: template
         )
-        let previousLabel: String? = {
-            guard let current = tabs[index].label,
-                  !SessionClearTabNaming.isPlaceholderLabel(current, template: template) else {
-                return nil
-            }
-            return current
-        }()
         let baselineTitle = SessionClearTabNaming.normalizedComparableTitle(
             pane.title,
             agent: effectiveAgent,
@@ -551,7 +544,6 @@ final class WorkspaceSession: ObservableObject {
             label: placeholder,
             paneID: paneID,
             baselinePaneTitle: baselineTitle,
-            previousTabLabel: previousLabel,
             agent: effectiveAgent,
             sawResetTitle: baselineIsGeneric,
             appliedAt: now

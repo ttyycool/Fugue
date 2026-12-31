@@ -217,8 +217,11 @@ final class LocalControlRouter {
                 subcommand: subcommand, args: rawArgs.mapValues(\.jsonObjectValue), client: client, bridge: bridge
             )
         }
-        if FeishuBridgeCoordinator.serverAnswersFeishuCLI(subcommand), let client = bridge.serverSendClient {
+        if FeishuBridgeCoordinator.serverAnswersFeishuCLI(subcommand) {
             // fugue-server answers `fugue feishu send|chats|status` (`feishu_send.v1`).
+            guard let client = bridge.serverSendClient else {
+                throw LocalControlFailure("Not connected to fugue-server, which holds the Feishu connection", code: .internalError)
+            }
             return try await FeishuBridgeCoordinator.forwardFeishuCLI(
                 subcommand: subcommand,
                 args: rawArgs,
@@ -343,52 +346,12 @@ final class LocalControlRouter {
         case .feishu:
             throw LocalControlFailure("Feishu commands run asynchronously")
 
-        case .askOpen(let rawBlock, let args):
-            guard let bridge = delegate.feishuBridge,
-                  let rawBlock,
-                  let paneID = try? id(rawBlock, "block") else {
-                return ["accepted": false]
-            }
-            let agent = (args["agent"]?.jsonObjectValue as? String) ?? ""
-            let hookEventName = (args["hook_event_name"]?.jsonObjectValue as? String) ?? "PreToolUse"
-            let callID = args["call_id"]?.jsonObjectValue as? String
-            let questionsJSON = (args["questions_json"]?.jsonObjectValue as? String) ?? ""
-            guard !agent.isEmpty,
-                  let questions = AgentAskAdapter.decodeQuestionsJSON(questionsJSON),
-                  !questions.isEmpty else {
-                return ["accepted": false]
-            }
-            MainActor.assumeIsolated {
-                bridge.handleIncomingAskOpen(
-                    paneID: paneID,
-                    agent: agent,
-                    hookEventName: hookEventName,
-                    callID: callID,
-                    questions: questions
-                )
-            }
-            return ["accepted": true]
+        // fugue-server posts the card of an agent's question from its own hooks.
+        case .askOpen:
+            return ["accepted": false]
 
-        case .askClose(let rawBlock, let args):
-            guard let bridge = delegate.feishuBridge,
-                  let rawBlock,
-                  let paneID = try? id(rawBlock, "block") else {
-                return ["closed": false]
-            }
-            let agent = (args["agent"]?.jsonObjectValue as? String) ?? ""
-            let callID = args["call_id"]?.jsonObjectValue as? String
-            let failed = (args["failed"]?.jsonObjectValue as? Bool) ?? false
-            let summary = args["summary"]?.jsonObjectValue as? String
-            MainActor.assumeIsolated {
-                bridge.handleIncomingAskClose(
-                    paneID: paneID,
-                    agent: agent,
-                    callID: callID,
-                    failed: failed,
-                    summary: summary
-                )
-            }
-            return ["closed": true]
+        case .askClose:
+            return ["closed": false]
 
         case .web(let subcommand):
             guard let bridge = delegate.feishuBridge else {

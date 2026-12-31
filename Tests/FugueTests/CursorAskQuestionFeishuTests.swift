@@ -60,43 +60,6 @@ final class CursorAskQuestionFeishuTests: XCTestCase {
         XCTAssertTrue(FeishuTerminalOutputSegmenter.isInteractivePromptLine(trimmed: "→ Answer questions (Enter to select/next, Esc to skip)"))
     }
 
-    func testFeishuCardBuilderRendersSingleSelectButtonsAndMultiSelectForm() throws {
-        let single = try XCTUnwrap(CursorAskQuestionParser.parseScreen(singleScreen))
-        let singleCard = FeishuStreamingCardBuilder.buildTerminalSegmentCardObject(
-            agentName: "Cursor",
-            tabTitle: "Fugue",
-            displayPath: "~/repos/Fugue",
-            activityState: .blocked,
-            terminalText: "请先确认策略",
-            blockID: "block:11111111-1111-1111-1111-111111111111",
-            allowInboundControl: true,
-            cursorQuestion: single
-        )
-        let singleJSON = String(decoding: try JSONSerialization.data(withJSONObject: singleCard), as: UTF8.self)
-        XCTAssertTrue(singleJSON.contains("cursor_question_pick"))
-        XCTAssertTrue(singleJSON.contains("cursor_question_submit"))
-        XCTAssertTrue(singleJSON.contains("直接在现有工作树中修改"))
-        XCTAssertTrue(singleJSON.contains("跳过 (Esc)"))
-
-        let multi = try XCTUnwrap(CursorAskQuestionParser.parseScreen(multiScreen))
-        let multiCard = FeishuStreamingCardBuilder.buildTerminalSegmentCardObject(
-            agentName: "Cursor",
-            tabTitle: "Fugue",
-            displayPath: "~/repos/Fugue",
-            activityState: .blocked,
-            terminalText: "",
-            blockID: "block:11111111-1111-1111-1111-111111111111",
-            allowInboundControl: true,
-            cursorQuestion: multi
-        )
-        let multiJSON = String(decoding: try JSONSerialization.data(withJSONObject: multiCard), as: UTF8.self)
-        XCTAssertTrue(multiJSON.contains("cursor_q_multi_form"))
-        XCTAssertTrue(multiJSON.contains("opt_0"))
-        XCTAssertTrue(multiJSON.contains("opt_2"))
-        XCTAssertTrue(multiJSON.contains("custom_answer"))
-        XCTAssertTrue(multiJSON.contains("cursor_question_submit"))
-    }
-
     func testUnifiedParserHandlesClaudeCodexAndAntigravityQuestionsForFeishu() throws {
         // 1. Claude Code AskUserQuestion multi-select picker
         let claudeScreen = """

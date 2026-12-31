@@ -18,19 +18,6 @@ extension FugueServerClient {
         try grantsCall("feishu.grants.list", [:])
     }
 
-    /// Removes the grants with `removedIDs`, then adds (or replaces, by id) `added`.
-    func feishuGrantsApply(removedIDs: [String], added: [[String: Any]]) throws -> [String: Any] {
-        try grantsCall("feishu.grants.apply", ["removed_ids": removedIDs, "added": added])
-    }
-
-    func feishuGrantsRevoke(id: String) throws -> [String: Any] {
-        try grantsCall("feishu.grants.revoke", ["id": id])
-    }
-
-    func feishuGrantsRevokeAll() throws -> [String: Any] {
-        try grantsCall("feishu.grants.revoke", ["all": true])
-    }
-
     /// The app's own grants, once: the server takes them only while it has none.
     func feishuGrantsImport(grants: Any, paneBlocks: [String: String]) throws -> [String: Any] {
         try grantsCall("feishu.grants.import", ["grants": grants, "pane_blocks": paneBlocks])

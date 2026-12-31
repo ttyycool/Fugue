@@ -46,7 +46,6 @@ final class AgentAdapterTests: XCTestCase {
             XCTAssertEqual(FeishuLauncherAgent(agent: agent)?.agent, agent)
         }
         XCTAssertEqual(FeishuLauncherAgent.antigravity.agent, .agy)
-        XCTAssertEqual(FeishuLauncherAgent.suggestedPartner(forSourceAgentName: "Cursor", preferred: .cursor).agent, .claude)
     }
 
     func testIdentityKeyNamesAgentAndSession() {
@@ -619,17 +618,12 @@ final class AgentAdapterTests: XCTestCase {
         XCTAssertNotNil(rx.firstMatch(in: sample, range: NSRange(location: 0, length: (sample as NSString).length)))
 
         // Exercise every subsystem using compileStaticRegex so any bad pattern would fail fast here.
-        _ = FeishuStreamingCardBuilder.redactSecrets("DB_PASSWORD=placeholder")
-        _ = FeishuStreamingCardBuilder.redactSensitiveAuditPatterns("test@example.com 13812345678", aggressive: true)
+        _ = SecretRedaction.redactSecrets("DB_PASSWORD=placeholder")
         _ = FeishuTerminalOutputSegmenter.stripANSI("\u{1B}[31mred\u{1B}[0m")
         _ = FeishuTerminalOutputSegmenter.isShellAgentLaunchCommand("claude --model sonnet")
         _ = FeishuViewportExtractor.detectLikelyWorking(in: ["⠋ Working (esc to interrupt)"])
         _ = FeishuOutputClassifier.classifyNormalizedLines(["⏺ Done", "  Ran 2 commands"])
-        _ = FeishuInboundParser.stripCardMarkup("<text_tag color='blue'>tag</text_tag><font color='grey'>hi</font>")
-        _ = FeishuInboundParser.extractEmbeddedFuguePaneID(from: "block:11111111-2222-3333-4444-555555555555")
-        _ = FeishuInboundParser.stripMentionPlaceholders("@_user_1 hello")
-        _ = AgentModelCatalog.parseAntigravity("gemini-4-pro (High) (default)")
-        _ = AgentModelCatalog.parseCursor("auto - Auto (default)")
+        XCTAssertEqual(FeishuInboundParser.messageText(#"{"text":"@_user_1 hello"}"#), "hello")
         for agent in CodingAgent.allCases {
             _ = agent.adapter.screenChrome
         }
@@ -647,7 +641,6 @@ final class AgentAdapterTests: XCTestCase {
         XCTAssertTrue(AgentTrackATranscript.self == FeishuTrackATranscript.self)
         XCTAssertTrue(AgentTrackBViewport.self == FeishuTrackBViewport.self)
         XCTAssertTrue(AgentTranscriptExtractor.self == FeishuTranscriptExtractor.self)
-        XCTAssertTrue(AgentModelCatalog.self == FeishuAgentModelCatalog.self)
         XCTAssertTrue(AgentClassificationResult.self == FeishuClassificationResult.self)
         XCTAssertEqual(CodingAgent.traex.descriptor.iconGlyphID, "trae")
     }

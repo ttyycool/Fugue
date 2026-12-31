@@ -1,10 +1,8 @@
 import Foundation
 
 /// fugue-server streams every Feishu topic itself (`feishu_sync.v1`): it binds agent tabs, posts
-/// their segment cards and turn notices, and finalizes a topic when its agent exits. With such a
-/// server this app runs no streaming of its own and hands the server its topic store once
-/// (`feishu.topics.import`); with an older server (or none) the app's `FeishuBridgeSyncEngine`
-/// streams as before.
+/// their segment cards and turn notices, and finalizes a topic when its agent exits. This app
+/// hands it the topics an earlier version stored, once (`feishu.topics.import`).
 let serverFeishuSyncFeature = "feishu_sync.v1"
 /// The pane menu's Feishu items (`feishu.pane.bind`, `.sync`, `.unbind`).
 let serverFeishuPaneFeature = "feishu_pane.v1"

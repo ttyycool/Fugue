@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import FugueFoundation
-import FugueControlProtocol
 
 /// What the Mac's user is asked before an inbound Feishu event makes its sender the bot's owner.
 struct FeishuOwnerPairingRequest: Equatable, Sendable {
@@ -18,11 +17,10 @@ struct FeishuOwnerPairingRequest: Equatable, Sendable {
 /// Asks the Mac's user whether `request.openID` may become the bot's owner.
 typealias FeishuOwnerPairingConfirmation = @MainActor (FeishuOwnerPairingRequest) async -> Bool
 
-/// Owns inbound authorization policy (L2 Owner / L1 Collaborator / L0 Guest), fail-closed
-/// auto-pairing transitions, collaborator grant allowlist management, mention/command text
-/// hygiene, and `LockedLRUCache`-backed event/notification deduplication.
+/// Makes the first person to message a bot without an owner its owner, once the Mac's user allows
+/// it. fugue-server decides everything else about who may do what in Feishu.
 @MainActor
-final class FeishuBridgeAuthPolicy {
+final class FeishuOwnerPairing {
     struct PairingTransition: Equatable {
         let targetID: String
         let receiveIDType: FeishuReceiveIDType
@@ -31,19 +29,15 @@ final class FeishuBridgeAuthPolicy {
     }
 
     private let seenEventCache: LockedLRUCache<String, Bool>
-    private let notifiedUnauthorizedTopicUsers: LockedLRUCache<String, Bool>
     /// The candidate whose owner-pairing question is on screen; only one is asked at a time.
     private var pendingOwnerCandidate: String?
     /// Candidates the user turned down, so repeating the message does not ask again.
     private let deniedOwnerCandidates: LockedLRUCache<String, Bool>
 
-    init(maxSeenEvents: Int = 256, maxUnauthorizedUsers: Int = 1024) {
+    init(maxSeenEvents: Int = 256, maxDeniedCandidates: Int = 1024) {
         self.seenEventCache = LockedLRUCache(capacity: maxSeenEvents)
-        self.notifiedUnauthorizedTopicUsers = LockedLRUCache(capacity: maxUnauthorizedUsers)
-        self.deniedOwnerCandidates = LockedLRUCache(capacity: maxUnauthorizedUsers)
+        self.deniedOwnerCandidates = LockedLRUCache(capacity: maxDeniedCandidates)
     }
-
-    // MARK: - Bounded Deduplication Caches
 
     func recordEventIDIfNew(_ eventID: String) -> Bool {
         guard !eventID.isEmpty else { return true }
@@ -53,101 +47,6 @@ final class FeishuBridgeAuthPolicy {
         seenEventCache.set(true, for: eventID)
         return true
     }
-
-    func shouldNotifyUnauthorizedUser(rootMessageID: String, senderOpenID: String) -> Bool {
-        guard !rootMessageID.isEmpty, !senderOpenID.isEmpty else { return false }
-        let dedupeKey = "\(rootMessageID)|\(senderOpenID)"
-        if notifiedUnauthorizedTopicUsers.value(for: dedupeKey) == true {
-            return false
-        }
-        notifiedUnauthorizedTopicUsers.set(true, for: dedupeKey)
-        return true
-    }
-
-    func resetCaches() {
-        seenEventCache.removeAll()
-        notifiedUnauthorizedTopicUsers.removeAll()
-        deniedOwnerCandidates.removeAll()
-    }
-
-    // MARK: - Owner Identity & Mention Resolution
-
-    func effectiveOwnerOpenID(preferences: FeishuBridgePreferences) -> String {
-        let explicit = preferences.trimmedOwnerOpenID
-        if !explicit.isEmpty {
-            return explicit
-        }
-        if preferences.effectiveReceiveIDType == .openID && !preferences.trimmedTargetID.isEmpty {
-            return preferences.trimmedTargetID
-        }
-        return ""
-    }
-
-    func resolvedMentionOpenID(
-        preferred candidate: String? = nil,
-        fallbackToOwner: Bool = true,
-        preferences: FeishuBridgePreferences,
-        botOpenID: String?
-    ) -> String? {
-        if let clean = FeishuStreamingCardBuilder.sanitizedMentionOpenID(candidate),
-           clean != botOpenID {
-            return clean
-        }
-        if fallbackToOwner,
-           let owner = FeishuStreamingCardBuilder.sanitizedMentionOpenID(effectiveOwnerOpenID(preferences: preferences)),
-           owner != botOpenID {
-            return owner
-        }
-        return nil
-    }
-
-    /// Strictly the recorded owner, never inferred from the chat or an unpaired bridge: a workspace
-    /// session can open and type into every pane, so only this identity may start one.
-    func isVerifiedOwner(openID: String, preferences: FeishuBridgePreferences) -> Bool {
-        let owner = effectiveOwnerOpenID(preferences: preferences).trimmingCharacters(in: .whitespacesAndNewlines)
-        return !owner.isEmpty && openID == owner
-    }
-
-    /// Fail-closed L2 Owner check for inbound messages.
-    /// Rejects empty `senderOpenID` and rejects group chats when `ownerOpenID` has not been established.
-    /// With no owner recorded, only the direct-message conversation the user chose as the target
-    /// counts as the owner's. An unpaired bot has no owner: whoever messages it first must be
-    /// confirmed on the Mac (`applyAutoPairIfNeeded`) before anything they send is acted on.
-    func isOwnerMessage(_ msg: FeishuInboundMessage, preferences: FeishuBridgePreferences) -> Bool {
-        let senderID = msg.senderOpenID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !senderID.isEmpty else {
-            FeishuBridgeLogger.auth.warning("Rejected inbound message with empty senderOpenID")
-            return false
-        }
-        let ownerID = effectiveOwnerOpenID(preferences: preferences).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !ownerID.isEmpty {
-            return senderID == ownerID
-        }
-        let target = preferences.trimmedTargetID
-        if msg.chatType == "p2p" && !target.isEmpty && (msg.chatID == target || senderID == target) {
-            return true
-        }
-        FeishuBridgeLogger.auth.warning("Rejected inbound message: ownerOpenID is empty for non-p2p target (chatType=\(msg.chatType, privacy: .public))")
-        return false
-    }
-
-    /// Fail-closed L2 Owner check for card callbacks.
-    /// Always requires a non-empty `operatorOpenID` matching the recorded `effectiveOwnerOpenID`.
-    func isOwnerCardAction(_ action: FeishuInboundCardAction, preferences: FeishuBridgePreferences) -> Bool {
-        let operatorID = action.operatorOpenID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !operatorID.isEmpty else {
-            FeishuBridgeLogger.auth.warning("Rejected card action with empty operatorOpenID")
-            return false
-        }
-        let ownerID = effectiveOwnerOpenID(preferences: preferences).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !ownerID.isEmpty else {
-            FeishuBridgeLogger.auth.warning("Rejected card action: ownerOpenID is empty")
-            return false
-        }
-        return operatorID == ownerID
-    }
-
-    // MARK: - Auto-Pairing Policy & State Transitions
 
     func evaluateAutoPairTransition(
         for event: FeishuInboundEvent,
@@ -220,13 +119,14 @@ final class FeishuBridgeAuthPolicy {
     /// is asked through `confirmOwner` first, and nothing is changed unless they allow it. Without
     /// a way to ask, the answer is no.
     @discardableResult
-    func applyAutoPairIfNeeded(
+    func pairIfNeeded(
         _ event: FeishuInboundEvent,
         preferences: FeishuBridgePreferences,
         updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void,
         confirmOwner: FeishuOwnerPairingConfirmation?
     ) async -> String? {
-        guard let transition = evaluateAutoPairTransition(for: event, preferences: preferences) else {
+        guard let transition = evaluateAutoPairTransition(for: event, preferences: preferences),
+              recordEventIDIfNew(event.eventID) else {
             return nil
         }
         let establishesOwner = preferences.trimmedOwnerOpenID.isEmpty
@@ -303,261 +203,8 @@ final class FeishuBridgeAuthPolicy {
         }
         return allowed
     }
-
-    // MARK: - L1 Collaborator Grant Allowlist Policy
-
-    func revokeGrant(
-        id: String,
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) {
-        updatePreferences { next in
-            next.collaboratorGrants.removeAll { $0.id == id }
-        }
-    }
-
-    func revokeAllGrants(
-        preferences: FeishuBridgePreferences,
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) {
-        guard !preferences.collaboratorGrants.isEmpty else { return }
-        updatePreferences { next in
-            next.collaboratorGrants.removeAll()
-        }
-    }
-
-    func pruneGrants(
-        forClosedPaneIDs closedIDs: Set<UUID>,
-        preferences: FeishuBridgePreferences,
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) {
-        guard !closedIDs.isEmpty, !preferences.collaboratorGrants.isEmpty else { return }
-        let hadMatch = preferences.collaboratorGrants.contains {
-            $0.scope == .topic && ($0.paneID.map(closedIDs.contains) ?? false)
-        }
-        guard hadMatch else { return }
-        updatePreferences { next in
-            next.collaboratorGrants.removeAll {
-                $0.scope == .topic && ($0.paneID.map(closedIDs.contains) ?? false)
-            }
-        }
-    }
-
-    func pruneExpiredGrantsIfNeeded(
-        preferences: FeishuBridgePreferences,
-        now: Date = Date(),
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) {
-        guard !preferences.collaboratorGrants.isEmpty else { return }
-        let hasStale = preferences.collaboratorGrants.contains { grant in
-            grant.isExpired(at: now) || (grant.remainingMessages != nil && (grant.remainingMessages ?? 0) <= 0)
-        }
-        guard hasStale else { return }
-        updatePreferences { next in
-            next.collaboratorGrants.removeAll { grant in
-                grant.isExpired(at: now) || (grant.remainingMessages != nil && (grant.remainingMessages ?? 0) <= 0)
-            }
-        }
-    }
-
-    func matchingCollaboratorGrant(
-        openID: String,
-        chatID: String?,
-        binding: FeishuTopicBinding?,
-        preferences: FeishuBridgePreferences,
-        now: Date = Date(),
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) -> FeishuCollaboratorGrant? {
-        pruneExpiredGrantsIfNeeded(preferences: preferences, now: now, updatePreferences: updatePreferences)
-        let cleanOpenID = openID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanOpenID.isEmpty else { return nil }
-        let cleanChatID = chatID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
-        let candidates = preferences.collaboratorGrants.filter { grant in
-            guard !grant.isExpired(at: now) else { return false }
-            if let rem = grant.remainingMessages, rem <= 0 { return false }
-            guard grant.granteeOpenID == "*" || grant.granteeOpenID == cleanOpenID else { return false }
-
-            switch grant.scope {
-            case .global:
-                return true
-            case .chat:
-                let gChat = grant.chatID
-                guard !gChat.isEmpty else { return false }
-                return gChat == cleanChatID || gChat == (binding?.chatID ?? "")
-            case .topic:
-                guard let binding else { return false }
-                // A session grant belongs to the chat it was given in: once the tab moves to another
-                // group, that group's members do not inherit it.
-                if !grant.chatID.isEmpty, !cleanChatID.isEmpty, grant.chatID != cleanChatID {
-                    return false
-                }
-                if let gPane = grant.paneID, gPane == binding.paneID {
-                    return true
-                }
-                if let gRoot = grant.rootMessageID, !gRoot.isEmpty, binding.matchesMessageID(gRoot) {
-                    return true
-                }
-                return false
-            }
-        }
-
-        return candidates.min { lhs, rhs in
-            let lSpecific = lhs.granteeOpenID == cleanOpenID ? 0 : 1
-            let rSpecific = rhs.granteeOpenID == cleanOpenID ? 0 : 1
-            if lSpecific != rSpecific { return lSpecific < rSpecific }
-            let scopeOrder: [FeishuCollaboratorScope] = [.topic, .chat, .global]
-            let lRank = scopeOrder.firstIndex(of: lhs.scope) ?? 3
-            let rRank = scopeOrder.firstIndex(of: rhs.scope) ?? 3
-            return lRank < rRank
-        }
-    }
-
-    func consumeCollaboratorQuotaIfNeeded(
-        grantID: String,
-        preferences: FeishuBridgePreferences,
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) {
-        guard let idx = preferences.collaboratorGrants.firstIndex(where: { $0.id == grantID }),
-              let currentRem = preferences.collaboratorGrants[idx].remainingMessages else {
-            return
-        }
-        let nextRem = currentRem - 1
-        updatePreferences { next in
-            guard let targetIdx = next.collaboratorGrants.firstIndex(where: { $0.id == grantID }) else { return }
-            if nextRem <= 0 {
-                next.collaboratorGrants.remove(at: targetIdx)
-            } else {
-                next.collaboratorGrants[targetIdx].remainingMessages = nextRem
-            }
-        }
-    }
-
-    // MARK: - Inbound Authorization & Message Text Helpers
-
-    func isAuthorizedInboundEvent(
-        _ event: FeishuInboundEvent,
-        preferences: FeishuBridgePreferences,
-        bindingForMessage: (FeishuInboundMessage) -> FeishuTopicBinding?,
-        bindingForCardAction: (FeishuInboundCardAction) -> FeishuTopicBinding?,
-        updatePreferences: ((inout FeishuBridgePreferences) -> Void) -> Void
-    ) -> Bool {
-        switch event {
-        case .message(let msg):
-            if isOwnerMessage(msg, preferences: preferences) { return true }
-            if let binding = bindingForMessage(msg),
-               matchingCollaboratorGrant(
-                   openID: msg.senderOpenID,
-                   chatID: msg.chatID,
-                   binding: binding,
-                   preferences: preferences,
-                   updatePreferences: updatePreferences
-               ) != nil {
-                return true
-            }
-            return false
-
-        case .cardAction(let action):
-            if isOwnerCardAction(action, preferences: preferences) { return true }
-            if (action.value["op"] ?? "") == "open_web_terminal" {
-                let binding = bindingForCardAction(action)
-                if matchingCollaboratorGrant(
-                    openID: action.operatorOpenID,
-                    chatID: action.openChatID,
-                    binding: binding,
-                    preferences: preferences,
-                    updatePreferences: updatePreferences
-                ) != nil {
-                    return true
-                }
-                return preferences.allowGuestReadOnlyWebTerminal
-            }
-            return false
-        }
-    }
-
-    func isBotMentioned(
-        in msg: FeishuInboundMessage,
-        botOpenID: String?,
-        botDisplayName: String?
-    ) -> Bool {
-        guard !msg.mentions.isEmpty else { return false }
-        if let botOpenID, !botOpenID.isEmpty {
-            return msg.mentions.contains { $0.openID == botOpenID }
-        }
-        if let botDisplayName, !botDisplayName.isEmpty {
-            if msg.mentions.contains(where: { $0.name.caseInsensitiveCompare(botDisplayName) == .orderedSame }) {
-                return true
-            }
-        }
-        return msg.mentions.contains { !$0.openID.isEmpty || $0.key.hasPrefix("@_user_") }
-    }
-
-    func nonBotMentions(
-        in msg: FeishuInboundMessage,
-        botOpenID: String?,
-        botDisplayName: String?
-    ) -> [FeishuMessageMention] {
-        let isThreadReply = !(msg.rootID ?? "").isEmpty || !(msg.parentID ?? "").isEmpty
-        var filtered = msg.mentions.filter { mention in
-            guard !mention.openID.isEmpty else { return false }
-            if let botOpenID, !botOpenID.isEmpty, mention.openID == botOpenID {
-                return false
-            }
-            if let botDisplayName, !botDisplayName.isEmpty,
-               mention.name.caseInsensitiveCompare(botDisplayName) == .orderedSame {
-                return false
-            }
-            return true
-        }
-        if botOpenID == nil, botDisplayName == nil, !isThreadReply, msg.chatType != "p2p", filtered.count > 1 {
-            if let first = filtered.first,
-               first.name.caseInsensitiveCompare("Fugue") == .orderedSame || first.name.caseInsensitiveCompare("Bot") == .orderedSame {
-                filtered.removeFirst()
-            }
-        }
-        return filtered
-    }
-
-    func sanitizeInboundMessageText(
-        _ msg: FeishuInboundMessage,
-        botOpenID: String?,
-        botDisplayName: String?
-    ) -> String {
-        var text = msg.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return "" }
-        if isBotMentioned(in: msg, botOpenID: botOpenID, botDisplayName: botDisplayName),
-           let botName = botDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !botName.isEmpty {
-            let prefix = "@\(botName)"
-            if text.lowercased().hasPrefix(prefix.lowercased()) {
-                let after = text.dropFirst(prefix.count)
-                if after.isEmpty || after.first?.isWhitespace == true || after.first == ":" || after.first == "：" {
-                    text = String(after.drop { $0.isWhitespace || $0 == ":" || $0 == "：" })
-                }
-            }
-        }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    func shouldTriggerSessionLauncher(
-        for msg: FeishuInboundMessage,
-        botOpenID: String?,
-        botDisplayName: String?
-    ) -> Bool {
-        let isThreadReply = !(msg.rootID ?? "").isEmpty || !(msg.parentID ?? "").isEmpty
-        guard !isThreadReply else { return false }
-        if msg.chatType == "p2p" {
-            return !msg.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !msg.mentions.isEmpty
-                || !msg.imageKeys.isEmpty
-                || !msg.fileAttachments.isEmpty
-        }
-        return isBotMentioned(in: msg, botOpenID: botOpenID, botDisplayName: botDisplayName)
-    }
 }
 
-/// Owns one-click QR bot registration, manual bot credential connection, connection testing,
-/// and bot identity / avatar / group-scope synchronization.
 /// The alert the app shows for a `FeishuOwnerPairingRequest`.
 @MainActor
 enum FeishuOwnerPairingPrompt {
@@ -590,131 +237,5 @@ enum FeishuOwnerPairingPrompt {
     static func confirm(_ request: FeishuOwnerPairingRequest) -> Bool {
         NSApp.requestUserAttention(.criticalRequest)
         return makeAlert(for: request).runModal() == .alertSecondButtonReturn
-    }
-}
-
-@MainActor
-final class FeishuBotAccountService {
-    struct Callbacks {
-        let preferences: () -> FeishuBridgePreferences
-        let setDiscoveredChats: ([FeishuDiscoveredChat]) -> Void
-        let discoveredChats: () -> [FeishuDiscoveredChat]
-        let setBotDisplayName: (String?) -> Void
-        let setBotOpenID: (String?) -> Void
-        let setBotAvatarImage: (NSImage?) -> Void
-        let setBoundChatName: (String?) -> Void
-        let setBoundChatMode: (String?) -> Void
-    }
-
-    static let botNameDefaultsKey = "feishuBridgeCachedBotName"
-    static let botOpenIDDefaultsKey = "feishuBridgeCachedBotOpenID"
-    static let chatNameDefaultsKey = "feishuBridgeCachedChatName"
-    static let chatModeDefaultsKey = "feishuBridgeCachedChatMode"
-
-    private let defaults: UserDefaults
-    private let messaging: FeishuBridgeMessaging
-    private let callbacks: Callbacks
-
-    init(
-        defaults: UserDefaults,
-        messaging: FeishuBridgeMessaging,
-        callbacks: Callbacks
-    ) {
-        self.defaults = defaults
-        self.messaging = messaging
-        self.callbacks = callbacks
-    }
-
-    static func avatarCacheURL() -> URL {
-        FugueStateDirectory.effectiveHomeDirectoryURL()
-            .appendingPathComponent("Library/Application Support/Fugue/feishu-bot-avatar.png")
-    }
-
-    func refreshDiscoveredChats() {
-        let snapshot = callbacks.preferences()
-        guard snapshot.hasCredentials else { return }
-        Task {
-            guard let chats = try? await messaging.listChats(preferences: snapshot, limit: 50),
-                  callbacks.preferences().trimmedAppID == snapshot.trimmedAppID else { return }
-            callbacks.setDiscoveredChats(chats)
-        }
-    }
-
-    func refreshBotIdentity() {
-        let snapshot = callbacks.preferences()
-        guard snapshot.hasCredentials else { return }
-        Task {
-            let identity = await messaging.fetchIdentity(preferences: snapshot)
-            guard callbacks.preferences().trimmedAppID == snapshot.trimmedAppID else { return }
-
-            if let botName = identity.botName, !botName.isEmpty {
-                callbacks.setBotDisplayName(botName)
-                defaults.set(botName, forKey: Self.botNameDefaultsKey)
-            }
-            if let openID = identity.botOpenID, !openID.isEmpty {
-                callbacks.setBotOpenID(openID)
-                defaults.set(openID, forKey: Self.botOpenIDDefaultsKey)
-            }
-            if snapshot.effectiveReceiveIDType == .openID || snapshot.trimmedTargetID.isEmpty {
-                let mode = snapshot.trimmedTargetID.isEmpty ? nil : "p2p"
-                callbacks.setBoundChatName(nil)
-                callbacks.setBoundChatMode(mode)
-                defaults.removeObject(forKey: Self.chatNameDefaultsKey)
-                defaults.set(mode, forKey: Self.chatModeDefaultsKey)
-            } else {
-                if let chatName = identity.chatName, !chatName.isEmpty {
-                    callbacks.setBoundChatName(chatName)
-                    defaults.set(chatName, forKey: Self.chatNameDefaultsKey)
-                }
-                if let chatMode = identity.chatMode {
-                    callbacks.setBoundChatMode(chatMode)
-                    defaults.set(chatMode, forKey: Self.chatModeDefaultsKey)
-                }
-            }
-
-            if let avatarURL = identity.avatarURL,
-               let data = await messaging.downloadAvatarData(from: avatarURL),
-               let image = NSImage(data: data) {
-                callbacks.setBotAvatarImage(image)
-                if defaults === UserDefaults.standard {
-                    let url = Self.avatarCacheURL()
-                    FeishuTopicStore.enqueueAsyncPersistence {
-                        do {
-                            try FileManager.default.createDirectory(
-                                at: url.deletingLastPathComponent(),
-                                withIntermediateDirectories: true
-                            )
-                            try data.write(to: url, options: .atomic)
-                        } catch {
-                            FeishuBridgeLogger.lifecycle.warning("Failed to cache bot avatar: \(error.localizedDescription, privacy: .public)")
-                        }
-                    }
-                }
-            }
-
-            if callbacks.discoveredChats().isEmpty,
-               let chats = try? await messaging.listChats(preferences: snapshot, limit: 50) {
-                callbacks.setDiscoveredChats(chats)
-            }
-        }
-    }
-
-    func clearPersistedIdentityMetadata() {
-        defaults.removeObject(forKey: Self.botNameDefaultsKey)
-        defaults.removeObject(forKey: Self.botOpenIDDefaultsKey)
-        defaults.removeObject(forKey: Self.chatNameDefaultsKey)
-        defaults.removeObject(forKey: Self.chatModeDefaultsKey)
-        if defaults === UserDefaults.standard {
-            let avatarURL = Self.avatarCacheURL()
-            FeishuTopicStore.enqueueAsyncPersistence {
-                do {
-                    if FileManager.default.fileExists(atPath: avatarURL.path) {
-                        try FileManager.default.removeItem(at: avatarURL)
-                    }
-                } catch {
-                    FeishuBridgeLogger.lifecycle.warning("Failed to remove cached bot avatar: \(error.localizedDescription, privacy: .public)")
-                }
-            }
-        }
     }
 }

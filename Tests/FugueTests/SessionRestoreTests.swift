@@ -185,13 +185,12 @@ final class SessionRestoreTests: XCTestCase {
         let wrapper = Entry(pid: 6, execPath: "/bin/bash", argv: ["/bin/bash", "/Users/u/bin/claude-relay"])
         XCTAssertNil(manual([wrapper, plain[0]]))
         // Antigravity in a folder of its own, by the server's word alone; Cursor never.
-        for (agent, server, byHand, own) in [
-            (.agy, true, true, true), (.agy, false, nil, false), (.agy, nil, nil, false), (.cursor, true, nil, false)
-        ] as [(CodingAgent, Bool?, Bool?, Bool?)] {
+        for (agent, server, byHand) in [
+            (.agy, true, true), (.agy, false, nil), (.agy, nil, nil), (.cursor, true, nil)
+        ] as [(CodingAgent, Bool?, Bool?)] {
             let entries = [Entry(pid: 7, execPath: "/opt/homebrew/bin/\(agent.rawValue)", argv: [agent.rawValue])]
             let about = "\(agent.rawValue): server \(String(describing: server))"
             XCTAssertEqual(SessionRestoreSnapshot.Pane.manualResume(of: agent, in: entries, serverSaysByHand: { server }), byHand, about)
-            XCTAssertEqual(SessionRestoreSnapshot.Pane.ownSetup(of: agent, in: entries, serverSaysByHand: { server }), own, about)
         }
         var asked = 0
         _ = SessionRestoreSnapshot.Pane.manualResume(of: .claude, in: [Entry(pid: 7, execPath: binary, argv: ["claude-work"])],
@@ -2608,5 +2607,26 @@ private final class StubClaudeLaunchClient: AgentLaunchCommandClient {
     ) throws -> String {
         (["claude"] + resumeArguments + (skipPermissions ? ["--dangerously-skip-permissions"] : [])
             + (resumeID.map { ["--resume", $0] } ?? [])).joined(separator: " ")
+    }
+}
+
+private extension SessionRestoreSnapshot {
+    /// Panes of the run that saved this snapshot whose agent conversation the next launch resumes.
+    var resumedAgentPaneIDs: Set<UUID> {
+        func collect(_ layout: Layout, into ids: inout Set<UUID>) {
+            switch layout {
+            case .pane(let pane):
+                if pane.agent != nil, let id = pane.previousPaneID { ids.insert(id) }
+            case .split(_, _, let first, let second):
+                collect(first, into: &ids)
+                collect(second, into: &ids)
+            }
+        }
+        var ids = Set<UUID>()
+        for tab in windows.flatMap(\.sessions).flatMap(\.tabs) {
+            collect(tab.layout, into: &ids)
+            for floating in tab.floating { collect(floating.layout, into: &ids) }
+        }
+        return ids
     }
 }

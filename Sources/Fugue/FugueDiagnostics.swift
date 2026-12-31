@@ -399,7 +399,7 @@ enum FugueDiagnosticsExporter {
     }
 
     static func redact(_ raw: String, homeDirectory: String = NSHomeDirectory()) -> String {
-        var sanitized = FeishuStreamingCardBuilder.redactSecrets(raw)
+        var sanitized = SecretRedaction.redactSecrets(raw)
         if !homeDirectory.isEmpty && homeDirectory != "/" {
             sanitized = sanitized.replacingOccurrences(of: homeDirectory, with: "~")
         }

@@ -42,13 +42,6 @@ enum FeishuCalendarReason: String, Codable, Equatable, Sendable {
 struct FeishuWorkCalendarDisplayNames: Codable, Equatable, Sendable {
     var zh: String?
     var en: String?
-
-    var localized: String {
-        if Localization.shared.language.resolved == .simplifiedChinese {
-            return zh ?? en ?? ""
-        }
-        return en ?? zh ?? ""
-    }
 }
 
 struct FeishuWorkCalendarCoverage: Codable, Equatable, Sendable {

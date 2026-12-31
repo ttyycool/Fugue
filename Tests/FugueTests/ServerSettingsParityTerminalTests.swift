@@ -111,7 +111,7 @@ final class ServerSettingsParityTerminalTests: XCTestCase {
     }
 
     private func makeCoordinator(_ edit: (inout FeishuBridgePreferences) -> Void = { _ in }) -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         var prefs = FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",

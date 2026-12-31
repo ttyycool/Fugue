@@ -1,23 +1,18 @@
-import Foundation
-import Combine
 import AppKit
-import FugueCodingAgents
+import Combine
+import Foundation
 import FugueControlProtocol
 
-/// Top-level `@MainActor` orchestrator for the Feishu bridge, coordinating specialized collaborators:
-/// `FeishuTopicStore`, `FeishuBridgeAuthPolicy`, `FeishuBotAccountService`, `FeishuWebTerminalHost`,
-/// `FeishuBridgeSyncEngine`, `FeishuBridgeSlashHandlers`, `FeishuBridgeTopicSharing`, and
-/// `FeishuBridgeInboundRouter`.
+/// The app's side of the Feishu integration, all of which fugue-server runs: the bot's connection,
+/// the topics it streams, group bindings, scheduled tasks, the web terminal and the relay.
+///
+/// Kept here: the preferences Settings shows (a copy of the server's, sent to it when the user
+/// changes them), what the server reports for the app's own menus and pages (topic routes, group
+/// bindings, scheduled tasks, grants), the one-time hand-over of what an earlier version of this
+/// app stored, and the question to the Mac's user before someone becomes the bot's owner.
 @MainActor
 final class FeishuBridgeCoordinator: ObservableObject {
-    typealias CachedModelCatalog = FeishuBridgeSlashHandlers.CachedModelCatalog
-
     @Published var preferences: FeishuBridgePreferences
-    @Published var connectionState: FeishuConnectionState = .disconnected
-    /// The relay tunnel the web terminal links go through: this app's own, or in server mode
-    /// fugue-server's. In server mode it is also the tunnel of the permanent Web Shell link, which
-    /// fugue-server serves: each Mac has one tunnel.
-    @Published var webTerminalRelayState: FeishuWebTerminalRelayState = .disconnected
     /// The relay's registration token, from the server's configuration (server mode only).
     @Published private(set) var serverRelayAuthToken = ""
     /// fugue-server's permanent Web Shell (`webshell.status`), in server mode; nil before the
@@ -30,9 +25,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
     private var lastSentWebShellAppearance: String?
     /// Polls `fugue-server`'s Feishu status while it owns the connection (server mode).
     private var serverStatusTimer: Timer?
-    /// The topic routes last sent to fugue-server (nil: none yet, or the last send failed).
-    private var lastSentTopicRoutes: [ServerFeishuTopicRouteDTO]?
-    private var lastSentFlatGroups: [String]?
     /// The fugue-server connection this app takes its inbound Feishu events from (server mode),
     /// and the task that claims and handles them in the order they arrive.
     private(set) var serverInboundClient: FugueServerClient?
@@ -40,8 +32,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
     var lastServerScheduleRevision: UInt64?
     /// The server's grants revision last mirrored (`feishu_grants.v1`).
     var lastServerGrantsRevision: UInt64?
-    /// True while the server's grants are written into the preferences (not sent back).
-    var mirroringServerGrants = false
     /// True while the server's settings are written into the preferences (not sent back,
     /// `settings_events.v1`).
     var adoptingServerSettings = false
@@ -52,15 +42,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
     /// Terminals the server streams to Feishu itself (`feishu.status`'s `server_owned_blocks`).
     private(set) var serverOwnedBlockIDs: Set<String> = []
     /// The server's flat group bindings (`feishu_groups.v1`), for the tab menu.
-    var serverGroupBindings: [ServerFeishuGroupBindingDTO] = [] {
-        didSet {
-            syncServerGroupBindingObservedAt(with: serverGroupBindings)
-        }
-    }
-    /// Stable per-binding timestamp cache for server-mode flat groups (used when an older server
-    /// omits `bound_at_ms`, so one-time mention-required dedupe keys stay stable per binding).
-    var serverGroupBindingObservedAt: [String: (blockID: String, observedAt: Date)] = [:]
-    var serverGroupBindingLastObservedAt: Date = .distantPast
+    var serverGroupBindings: [ServerFeishuGroupBindingDTO] = []
     /// The server's pairing revision last seen (`feishu_groups.v1`).
     var lastServerPairingRevision: UInt64?
     /// The server's topic routes as last read (`feishu_routes.v1`); nil without such a server.
@@ -73,47 +55,27 @@ final class FeishuBridgeCoordinator: ObservableObject {
     /// The server connection this app last handed its topic streaming to (`feishu_sync.v1`).
     weak var serverSyncAttachedClient: FugueServerClient?
     private var serverInboundTask: Task<Void, Never>?
-    @Published var boundTopics: [UUID: FeishuTopicBinding] = [:]
-    @Published var paneRoutes: [UUID: FeishuPaneRoute] = [:]
-    @Published var groupBindings: [String: FeishuGroupBinding] = [:]
     @Published var isRefreshingRoutableChats = false
     @Published private(set) var topicRoutingRevision: UInt64 = 0
     @Published var statusBanner: (message: String, isError: Bool)?
-    @Published var isSyncingPane = false
+    /// The groups the bot is in, for the tab menu.
     @Published var discoveredChats: [FeishuDiscoveredChat] = []
-    @Published private(set) var webShellActiveSessionCount: Int = 0
-    @Published private(set) var webShellURLRevision: UInt64 = 0
-    @Published var botDisplayName: String?
-    @Published var botOpenID: String?
-    @Published var botAvatarImage: NSImage?
-    @Published var boundChatName: String?
-    @Published var boundChatMode: String?
-    @Published var hasGroupAllMessageScope: Bool? = nil
     @Published var scheduledTasks: [FeishuScheduledTask] = []
-    @Published var scheduleRuns: [FeishuScheduleRunRecord] = []
     @Published private(set) var scheduleDedicatedWorkspaceID: UUID? = nil
 
     // MARK: - Collaborators
 
-    let topicStore: FeishuTopicStore
-    let authPolicy: FeishuBridgeAuthPolicy
-    let accountService: FeishuBotAccountService
-    let webTerminalHost: FeishuWebTerminalHost
-    let syncEngine: FeishuBridgeSyncEngine
-    let slashHandlers: FeishuBridgeSlashHandlers
-    let topicSharing: FeishuBridgeTopicSharing
-    let inboundRouter: FeishuBridgeInboundRouter
+    let ownerPairing = FeishuOwnerPairing()
     /// fugue-server's scheduled tasks, shown, and the ones this app kept before the server did.
     let scheduleStore: FeishuScheduleStore
     /// The work calendars of the user's own, read for the title previews.
     var workCalendarFileURL: URL? = FeishuWorkCalendarRegistry.defaultLocalCalendarsURL
     /// The Feishu user tokens an earlier version of this app kept (`attachServerOAuthIfNeeded`).
     let userOAuthVaultURL: URL?
-    let askCoordinator: FeishuBridgeAskCoordinator
+    /// Where an earlier version of this app kept its topics' last screens (`attachServerExitCacheIfNeeded`).
+    let exitCacheDirectoryURL: URL
 
     let defaults: UserDefaults
-    let messaging: FeishuBridgeMessaging
-    let wsClient: FeishuLongConnectionTransport
 
     private var modelsProvider: () -> [WorkspaceModel]
     var cachedChatModes: [String: String] = [:]
@@ -123,15 +85,26 @@ final class FeishuBridgeCoordinator: ObservableObject {
     @Published var debugTopicRoutingPreviewActive = false
     @Published var debugPendingOpenTopicRoutingSheet = false
     var debugPreviewFlatBindings: [UUID: FeishuGroupBinding] = [:]
+    @Published var debugPreviewRoutes: [UUID: FeishuPaneRoute] = [:]
+    var debugPreviewRecentChatIDs: Set<String> = []
     #endif
 
     var allWorkspaceModels: [WorkspaceModel] {
         modelsProvider().filter { !$0.isClosed }
     }
 
+    /// The open pane `paneID` and its session.
+    func locatePane(_ paneID: UUID) -> (WorkspaceModel, TerminalPane)? {
+        for model in modelsProvider() where !model.isClosed {
+            if let pane = model.panes[paneID], !pane.isClosed { return (model, pane) }
+        }
+        return nil
+    }
+
     func bumpTopicRoutingRevision() {
         topicRoutingRevision &+= 1
     }
+
     /// Asked before the first person to message an ownerless bot becomes its owner. The app sets
     /// this to an alert (`FeishuOwnerPairingPrompt`); while it is `nil` such pairing is refused.
     var ownerPairingConfirmation: FeishuOwnerPairingConfirmation?
@@ -143,494 +116,26 @@ final class FeishuBridgeCoordinator: ObservableObject {
     private var lifecycleStarted = false
     private var isSavingPreferences = false
 
-    private final class WeakCoordinatorBox: @unchecked Sendable {
-        weak var coordinator: FeishuBridgeCoordinator?
-    }
-
-    static let turnInProgressReaction = FeishuBridgeSyncEngine.turnInProgressReaction
-    nonisolated static let maxExitCacheBytes = FeishuTopicStore.maxExitCacheBytes
-    static let botNameDefaultsKey = FeishuBotAccountService.botNameDefaultsKey
-    static let botOpenIDDefaultsKey = FeishuBotAccountService.botOpenIDDefaultsKey
-    static let chatNameDefaultsKey = FeishuBotAccountService.chatNameDefaultsKey
-    static let chatModeDefaultsKey = FeishuBotAccountService.chatModeDefaultsKey
     static let scheduleDedicatedWorkspaceIDDefaultsKey = "feishuBridgeScheduleDedicatedWorkspaceID"
 
-    // MARK: - Compatibility Forwarding Properties & Test Hooks
-
-    var tickTimer: Timer? { syncEngine.tickTimer }
-    var currentTickInterval: TimeInterval { syncEngine.currentTickInterval }
-    var idleCompletionSettleInterval: TimeInterval {
-        get { syncEngine.idleCompletionSettleInterval }
-        set { syncEngine.idleCompletionSettleInterval = newValue }
-    }
-    var pendingTurnBridgeWindow: TimeInterval {
-        get { syncEngine.pendingTurnBridgeWindow }
-        set { syncEngine.pendingTurnBridgeWindow = newValue }
-    }
-
-    var terminalCaptureProvider: ((TerminalPane) -> String)? {
-        get { syncEngine.terminalCaptureProvider }
-        set { syncEngine.terminalCaptureProvider = newValue }
-    }
-    var viewportSnapshotProvider: ((TerminalPane) -> TerminalViewportCursorSnapshot?)? {
-        get { syncEngine.viewportSnapshotProvider }
-        set { syncEngine.viewportSnapshotProvider = newValue }
-    }
-    var localClearConfirmationDelay: TimeInterval {
-        get { topicSharing.localClearConfirmationDelay }
-        set { topicSharing.localClearConfirmationDelay = newValue }
-    }
-    var localClearConfirmationRetryDelay: TimeInterval {
-        get { topicSharing.localClearConfirmationRetryDelay }
-        set { topicSharing.localClearConfirmationRetryDelay = newValue }
-    }
-    var localClearDedupWindow: TimeInterval {
-        get { topicSharing.localClearDedupWindow }
-        set { topicSharing.localClearDedupWindow = newValue }
-    }
-    var transcriptExtractorProvider: ((TerminalPane) -> (transcript: FeishuTrackATranscript, modifiedAt: Date)?)? {
-        get { syncEngine.transcriptExtractorProvider }
-        set { syncEngine.transcriptExtractorProvider = newValue }
-    }
-    var sessionIdentityProvider: ((TerminalPane) -> String?)? {
-        get { syncEngine.sessionIdentityProvider }
-        set { syncEngine.sessionIdentityProvider = newValue }
-    }
-    var trackAStreamLinesProvider: ((TerminalPane) -> [String]?)? {
-        get { syncEngine.trackAStreamLinesProvider }
-        set { syncEngine.trackAStreamLinesProvider = newValue }
-    }
-    var statuslineSnapshotProvider: ((TerminalPane) -> AgentStatuslineSnapshot?)? {
-        get { syncEngine.statuslineSnapshotProvider }
-        set { syncEngine.statuslineSnapshotProvider = newValue }
-    }
-    var statuslineDirectoryOverride: URL? {
-        get { syncEngine.statuslineDirectoryOverride }
-        set { syncEngine.statuslineDirectoryOverride = newValue }
-    }
-
-    var textDeliveryObserver: ((UUID, String, Bool) -> Void)? {
-        get { topicSharing.textDeliveryObserver }
-        set { topicSharing.textDeliveryObserver = newValue }
-    }
-    var keyDeliveryObserver: ((UUID, String) -> Void)? {
-        get { topicSharing.keyDeliveryObserver }
-        set { topicSharing.keyDeliveryObserver = newValue }
-    }
-    var interruptFollowUpMinDelay: TimeInterval {
-        get { topicSharing.interruptFollowUpMinDelay }
-        set { topicSharing.interruptFollowUpMinDelay = newValue }
-    }
-    var interruptFollowUpSettleTimeout: TimeInterval {
-        get { topicSharing.interruptFollowUpSettleTimeout }
-        set { topicSharing.interruptFollowUpSettleTimeout = newValue }
-    }
-    var interruptFollowUpPollInterval: TimeInterval {
-        get { topicSharing.interruptFollowUpPollInterval }
-        set { topicSharing.interruptFollowUpPollInterval = newValue }
-    }
-    var launchPromptStore: FeishuLaunchPromptStore {
-        get { topicSharing.launchPromptStore }
-        set { topicSharing.launchPromptStore = newValue }
-    }
-    var shellReadinessTimeout: TimeInterval {
-        get { topicSharing.shellReadinessTimeout }
-        set { topicSharing.shellReadinessTimeout = newValue }
-    }
-    var shellReadinessPollInterval: TimeInterval {
-        get { topicSharing.shellReadinessPollInterval }
-        set { topicSharing.shellReadinessPollInterval = newValue }
-    }
-    var shellReadinessSettleDelay: TimeInterval {
-        get { topicSharing.shellReadinessSettleDelay }
-        set { topicSharing.shellReadinessSettleDelay = newValue }
-    }
-    var shellNoIntegrationQuietInterval: TimeInterval {
-        get { topicSharing.shellNoIntegrationQuietInterval }
-        set { topicSharing.shellNoIntegrationQuietInterval = newValue }
-    }
-    var shellReadinessProbe: ((TerminalPane) -> Bool)? {
-        get { topicSharing.shellReadinessProbe }
-        set { topicSharing.shellReadinessProbe = newValue }
-    }
-    var agentLaunchConfirmTimeout: TimeInterval {
-        get { topicSharing.agentLaunchConfirmTimeout }
-        set { topicSharing.agentLaunchConfirmTimeout = newValue }
-    }
-    var agentLaunchConfirmPollInterval: TimeInterval {
-        get { topicSharing.agentLaunchConfirmPollInterval }
-        set { topicSharing.agentLaunchConfirmPollInterval = newValue }
-    }
-    var agentStartupCheckProvider: ((TerminalPane) -> Bool)? {
-        get { topicSharing.agentStartupCheckProvider }
-        set { topicSharing.agentStartupCheckProvider = newValue }
-    }
-    var launchClock: () -> Date {
-        get { topicSharing.launchClock }
-        set { topicSharing.launchClock = newValue }
-    }
-    var launchSleep: ((TimeInterval) async -> Void)? {
-        get { topicSharing.launchSleep }
-        set { topicSharing.launchSleep = newValue }
-    }
-    func waitForLaunchConfirmation(for paneID: UUID) async {
-        await topicSharing.waitForLaunchConfirmation(for: paneID)
-    }
-    var sessionCreator: ((String, String?) -> WorkspaceModel?)? {
-        get { topicSharing.sessionCreator }
-        set { topicSharing.sessionCreator = newValue }
-    }
-    var scopedSessionCreator: ((WorkspaceModel?, String, String?) -> WorkspaceModel?)? {
-        get { topicSharing.scopedSessionCreator }
-        set { topicSharing.scopedSessionCreator = newValue }
-    }
-    var backgroundSessionCreator: ((String, String?) -> WorkspaceModel?)? {
-        get { topicSharing.backgroundSessionCreator }
-        set { topicSharing.backgroundSessionCreator = newValue }
-    }
-    var windowCreator: ((String, String?) -> WorkspaceModel?)? {
-        get { topicSharing.windowCreator }
-        set { topicSharing.windowCreator = newValue }
-    }
-    var paneSpawner: ((WorkspaceModel, String, String?) -> TerminalPane?)? {
-        get { topicSharing.paneSpawner }
-        set { topicSharing.paneSpawner = newValue }
-    }
-    var paneSpawnerWithFocus: ((WorkspaceModel, String, String?, Bool) -> TerminalPane?)? {
-        get { topicSharing.paneSpawnerWithFocus }
-        set { topicSharing.paneSpawnerWithFocus = newValue }
-    }
-
-    var activeLaunchers: [String: FeishuSessionLauncherDraft] { slashHandlers.activeLaunchers }
-    var modelCatalogDiscoverer: (@Sendable (FeishuLauncherAgent) -> [FeishuAgentModelOption])? {
-        get { slashHandlers.modelCatalogDiscoverer }
-        set { slashHandlers.modelCatalogDiscoverer = newValue }
-    }
-    var asyncModelCatalogDiscoverer: (@Sendable (FeishuLauncherAgent) async -> FeishuAgentModelDiscoveryResult)? {
-        get { slashHandlers.asyncModelCatalogDiscoverer }
-        set { slashHandlers.asyncModelCatalogDiscoverer = newValue }
-    }
-    var executableFingerprintProvider: ((FeishuLauncherAgent) -> String?)? {
-        get { slashHandlers.executableFingerprintProvider }
-        set { slashHandlers.executableFingerprintProvider = newValue }
-    }
-    var modelCatalogCacheTTL: TimeInterval {
-        get { slashHandlers.modelCatalogCacheTTL }
-        set { slashHandlers.modelCatalogCacheTTL = newValue }
-    }
-    var launcherCatalogInlineTimeoutNs: UInt64 {
-        get { slashHandlers.launcherCatalogInlineTimeoutNs }
-        set { slashHandlers.launcherCatalogInlineTimeoutNs = newValue }
-    }
-    var launcherDeferredPatchSettleDelayNs: UInt64 {
-        get { slashHandlers.launcherDeferredPatchSettleDelayNs }
-        set { slashHandlers.launcherDeferredPatchSettleDelayNs = newValue }
-    }
-    var startupPrewarmDelayNs: UInt64 {
-        get { slashHandlers.startupPrewarmDelayNs }
-        set { slashHandlers.startupPrewarmDelayNs = newValue }
-    }
-
-    var exitCacheFlushInterval: TimeInterval {
-        get { topicStore.exitCacheFlushInterval }
-        set { topicStore.exitCacheFlushInterval = newValue }
-    }
-    var exitCacheDirectoryURL: URL { topicStore.exitCacheDirectoryURL }
-    var exitedRootMessageIDs: [String] { topicStore.exitedRootMessageIDs }
-    var archivedBindingsBySessionKey: [String: FeishuTopicBinding] { topicStore.archivedBindingsBySessionKey }
-    var archivedBindingsByPaneID: [UUID: FeishuTopicBinding] { topicStore.archivedBindingsByPaneID }
-    var trackedTrackAStreamPaneCount: Int { topicStore.trackedTrackAStreamPaneCount }
-    var trackedTurnAcknowledgementCount: Int { topicStore.trackedTurnAcknowledgementCount }
-    var trackedTurnAcknowledgementGenerationCount: Int { topicStore.trackedTurnAcknowledgementGenerationCount }
-    var trackedHookTurnEndedPaneCount: Int { topicStore.trackedHookTurnEndedPaneCount }
-
-    var hasActiveBoundTopics: Bool {
-        preferences.enabled && preferences.isConfigured && !boundTopics.isEmpty
-    }
-
-    var humanTargetDescription: String {
-        if !preferences.enabled { return L("Sync paused") }
-        if preferences.trimmedTargetID.isEmpty {
-            return L("Send any message to the bot in Feishu to pair automatically")
-        }
-        if preferences.effectiveReceiveIDType == .openID || boundChatMode == "p2p" {
-            return L("Direct Message")
-        }
-        if let name = boundChatName, !name.isEmpty {
-            return L(format: "Group · %@", name)
-        }
-        if let matched = discoveredChats.first(where: { $0.id == preferences.trimmedTargetID }), !matched.name.isEmpty {
-            return L(format: "Group · %@", matched.name)
-        }
-        return L("Paired conversation")
-    }
-
-    // MARK: - Initialization & Teardown
+    // MARK: - Initialization
 
     init(
         defaults: UserDefaults = .app,
-        messaging: FeishuBridgeMessaging = FeishuIMClient.shared,
-        transport: FeishuLongConnectionTransport = FeishuLongConnectionClient(),
         userOAuthVaultURL: URL? = nil,
         exitCacheDirectory: URL? = nil,
         modelsProvider: @escaping () -> [WorkspaceModel] = { [] }
     ) {
-        let weakBox = WeakCoordinatorBox()
-        let loadedPreferences = FeishuBridgePreferences.load(defaults)
-
         self.defaults = defaults
-        self.messaging = messaging
-        self.wsClient = transport
         self.userOAuthVaultURL = userOAuthVaultURL ?? (defaults === UserDefaults.standard ? Self.defaultUserOAuthVaultURL : nil)
+        self.exitCacheDirectoryURL = exitCacheDirectory ?? FeishuTopicStore.exitCacheDirectory(defaults: defaults)
         self.modelsProvider = modelsProvider
-        self.preferences = loadedPreferences
-        self.botDisplayName = defaults.string(forKey: Self.botNameDefaultsKey)
-        self.botOpenID = defaults.string(forKey: Self.botOpenIDDefaultsKey)
-        self.boundChatName = defaults.string(forKey: Self.chatNameDefaultsKey)
-        self.boundChatMode = defaults.string(forKey: Self.chatModeDefaultsKey)
+        self.preferences = FeishuBridgePreferences.load(defaults)
         self.scheduleDedicatedWorkspaceID = defaults
             .string(forKey: Self.scheduleDedicatedWorkspaceIDDefaultsKey)
             .flatMap(UUID.init(uuidString:))
-
-        let topicStore = FeishuTopicStore(defaults: defaults, exitCacheDirectory: exitCacheDirectory)
-        let authPolicy = FeishuBridgeAuthPolicy()
-        let webTerminalHost = FeishuWebTerminalHost(
-            hostsPane: { paneID in weakBox.coordinator?.serverHostedBlock(for: paneID) != nil },
-            issue: { paneID, writable, workspace in
-                guard let (client, blockID) = weakBox.coordinator?.serverHostedBlock(for: paneID) else { return nil }
-                do {
-                    let link = try client.feishuCreateWebLink(blockID: blockID, writable: writable, workspace: workspace)
-                    return FeishuWebTerminalLink(
-                        url: link.url,
-                        paneID: paneID,
-                        writable: link.writable,
-                        expiresAt: Date(timeIntervalSince1970: TimeInterval(link.expires_at_unix))
-                    )
-                } catch {
-                    FeishuBridgeLogger.sync.warning("fugue-server made no web terminal link: \(error.localizedDescription, privacy: .public)")
-                    return nil
-                }
-            }
-        )
-        let syncEngine = FeishuBridgeSyncEngine(
-            topicStore: topicStore,
-            authPolicy: authPolicy,
-            webTerminalHost: webTerminalHost,
-            messaging: messaging,
-            environment: FeishuBridgeSyncEngine.Environment(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                updatePreferences: { transform in weakBox.coordinator?.updatePreferences(transform) },
-                models: { weakBox.coordinator?.modelsProvider() ?? [] },
-                botDisplayName: { weakBox.coordinator?.botDisplayName },
-                botOpenID: { weakBox.coordinator?.botOpenID },
-                boundChatMode: { weakBox.coordinator?.boundChatMode },
-                hasGroupAllMessageScope: { weakBox.coordinator?.hasGroupAllMessageScope },
-                discoveredChats: { weakBox.coordinator?.discoveredChats ?? [] },
-                isServerOwnedPane: { weakBox.coordinator?.isServerOwnedPane($0) ?? false },
-                isAwaitingLaunchConfirmation: { weakBox.coordinator?.topicSharing.isAwaitingLaunchConfirmation(for: $0) ?? false },
-                serverStreamsTopics: { weakBox.coordinator?.serverRunsSync ?? false },
-                onLocalPaneInput: { pane, data, origin in
-                    // A server that streams the topics posts their cards; this app posts none.
-                    guard let coordinator = weakBox.coordinator, !coordinator.serverRunsSync else { return }
-                    coordinator.topicSharing.handleLocalPaneInput(pane: pane, data: data, origin: origin)
-                },
-                onAgentSessionStartHook: { paneID, agent, source, sessionID in
-                    weakBox.coordinator?.topicSharing.handleAgentSessionStartHook(
-                        paneID: paneID,
-                        agent: agent,
-                        source: source,
-                        sessionID: sessionID
-                    )
-                },
-                onCodexPendingUserInput: { pane, binding, pending, workspaceName, tabTitle in
-                    weakBox.coordinator?.askCoordinator.reconcileCodexPendingUserInput(
-                        pane: pane,
-                        binding: binding,
-                        pending: pending,
-                        workspaceName: workspaceName,
-                        tabTitle: tabTitle
-                    )
-                },
-                hasActiveAsk: { paneID in
-                    weakBox.coordinator?.askCoordinator.hasActiveAsk(for: paneID) == true
-                },
-                onPaneStateCleared: { paneID in
-                    weakBox.coordinator?.askCoordinator.handlePaneClearedOrClosed(paneID)
-                }
-            )
-        )
-
-        let slashHandlers = FeishuBridgeSlashHandlers(
-            defaults: defaults,
-            topicStore: topicStore,
-            authPolicy: authPolicy,
-            webTerminalHost: webTerminalHost,
-            syncEngine: syncEngine,
-            messaging: messaging,
-            environment: FeishuBridgeSlashHandlers.Environment(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                updatePreferences: { transform in weakBox.coordinator?.updatePreferences(transform) },
-                models: { weakBox.coordinator?.modelsProvider() ?? [] },
-                botDisplayName: { weakBox.coordinator?.botDisplayName },
-                botOpenID: { weakBox.coordinator?.botOpenID },
-                discoveredChats: { weakBox.coordinator?.discoveredChats ?? [] }
-            )
-        )
-
-        let initialLaunchPromptStore = defaults === UserDefaults.standard
-            ? FeishuLaunchPromptStore()
-            : FeishuLaunchPromptStore(directoryURL: FeishuLaunchPromptStore.isolatedTemporaryDirectoryURL())
-
-        let topicSharing = FeishuBridgeTopicSharing(
-            topicStore: topicStore,
-            authPolicy: authPolicy,
-            syncEngine: syncEngine,
-            slashHandlers: slashHandlers,
-            messaging: messaging,
-            environment: FeishuBridgeTopicSharing.Environment(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                updatePreferences: { transform in weakBox.coordinator?.updatePreferences(transform) },
-                botDisplayName: { weakBox.coordinator?.botDisplayName },
-                botOpenID: { weakBox.coordinator?.botOpenID },
-                discoveredChats: { weakBox.coordinator?.discoveredChats ?? [] },
-                setDiscoveredChats: { weakBox.coordinator?.discoveredChats = $0 },
-                hasGroupAllMessageScope: { weakBox.coordinator?.hasGroupAllMessageScope },
-                setHasGroupAllMessageScope: { weakBox.coordinator?.hasGroupAllMessageScope = $0 },
-                isScheduleDedicatedGroup: { weakBox.coordinator?.isScheduleDedicatedGroup($0) ?? false }
-            ),
-            launchPromptStore: initialLaunchPromptStore
-        )
-
-        let scheduleStore = FeishuScheduleStore(defaults: defaults)
-        let inboundRouter = FeishuBridgeInboundRouter(
-            topicStore: topicStore,
-            authPolicy: authPolicy,
-            syncEngine: syncEngine,
-            slashHandlers: slashHandlers,
-            topicSharing: topicSharing,
-            messaging: messaging,
-            environment: FeishuBridgeInboundRouter.Environment(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                updatePreferences: { transform in weakBox.coordinator?.updatePreferences(transform) },
-                botDisplayName: { weakBox.coordinator?.botDisplayName },
-                botOpenID: { weakBox.coordinator?.botOpenID },
-                setStatusBanner: { weakBox.coordinator?.statusBanner = $0 },
-                sendWelcomeCard: { weakBox.coordinator?.sendWelcomeCard() },
-                confirmOwnerPairing: { weakBox.coordinator?.ownerPairingConfirmation },
-                isScheduleDedicatedGroup: { weakBox.coordinator?.isScheduleDedicatedGroup($0) ?? false },
-                serverManagesGroups: { weakBox.coordinator?.serverGroupsClient != nil },
-                groupBindingForChat: { chatID in
-                    guard let coordinator = weakBox.coordinator else { return nil }
-                    if let client = coordinator.serverGroupsClient {
-                        return coordinator.serverGroupBinding(forChat: chatID, client: client)
-                    }
-                    return coordinator.topicStore.groupBinding(forChat: chatID)
-                }
-            )
-        )
-
-        let accountService = FeishuBotAccountService(
-            defaults: defaults,
-            messaging: messaging,
-            callbacks: FeishuBotAccountService.Callbacks(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                setDiscoveredChats: { weakBox.coordinator?.discoveredChats = $0 },
-                discoveredChats: { weakBox.coordinator?.discoveredChats ?? [] },
-                setBotDisplayName: { weakBox.coordinator?.botDisplayName = $0 },
-                setBotOpenID: { weakBox.coordinator?.botOpenID = $0 },
-                setBotAvatarImage: { weakBox.coordinator?.botAvatarImage = $0 },
-                setBoundChatName: { weakBox.coordinator?.boundChatName = $0 },
-                setBoundChatMode: { weakBox.coordinator?.boundChatMode = $0 }
-            )
-        )
-        let askCoordinator = FeishuBridgeAskCoordinator(
-            topicStore: topicStore,
-            syncEngine: syncEngine,
-            messaging: messaging,
-            environment: FeishuBridgeAskCoordinator.Environment(
-                preferences: { weakBox.coordinator?.preferences ?? .standard },
-                deliverKey: { pane, keySpec in
-                    _ = weakBox.coordinator?.topicSharing.deliverKey(to: pane, keySpec: keySpec)
-                },
-                deliverText: { pane, text, submit in
-                    weakBox.coordinator?.topicSharing.deliverText(to: pane, text: text, submit: submit)
-                },
-                viewportText: { pane in
-                    pane.viewportText()
-                },
-                scheduleDelayedSync: { paneID in
-                    weakBox.coordinator?.topicSharing.scheduleDelayedSync(for: paneID)
-                }
-            )
-        )
-        inboundRouter.askCoordinator = askCoordinator
-
-        self.topicStore = topicStore
-        self.authPolicy = authPolicy
-        self.accountService = accountService
-        self.webTerminalHost = webTerminalHost
-        self.syncEngine = syncEngine
-        self.slashHandlers = slashHandlers
-        self.topicSharing = topicSharing
-        self.inboundRouter = inboundRouter
-        self.scheduleStore = scheduleStore
-        self.askCoordinator = askCoordinator
-        self.boundTopics = topicStore.boundTopics
-        self.paneRoutes = topicStore.paneRoutes
-        self.groupBindings = topicStore.groupBindings
-        for route in topicStore.paneRoutes.values {
-            if let mode = route.chatMode, !mode.isEmpty {
-                self.cachedChatModes[route.chatID] = mode
-            }
-        }
+        self.scheduleStore = FeishuScheduleStore(defaults: defaults)
         self.scheduledTasks = scheduleStore.tasks
-        self.scheduleRuns = scheduleStore.runs
-
-        weakBox.coordinator = self
-
-        topicStore.onBoundTopicsChanged = { [weak self] updated in
-            guard let self else { return }
-            self.boundTopics = updated
-            self.syncTopicRoutesToServer()
-            for paneID in updated.keys {
-                if let (_, pane) = self.syncEngine.locatePane(paneID) {
-                    self.syncEngine.registerOutputObserverIfNeeded(for: pane)
-                }
-            }
-        }
-        topicStore.onPaneRoutesChanged = { [weak self] updated in
-            guard let self else { return }
-            self.paneRoutes = updated
-            for route in updated.values {
-                if let mode = route.chatMode, !mode.isEmpty {
-                    self.cachedChatModes[route.chatID] = mode
-                }
-            }
-        }
-        topicStore.onGroupBindingsChanged = { [weak self] updated in
-            self?.groupBindings = updated
-        }
-        if defaults === UserDefaults.standard {
-            let avatarURL = Self.avatarCacheURL()
-            Task.detached(priority: .utility) { [weak self] in
-                guard let image = NSImage(contentsOf: avatarURL) else { return }
-                await MainActor.run { [weak self] in
-                    guard let self, self.botAvatarImage == nil else { return }
-                    self.botAvatarImage = image
-                }
-            }
-        }
-
-        wsClient.onStateChange = { [weak self] newState in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.connectionState = newState
-            }
-        }
-        wsClient.onInboundEvent = { [weak self] event in
-            guard let self else { return nil }
-            return await self.handleInboundEvent(event)
-        }
 
         preferencesObservation = NotificationCenter.default.publisher(for: FeishuBridgePreferences.didChange, object: defaults)
             .receive(on: RunLoop.main)
@@ -648,7 +153,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
                         self.syncDedicatedScheduleWorkspaceName(to: loaded.resolvedScheduleWorkspaceName)
                     }
                     self.applyLifecycle()
-                    self.refreshBotIdentity()
                 }
             }
 
@@ -685,14 +189,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 guard let self, self.lifecycleStarted else { return }
                 self.applyLifecycle()
             }
-
-        if self.preferences.hasCredentials {
-            refreshBotIdentity()
-        }
-    }
-
-    deinit {
-        wsClient.stop()
     }
 
     func makeServerFeishuConfig(_ prefs: FeishuBridgePreferences) -> ServerFeishuConfigDTO {
@@ -742,20 +238,17 @@ final class FeishuBridgeCoordinator: ObservableObject {
             "relay_url": Self.serverRelayURL(for: prefs)
         ]
         // The app's copy of the token is often empty in server mode (the server keeps it): sending
-        // that would take the server's tunnel off the relay. Clearing it is
-        // `setServerRelayAuthToken`'s job.
+        // that would take the server's tunnel off the relay.
         let token = prefs.trimmedWebTerminalRelayAuthToken
         if !token.isEmpty {
             patch["relay_auth_token"] = token
             serverRelayAuthToken = token
         }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        DispatchQueue.global(qos: .userInitiated).async {
             do {
                 try client.serverSetConfig(patch)
             } catch {
-                DispatchQueue.main.async {
-                    self?.webTerminalRelayState = .failed(error.localizedDescription)
-                }
+                FeishuBridgeLogger.lifecycle.error("fugue-server did not take the relay: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -824,12 +317,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
     /// Set once this app's relay was offered to a server that keeps the one copy of it.
     nonisolated static let relayHandedToServerDefaultsKey = "feishuBridgeRelayHandedToServer"
 
-    /// Settings › Remote Hosts changed the server's relay (`server.set_config`): this app's copy
-    /// follows, so the next connection does not send the old relay back.
-    func serverRelayConfigDidChange(_ server: ServerConfigDTO) {
-        adoptServerRelay(server)
-    }
-
     /// The server's relay, kept in these preferences as legacy storage; never sent back.
     func adoptServerRelay(_ server: ServerConfigDTO) {
         let tokenChanged = serverRelayAuthToken != (server.relay_auth_token ?? "")
@@ -849,22 +336,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         isSavingPreferences = true
         next.save(defaults)
         isSavingPreferences = false
-    }
-
-    /// The relay's registration token (`fugue_relay.py --auth-token`), kept by the server.
-    func setServerRelayAuthToken(_ token: String) {
-        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        serverRelayAuthToken = trimmed
-        guard let client = FugueServerRuntime.shared, client.isConnected else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            do {
-                try client.serverSetConfig(["relay_auth_token": trimmed])
-            } catch {
-                DispatchQueue.main.async {
-                    self?.webTerminalRelayState = .failed(error.localizedDescription)
-                }
-            }
-        }
     }
 
     var isServerMode: Bool {
@@ -951,10 +422,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         guard isServerMode else { return }
         if serverWebShellStatus != status {
             serverWebShellStatus = status
-            webShellURLRevision &+= 1
-        }
-        if webShellActiveSessionCount != status.active_sessions {
-            webShellActiveSessionCount = status.active_sessions
         }
         // The server's on/off is the setting: shown, not sent back. Not while a change made here
         // is on its way to the server (an older status would undo it).
@@ -1221,41 +688,9 @@ final class FeishuBridgeCoordinator: ObservableObject {
     /// pane of a remote host or of this app's own PTYs.
     func serverHostedBlock(for paneID: UUID) -> (FugueServerClient, String)? {
         guard let client = FugueServerRuntime.shared, client.isConnected,
-              let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client,
+              let pane = locatePane(paneID)?.1, pane.serverClient === client,
               let blockID = pane.serverBlockID else { return nil }
         return (client, blockID)
-    }
-
-    /// Sends fugue-server the routes of this app's topics when they changed (or `force`): the
-    /// server owns the Feishu connection and types a reply in a topic into the terminal its route
-    /// names. Without them it knows no topic of this app's.
-    func syncTopicRoutesToServer(force: Bool = false) {
-        guard let client = FugueServerRuntime.shared, client.isConnected else { return }
-        // A server that streams the topics itself owns their routes (`feishu_sync.v1`).
-        guard !client.supportsFeishuSync else { return }
-        let routes = FeishuServerTopicRoutes.routes(for: topicStore.boundTopics) { paneID in
-            guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client else { return nil }
-            return pane.serverBlockID
-        }
-        let flatGroups = topicStore.groupBindings.keys.sorted()
-        guard force || routes != lastSentTopicRoutes || flatGroups != lastSentFlatGroups else { return }
-        lastSentTopicRoutes = routes
-        lastSentFlatGroups = flatGroups
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            do {
-                try client.feishuSetTopicRoutes(routes, flatGroups: flatGroups)
-            } catch {
-                FeishuBridgeLogger.sync.error("Could not send the topic routes to fugue-server: \(error.localizedDescription, privacy: .public)")
-                DispatchQueue.main.async { self?.lastSentTopicRoutes = nil }
-            }
-        }
-    }
-
-    /// Whether the server's count of routed message ids says it lost the routes sent to it (it
-    /// restarted). False for a server too old to report them.
-    nonisolated static func serverLostTopicRoutes(reported: Int?, sent: [ServerFeishuTopicRouteDTO]?) -> Bool {
-        guard let reported, let sent else { return false }
-        return reported != Set(sent.flatMap(\.message_ids)).count
     }
 
     func applyServerFeishuStatus(_ status: ServerFeishuStatusDTO) {
@@ -1271,35 +706,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
         if status.app_inbound_connected == false, let client = serverInboundClient, client.isConnected {
             requestServerInboundSubscription(client)
         }
-        // Panes come and go (a restored tab gets its terminal): send routes that changed, and all
-        // of them again to a server that lost them.
-        syncTopicRoutesToServer(
-            force: Self.serverLostTopicRoutes(reported: status.topic_route_count, sent: lastSentTopicRoutes)
-        )
-        switch status.connection_state {
-        case "connected": connectionState = .connected
-        case "connecting": connectionState = .connecting
-        case "disabled", "disconnected", "unconfigured": connectionState = .disconnected
-        case let s where s.hasPrefix("reconnecting"): connectionState = .reconnecting(s)
-        default: connectionState = .failed(status.last_error ?? status.connection_state)
-        }
-        if status.relay_state == "connected", let url = status.web_terminal_url {
-            webTerminalRelayState = .connected(publicBaseURL: url)
-        } else if status.relay_state == "connecting" {
-            webTerminalRelayState = .connecting
-        } else if status.relay_state.hasPrefix("reconnecting") {
-            webTerminalRelayState = .reconnecting(status.relay_state)
-        } else {
-            webTerminalRelayState = .disconnected
-        }
-        if let name = status.bot_name, !name.isEmpty {
-            botDisplayName = name
-        }
-        if let oid = status.bot_open_id, !oid.isEmpty {
-            botOpenID = oid
-        }
     }
-
 
     // MARK: - Lifecycle & Configuration
 
@@ -1308,83 +715,42 @@ final class FeishuBridgeCoordinator: ObservableObject {
         applyLifecycle()
     }
 
+    /// Follows the connected server, or waits for one: `FugueServerRuntime.didConnectNotification`
+    /// runs this again. Nothing here takes Feishu or the web terminal over from a missing server.
     func applyLifecycle() {
-        // In separated client-server mode `fugue-server` owns the Feishu long connection, the card
-        // pump, the web terminal (Feishu's one-time links and the permanent Web Shell) and the
-        // one relay tunnel of this Mac. The app runs neither a web terminal nor a tunnel.
-        if let serverClient = FugueServerRuntime.shared, serverClient.isConnected {
-            wsClient.stop()
-            webShellURLRevision &+= 1
-            followServerSettings()
-            reconcileFeishuConfigWithServer(client: serverClient)
-            reconcileWebShellWithServer(client: serverClient)
-            syncTopicRoutesToServer(force: true)
-            reconcileRelayWithServerConfig(client: serverClient)
-            startServerFeishuStatusPolling(client: serverClient)
-            // The server passes this app what its Feishu connection receives, and the app handles
-            // it as it would its own connection's: the launcher, slash commands, images and
-            // files, group bindings, collaborators, schedules all live here.
-            attachServerInbound(client: serverClient)
-            if let grantsClient = serverGrantsClient {
-                attachServerGrants(client: grantsClient)
-            }
-            if preferences.enabled && preferences.hasCredentials {
-                startAppFeishuEngines()
-            } else {
-                stopAppFeishuEngines()
-            }
-            return
-        }
-        detachServerInbound()
-        serverStatusTimer?.invalidate(); serverStatusTimer = nil
-        // Release builds never take Feishu or the web terminal over from a missing server: they
-        // wait for it (`FugueServerRuntime.didConnectNotification` runs this again).
-        guard FugueServerRuntime.allowsLocalPTY else {
+        guard let serverClient = FugueServerRuntime.shared, serverClient.isConnected else {
             stop()
             return
         }
-        guard preferences.enabled && preferences.hasCredentials else {
-            stop()
-            return
+        followServerSettings()
+        reconcileFeishuConfigWithServer(client: serverClient)
+        reconcileWebShellWithServer(client: serverClient)
+        reconcileRelayWithServerConfig(client: serverClient)
+        startServerFeishuStatusPolling(client: serverClient)
+        attachServerInbound(client: serverClient)
+        if let grantsClient = serverGrantsClient {
+            attachServerGrants(client: grantsClient)
         }
-        wsClient.start(preferences: preferences)
-        startAppFeishuEngines()
-    }
-
-    /// What the bridge runs in the app whichever side holds the Feishu connection: streaming and
-    /// auto-binding, scheduled tasks, launcher model catalogs, user OAuth keepalive.
-    private func startAppFeishuEngines() {
+        guard preferences.enabled && preferences.hasCredentials else { return }
         if let client = serverSyncClient {
-            // fugue-server streams the topics; this app runs no streaming of its own.
             attachServerSync(client: client)
-        } else {
-            syncEngine.ensureTickTimer()
         }
         if let client = serverScheduleClient {
             attachServerSchedules(client: client)
         }
-        let promptStore = topicSharing.launchPromptStore
-        Task.detached(priority: .utility) {
-            _ = promptStore.cleanupExpiredFiles()
-        }
-        // A server with its own launcher fetches the catalogs itself (`bridge::prewarm`).
-        if !(FugueServerRuntime.shared?.features?.contains(Self.serverLauncherFeature) ?? false) {
-            slashHandlers.prewarmModelCatalogsIfNeeded()
-        }
     }
 
-    private func stopAppFeishuEngines() {
-        syncEngine.stop()
-        askCoordinator.resetAll()
-        slashHandlers.cancelPrewarm()
+    func stop() {
+        detachServerInbound()
+        serverStatusTimer?.invalidate()
+        serverStatusTimer = nil
     }
 
     // MARK: - Inbound events from fugue-server
 
-    /// Takes the inbound Feishu events `client`'s server receives. In server mode the server holds
-    /// the only Feishu connection; it offers each event to this app, which claims it and handles
-    /// it like an event of its own connection. An event the app does not claim in time is the
-    /// server's to handle, so each one is handled once.
+    /// Takes the inbound Feishu events `client`'s server offers. The server answers all of them
+    /// itself but one kind: an event that would make its sender the owner of a bot without one,
+    /// which only this Mac's user may allow (`takeServerForwardedInbound`).
     func attachServerInbound(client: FugueServerClient) {
         if serverInboundClient !== client {
             serverInboundClient?.setFeishuInboundHandler(nil)
@@ -1421,9 +787,10 @@ final class FeishuBridgeCoordinator: ObservableObject {
         }
     }
 
-    /// Claims an event fugue-server offers and, once it is this app's, handles it as an event of
-    /// its own connection; a card action's answer goes back to the server. Returns the handling
-    /// task, or nil when the server kept the event (it handled it itself).
+    /// Claims an event fugue-server offers and pairs an unpaired bot with its sender when the
+    /// Mac's user allows it. A claimed event is this app's alone, so anything else it is offered
+    /// ends here; a card action gets an empty answer. Returns the handling task, or nil when the
+    /// server kept the event (it handled it itself).
     @discardableResult
     func takeServerForwardedInbound(
         _ inbound: ServerFeishuInboundEvent,
@@ -1433,32 +800,29 @@ final class FeishuBridgeCoordinator: ObservableObject {
             FeishuBridgeLogger.transport.notice("fugue-server kept Feishu event \(inbound.id, privacy: .public)")
             return nil
         }
-        // Claimed: this app is its only handler, even if it then ignores it.
         let event = FeishuInboundParser.parse(payload: inbound.payload)
-        let active = preferences.enabled && preferences.hasCredentials
         return Task { @MainActor [weak self] in
-            var answer: Data?
-            if let event, active, let self, let response = await self.handleInboundEvent(event) {
-                answer = try? JSONSerialization.data(withJSONObject: response)
-            }
+            if let event { await self?.pairOwnerIfNeeded(event) }
             if inbound.isCardAction {
-                await channel.answerInbound(id: inbound.id, responseJSON: answer)
+                await channel.answerInbound(id: inbound.id, responseJSON: nil)
             }
         }
     }
 
-    func stop() {
-        syncEngine.stop()
-        askCoordinator.resetAll()
-        topicSharing.cancelAllLaunchConfirmations()
-        topicSharing.cancelAllPendingLocalClears()
-        slashHandlers.cancelPrewarm()
-        topicStore.flushForStop()
-        wsClient.stop()
-        connectionState = .disconnected
-        webTerminalRelayState = .disconnected
-        webShellActiveSessionCount = 0
+    /// Asks the Mac's user whether the sender of `event` may become the owner of a bot that has
+    /// none, and pairs them. The server posts the welcome card once it gets the new owner.
+    func pairOwnerIfNeeded(_ event: FeishuInboundEvent) async {
+        guard preferences.enabled, preferences.hasCredentials, preferences.allowInboundControl,
+              let message = await ownerPairing.pairIfNeeded(
+                  event,
+                  preferences: preferences,
+                  updatePreferences: updatePreferences,
+                  confirmOwner: ownerPairingConfirmation
+              ) else { return }
+        statusBanner = (message, false)
     }
+
+    // MARK: - Web Shell
 
     var permanentWebShellURL: String? {
         permanentWebShellURL(for: nil)
@@ -1481,7 +845,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         guard let client = FugueServerRuntime.shared, client.isConnected,
               let status = try? client.webShellRotate() else { return nil }
         applyServerWebShellStatus(status)
-        webShellURLRevision &+= 1
         return status.enabled ? status.url : nil
     }
 
@@ -1514,70 +877,30 @@ final class FeishuBridgeCoordinator: ObservableObject {
         var newValue = rawNewValue
         newValue.scheduleWorkspaceName = rawNewValue.resolvedScheduleWorkspaceName
         let scheduleWorkspaceNameChanged =
-            newValue.scheduleWorkspaceName != preferences.resolvedScheduleWorkspaceName
+            newValue.scheduleWorkspaceName != previous.resolvedScheduleWorkspaceName
         let credentialsChanged =
-            newValue.trimmedAppID != preferences.trimmedAppID ||
-            newValue.trimmedAppSecret != preferences.trimmedAppSecret ||
-            newValue.domain != preferences.domain ||
-            newValue.enabled != preferences.enabled
-        let webShellChanged = newValue.webShellEnabled != preferences.webShellEnabled
-        let targetChanged =
-            newValue.trimmedTargetID != preferences.trimmedTargetID ||
-            newValue.effectiveReceiveIDType != preferences.effectiveReceiveIDType
-        let inboundControlChanged = newValue.allowInboundControl != preferences.allowInboundControl
-        let groupMentionRulesChanged = newValue.groupMentionFree != preferences.groupMentionFree
-        let outputDisplayChanged =
-            newValue.showToolCalls != preferences.showToolCalls ||
-            newValue.showThinkingProcess != preferences.showThinkingProcess
-        let cardFooterCommandChanged =
-            newValue.trimmedCardFooterExtensionCommand != preferences.trimmedCardFooterExtensionCommand
-        let cardFooterChanged =
-            cardFooterCommandChanged ||
-            newValue.cardFooterExtensionRefreshSeconds != preferences.cardFooterExtensionRefreshSeconds
+            newValue.trimmedAppID != previous.trimmedAppID ||
+            newValue.trimmedAppSecret != previous.trimmedAppSecret ||
+            newValue.domain != previous.domain ||
+            newValue.enabled != previous.enabled
+        let webShellChanged = newValue.webShellEnabled != previous.webShellEnabled
         let webTerminalRelayChanged =
-            newValue.webTerminalRelayEnabled != preferences.webTerminalRelayEnabled ||
-            newValue.trimmedWebTerminalRelayHost != preferences.trimmedWebTerminalRelayHost ||
-            newValue.webTerminalRelayPort != preferences.webTerminalRelayPort ||
-            newValue.trimmedWebTerminalRelayAuthToken != preferences.trimmedWebTerminalRelayAuthToken ||
-            newValue.trimmedWebTerminalRelayTunnelID != preferences.trimmedWebTerminalRelayTunnelID
-        let webTerminalURLChanged =
-            newValue.webTerminalBindAllInterfaces != preferences.webTerminalBindAllInterfaces ||
-            newValue.webTerminalPort != preferences.webTerminalPort ||
-            webTerminalRelayChanged ||
-            webShellChanged ||
-            newValue.trimmedWebTerminalExternalBaseURL != preferences.trimmedWebTerminalExternalBaseURL
-
-        let previousGrants = preferences.collaboratorGrants
+            newValue.webTerminalRelayEnabled != previous.webTerminalRelayEnabled ||
+            newValue.trimmedWebTerminalRelayHost != previous.trimmedWebTerminalRelayHost ||
+            newValue.webTerminalRelayPort != previous.webTerminalRelayPort ||
+            newValue.trimmedWebTerminalRelayAuthToken != previous.trimmedWebTerminalRelayAuthToken ||
+            newValue.trimmedWebTerminalRelayTunnelID != previous.trimmedWebTerminalRelayTunnelID
 
         preferences = newValue
-        sendGrantChangesToServer(old: previousGrants, new: newValue.collaboratorGrants)
         isSavingPreferences = true
         newValue.save(defaults)
         isSavingPreferences = false
         if scheduleWorkspaceNameChanged {
             syncDedicatedScheduleWorkspaceName(to: newValue.scheduleWorkspaceName)
         }
-        if inboundControlChanged && !newValue.allowInboundControl {
-            askCoordinator.resetAll()
-        }
 
-        if targetChanged || credentialsChanged {
-            let nextMode = (newValue.effectiveReceiveIDType == .openID && !newValue.trimmedTargetID.isEmpty) ? "p2p" : nil
-            boundChatName = nil
-            boundChatMode = nextMode
-            defaults.removeObject(forKey: Self.chatNameDefaultsKey)
-            if let nextMode {
-                defaults.set(nextMode, forKey: Self.chatModeDefaultsKey)
-            } else {
-                defaults.removeObject(forKey: Self.chatModeDefaultsKey)
-            }
-        }
-
-        // In server mode fugue-server holds the Feishu connection, the web terminal and the relay;
-        // the app's own reactions below (cards, engines, OAuth) still apply.
-        let serverClient = FugueServerRuntime.shared.flatMap { $0.isConnected ? $0 : nil }
         // The server's own values adopted here are not sent back (`settings_events.v1`).
-        if let serverClient, !adoptingServerSettings {
+        if let serverClient = FugueServerRuntime.shared, serverClient.isConnected, !adoptingServerSettings {
             pushFeishuPreferenceChange(from: previous, to: newValue, client: serverClient)
             if webTerminalRelayChanged {
                 pushRelayToServerConfig(newValue, client: serverClient)
@@ -1586,355 +909,9 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 pushWebShellEnabledToServer(newValue.webShellEnabled, client: serverClient)
             }
         }
-
         if credentialsChanged || webShellChanged {
-            if credentialsChanged {
-                Task { await FeishuAuthClient.shared.invalidate() }
-            }
             applyLifecycle()
-            if credentialsChanged {
-                refreshBotIdentity()
-            }
-        } else {
-            if newValue.enabled && newValue.hasCredentials {
-                syncEngine.ensureTickTimer()
-                if inboundControlChanged || webTerminalURLChanged {
-                    Task { await self.syncEngine.refreshBoundTopicCardsForControlToggle() }
-                }
-            }
-            if newValue.enabled && newValue.hasCredentials && groupMentionRulesChanged {
-                // Group cards tell members whether they need to @mention the bot.
-                Task { await self.syncEngine.refreshBoundTopicCardsForControlToggle() }
-            }
-            if cardFooterCommandChanged {
-                syncEngine.cardFooterCache.reset()
-            }
-            if newValue.enabled && newValue.hasCredentials && (outputDisplayChanged || cardFooterChanged) {
-                Task { await self.syncEngine.refreshBoundTopicsForOutputDisplayToggle() }
-            }
-            if targetChanged {
-                refreshBotIdentity()
-            }
         }
-        if webTerminalURLChanged {
-            webShellURLRevision &+= 1
-        }
-    }
-
-    func disconnectBot() {
-        syncEngine.stop()
-        topicSharing.cancelAllLaunchConfirmations()
-        topicSharing.cancelAllPendingLocalClears()
-        slashHandlers.cancelPrewarm()
-        topicStore.flushForStop()
-        wsClient.stop()
-        connectionState = .disconnected
-        let oldAppID = preferences.trimmedAppID
-        if !oldAppID.isEmpty {
-            FeishuCredentialStore.saveSecret("", for: oldAppID, defaults: defaults)
-        }
-        var cleared = FeishuBridgePreferences.standard
-        cleared.autoBindAgentPanes = preferences.autoBindAgentPanes
-        cleared.allowInboundControl = preferences.allowInboundControl
-        cleared.showToolCalls = preferences.showToolCalls
-        cleared.showThinkingProcess = preferences.showThinkingProcess
-        cleared.cardFooterExtensionCommand = preferences.cardFooterExtensionCommand
-        cleared.cardFooterExtensionRefreshSeconds = preferences.cardFooterExtensionRefreshSeconds
-        cleared.webShellEnabled = preferences.webShellEnabled
-        cleared.webTerminalRelayEnabled = preferences.webTerminalRelayEnabled
-        cleared.webTerminalRelayHost = preferences.webTerminalRelayHost
-        cleared.webTerminalRelayPort = preferences.webTerminalRelayPort
-        cleared.webTerminalRelayAuthToken = preferences.webTerminalRelayAuthToken
-        cleared.webTerminalRelayTunnelID = preferences.webTerminalRelayTunnelID
-        cleared.groupSessionLayout = preferences.groupSessionLayout
-        cleared.groupMentionFree = preferences.groupMentionFree
-        cleared.repostFinishedTurnCards = preferences.repostFinishedTurnCards
-        cleared.userOAuthCallbackPort = preferences.userOAuthCallbackPort
-        setPreferences(cleared)
-        botDisplayName = nil
-        botOpenID = nil
-        botAvatarImage = nil
-        boundChatName = nil
-        boundChatMode = nil
-        hasGroupAllMessageScope = nil
-        discoveredChats = []
-        syncEngine.resetForDisconnect()
-        askCoordinator.resetAll()
-        authPolicy.resetCaches()
-        inboundRouter.resetCaches()
-        let modelGen = slashHandlers.resetForDisconnect()
-        topicStore.resetForDisconnect(advancingModelCatalogGeneration: modelGen)
-        accountService.clearPersistedIdentityMetadata()
-        FeishuBridgeLogger.lifecycle.info("Feishu bot disconnected and coordinator state cleared")
-        statusBanner = nil
-    }
-
-    func sendWelcomeCard() {
-        guard preferences.isConfigured else {
-            statusBanner = (L("Configure App ID, App Secret, and Target ID first."), true)
-            return
-        }
-        let snapshotPrefs = preferences
-        let boundCount = boundTopics.count
-        Task {
-            do {
-                let cardData = try FeishuStreamingCardBuilder.buildConnectionReadyCardData(boundAgentCount: boundCount)
-                _ = try await messaging.postCard(
-                    cardData: cardData,
-                    preferences: snapshotPrefs,
-                    receiveIDOverride: nil,
-                    receiveIDTypeOverride: nil
-                )
-            } catch {
-                self.statusBanner = (error.localizedDescription, true)
-            }
-        }
-    }
-
-    // MARK: - Account, Sync & Authorization Facade
-
-    func refreshDiscoveredChats() {
-        accountService.refreshDiscoveredChats()
-    }
-
-    // MARK: - Flat Group Bindings (tab menu)
-
-    /// Whether the tab menu offers binding tabs to Feishu groups.
-    var offersGroupBinding: Bool {
-        preferences.enabled && preferences.isConfigured && preferences.allowInboundControl && preferences.isGroupFlatChatEnabled
-    }
-
-    func groupBinding(forPane paneID: UUID) -> FeishuGroupBinding? {
-        if let client = serverGroupsClient {
-            return serverGroupBinding(forPane: paneID, client: client)
-        }
-        return topicStore.groupBinding(forPane: paneID)
-    }
-
-    /// Binds a Feishu group to a tab from Fugue; reports failures in the Feishu settings banner.
-    func bindGroupFromTabMenu(chatID: String, chatName: String, paneID: UUID) async {
-        if let client = serverGroupsClient {
-            await bindGroupOnServer(chatID: chatID, chatName: chatName, paneID: paneID, client: client)
-            return
-        }
-        if isScheduleDedicatedGroup(chatID) {
-            statusBanner = (FeishuScheduleRouting.dedicatedScheduleGroupRejectionMessage, true)
-            return
-        }
-        guard let (model, pane) = syncEngine.locatePane(paneID),
-              await topicSharing.bindGroup(
-                  chatID: chatID,
-                  chatName: chatName,
-                  pane: pane,
-                  in: model,
-                  requesterOpenID: preferences.trimmedOwnerOpenID
-              ) else {
-            statusBanner = (L("Could not bind this group to the terminal tab."), true)
-            return
-        }
-    }
-
-    /// Creates a Feishu group named after the tab, with the owner in it, and binds it to the tab.
-    func createGroupAndBindFromTabMenu(paneID: UUID) async {
-        if let client = serverGroupsClient {
-            await createGroupAndBindOnServer(paneID: paneID, client: client)
-            return
-        }
-        guard let (model, pane) = syncEngine.locatePane(paneID) else { return }
-        do {
-            let group = try await topicSharing.createGroupChat(for: pane, in: model, ownerOpenID: preferences.trimmedOwnerOpenID)
-            await bindGroupFromTabMenu(chatID: group.id, chatName: group.name, paneID: paneID)
-        } catch {
-            statusBanner = (L(format: "Could not create a Feishu group (the bot needs the im:chat:create permission): %@", error.localizedDescription), true)
-        }
-    }
-
-    func unbindGroupFromTabMenu(chatID: String) async {
-        if let client = serverGroupsClient {
-            await unbindGroupOnServer(chatID: chatID, client: client)
-            return
-        }
-        await topicSharing.unbindGroup(chatID: chatID, announce: true)
-    }
-
-    func refreshBotIdentity() {
-        accountService.refreshBotIdentity()
-    }
-
-    static func avatarCacheURL() -> URL {
-        FeishuBotAccountService.avatarCacheURL()
-    }
-
-    func syncSpecificPane(_ pane: TerminalPane, in model: WorkspaceModel) {
-        guard preferences.isConfigured, !pane.isClosed else { return }
-        guard Self.isAgentCandidatePane(pane) else {
-            statusBanner = (L("Only coding agent panes are synced to Feishu."), true)
-            return
-        }
-        isSyncingPane = true
-        statusBanner = nil
-        Task {
-            do {
-                try await syncPaneInternal(pane: pane, in: model, force: true, allowCreateTopic: true)
-                self.isSyncingPane = false
-                self.statusBanner = (L("Synced active pane to Feishu streaming card."), false)
-            } catch {
-                self.isSyncingPane = false
-                self.statusBanner = (error.localizedDescription, true)
-            }
-        }
-    }
-
-    func syncPane(_ paneID: UUID, force: Bool = true) {
-        syncEngine.syncPane(paneID, force: force)
-    }
-
-    @discardableResult
-    func syncPaneInternal(pane: TerminalPane, in model: WorkspaceModel, force: Bool, allowCreateTopic: Bool) async throws -> FeishuTopicBinding? {
-        try await syncEngine.syncPaneInternal(pane: pane, in: model, force: force, allowCreateTopic: allowCreateTopic)
-    }
-
-    func unbindPane(_ paneID: UUID) {
-        topicSharing.cancelPendingLocalClear(for: paneID)
-        syncEngine.unbindPane(paneID)
-    }
-    func tickStreamingLoop() async { await syncEngine.tickStreamingLoop() }
-    func adjustTickTimerCadence(sawCandidateAgentPane: Bool, hasActiveActivity: Bool = true) {
-        syncEngine.adjustTickTimerCadence(sawCandidateAgentPane: sawCandidateAgentPane, hasActiveActivity: hasActiveActivity)
-    }
-    func finalizeExitedTopic(paneID: UUID, livePane: TerminalPane?) async {
-        topicSharing.cancelPendingLocalClear(for: paneID)
-        await syncEngine.finalizeExitedTopic(paneID: paneID, livePane: livePane)
-    }
-    func archiveActiveBindingsForShutdown() {
-        syncEngine.archiveActiveBindingsForShutdown()
-    }
-    func finalizeAllBoundTopicsForShutdown(resumedPaneIDs: Set<UUID> = []) async {
-        await syncEngine.finalizeAllBoundTopicsForShutdown(resumedPaneIDs: resumedPaneIDs)
-    }
-    func dropBindingsLeftForResume(_ paneIDs: Set<UUID>) { syncEngine.dropBindingsLeftForResume(paneIDs) }
-
-    func handleIncomingAskOpen(
-        paneID: UUID,
-        agent: String,
-        hookEventName: String,
-        callID: String?,
-        questions: [AgentAskQuestion]
-    ) {
-        // A server that streams the topics posts their cards; this app posts no Ask card of its own.
-        guard !serverRunsSync else { return }
-        askCoordinator.handleIncomingHookOpen(
-            paneID: paneID,
-            agent: agent,
-            hookEventName: hookEventName,
-            callID: callID,
-            questions: questions
-        )
-    }
-
-    func handleIncomingAskClose(
-        paneID: UUID,
-        agent: String,
-        callID: String?,
-        failed: Bool,
-        summary: String?
-    ) {
-        askCoordinator.handleIncomingHookClose(
-            paneID: paneID,
-            agent: agent,
-            callID: callID,
-            failed: failed,
-            summary: summary
-        )
-    }
-
-    /// Whether this app streams the pane's topic, and so handles the pane's `/clear` itself
-    /// (`FeishuBridgeLocalClear`). Not with a server that streams the topics: this app's copy of
-    /// the store is then only kept, and the tab is renamed by `LocalTabSessionClearMonitor`.
-    func hasActiveBinding(for paneID: UUID) -> Bool {
-        preferences.enabled && preferences.isConfigured && !serverRunsSync && topicStore.binding(for: paneID) != nil
-    }
-
-    @discardableResult
-    func handleAgentHook(
-        paneID: UUID,
-        agent: String,
-        event: String,
-        source: String? = nil,
-        sessionID: String? = nil
-    ) -> Bool {
-        let lowerEvent = event.lowercased()
-        if lowerEvent == "stop" || lowerEvent == "done" {
-            if syncEngine.mismatchesActivePaneAgent(hookAgent: agent, paneID: paneID, normalizedEvent: lowerEvent) {
-                return false
-            }
-            if syncEngine.shouldIgnoreClearedStopHook(for: paneID, agent: agent, sessionID: sessionID) {
-                return false
-            }
-            askCoordinator.handleAgentTurnStopped(paneID: paneID)
-        }
-        return syncEngine.handleAgentHook(
-            paneID: paneID,
-            agent: agent,
-            event: event,
-            source: source,
-            sessionID: sessionID
-        )
-    }
-
-    @discardableResult
-    func handleInboundEvent(_ event: FeishuInboundEvent) async -> [String: Any]? {
-        await inboundRouter.handleInboundEvent(event)
-    }
-
-    func revokeCollaboratorGrant(id: String) {
-        authPolicy.revokeGrant(id: id, updatePreferences: updatePreferences)
-    }
-
-    func revokeAllCollaboratorGrants() {
-        authPolicy.revokeAllGrants(preferences: preferences, updatePreferences: updatePreferences)
-    }
-
-    func isVerifiedOwner(openID: String) -> Bool {
-        authPolicy.isVerifiedOwner(openID: openID, preferences: preferences)
-    }
-
-    func isOwnerMessage(_ msg: FeishuInboundMessage) -> Bool {
-        authPolicy.isOwnerMessage(msg, preferences: preferences)
-    }
-
-    func isOwnerCardAction(_ action: FeishuInboundCardAction) -> Bool {
-        authPolicy.isOwnerCardAction(action, preferences: preferences)
-    }
-
-    func isAuthorizedInboundEvent(_ event: FeishuInboundEvent) -> Bool {
-        authPolicy.isAuthorizedInboundEvent(
-            event,
-            preferences: preferences,
-            bindingForMessage: topicStore.findBinding(forMessage:),
-            bindingForCardAction: topicStore.findBinding(forCardAction:),
-            updatePreferences: updatePreferences
-        )
-    }
-
-    func exitCacheFileURL(for paneID: UUID) -> URL {
-        topicStore.exitCacheFileURL(for: paneID)
-    }
-
-    static func isAgentCandidatePane(_ pane: TerminalPane) -> Bool {
-        FeishuBridgeSyncEngine.isAgentCandidatePane(pane)
-    }
-
-    static func resolveAgentDisplayName(for pane: TerminalPane) -> String {
-        FeishuBridgeSyncEngine.resolveAgentDisplayName(for: pane)
-    }
-
-    static func looksLikeResumedSessionOnBind(cleanLines: [String], rawActivityLines: [String] = []) -> Bool {
-        FeishuBridgeSyncEngine.looksLikeResumedSessionOnBind(cleanLines: cleanLines, rawActivityLines: rawActivityLines)
-    }
-
-    nonisolated static func cappedExitCacheText(_ text: String, maxBytes: Int = maxExitCacheBytes) -> String {
-        FeishuTopicStore.cappedExitCacheText(text, maxBytes: maxBytes)
     }
 
     // MARK: - Scheduled Tasks
@@ -1956,30 +933,5 @@ final class FeishuBridgeCoordinator: ObservableObject {
         if session.workspaceName != name {
             _ = try? session.setWorkspaceName(name)
         }
-    }
-
-    func isSessionBoundGroup(_ chatID: String) -> Bool {
-        FeishuScheduleRouting.isSessionBoundGroup(
-            chatID: chatID,
-            groupBindings: topicStore.groupBindings,
-            boundTopics: topicStore.boundTopics,
-            exitedRootMessageIDs: Set(topicStore.exitedRootMessageIDs)
-        )
-    }
-
-    func isScheduleDedicatedGroup(_ chatID: String) -> Bool {
-        guard !isSessionBoundGroup(chatID) else { return false }
-        return FeishuScheduleRouting.isScheduleDedicatedGroup(
-            chatID: chatID,
-            defaultTarget: preferences.scheduleDefaultTarget,
-            tasks: scheduleStore.tasks
-        )
-    }
-
-    func updateTopicRootTitle(
-        paneID: UUID,
-        title: String
-    ) async throws -> (binding: FeishuTopicBinding, updatedRootMessageIDs: [String]) {
-        try await syncEngine.updateTopicRootTitle(paneID: paneID, title: title)
     }
 }

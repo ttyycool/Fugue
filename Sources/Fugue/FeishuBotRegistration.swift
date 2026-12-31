@@ -125,14 +125,7 @@ enum FeishuQRCodeGenerator {
     }
 }
 
-// MARK: - Chats and Bots
-
-/// A bot that is a member of a group chat.
-struct FeishuChatBot: Codable, Equatable, Sendable {
-    /// The open ID this app sees for the bot, which is what its @mentions carry.
-    var openID: String
-    var name: String
-}
+// MARK: - Chats
 
 struct FeishuDiscoveredChat: Codable, Equatable, Identifiable, Sendable {
     var id: String

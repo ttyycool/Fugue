@@ -4,7 +4,8 @@ import XCTest
 import FugueTestDefaults
 
 /// Collaborator grants kept by fugue-server (`feishu_grants.v1`): the app hands its grants over
-/// once, mirrors the server's list into its preferences, and sends the changes it makes itself.
+/// once and mirrors the server's list into its preferences. The settings page changes them on the
+/// server.
 /// Runs a scratch `fugue-server` (`server/target/debug`) with the bridge off, so nothing reaches
 /// Feishu.
 @MainActor
@@ -73,7 +74,7 @@ final class FeishuServerGrantsTests: XCTestCase {
 
     /// A coordinator with the bridge configured but off, so neither side contacts Feishu.
     private func makeCoordinator() -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",
@@ -106,26 +107,28 @@ final class FeishuServerGrantsTests: XCTestCase {
 
         // A grant the server made (a /grant in one of its topics) reaches the app's preferences.
         let bob = FeishuCollaboratorGrant(granteeOpenID: "ou_bob", granteeName: "Bob", scope: .global)
-        let bobJSON = try XCTUnwrap(FeishuBridgeCoordinator.serverGrantJSON(bob) { _ in nil })
-        _ = try client.feishuGrantsApply(removedIDs: [], added: [bobJSON])
+        let bobJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(bob))
+        _ = try client.callRaw(method: "feishu.grants.apply", params: ["added": [bobJSON]])
         coordinator.refreshServerGrants(client: client)
         XCTAssertTrue(runLoop(until: 5) { coordinator.preferences.collaboratorGrants.count == 2 })
 
-        // Revoke in Settings goes to the server, and the mirror does not send it back again.
-        coordinator.revokeCollaboratorGrant(id: chatGrant.id)
+        // Settings revokes on the server, and the mirror does not send the grant back again.
+        _ = try client.callRaw(method: "feishu.grants.revoke", params: ["id": chatGrant.id])
+        coordinator.refreshServerGrants(client: client)
         XCTAssertTrue(runLoop(until: 5) { self.serverGrants(client).map { $0["id"] as? String } == [bob.id] })
         XCTAssertTrue(runLoop(until: 5) { coordinator.preferences.collaboratorGrants.map(\.id) == [bob.id] })
     }
 
-    func testAPaneGrantGoesToTheServerWithItsBlock() {
+    /// The server names a topic grant's terminal by its block.
+    func testAServersPaneGrantNamesTheAppsPane() throws {
         let pane = UUID(uuidString: "6F1C3B2A-0D4E-4F5A-9B8C-7D6E5F4A3B2C")!
         let grant = FeishuCollaboratorGrant(granteeOpenID: alice, granteeName: "Alice", scope: .topic, chatID: "oc_team", rootMessageID: "om_root", paneID: pane)
-        let json = FeishuBridgeCoordinator.serverGrantJSON(grant) { _ in "block:6f1c3b2a-0d4e-4f5a-9b8c-7d6e5f4a3b2c" }
-        XCTAssertEqual(json?["blockID"] as? String, "block:6f1c3b2a-0d4e-4f5a-9b8c-7d6e5f4a3b2c")
-        XCTAssertNil(json?["paneID"])
-        let back = json.flatMap(FeishuBridgeCoordinator.appGrant(fromServer:))
-        XCTAssertEqual(back?.paneID, pane)
-        XCTAssertEqual(back?.id, grant.id)
-        XCTAssertEqual(back?.rootMessageID, "om_root")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(grant)) as? [String: Any])
+        json["paneID"] = nil
+        json["blockID"] = "block:6f1c3b2a-0d4e-4f5a-9b8c-7d6e5f4a3b2c"
+        let taken = FeishuBridgeCoordinator.appGrant(fromServer: json)
+        XCTAssertEqual(taken?.paneID, pane)
+        XCTAssertEqual(taken?.id, grant.id)
+        XCTAssertEqual(taken?.rootMessageID, "om_root")
     }
 }

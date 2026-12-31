@@ -96,7 +96,7 @@ final class ServerSettingsSourceTests: XCTestCase {
 
     /// The bridge configured but off, so neither side contacts Feishu.
     private func makeCoordinator() -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",
@@ -145,7 +145,7 @@ final class ServerSettingsSourceTests: XCTestCase {
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName + "-2") }
         // Its saved settings, as it launches with them.
         FeishuBridgePreferences(enabled: false, appID: "cli_other", appSecret: "sec_other").save(otherDefaults, postNotification: false)
-        let second = FeishuBridgeCoordinator(defaults: otherDefaults, messaging: MockFeishuMessaging())
+        let second = FeishuBridgeCoordinator(defaults: otherDefaults)
         XCTAssertEqual(second.preferences.trimmedAppID, "cli_other")
         second.reconcileFeishuConfigWithServer(client: terminal)
         XCTAssertTrue(runLoop(until: 5) { second.preferences.trimmedAppID == "cli_test_app" }, "the server's settings won")

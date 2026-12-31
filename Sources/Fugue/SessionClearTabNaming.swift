@@ -43,13 +43,11 @@ enum SessionClearTabNamingPreference {
 
 /// Tracks a temporary `new · <workspaceName> · <Agent>` tab label applied after a coding agent
 /// session clear so Fugue can yield it back to dynamic titles when the next conversation names
-/// itself, preserve the pre-clear tab label for Feishu clear cards, and refresh it if the
-/// workspace is renamed.
+/// itself, and refresh it if the workspace is renamed.
 struct TabClearPlaceholder: Equatable, Sendable {
     var label: String
     var paneID: UUID
     var baselinePaneTitle: String
-    var previousTabLabel: String?
     var agent: CodingAgent?
     var sawResetTitle: Bool = false
     var appliedAt: Date = Date()
@@ -571,8 +569,7 @@ enum SessionClearTabNaming {
 }
 
 /// Shared post-Enter confirmation outcome for local `/clear` / `/new` / `/reset` detection
-/// used by both `FeishuBridgeLocalClear` (Feishu-bound panes) and `LocalTabSessionClearMonitor`
-/// (all other Fugue tabs).
+/// used by `LocalTabSessionClearMonitor`.
 enum SessionClearConfirmationDecision: Equatable, Sendable {
     case confirmed(newSessionID: String?)
     case rejected
@@ -667,8 +664,7 @@ enum SessionClearConfirmationEvaluator {
     }
 }
 
-/// Detects local `/clear`, `/new`, and `/reset` session switches for Fugue tabs that are not
-/// actively managed by `FeishuBridgeLocalClear` (e.g. Feishu disabled or tab unbound), via both
+/// Detects local `/clear`, `/new`, and `/reset` session switches in Fugue's tabs, via both
 /// Signal 1 (PTY Enter submission + post-Enter confirmation) and Signal 2 (`SessionStart` hook
 /// session rotation), and updates the tab label when `SessionClearTabNamingPreference` is enabled.
 final class LocalTabSessionClearMonitor {
@@ -696,16 +692,16 @@ final class LocalTabSessionClearMonitor {
 
     func attach(to pane: TerminalPane, in model: WorkspaceModel) {
         detach(paneID: pane.id)
-        let token = pane.addInputObserver { [weak self, weak model, weak pane] data, origin in
+        let token = pane.addInputObserver { [weak self, weak model, weak pane] data in
             guard let self, let model, let pane else { return }
             if Thread.isMainThread {
                 MainActor.assumeIsolated {
-                    self.handleLocalPaneInput(pane: pane, in: model, data: data, origin: origin)
+                    self.handleLocalPaneInput(pane: pane, in: model, data: data)
                 }
             } else {
                 Task { @MainActor [weak self, weak model, weak pane] in
                     guard let self, let model, let pane else { return }
-                    self.handleLocalPaneInput(pane: pane, in: model, data: data, origin: origin)
+                    self.handleLocalPaneInput(pane: pane, in: model, data: data)
                 }
             }
         }
@@ -742,18 +738,11 @@ final class LocalTabSessionClearMonitor {
     func handleLocalPaneInput(
         pane: TerminalPane,
         in model: WorkspaceModel,
-        data: Data,
-        origin: TerminalInputOrigin
+        data: Data
     ) {
-        guard origin != .feishuBridge else { return }
         guard data.contains(0x0d) || data.contains(0x0a) || data.contains(0x1b) else { return }
         guard SessionClearTabNamingPreference.isEnabled(model.preferencesStore.defaults) else { return }
         guard !model.isClosed, !pane.isClosed, pane.exited == nil, model.panes[pane.id] === pane else { return }
-        // Feishu-bound panes already run Signal 1 + Signal 2 in `FeishuBridgeLocalClear`, which
-        // invokes `applySessionClearTabPlaceholder` inside `completeSessionClearLocked`.
-        if model.feishuBridge?.hasActiveBinding(for: pane.id) == true {
-            return
-        }
         guard isAgentRunning(in: pane) else { return }
 
         let detectedAgent = CodingAgent.detect(programName: pane.programName)
@@ -801,7 +790,6 @@ final class LocalTabSessionClearMonitor {
                       pane.exited == nil,
                       model.panes[pane.id] === pane,
                       SessionClearTabNamingPreference.isEnabled(model.preferencesStore.defaults),
-                      model.feishuBridge?.hasActiveBinding(for: pane.id) != true,
                       self.isAgentRunning(in: pane) else {
                     return
                 }
@@ -840,8 +828,8 @@ final class LocalTabSessionClearMonitor {
         }
     }
 
-    /// Processes `SessionStart` hook events (`source: "startup"` / `nil`) for panes without an active
-    /// Feishu binding so Codex/TRAE/Antigravity `/new` session rotations still reset the tab name.
+    /// Processes `SessionStart` hook events (`source: "startup"` / `nil`), so Codex/TRAE/Antigravity `/new`
+    /// session rotations still reset the tab name.
     @MainActor
     func handleUnboundSessionStartHook(
         pane: TerminalPane,
@@ -943,7 +931,7 @@ final class LocalTabSessionClearMonitor {
         if let agentRunningProvider {
             return agentRunningProvider(pane)
         }
-        return FeishuBridgeSyncEngine.isAgentRunningInForeground(pane)
+        return AgentForeground.isAgentRunningInForeground(pane)
     }
 
     @MainActor
@@ -956,7 +944,7 @@ final class LocalTabSessionClearMonitor {
 
     @MainActor
     private func captureScreenCleanLines(from pane: TerminalPane) -> [String] {
-        let maxRows = FeishuBridgeSyncEngine.defaultTailCaptureRows
+        let maxRows = 1200
         let raw: String
         if let terminalCaptureProvider {
             raw = terminalCaptureProvider(pane)
@@ -1010,7 +998,7 @@ final class LocalTabSessionClearMonitor {
         let postSnapshot = captureViewportSnapshot(for: pane)
         let postScreenLines = captureScreenCleanLines(from: pane)
         let freshSessionKey = await probeFreshSessionKey(for: pane)
-        let isWorkingNow = FeishuBridgeSyncEngine.resolveActivityStatus(from: pane) == .working
+        let isWorkingNow = AgentForeground.isAgentWorking(in: pane)
         return SessionClearConfirmationEvaluator.evaluate(
             detectedAgent: candidate.detectedAgent,
             isBareClear: candidate.isBareClear,

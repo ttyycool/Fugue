@@ -73,7 +73,7 @@ final class FeishuServerLauncherTests: XCTestCase {
 
     /// A coordinator with the bridge configured but off, so neither side contacts Feishu.
     private func makeCoordinator() -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",
@@ -83,12 +83,6 @@ final class FeishuServerLauncherTests: XCTestCase {
             ownerOpenID: "ou_7d8a6e6df7621556ce0d21922b676706"
         ))
         return coordinator
-    }
-
-    func testTheServerAdvertisesItsLauncher() throws {
-        let client = try startServer()
-        defer { client.disconnect() }
-        XCTAssertTrue(client.features?.contains(FeishuBridgeCoordinator.serverLauncherFeature) == true)
     }
 
     func testTheLaunchersPreferencesReachTheServerWithTheSettings() throws {
@@ -108,17 +102,6 @@ final class FeishuServerLauncherTests: XCTestCase {
         XCTAssertEqual(bridge.group_session_layout, "flat")
         XCTAssertFalse(bridge.allow_inbound_control)
         XCTAssertTrue(bridge.auto_bind_agent_panes)
-    }
-
-    func testTheGroupsBoundToATabGoWithTheTopicRoutes() throws {
-        let client = try startServer()
-        defer { client.disconnect() }
-        // An older server ignores the extra field; this one takes it.
-        let count = try client.feishuSetTopicRoutes(
-            [ServerFeishuTopicRouteDTO(block_id: "block:A", message_ids: ["om_1"])],
-            flatGroups: ["oc_bound_group"]
-        )
-        XCTAssertEqual(count, 1)
     }
 
     func testTheSettingsEncodeAsTheServerReadsThem() throws {

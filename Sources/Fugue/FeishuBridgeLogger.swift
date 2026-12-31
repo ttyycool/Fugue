@@ -9,7 +9,5 @@ enum FeishuBridgeLogger {
     static let lifecycle = Logger(subsystem: subsystem, category: "feishu.lifecycle")
     static let transport = Logger(subsystem: subsystem, category: "feishu.transport")
     static let auth = Logger(subsystem: subsystem, category: "feishu.auth")
-    static let sync = Logger(subsystem: subsystem, category: "feishu.sync")
     static let exitCache = Logger(subsystem: subsystem, category: "feishu.exit-cache")
-    static let agents = Logger(subsystem: subsystem, category: "agents.track-a")
 }

@@ -250,9 +250,8 @@ enum TerminalServerSettingsHosting {
 }
 
 /// Integrations › Feishu › Topic Routing in the shared page's slot. The card shows and changes
-/// the routes of whoever opens the topics: this app's own bridge, or a fugue-server that keeps
-/// them (`feishu_routes.v1`). With a server that streams the topics and keeps no routes the card
-/// is left out instead of offering routes that would change nothing.
+/// the routes fugue-server keeps (`feishu_routes.v1`). With a server that keeps none the card is
+/// left out instead of offering routes that would change nothing.
 private struct TerminalTopicRoutingAccessory: View {
     @ObservedObject var coordinator: FeishuBridgeCoordinator
 

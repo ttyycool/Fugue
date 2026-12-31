@@ -7,12 +7,6 @@ import os
 import FugueControlProtocol
 import FugueStatusGlyphs
 
-enum TerminalInputOrigin: Equatable, Sendable {
-    case terminal
-    case feishuBridge
-    case automation
-}
-
 struct ProgramStatus: Identifiable,Equatable {
     var id: String
     var state: Int
@@ -84,10 +78,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     var submitPromptCall: @Sendable (FugueServerClient, _ blockID: String, _ text: String, _ bracketed: Bool) throws -> Void = { client, blockID, text, bracketed in
         try client.submitPrompt(blockID: blockID, text: text, bracketed: bracketed)
     }
-    /// How `interruptThroughServer` asks the server; tests record it instead.
-    var interruptCall: @Sendable (FugueServerClient, _ blockID: String) throws -> Void = { client, blockID in
-        _ = try client.callRaw(method: "block.write", params: ["block_id": blockID, "data": "\u{1b}", "interrupt": true])
-    }
     /// A pane `fugue-server` hosts on this Mac: its shell and programs are local processes, so the
     /// pid and foreground group the server reports can be read here like a local PTY's. A remote
     /// host's pids name nothing on this Mac.
@@ -107,13 +97,11 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// Latest coding-agent session identity (`<agent>:<sessionID>`) observed from a `SessionStart`
     /// hook on this pane, enabling `/new` session-rotation detection even without a Feishu binding.
     var lastObservedHookSessionKey: String?
-    /// Previous pane UUID & agent conversation key carried over by `SessionRestore` so
-    /// FeishuBridge can seamlessly re-attach to the prior Feishu topic instead of creating a new one.
+    /// Previous pane UUID & agent conversation key carried over by `SessionRestore`.
     var restoredFromPaneID: UUID?
     var restoredAgentSessionKey: String?
     /// The agent conversation `SessionRestore` reopens in this pane. It describes the restore only while
-    /// `restoredAgentSessionKey` still names it; FeishuBridge clears that key once the pane has an agent
-    /// bound again, and a group message reopens this conversation when its resume never came up.
+    /// `restoredAgentSessionKey` still names it.
     var restoredAgent: SessionRestoreSnapshot.Agent?
     /// Fresh sessionless agent CLI `SessionRestore` reopens in this pane when the previous run had an
     /// active interactive agent without a persisted session ID (e.g. new conversation or post-`/clear`).
@@ -286,7 +274,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     static var clipboard: NSPasteboard = .general
     /// Sends one key through the terminal's key encoder, honoring the program's
     /// key modes, as if it had been pressed (`pane.send_key`).
-    @discardableResult func sendKey(_ binding: TerminalKeyBinding, userInitiated: Bool = true, origin: TerminalInputOrigin = .terminal) -> Bool {
+    @discardableResult func sendKey(_ binding: TerminalKeyBinding, userInitiated: Bool = true) -> Bool {
         guard acceptsInput else { return false }
         var sent = false
         for action: UInt8 in [1, 0] {
@@ -297,7 +285,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
                                        text_length: binding.text.utf8.count, logical_alt: binding.logicalAlt)
                 return tc_terminal_key_event(engine, &input, &bytes, bytes.count)
             }
-            if count > 0 && count <= bytes.count, send(Data(bytes: bytes, count: count), userInitiated: userInitiated, origin: origin) { sent = true }
+            if count > 0 && count <= bytes.count, send(Data(bytes: bytes, count: count), userInitiated: userInitiated) { sent = true }
         }
         return sent
     }
@@ -569,8 +557,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     typealias GridOwner = TerminalWebGridArbitrator.GridOwner
 
     private var outputObservers: [UUID: (Data) -> Void] = [:]
-    private var outputActivityObservers: [UUID: () -> Void] = [:]
-    private var inputObservers: [UUID: (Data, TerminalInputOrigin) -> Void] = [:]
+    private var inputObservers: [UUID: (Data) -> Void] = [:]
     private var resizeObservers: [UUID: (UInt16, UInt16) -> Void] = [:]
     private let gridArbitrator = TerminalWebGridArbitrator()
     var gridOwner: GridOwner { gridArbitrator.gridOwner }
@@ -655,22 +642,8 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         ioState.withLock { $0.hasRawOutputObservers = hasObservers }
     }
 
-    /// Lightweight notification-only observer invoked when PTY bytes arrive, avoiding
-    /// copying raw output bytes into a `Data` buffer for callers that only need wakeup signals.
     @discardableResult
-    func addOutputActivityObserver(_ handler: @escaping () -> Void) -> UUID {
-        let observerID = UUID()
-        guard !isClosed else { return observerID }
-        outputActivityObservers[observerID] = handler
-        return observerID
-    }
-
-    func removeOutputActivityObserver(_ observerID: UUID) {
-        outputActivityObservers.removeValue(forKey: observerID)
-    }
-
-    @discardableResult
-    func addInputObserver(_ handler: @escaping (Data, TerminalInputOrigin) -> Void) -> UUID {
+    func addInputObserver(_ handler: @escaping (Data) -> Void) -> UUID {
         let observerID = UUID()
         guard !isClosed else { return observerID }
         inputObservers[observerID] = handler
@@ -723,32 +696,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         return (fallback, pid, foregroundGroup, cwd, false)
     }
 
-    /// Queries the kernel directly for this pane's current foreground process and refreshes cached
-    /// foreground metadata when it changed, avoiding stale-cache false exits right after agent startup
-    /// or `/clear` before the background process monitor finishes polling.
-    func liveForegroundProcessForAgentCheck() -> (program: String, foregroundGroup: Int32, interactiveShell: Bool)? {
-        guard let info = processInfo(cachingCommand: true) else { return nil }
-        let resolvedGroup = info.group > 0 ? info.group : foregroundGroup
-        if info.group > 0 && info.group != foregroundGroup {
-            foregroundGroup = info.group
-        }
-        let resolvedProgram: String
-        if !info.name.isEmpty && info.name != "FuguePTYLauncher" {
-            if info.name != programName { programName = info.name }
-            resolvedProgram = info.name
-        } else {
-            resolvedProgram = programName
-        }
-        let dir = info.directory.isEmpty ? cwd : info.directory
-        lastProcessSnapshot = (info.process, resolvedGroup, resolvedProgram, dir, info.interactiveShell)
-        return (resolvedProgram, resolvedGroup, info.interactiveShell)
-    }
-
-    func seedStaleForegroundForTesting(programName: String, foregroundGroup: Int32, interactiveShell: Bool) {
-        self.programName = programName
-        self.foregroundGroup = foregroundGroup
-        self.lastProcessSnapshot = (pid, foregroundGroup, programName, cwd, interactiveShell)
-    }
     var isWaitingToWrite: Bool { writeSource != nil }
     var acceptsInput: Bool { (isServerBacked || fd >= 0 || starting) && !isClosed && exited == nil }
     var isSearchScheduled: Bool { searchTimer != nil }
@@ -2341,11 +2288,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
                 observer(batch.rawBytes)
             }
         }
-        if batch.total > 0 && !outputActivityObservers.isEmpty {
-            for observer in outputActivityObservers.values {
-                observer()
-            }
-        }
         if batch.total > 0, !isClosed {
             let now = Date()
             lastActivityAt = now
@@ -2505,9 +2447,9 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// write does not fit under `maxPendingInputBytes`. A write is queued whole or not at all, since a
     /// cut one would lose a paste's closing `ESC[201~` and could split a UTF-8 sequence.
     @discardableResult
-    func send(_ data: Data, userInitiated: Bool = true, origin: TerminalInputOrigin = .terminal) -> Bool {
+    func send(_ data: Data, userInitiated: Bool = true) -> Bool {
         guard acceptsInput, !data.isEmpty, data.count <= Self.maxPendingInputBytes - pendingInputBytes else { return false }
-        noteInput(data, userInitiated: userInitiated, origin: origin)
+        noteInput(data, userInitiated: userInitiated)
         // A server-backed pane's program reads from `fugue-server`'s PTY.
         if let serverClient, serverStreamID != 0 {
             serverClient.sendPtyInput(streamID: serverStreamID, data: data)
@@ -2536,36 +2478,17 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// input as `send` does, the text and then Enter. False when the server cannot (an older one,
     /// a local PTY, no input taken): the caller types it.
     @discardableResult
-    func submitThroughServer(_ encoded: [UInt8], userInitiated: Bool = true, origin: TerminalInputOrigin = .terminal) -> Bool {
+    func submitThroughServer(_ encoded: [UInt8], userInitiated: Bool = true) -> Bool {
         guard acceptsInput, serverSubmitsPrompts, let client = serverClient, let blockID = serverBlockID,
               let (text, bracketed) = Self.serverSubmitText(encoded) else { return false }
-        noteInput(Data(encoded), userInitiated: userInitiated, origin: origin)
-        noteInput(Data("\r".utf8), userInitiated: userInitiated, origin: origin)
+        noteInput(Data(encoded), userInitiated: userInitiated)
+        noteInput(Data("\r".utf8), userInitiated: userInitiated)
         let call = submitPromptCall
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 try call(client, blockID, text, bracketed)
             } catch {
                 NSLog("[Fugue] block.submit_prompt for %@ failed: %@", blockID, error.localizedDescription)
-            }
-        }
-        return true
-    }
-
-    /// Esc that stops the Claude Code in this pane (Feishu's `/esc`), written by the pane's server,
-    /// which also deletes the prompt Claude Code puts back into its input box then (`block.write`
-    /// with `interrupt`; an older server writes the key alone). False for another program and
-    /// without a server: the caller sends the key.
-    func interruptThroughServer(origin: TerminalInputOrigin) -> Bool {
-        guard acceptsInput, CodingAgent.detect(programName: programName) == .claude,
-              let client = serverClient, let blockID = serverBlockID else { return false }
-        noteInput(Data("\u{1b}".utf8), userInitiated: true, origin: origin)
-        let call = interruptCall
-        DispatchQueue.global(qos: .userInitiated).async {
-            do {
-                try call(client, blockID)
-            } catch {
-                NSLog("[Fugue] the interrupt of %@ failed: %@", blockID, error.localizedDescription)
             }
         }
         return true
@@ -2586,13 +2509,13 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
 
     /// What every input does besides reaching the program: the observers, the first prompt waiting
     /// to be typed, the restore marker, the last-input times.
-    private func noteInput(_ data: Data, userInitiated: Bool, origin: TerminalInputOrigin) {
+    private func noteInput(_ data: Data, userInitiated: Bool) {
         let now = Date()
         if userInitiated {
             if !inputObservers.isEmpty {
                 let observers = Array(inputObservers.values)
                 for observer in observers {
-                    observer(data, origin)
+                    observer(data)
                 }
             }
             if firstPromptInput != nil {
@@ -2964,7 +2887,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         isClosed = true
         processPollGeneration &+= 1
         outputObservers.removeAll()
-        outputActivityObservers.removeAll()
         inputObservers.removeAll()
         resizeObservers.removeAll()
         FugueEventBus.shared.detach(self)

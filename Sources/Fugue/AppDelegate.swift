@@ -32,24 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     )
     private lazy var menuController = AppMenuController(delegate: self)
     var allLiveModels: [WorkspaceModel] { sessionRegistry.allLiveModels }
-    var frontWorkspaceModel: WorkspaceModel? {
-        let ordered = (NSApp?.orderedWindows ?? []).compactMap { $0 as? WorkspaceWindow }
-        if let keyOrFront = ordered.first(where: { !$0.model.isClosed }) {
-            return keyOrFront.model
-        }
-        return windows.first(where: { !$0.model.isClosed })?.model
-    }
     func hostWindow(for model: WorkspaceModel) -> WorkspaceWindow? {
         sessionRegistry.hostWindow(for: model)
     }
     var shutdowns = PTYShutdown.shared
     var replyToTermination: (NSApplication, Bool) -> Void = { app, allow in app.reply(toApplicationShouldTerminate: allow) }
-    var shutdownFinalizationDeadline: TimeInterval = 1.5
-    var feishuShutdownFinalizer: (@MainActor () async -> Void)?
     private(set) var terminationPending = false
     /// The "Fugue Server is not running" alert is up (Release builds): one at a time.
     var serverUnavailableAlertShown = false
-    private var shutdownFinalizationPending = false
     /// Asked before quitting while programs are busy; false keeps Fugue running.
     var confirmQuit: ([BusyProgram]) -> Bool = QuitConfirmation.ask
     /// Tests answer the Stop/Restart Server question here instead of a modal alert.
@@ -151,34 +141,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         bridge.ownerPairingConfirmation = { request in
             FeishuOwnerPairingPrompt.confirm(request)
-        }
-        bridge.sessionCreator = { [weak self] directory, sessionName in
-            guard let self, !self.terminationPending else { return nil }
-            if let anchor = self.frontWorkspaceModel ?? self.allLiveModels.first {
-                return anchor.createSession(name: sessionName, cwd: directory, select: true)
-            }
-            return self.createWorkspaceWindow(directory: directory, workspaceName: sessionName)?.model
-        }
-        bridge.scopedSessionCreator = { [weak self] anchorSession, directory, sessionName in
-            guard let self, !self.terminationPending else { return nil }
-            if let anchorSession, !anchorSession.isClosed {
-                return anchorSession.createSession(name: sessionName, cwd: directory, select: true)
-            }
-            if let anchor = self.frontWorkspaceModel ?? self.allLiveModels.first {
-                return anchor.createSession(name: sessionName, cwd: directory, select: true)
-            }
-            return self.createWorkspaceWindow(directory: directory, workspaceName: sessionName)?.model
-        }
-        bridge.backgroundSessionCreator = { [weak self] directory, sessionName in
-            guard let self, !self.terminationPending else { return nil }
-            if let anchor = self.frontWorkspaceModel ?? self.allLiveModels.first {
-                return anchor.createSession(name: sessionName, cwd: directory, select: false)
-            }
-            return self.createWorkspaceWindow(directory: directory, workspaceName: sessionName, focus: false)?.model
-        }
-        bridge.windowCreator = { [weak self] directory, sessionName in
-            guard let self, !self.terminationPending else { return nil }
-            return self.createWorkspaceWindow(directory: directory, workspaceName: sessionName)?.model
         }
         feishuBridge = bridge
         if start {
@@ -736,64 +698,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if terminationPending {
-            return (shutdownFinalizationPending || shutdowns.hasPending) ? .terminateLater : .terminateNow
+            return shutdowns.hasPending ? .terminateLater : .terminateNow
         }
         guard quitConfirmed() else {
             relaunchCancelled()
             return .terminateCancel
         }
         if let defaults = sessionDefaults { SessionRestore.confirmRestore(defaults) }
-        // Before anything closes: agent conversations are found from their running processes,
-        // and active Feishu bindings are archived synchronously so relaunch restores prior topics.
-        let resumedPaneIDs = saveSessionsForRestore()?.resumedAgentPaneIDs ?? []
-        feishuBridge?.archiveActiveBindingsForShutdown()
-
-        let asyncFinalizer: (@MainActor () async -> Void)?
-        if let customFinalizer = feishuShutdownFinalizer {
-            asyncFinalizer = customFinalizer
-        } else if NSClassFromString("XCTestCase") == nil, let bridge = feishuBridge, bridge.hasActiveBoundTopics {
-            asyncFinalizer = { await bridge.finalizeAllBoundTopicsForShutdown(resumedPaneIDs: resumedPaneIDs) }
-        } else {
-            asyncFinalizer = nil
-        }
-
-        if let asyncFinalizer {
-            terminationPending = true
-            shutdownFinalizationPending = true
-            var barrierCompleted = false
-            let finishBarrier: @MainActor () -> Void = { [weak self] in
-                guard let self, !barrierCompleted else { return }
-                barrierCompleted = true
-                self.shutdownFinalizationPending = false
-                self.closeOrDetachAllLiveModels()
-                if self.shutdowns.hasPending {
-                    self.shutdowns.whenFinished { [weak self] in
-                        guard let self, self.terminationPending else { return }
-                        self.replyToTermination(sender, true)
-                    }
-                } else if self.terminationPending {
-                    self.replyToTermination(sender, true)
-                }
-            }
-            // Topics the finalizer has not ended by the deadline stay for the next launch to resume.
-            let leaveUnfinishedForResume: @MainActor () -> Void = { [weak self] in
-                guard !barrierCompleted else { return }
-                self?.feishuBridge?.dropBindingsLeftForResume(resumedPaneIDs)
-            }
-            let deadline = max(0, shutdownFinalizationDeadline)
-            let finalizationTask = Task { @MainActor in
-                await asyncFinalizer()
-                finishBarrier()
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + deadline) {
-                finalizationTask.cancel()
-                MainActor.assumeIsolated {
-                    leaveUnfinishedForResume()
-                    finishBarrier()
-                }
-            }
-            return .terminateLater
-        }
+        // Before anything closes: agent conversations are found from their running processes.
+        saveSessionsForRestore()
 
         closeOrDetachAllLiveModels()
         guard shutdowns.hasPending else { return .terminateNow }
@@ -882,7 +795,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func saveSessionsBeforeClosing(_ closing: WorkspaceWindow) {
         func restorable(_ window: WorkspaceWindow) -> Bool { !window.model.isClosed }
         guard restorable(closing), !windows.contains(where: { $0 !== closing && restorable($0) }) else { return }
-        MainActor.assumeIsolated { feishuBridge?.archiveActiveBindingsForShutdown() }
         guard let defaults = sessionRestoreStore else { return }
         if WorkspacePreferencesStore.keepRunningAfterLastWindowClosed(in: defaults) {
             SessionRestore.confirmRestore(defaults)

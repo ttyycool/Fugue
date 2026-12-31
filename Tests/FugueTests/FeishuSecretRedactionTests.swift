@@ -1,10 +1,10 @@
 import XCTest
 @testable import Fugue
 
-/// What `FeishuStreamingCardBuilder` masks before text leaves for Feishu, and what it must leave alone.
+/// What `SecretRedaction` masks before text leaves for a diagnostics report, and what it must leave alone.
 final class FeishuSecretRedactionTests: XCTestCase {
     private func redact(_ text: String) -> String {
-        FeishuStreamingCardBuilder.redactSecrets(text)
+        SecretRedaction.redactSecrets(text)
     }
 
     func testValuesAssignedToSecretNamesAreMasked() {
@@ -30,11 +30,6 @@ final class FeishuSecretRedactionTests: XCTestCase {
         for (input, expected) in cases {
             XCTAssertEqual(redact(input), expected, input)
         }
-        // Inside the JSON of a card.
-        let card = String(decoding: try! JSONSerialization.data(withJSONObject: ["text": "DB_PASSWORD=postgres\nready"]), as: UTF8.self)
-        let cardOut = FeishuStreamingCardBuilder.redactSecretsInJSON(card)
-        XCTAssertFalse(cardOut.contains("postgres"))
-        XCTAssertTrue(cardOut.contains("DB_PASSWORD=[REDACTED_SECRET]"))
     }
 
     func testProseAndCodeThatOnlyMentionSecretsAreUnchanged() {
@@ -88,11 +83,7 @@ final class FeishuSecretRedactionTests: XCTestCase {
         ]
         for text in unchanged {
             XCTAssertEqual(redact(text), text)
-            XCTAssertEqual(FeishuStreamingCardBuilder.redactSensitiveAuditPatterns(text), text)
         }
-        // A card without secrets keeps its exact bytes: the JSON is not even decoded.
-        let card = "  { \"z\": 1, \"a\": \"12.3k tokens · 4 secrets rotated · key points below\" }  "
-        XCTAssertEqual(FeishuStreamingCardBuilder.redactSecretsInJSON(card), card)
     }
 
     // MARK: - Cost
@@ -100,10 +91,10 @@ final class FeishuSecretRedactionTests: XCTestCase {
     func testNewPatternsStayLinearOnLargeInputs() {
         func assertFast(_ name: String, _ input: String, file: StaticString = #filePath, line: UInt = #line) {
             let start = Date()
-            _ = FeishuStreamingCardBuilder.redactSensitiveAuditPatterns(input)
+            _ = SecretRedaction.redactSecrets(input)
             XCTAssertLessThan(Date().timeIntervalSince(start), 0.5, "\(name) must stay linear", file: file, line: line)
         }
-        // Each input is 100 to 200 KB, several times a large card; a pattern that went quadratic
+        // Each input is 100 to 200 KB, several times a large report; a pattern that went quadratic
         // on one would take minutes, not the tenth of a second the linear ones need.
         // Secret words with nothing assigned, and thousands of real assignments.
         assertFast("secret words", String(repeating: "password secret token api_key ", count: 3_500) + "token=x1")

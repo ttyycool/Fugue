@@ -3,88 +3,80 @@ import FugueControlProtocol
 
 /// Flat groups and the owner kept by fugue-server (`feishu_groups.v1`).
 ///
-/// With such a server the group bindings are the server's: it answers `/bind`, `/unbind`,
-/// `/primary`, `/share`, flat groups' messages and quoted messages itself, and no longer offers
-/// them to this app. The tab menu's "Bind to Feishu Group" items go to `feishu.groups.*`, and
-/// the binding the menu shows comes from `feishu.status`'s `group_bindings`. The server records
-/// the bot's owner itself (the first trusted person who acts); this app adopts the server's
-/// owner and target when `pairing_revision` moves. Older servers and no server: unchanged.
+/// The tab menu's "Bind to Feishu Group" items go to `feishu.groups.*`, and the binding the menu
+/// shows comes from `feishu.status`'s `group_bindings`. The server records the bot's owner itself
+/// (the first trusted person who acts); this app adopts the server's owner and target when
+/// `pairing_revision` moves.
 extension FeishuBridgeCoordinator {
     var serverGroupsClient: FugueServerClient? {
         guard let client = FugueServerRuntime.shared, client.isConnected, client.supportsFeishuGroups else { return nil }
         return client
     }
 
-    /// Keeps `serverGroupBindingObservedAt` aligned with the server's live flat group bindings so
-    /// `boundAt` stays stable across refreshes (including against older servers that omit
-    /// `bound_at_ms`) while resetting whenever a chat is rebound to a different block or unbound
-    /// and bound again.
-    func syncServerGroupBindingObservedAt(with bindings: [ServerFeishuGroupBindingDTO]) {
-        var next: [String: (blockID: String, observedAt: Date)] = [:]
-        for group in bindings {
-            if let ms = group.bound_at_ms {
-                next[group.chat_id] = (group.block_id, Date(timeIntervalSince1970: Double(ms) / 1000.0))
-            } else if let existing = serverGroupBindingObservedAt[group.chat_id],
-                      existing.blockID.caseInsensitiveCompare(group.block_id) == .orderedSame {
-                next[group.chat_id] = existing
-            } else {
-                let now = Date()
-                let stamp = now > serverGroupBindingLastObservedAt
-                    ? now
-                    : serverGroupBindingLastObservedAt.addingTimeInterval(0.001)
-                serverGroupBindingLastObservedAt = stamp
-                next[group.chat_id] = (group.block_id, stamp)
+    // MARK: - The tab menu's items
+
+    /// Whether the tab menu offers binding tabs to Feishu groups.
+    var offersGroupBinding: Bool {
+        preferences.enabled && preferences.isConfigured && preferences.allowInboundControl && preferences.isGroupFlatChatEnabled
+    }
+
+    /// Lists the bot's groups for the menu. The server asks Feishu; the list is there the next
+    /// time the menu opens.
+    func refreshDiscoveredChats() {
+        guard preferences.hasCredentials, let client = serverSendClient else { return }
+        let appID = preferences.trimmedAppID
+        Task { [weak self] in
+            guard let reply = try? await Self.forwardFeishuCLI(subcommand: "chats", args: [:], blockID: nil, client: client),
+                  let self, self.preferences.trimmedAppID == appID,
+                  let chats = reply["chats"] as? [[String: Any]] else { return }
+            self.discoveredChats = chats.compactMap { chat in
+                (chat["chat_id"] as? String).map { FeishuDiscoveredChat(id: $0, name: chat["name"] as? String ?? "") }
             }
         }
-        serverGroupBindingObservedAt = next
     }
 
-    private func resolvedServerGroupBoundAt(for group: ServerFeishuGroupBindingDTO) -> Date {
-        if let ms = group.bound_at_ms {
-            return Date(timeIntervalSince1970: Double(ms) / 1000.0)
-        }
-        if let cached = serverGroupBindingObservedAt[group.chat_id],
-           cached.blockID.caseInsensitiveCompare(group.block_id) == .orderedSame {
-            return cached.observedAt
-        }
-        return Date(timeIntervalSince1970: 0)
-    }
-
-    /// The server's flat group binding of `paneID`, as the tab menu shows it.
-    func serverGroupBinding(forPane paneID: UUID, client: FugueServerClient) -> FeishuGroupBinding? {
-        guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client,
+    /// The flat group `paneID` is bound to.
+    func groupBinding(forPane paneID: UUID) -> FeishuGroupBinding? {
+        guard let client = serverGroupsClient, let pane = locatePane(paneID)?.1, pane.serverClient === client,
               let blockID = pane.serverBlockID,
               let group = serverGroupBindings.first(where: { $0.block_id.caseInsensitiveCompare(blockID) == .orderedSame }) else { return nil }
         let name = group.chat_name.flatMap { $0.isEmpty ? nil : $0 } ?? group.chat_id
-        return FeishuGroupBinding(
-            chatID: group.chat_id,
-            chatName: name,
-            paneID: paneID,
-            boundAt: resolvedServerGroupBoundAt(for: group)
-        )
+        return FeishuGroupBinding(chatID: group.chat_id, chatName: name, paneID: paneID)
     }
 
-    /// The server's authoritative flat group binding for `chatID`, resolved to its live pane on
-    /// `client`. Nil when `chatID` is not bound on the server or its pane is not open here.
-    func serverGroupBinding(forChat chatID: String, client: FugueServerClient) -> FeishuGroupBinding? {
-        let cleanChatID = chatID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanChatID.isEmpty,
-              let group = serverGroupBindings.first(where: { $0.chat_id == cleanChatID }) else { return nil }
-        for model in allWorkspaceModels where !model.isClosed {
-            for pane in model.panes.values where !pane.isClosed && pane.serverClient === client {
-                if let blockID = pane.serverBlockID,
-                   blockID.caseInsensitiveCompare(group.block_id) == .orderedSame {
-                    let name = group.chat_name.flatMap { $0.isEmpty ? nil : $0 } ?? group.chat_id
-                    return FeishuGroupBinding(
-                        chatID: group.chat_id,
-                        chatName: name,
-                        paneID: pane.id,
-                        boundAt: resolvedServerGroupBoundAt(for: group)
-                    )
-                }
-            }
+    /// Binds a Feishu group to a tab from Fugue; a refusal shows in the settings banner.
+    func bindGroupFromTabMenu(chatID: String, chatName: String, paneID: UUID) async {
+        await runGroupsCall(onPane: paneID) { client, blockID in
+            try client.feishuGroupsBind(chatID: chatID, chatName: chatName, blockID: blockID)
         }
-        return nil
+    }
+
+    /// Creates a Feishu group named after the tab, with the owner in it, and binds it to the tab.
+    func createGroupAndBindFromTabMenu(paneID: UUID) async {
+        await runGroupsCall(onPane: paneID) { client, blockID in
+            try client.feishuGroupsCreateAndBind(blockID: blockID)
+        }
+    }
+
+    func unbindGroupFromTabMenu(chatID: String) async {
+        guard let client = serverGroupsClient else {
+            statusBanner = (L("Could not bind this group to the terminal tab."), true)
+            return
+        }
+        await runServerGroupsCall(client, failure: L("Could not bind this group to the terminal tab.")) {
+            try $0.feishuGroupsUnbind(chatID: chatID)
+        }
+    }
+
+    private func runGroupsCall(onPane paneID: UUID, _ call: @escaping (FugueServerClient, String) throws -> Void) async {
+        guard let client = serverGroupsClient, let pane = locatePane(paneID)?.1, pane.serverClient === client,
+              let blockID = pane.serverBlockID else {
+            statusBanner = (L("Could not bind this group to the terminal tab."), true)
+            return
+        }
+        await runServerGroupsCall(client, failure: L("Could not bind this group to the terminal tab.")) {
+            try call($0, blockID)
+        }
     }
 
     /// Reads the server's flat group bindings again (called when `settings.changed` announces a
@@ -114,33 +106,6 @@ extension FeishuBridgeCoordinator {
         }
         if let status = try? client.feishuStatus() {
             noteServerGroups(status)
-        }
-    }
-
-    /// The tab menu's binding of `paneID` to a group, on the server.
-    func bindGroupOnServer(chatID: String, chatName: String, paneID: UUID, client: FugueServerClient) async {
-        guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client, let blockID = pane.serverBlockID else {
-            statusBanner = (L("Could not bind this group to the terminal tab."), true)
-            return
-        }
-        await runServerGroupsCall(client, failure: L("Could not bind this group to the terminal tab.")) {
-            try $0.feishuGroupsBind(chatID: chatID, chatName: chatName, blockID: blockID)
-        }
-    }
-
-    func createGroupAndBindOnServer(paneID: UUID, client: FugueServerClient) async {
-        guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client, let blockID = pane.serverBlockID else {
-            statusBanner = (L("Could not bind this group to the terminal tab."), true)
-            return
-        }
-        await runServerGroupsCall(client, failure: L("Could not bind this group to the terminal tab.")) {
-            try $0.feishuGroupsCreateAndBind(blockID: blockID)
-        }
-    }
-
-    func unbindGroupOnServer(chatID: String, client: FugueServerClient) async {
-        await runServerGroupsCall(client, failure: L("Could not bind this group to the terminal tab.")) {
-            try $0.feishuGroupsUnbind(chatID: chatID)
         }
     }
 
@@ -181,12 +146,12 @@ extension FeishuBridgeCoordinator {
     // MARK: - `fugue feishu title`
 
     /// `fugue feishu title` on a pane the server hosts (`feishu_topic_title.v1`): the server
-    /// patches its topic's root cards. Nil when the server does not handle it (older server,
-    /// another host's pane, no server).
+    /// patches its topic's root cards. Nil when the server does not handle it (another host's pane,
+    /// no server).
     func forwardTopicTitleToServer(paneID: UUID, title: String) async throws -> [String: Any]? {
         guard let client = FugueServerRuntime.shared, client.isConnected,
               client.features?.contains(Self.serverTopicTitleFeature) == true,
-              let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client,
+              let pane = locatePane(paneID)?.1, pane.serverClient === client,
               let blockID = pane.serverBlockID else { return nil }
         let raw: Data = try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {

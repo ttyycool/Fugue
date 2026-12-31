@@ -881,7 +881,7 @@ final class DebugControlServer {
                         FeishuDiscoveredChat(id: "oc_preview_demo", name: "产品项目群", chatMode: "group"),
                         FeishuDiscoveredChat(id: "oc_preview_weekly", name: "团队周报同步", chatMode: "group"),
                     ]
-                    bridge.topicStore.recordRecentRouteChat("oc_preview_dispatch")
+                    bridge.debugPreviewRecentChatIDs = ["oc_preview_dispatch"]
                     model.setFeishuDefaultRoute(
                         FeishuGroupDefaultRoute(chatID: "oc_preview_dispatch", chatName: "project 讨论", chatMode: "topic")
                     )
@@ -893,8 +893,7 @@ final class DebugControlServer {
                             bridge.debugPreviewFlatBindings[flatPane.id] = FeishuGroupBinding(
                                 chatID: "oc_preview_flat",
                                 chatName: "Fugue 平铺测试群",
-                                paneID: flatPane.id,
-                                boundAt: Date()
+                                paneID: flatPane.id
                             )
                         }
                     }

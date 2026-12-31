@@ -392,9 +392,6 @@ struct FeishuTopicRoutingSheet: View {
     private var allSessions: [WorkspaceModel] {
         _ = sessionObserver.revision
         _ = coordinator.topicRoutingRevision
-        _ = coordinator.paneRoutes
-        _ = coordinator.groupBindings
-        _ = coordinator.boundTopics
         return coordinator.allWorkspaceModels
     }
 

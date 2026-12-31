@@ -13,8 +13,8 @@ extension FeishuBridgeCoordinator {
     /// Set once this app's scheduled tasks went to a server (`feishu.schedule.import`).
     static let schedulesHandedToServerDefaultsKey = "feishuBridgeSchedulesHandedToServer"
 
-    /// The connection to the server that runs the scheduled tasks; nil without one (no server,
-    /// an older server, or one that has not said what it supports yet).
+    /// The connection to the server that runs the scheduled tasks; nil without one (no server, or
+    /// one that has not said what it supports yet).
     var serverScheduleClient: FugueServerClient? {
         guard let client = FugueServerRuntime.shared, client.isConnected, client.supportsFeishuSchedules else {
             return nil
@@ -83,7 +83,6 @@ extension FeishuBridgeCoordinator {
         lastServerScheduleRevision = state.revision
         scheduleStore.mirrorServerState(tasks: state.tasks, runs: state.runs)
         scheduledTasks = state.tasks
-        scheduleRuns = state.runs
         // The dedicated workspace is a server session: show it as the window this app has for it.
         if let sessionID = state.dedicated_workspace_session_id,
            let workspace = allWorkspaceModels.first(where: { $0.serverSessionID == sessionID }),

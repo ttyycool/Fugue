@@ -105,7 +105,7 @@ final class FeishuServerOAuthTests: XCTestCase {
 
         let vaultURL = vaultDir.appendingPathComponent("feishu-user-oauth.json")
         try writeVault(vaultURL)
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging(), userOAuthVaultURL: vaultURL)
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, userOAuthVaultURL: vaultURL)
         FugueServerRuntime.shared = client
         coordinator.attachServerOAuthIfNeeded()
         XCTAssertTrue(runLoop(until: 5) { self.defaults.bool(forKey: FeishuBridgeCoordinator.userOAuthHandedToServerDefaultsKey) })

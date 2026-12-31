@@ -614,15 +614,6 @@ enum FeishuSessionLayout: String, Codable, CaseIterable, Identifiable, Sendable 
     }
 }
 
-/// Feishu behaviour that was a setting once and is fixed now. The preferences no longer hold
-/// these, a stored value (`FeishuBridgePreferences.retiredKeys`) is skipped when the preferences
-/// are read, and none is sent to fugue-server, which fixes the same (`bridge::settings::RETIRED_KEYS`).
-enum FeishuFixedBehavior {
-    /// "When a group has other bots" (`multiBotPolicy`): in a group that has other bots and made
-    /// no `/primary` choice, the bot waits for its @mention (the setting's default, `requireMention`).
-    static let actsAsPrimaryWithoutAGroupChoice = false
-}
-
 struct FeishuBridgePreferences: Codable, Equatable {
     var format = "fugue-feishu-bridge-v1"
     var enabled = false
@@ -760,28 +751,7 @@ struct FeishuBridgePreferences: Codable, Equatable {
         return receiveIDType
     }
 
-    /// The layout for a session starting in a conversation of `chatType`: direct messages always
-    /// use topics; groups follow `groupSessionLayout`.
-    func sessionLayout(forChatType chatType: String?) -> FeishuSessionLayout {
-        chatType == "p2p" ? .topic : groupSessionLayout
-    }
-
     var isGroupFlatChatEnabled: Bool { groupSessionLayout == .flat }
-
-    /// Flat groups follow their session's name, shown on topic cards, until a member renames them.
-    /// It applies while groups use the flat layout (it was a switch of its own, `autoRenameFlatGroups`).
-    var isFlatGroupAutoRenameActive: Bool { isGroupFlatChatEnabled }
-
-    var outputDisplayOptions: FeishuOutputDisplayOptions {
-        FeishuOutputDisplayOptions(
-            showToolCalls: showToolCalls,
-            showThinkingProcess: showThinkingProcess
-        )
-    }
-
-    var trimmedCardFooterExtensionCommand: String {
-        cardFooterExtensionCommand.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 
     var json: [String: Any] {
         [
@@ -910,10 +880,11 @@ struct FeishuBridgePreferences: Codable, Equatable {
         self.scheduleWorkspaceName = Self.normalizedScheduleWorkspaceName(scheduleWorkspaceName)
     }
 
-    /// Keys an earlier build stored for settings that are fixed now (`FeishuFixedBehavior`, and
-    /// the always-on user OAuth keepalive, flat-group renaming and card footer usage and reply
-    /// timing). They have no coding key: a stored value is skipped on reading and gone at the
-    /// next save.
+    /// Keys an earlier build stored for settings that are fixed now: the always-on user OAuth
+    /// keepalive, flat-group renaming and card footer usage and reply timing, and that the bot
+    /// waits for its @mention in a group with other bots. They have no coding key: a stored value
+    /// is skipped on reading and gone at the next save. None is sent to fugue-server, which fixes
+    /// the same (`bridge::settings::RETIRED_KEYS`).
     static let retiredKeys = [
         "userOAuthKeepaliveEnabled", "autoRenameFlatGroups", "multiBotPolicy", "showCardUsage", "showReplyTiming",
         "webTerminalAgentsSkipPermissions",

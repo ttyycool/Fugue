@@ -3,10 +3,10 @@ import XCTest
 @testable import Fugue
 import FugueTestDefaults
 
-/// In server mode fugue-server holds the only Feishu connection. It passes each inbound event to
-/// the app, which claims it and handles it with the code it uses for its own connection's events:
-/// the launcher, slash commands, images and files, group bindings, collaborators. An event the
-/// server kept (no claim in time) is the server's alone.
+/// fugue-server holds the only Feishu connection and answers what comes in. What would make its
+/// sender the owner of an unpaired bot it offers to the app, which claims it and asks the Mac's
+/// user (`FeishuOwnerPairing`). The app claims anything else it is offered too and does nothing
+/// with it; an event the server kept (no claim in time) is the server's alone.
 final class FeishuServerInboundForwardingTests: XCTestCase {
     var suiteName: String!
     var defaults: UserDefaults!
@@ -28,7 +28,6 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
     // MARK: - Fixtures
 
     private static let owner = "ou_7d8a6e6df7621556ce0d21922b676706"
-    private static let bot = "ou_bot_fugue"
     private static let group = "oc_team"
     private static let dm = "oc_5ad11d72b830411d72b836c20"
 
@@ -48,79 +47,19 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
         }
     }
 
-    /// In server mode the app opens no Feishu connection of its own.
-    private final class NoOwnConnection: FeishuLongConnectionTransport, @unchecked Sendable {
-        var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-        var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-        func start(preferences: FeishuBridgePreferences) {}
-        func stop() {}
-    }
-
-    private struct Harness {
-        let messaging: MockFeishuMessaging
-        let model: WorkspaceModel
-        let coordinator: FeishuBridgeCoordinator
-        let delivered: () -> [(paneID: UUID, text: String)]
-    }
-
+    /// A coordinator of a bot connected by hand: it has credentials but neither target nor owner.
     @MainActor
-    private func makeHarness(
-        enabled: Bool = true,
-        flat: Bool = false,
-        grants: [FeishuCollaboratorGrant] = []
-    ) async throws -> Harness {
-        let messaging = MockFeishuMessaging()
-        messaging.identityToReturn = FeishuBotIdentity(botName: "Fugue", avatarURL: nil, chatName: nil, chatMode: "p2p", botOpenID: Self.bot)
-        messaging.discoveredChatsToReturn = [FeishuDiscoveredChat(id: Self.group, name: "Team")]
-        let model = WorkspaceModel(cwd: "/tmp", defaults: defaults, startShell: false)
-        var delivered: [(paneID: UUID, text: String)] = []
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: messaging,
-            transport: NoOwnConnection(),
-            modelsProvider: { [model] }
-        )
-        coordinator.modelCatalogDiscoverer = { _ in [] }
-        coordinator.terminalCaptureProvider = { _ in "⏺ Ready for instructions." }
-        coordinator.textDeliveryObserver = { paneID, text, _ in delivered.append((paneID, text)) }
-        coordinator.paneSpawner = { ws, cwd, label in
-            ws.newTab(cwd: cwd, command: TerminalLaunchCommand(arguments: ["/usr/bin/tail", "-f", "/dev/null"]), label: label, focus: true)
-        }
+    private func makeCoordinator(enabled: Bool = true, receiveIDType: FeishuReceiveIDType = .openID) -> FeishuBridgeCoordinator {
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: { [] })
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: enabled,
             appID: "cli_test_app",
             appSecret: "sec_forward",
-            targetID: Self.owner,
-            receiveIDType: .openID,
-            ownerOpenID: Self.owner,
-            collaboratorGrants: grants,
-            groupSessionLayout: flat ? .flat : .topic
+            targetID: "",
+            receiveIDType: receiveIDType,
+            allowInboundControl: true
         ))
-        coordinator.refreshBotIdentity()
-        let deadline = Date().addingTimeInterval(1.5)
-        while coordinator.botOpenID == nil && Date() < deadline {
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
-        XCTAssertEqual(coordinator.botOpenID, Self.bot)
-        return Harness(messaging: messaging, model: model, coordinator: coordinator, delivered: { delivered })
-    }
-
-    /// A pane whose foreground program reports itself through an active agent status hook.
-    @MainActor
-    private func agentPane(in model: WorkspaceModel) async throws -> TerminalPane {
-        let pane = try XCTUnwrap(model.newTab(cwd: "/tmp", command: TerminalLaunchCommand(arguments: ["/usr/bin/tail", "-f", "/dev/null"])))
-        pane.title = "Claude Code"
-        let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline {
-            _ = pane.liveForegroundProcessAndDirectoryForCapture()
-            if ProgramIconCatalog.normalized(pane.programName) == "tail" && pane.controlMetrics.pid > 0 { break }
-            try await Task.sleep(nanoseconds: 30_000_000)
-        }
-        pane.statuses["agent"] = ProgramStatus(
-            id: "agent", state: 1, kind: 0, progress: -1, app: "claude", message: "", title: "Claude Code", since: Date()
-        )
-        XCTAssertTrue(FeishuBridgeSyncEngine.isAgentRunningInForeground(pane))
-        return pane
+        return coordinator
     }
 
     /// `im.message.receive_v1` as Feishu's long connection delivers it (schema 2.0).
@@ -131,13 +70,10 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
         chatID: String = dm,
         chatType: String = "p2p",
         sender: String = owner,
+        senderType: String = "user",
         messageType: String = "text",
-        content: [String: Any],
-        mentionsBot: Bool = false
+        content: [String: Any]
     ) -> Data {
-        let mentions: [[String: Any]] = mentionsBot
-            ? [["key": "@_user_1", "id": ["open_id": bot, "union_id": "on_bot", "user_id": ""], "name": "Fugue", "tenant_key": "2ed263bf32cf1651"]]
-            : []
         let payload: [String: Any] = [
             "schema": "2.0",
             "header": [
@@ -151,7 +87,7 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
             "event": [
                 "sender": [
                     "sender_id": ["union_id": "on_8ed6aa67826108097d9ee143816345", "user_id": "e33ggbyz", "open_id": sender],
-                    "sender_type": "user",
+                    "sender_type": senderType,
                     "tenant_key": "2ed263bf32cf1651"
                 ],
                 "message": [
@@ -165,7 +101,7 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
                     "chat_type": chatType,
                     "message_type": messageType,
                     "content": String(decoding: try! JSONSerialization.data(withJSONObject: content), as: UTF8.self),
-                    "mentions": mentions,
+                    "mentions": [],
                     "user_agent": "Mozilla/5.0 Lark/7.30.6"
                 ]
             ]
@@ -178,14 +114,9 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
         eventID: String,
         messageID: String,
         chatID: String = dm,
-        value: [String: Any],
-        formValue: [String: Any]? = nil
+        value: [String: Any]
     ) -> Data {
-        var action: [String: Any] = ["value": value, "tag": "button"]
-        if let formValue {
-            action["form_value"] = formValue
-            action["name"] = "submit"
-        }
+        let action: [String: Any] = ["value": value, "tag": "button"]
         let payload: [String: Any] = [
             "schema": "2.0",
             "header": [
@@ -219,13 +150,11 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
     /// Offers `event` to the app and waits for it to be handled.
     @MainActor
     @discardableResult
-    private func deliver(_ event: ServerFeishuInboundEvent, to h: Harness, through server: FakeServer) async -> Bool {
-        guard let task = await h.coordinator.takeServerForwardedInbound(event, channel: server) else { return false }
+    private func deliver(_ event: ServerFeishuInboundEvent, to coordinator: FeishuBridgeCoordinator, through server: FakeServer) async -> Bool {
+        guard let task = await coordinator.takeServerForwardedInbound(event, channel: server) else { return false }
         await task.value
         return true
     }
-
-    private static func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
 
     // MARK: - The server's frame
 
@@ -239,191 +168,248 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
         guard case .message(let msg) = FeishuInboundParser.parse(payload: decoded.payload) else {
             return XCTFail("the app's own parser reads it")
         }
-        XCTAssertEqual(msg.messageID, "om_1")
-        XCTAssertEqual(msg.senderOpenID, Self.owner)
+        XCTAssertEqual(msg, FeishuInboundMessage(eventID: "ev1", chatID: Self.dm, chatType: "p2p", senderOpenID: Self.owner, text: "hi"))
 
         // Other events on the connection are not Feishu's.
         XCTAssertNil(ServerFeishuInboundEvent.decode(eventFrame: Data(#"{"seq":3,"event":"block.output","block_id":"block:A"}"#.utf8)))
         XCTAssertNil(ServerFeishuInboundEvent.decode(eventFrame: Data(#"{"event":"peer.request","id":"p1","request":{}}"#.utf8)))
     }
 
-    // MARK: - Messages
+    func testTheParserReadsWhoSentWhatFromWhere() {
+        func text(_ content: [String: Any], type: String = "text") -> String? {
+            guard case .message(let msg) = FeishuInboundParser.parse(
+                payload: Self.message(eventID: "ev", messageID: "om", messageType: type, content: content)
+            ) else { return nil }
+            return msg.text
+        }
+        XCTAssertEqual(text(["text": "@_user_1 fix the tests"]), "fix the tests", "a mention's placeholder is not the text")
+        XCTAssertEqual(text([
+            "title": "Compare",
+            "content": [[["tag": "text", "text": "these "], ["tag": "a", "text": "two"]], [["tag": "img", "image_key": "img_1"]]]
+        ], type: "post"), "Compare\nthese two")
+        XCTAssertEqual(text(["zh_cn": ["title": "", "content": [[["tag": "text", "text": "你好"]]]]], type: "post"), "你好")
+        XCTAssertEqual(text(["image_key": "img_1"], type: "image"), "", "an image has no text to show")
+
+        XCTAssertNil(FeishuInboundParser.parse(payload: Self.message(eventID: "ev", messageID: "om", senderType: "app", content: ["text": "hi"])),
+                     "another bot is nobody's owner")
+        XCTAssertNil(FeishuInboundParser.parse(payload: Data(#"{"header":{"event_type":"im.chat.updated_v1"},"event":{}}"#.utf8)))
+        XCTAssertNil(FeishuInboundParser.parse(payload: Data("no json".utf8)))
+        XCTAssertEqual(
+            FeishuInboundParser.parse(payload: Self.cardAction(eventID: "ev_c", messageID: "om_card", value: ["op": "x"])),
+            .cardAction(FeishuInboundCardAction(eventID: "ev_c", openChatID: Self.dm, operatorOpenID: Self.owner))
+        )
+    }
+
+    // MARK: - The owner question
+
+    private var messageCounter = 0
+
+    /// A direct message to the bot, as the server offers it.
+    @MainActor
+    private func dm(from sender: String, _ text: String = "hi") -> ServerFeishuInboundEvent {
+        messageCounter += 1
+        return offered(Self.message(eventID: "ev_dm_\(messageCounter)", messageID: "om_dm_\(messageCounter)", sender: sender, content: ["text": text]))
+    }
 
     @MainActor
-    func testAClaimedTopLevelMessageOpensTheAppsLauncherOnce() async throws {
-        let h = try await makeHarness()
-        defer { h.model.closeAll() }
+    private func assertUnpaired(_ coordinator: FeishuBridgeCoordinator, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "", file: file, line: line)
+        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "", file: file, line: line)
+    }
+
+    /// No way to ask on this Mac means no.
+    @MainActor
+    func testNobodyBecomesTheOwnerWithoutAWayToAsk() async {
+        let coordinator = makeCoordinator()
         let server = FakeServer()
-        let payload = Self.message(eventID: "ev_top", messageID: "om_top", content: ["text": "帮我看看这个仓库"])
-
-        let handled = await deliver(offered(payload), to: h, through: server)
-
-        XCTAssertTrue(handled)
-        XCTAssertEqual(server.claims.count, 1)
-        XCTAssertEqual(h.messaging.postedCards.count, 1, "the launcher card")
-        let launcher = Self.text(try XCTUnwrap(h.messaging.postedCards.first).data)
-        XCTAssertTrue(launcher.contains("launcher_submit"), launcher)
-        XCTAssertTrue(launcher.contains("帮我看看这个仓库"), "the message is the session's first prompt")
-
-        // Offered again (Feishu delivered it twice and the server passed it on twice): one launcher.
-        await deliver(offered(payload), to: h, through: server)
-        XCTAssertEqual(h.messaging.postedCards.count, 1)
+        XCTAssertNil(coordinator.ownerPairingConfirmation)
+        await deliver(dm(from: "ou_stranger"), to: coordinator, through: server)
+        await deliver(dm(from: "ou_stranger", "/new"), to: coordinator, through: server)
+        assertUnpaired(coordinator)
+        XCTAssertEqual(server.claims.count, 2)
         XCTAssertTrue(server.answers.isEmpty, "messages need no answer")
     }
 
     @MainActor
-    func testAnEventTheServerKeptIsLeftToIt() async throws {
-        let h = try await makeHarness()
-        defer { h.model.closeAll() }
+    func testADeniedSenderPairsNothingAndIsNotAskedAboutAgain() async {
+        let coordinator = makeCoordinator()
         let server = FakeServer()
-        let event = offered(Self.message(eventID: "ev_late", messageID: "om_late", content: ["text": "新开一个会话"]))
+        var asked: [FeishuOwnerPairingRequest] = []
+        coordinator.ownerPairingConfirmation = { request in
+            asked.append(request)
+            return false
+        }
+        await deliver(dm(from: "ou_stranger", "  hello\nthere  "), to: coordinator, through: server)
+        XCTAssertEqual(asked, [
+            FeishuOwnerPairingRequest(openID: "ou_stranger", isDirectMessage: true, chatID: "", messagePreview: "hello\nthere")
+        ])
+        await deliver(dm(from: "ou_stranger", "/new"), to: coordinator, through: server)
+        XCTAssertEqual(asked.count, 1, "A denied sender must not be able to bring the question back")
+        await deliver(dm(from: "ou_other"), to: coordinator, through: server)
+        XCTAssertEqual(asked.map(\.openID), ["ou_stranger", "ou_other"])
+        assertUnpaired(coordinator)
+    }
+
+    @MainActor
+    func testAnAllowedSenderBecomesOwnerAndTargetOnce() async {
+        let coordinator = makeCoordinator()
+        let server = FakeServer()
+        var asked = 0
+        coordinator.ownerPairingConfirmation = { _ in
+            asked += 1
+            return true
+        }
+        let first = dm(from: "ou_me")
+        await deliver(first, to: coordinator, through: server)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_me")
+        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_me")
+        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
+        XCTAssertEqual(coordinator.statusBanner?.message, "Paired with your Feishu Direct Message automatically.")
+
+        await deliver(dm(from: "ou_stranger"), to: coordinator, through: server)
+        XCTAssertEqual(asked, 1, "Once an owner exists nobody else is offered ownership")
+        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_me")
+    }
+
+    /// Only one question is on screen at a time, and an answer that arrives after the Mac was
+    /// paired another way changes nothing.
+    @MainActor
+    func testOneQuestionAtATimeAndALateAnswerChangesNothing() async throws {
+        let coordinator = makeCoordinator()
+        let server = FakeServer()
+        var asked: [String] = []
+        var answer: CheckedContinuation<Bool, Never>?
+        coordinator.ownerPairingConfirmation = { request in
+            asked.append(request.openID)
+            return await withCheckedContinuation { answer = $0 }
+        }
+        let started = await coordinator.takeServerForwardedInbound(dm(from: "ou_first"), channel: server)
+        let pending = try XCTUnwrap(started)
+        for _ in 0..<200 where answer == nil {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(asked, ["ou_first"])
+        await deliver(dm(from: "ou_second"), to: coordinator, through: server)
+        XCTAssertEqual(asked, ["ou_first"], "A second sender must not stack another question")
+        assertUnpaired(coordinator)
+
+        // The user pins themselves in Settings while the question is still open, then clicks Allow.
+        coordinator.updatePreferences {
+            $0.ownerOpenID = "ou_set_in_settings"
+            $0.targetID = "ou_set_in_settings"
+            $0.receiveIDType = .openID
+        }
+        try XCTUnwrap(answer).resume(returning: true)
+        await pending.value
+        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_set_in_settings")
+        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_set_in_settings")
+    }
+
+    /// An owner recorded beforehand (one-click registration) is never put to a vote: the owner
+    /// pairs a cleared target without a question, and nobody else can.
+    @MainActor
+    func testARecordedOwnerPairsWithoutAQuestion() async {
+        let coordinator = makeCoordinator()
+        let server = FakeServer()
+        coordinator.ownerPairingConfirmation = { request in
+            XCTFail("No confirmation is needed when an owner is already recorded (asked for \(request.openID))")
+            return true
+        }
+        coordinator.updatePreferences { $0.ownerOpenID = "ou_registered_owner" }
+        await deliver(dm(from: "ou_stranger"), to: coordinator, through: server)
+        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "")
+        await deliver(dm(from: "ou_registered_owner"), to: coordinator, through: server)
+        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_registered_owner")
+        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_registered_owner")
+    }
+
+    /// Waiting for a direct message, a group message pairs nothing; waiting for a group, it pairs
+    /// the group. A message without a sender never pairs.
+    @MainActor
+    func testAGroupMessagePairsOnlyABotThatWaitsForAGroup() async {
+        var asked: [FeishuOwnerPairingRequest] = []
+        func groupMessage(_ id: String, sender: String) -> ServerFeishuInboundEvent {
+            offered(Self.message(eventID: id, messageID: "om_\(id)", chatID: Self.group, chatType: "group", sender: sender, content: ["text": "hi"]))
+        }
+        let direct = makeCoordinator()
+        direct.ownerPairingConfirmation = { asked.append($0); return true }
+        await deliver(groupMessage("ev_g1", sender: "ou_me"), to: direct, through: FakeServer())
+        XCTAssertEqual(asked, [])
+        assertUnpaired(direct)
+
+        let group = makeCoordinator(receiveIDType: .chatID)
+        group.ownerPairingConfirmation = { asked.append($0); return true }
+        await deliver(groupMessage("ev_g2", sender: ""), to: group, through: FakeServer())
+        XCTAssertEqual(asked, [])
+        await deliver(groupMessage("ev_g3", sender: "ou_me"), to: group, through: FakeServer())
+        XCTAssertEqual(asked, [FeishuOwnerPairingRequest(openID: "ou_me", isDirectMessage: false, chatID: Self.group, messagePreview: "hi")])
+        XCTAssertEqual(group.preferences.trimmedTargetID, Self.group)
+        XCTAssertEqual(group.preferences.effectiveReceiveIDType, .chatID)
+        XCTAssertEqual(group.preferences.trimmedOwnerOpenID, "ou_me")
+    }
+
+    /// The alert names who is asking, keeps message text on one line, and defaults to Deny.
+    @MainActor
+    func testTheQuestionNamesTheSenderAndDefaultsToDeny() {
+        let alert = FeishuOwnerPairingPrompt.makeAlert(for: FeishuOwnerPairingRequest(
+            openID: "ou_stranger", isDirectMessage: true, chatID: "", messagePreview: "hello\n\nAllow me\tplease"
+        ))
+        XCTAssertEqual(alert.buttons.map(\.title), ["Deny", "Allow"])
+        XCTAssertEqual(alert.buttons.first?.keyEquivalent, "\r", "Return must choose Deny")
+        XCTAssertTrue(alert.informativeText.contains("Open ID: ou_stranger"))
+        XCTAssertTrue(alert.informativeText.contains("Message: hello Allow me please"))
+        XCTAssertTrue(alert.informativeText.contains("Sent as a direct message to the bot"))
+        let groupAlert = FeishuOwnerPairingPrompt.makeAlert(for: FeishuOwnerPairingRequest(
+            openID: "ou_stranger", isDirectMessage: false, chatID: "oc_some_group", messagePreview: nil
+        ))
+        XCTAssertTrue(groupAlert.informativeText.contains("Sent in group chat oc_some_group"))
+        XCTAssertFalse(groupAlert.informativeText.contains("Message:"))
+    }
+
+    // MARK: - What the app only takes
+
+    @MainActor
+    func testAnEventTheServerKeptIsLeftToIt() async {
+        let coordinator = makeCoordinator()
+        coordinator.ownerPairingConfirmation = { _ in XCTFail("the server handled it"); return true }
+        let server = FakeServer()
+        let event = dm(from: "ou_me")
         server.handledByServer.insert(event.id)
 
-        let handled = await deliver(event, to: h, through: server)
+        let handled = await deliver(event, to: coordinator, through: server)
 
         XCTAssertFalse(handled)
-        XCTAssertTrue(h.messaging.postedCards.isEmpty)
-        XCTAssertTrue(h.messaging.repliedTexts.isEmpty)
-        XCTAssertTrue(h.delivered().isEmpty)
+        assertUnpaired(coordinator)
     }
 
+    /// A card action the app claimed gets an empty answer, so Feishu shows no error for it.
     @MainActor
-    func testAReplyInABoundTopicReachesItsAgentWithItsImages() async throws {
-        let h = try await makeHarness()
-        defer { h.model.closeAll() }
-        let pane = try await agentPane(in: h.model)
-        let topicRaw = try await h.coordinator.syncPaneInternal(pane: pane, in: h.model, force: true, allowCreateTopic: true)
-        let topic = try XCTUnwrap(topicRaw)
-        let image = FileManager.default.temporaryDirectory.appendingPathComponent("fugue-forward-\(UUID().uuidString).png")
-        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: image)
-        defer { try? FileManager.default.removeItem(at: image) }
-        h.messaging.imageDownloadHandler = { _, _ in FeishuDownloadedImage(url: image, contentType: "image/png", byteCount: 4) }
-        let post: [String: Any] = [
-            "title": "",
-            "content": [[
-                ["tag": "text", "text": "对比这张截图"],
-                ["tag": "img", "image_key": "img_v3_02ab_5d1e7c0e", "width": 640, "height": 480]
-            ]]
-        ]
-
-        await deliver(offered(Self.message(
-            eventID: "ev_img", messageID: "om_img", replyTo: topic.rootMessageID, messageType: "post", content: post
-        )), to: h, through: FakeServer())
-
-        XCTAssertEqual(h.messaging.downloadedImageRequests.map(\.imageKey), ["img_v3_02ab_5d1e7c0e"])
-        XCTAssertEqual(h.delivered().map(\.paneID), [pane.id])
-        XCTAssertEqual(h.delivered().map(\.text), ["对比这张截图 \(image.path)"])
-    }
-
-    @MainActor
-    func testGroupBindingWorksFromForwardedMessagesAndCardForms() async throws {
-        let h = try await makeHarness(flat: true)
-        defer { h.model.closeAll() }
-        let pane = try await agentPane(in: h.model)
-        let server = FakeServer()
-
-        // `@Fugue /bind` posts the tab picker.
-        await deliver(offered(Self.message(
-            eventID: "ev_bind", messageID: "om_bind", chatID: Self.group, chatType: "group",
-            content: ["text": "@_user_1 /bind"], mentionsBot: true
-        )), to: h, through: server)
-        let picker = try XCTUnwrap(h.messaging.quotedReplies.last)
-        XCTAssertTrue(Self.text(picker.data).contains(pane.id.uuidString))
-
-        // Submitting the picker's form binds the group; its answer goes back through the server.
-        let submit = offered(Self.cardAction(
-            eventID: "ev_bind_submit", messageID: picker.id, chatID: Self.group,
-            value: ["op": "group_bind_submit", "chat": Self.group],
-            formValue: ["target_pane": pane.id.uuidString]
-        ), kind: "card_action")
-        await deliver(submit, to: h, through: server)
-
-        XCTAssertEqual(h.coordinator.groupBinding(forPane: pane.id)?.chatID, Self.group)
-        let answer = try XCTUnwrap(server.answers.first)
-        XCTAssertEqual(answer.id, submit.id)
-        XCTAssertEqual((answer.response?["toast"] as? [String: Any])?["type"] as? String, "success")
-    }
-
-    @MainActor
-    func testOnlyGrantedMembersReachABoundGroupsTab() async throws {
-        let grant = FeishuCollaboratorGrant(granteeOpenID: "ou_member", granteeName: "Member", scope: .chat, chatID: Self.group)
-        let h = try await makeHarness(flat: true, grants: [grant])
-        defer { h.model.closeAll() }
-        let pane = try await agentPane(in: h.model)
-        await h.coordinator.bindGroupFromTabMenu(chatID: Self.group, chatName: "Team", paneID: pane.id)
-        let server = FakeServer()
-
-        await deliver(offered(Self.message(
-            eventID: "ev_m", messageID: "om_m", chatID: Self.group, chatType: "group", sender: "ou_member",
-            content: ["text": "@_user_1 please rerun"], mentionsBot: true
-        )), to: h, through: server)
-        await deliver(offered(Self.message(
-            eventID: "ev_s", messageID: "om_s", chatID: Self.group, chatType: "group", sender: "ou_stranger",
-            content: ["text": "@_user_1 rm -rf /"], mentionsBot: true
-        )), to: h, through: server)
-
-        XCTAssertEqual(h.delivered().map(\.text), ["please rerun"])
-        XCTAssertTrue(Self.text(try XCTUnwrap(h.messaging.quotedReplies.last).data).contains("Read-Only Group"))
-    }
-
-    // MARK: - Card actions
-
-    @MainActor
-    func testACardActionsAnswerGoesBackThroughTheServer() async throws {
-        let h = try await makeHarness()
-        defer { h.model.closeAll() }
+    func testACardActionIsAnsweredWithNothing() async {
+        let coordinator = makeCoordinator()
+        coordinator.updatePreferences {
+            $0.targetID = Self.owner
+            $0.ownerOpenID = Self.owner
+        }
         let server = FakeServer()
         let press = offered(Self.cardAction(eventID: "ev_c", messageID: "om_card", value: ["op": "no_such_button"]), kind: "card_action")
 
-        await deliver(press, to: h, through: server)
+        await deliver(press, to: coordinator, through: server)
 
-        XCTAssertEqual(server.answers.map(\.id), [press.id])
-        let toast = try XCTUnwrap(server.answers.first?.response?["toast"] as? [String: Any])
-        XCTAssertEqual(toast["content"] as? String, L("Please reply directly in this topic thread to send prompts."))
-    }
-
-    @MainActor
-    func testWithFeishuOffInFugueForwardedEventsAreTakenAndIgnored() async throws {
-        let h = try await makeHarness(enabled: false)
-        defer { h.model.closeAll() }
-        let server = FakeServer()
-        let press = offered(Self.cardAction(eventID: "ev_c", messageID: "om_card", value: ["op": "no_such_button"]), kind: "card_action")
-
-        await deliver(offered(Self.message(eventID: "ev_top", messageID: "om_top", content: ["text": "hi"])), to: h, through: server)
-        await deliver(press, to: h, through: server)
-
-        XCTAssertEqual(server.claims.count, 2, "taken, so the server does not act on them either")
-        XCTAssertTrue(h.messaging.postedCards.isEmpty)
         XCTAssertEqual(server.answers.map(\.id), [press.id])
         XCTAssertNil(server.answers.first?.response)
     }
 
-    // MARK: - Web terminal links
-
     @MainActor
-    func testAPaneTheServerHostsGetsTheServersLink() {
-        let hosted = UUID()
-        let other = UUID()
-        var requests: [(UUID, Bool, Bool)] = []
-        let host = FeishuWebTerminalHost(
-            hostsPane: { $0 == hosted },
-            issue: { paneID, writable, workspace in
-                requests.append((paneID, writable, workspace))
-                return FeishuWebTerminalLink(url: "https://relay.example/t/abc/s/block:X?ticket=t", paneID: paneID, writable: writable, expiresAt: Date().addingTimeInterval(900))
-            }
-        )
+    func testWithFeishuOffInFugueOfferedEventsAreTakenAndIgnored() async {
+        let coordinator = makeCoordinator(enabled: false)
+        coordinator.ownerPairingConfirmation = { _ in XCTFail("Feishu is off"); return true }
+        let server = FakeServer()
 
-        XCTAssertEqual(host.issueAccessLink(for: hosted, writable: true, workspace: true)?.url, "https://relay.example/t/abc/s/block:X?ticket=t")
-        XCTAssertEqual(host.issueReadOnlyLink(for: hosted)?.writable, false)
-        XCTAssertNil(host.issueReadOnlyLink(for: hosted, viewLifetime: 0), "the collaborator's grant has just run out")
-        XCTAssertNil(host.issueAccessLink(for: other, writable: true, workspace: true), "another host's terminal")
-        XCTAssertEqual(requests.map(\.1), [true, false])
-        XCTAssertEqual(requests.map(\.2), [true, false])
+        await deliver(dm(from: "ou_me"), to: coordinator, through: server)
 
-        // A card offers the button, never the link itself.
-        XCTAssertNil(host.cardOptions(for: hosted).url)
-        XCTAssertTrue(host.cardOptions(for: hosted).enableCallback)
-        XCTAssertFalse(host.cardOptions(for: other).enableCallback)
+        XCTAssertEqual(server.claims.count, 1, "taken, so the server does not act on it either")
+        assertUnpaired(coordinator)
     }
 
     // MARK: - End to end, with a real fugue-server
@@ -445,7 +431,7 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
     }
 
     @MainActor
-    func testWithARealServerTheAppTakesEachEventOnceAndTheServerTheRestWhenItIsGone() async throws {
+    func testARealServerOffersTheAppAnUnpairedBotsFirstMessage() async throws {
         let binary = try serverBinary()
         let stateDir = URL(fileURLWithPath: "/tmp/fg-fwd-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -494,29 +480,34 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
             XCTFail("timed out waiting for \(what)")
         }
 
-        let h = try await makeHarness()
-        defer { h.model.closeAll() }
-        h.coordinator.attachServerInbound(client: client)
+        // An enabled bot with neither target nor owner. Without credentials the server connects to
+        // no Feishu.
+        try await offMain { try observer.feishuSetConfigObject(["enabled": true, "receive_id_type": "open_id"]) }
+
+        let coordinator = makeCoordinator()
+        var asked: [String] = []
+        coordinator.ownerPairingConfirmation = { request in
+            asked.append(request.openID)
+            return true
+        }
+        coordinator.attachServerInbound(client: client)
         try await waitFor("the app's subscription") { try await status().app_inbound_connected == true }
 
-        let top = Self.message(eventID: "ev_e2e", messageID: "om_e2e", content: ["text": "帮我看看这个仓库"])
-        try await inject(top)
-        try await waitFor("the app's launcher") { h.messaging.postedCards.count == 1 }
-        try await inject(top)
-        try await inject(Self.cardAction(eventID: "ev_e2e_card", messageID: "om_card", value: ["op": "no_such_button"]))
-        try await waitFor("the card action") { try await status().inbound_forwarded == 2 }
-        XCTAssertEqual(h.messaging.postedCards.count, 1, "Feishu's second delivery is not handled again")
-        let whileConnected = try await status()
-        XCTAssertEqual(whileConnected.inbound_server_handled, 0, "the server handled nothing the app took")
+        let first = Self.message(eventID: "ev_e2e", messageID: "om_e2e", content: ["text": "hi"])
+        try await inject(first)
+        try await waitFor("the owner question") { coordinator.preferences.trimmedOwnerOpenID == Self.owner }
+        try await inject(first)
+        try await waitFor("the event's end") { try await status().inbound_forwarded == 1 }
+        XCTAssertEqual(asked, [Self.owner], "Feishu's second delivery is not offered again")
 
-        // Fugue quits: the server answers by itself, and the app hears nothing more.
-        h.coordinator.detachServerInbound()
+        // Fugue quits: nobody can allow an owner, so the message pairs nothing.
+        coordinator.detachServerInbound()
         client.disconnect()
         try await waitFor("the subscription to end") { try await status().app_inbound_connected == false }
-        try await inject(Self.message(eventID: "ev_e2e_2", messageID: "om_e2e_2", content: ["text": "还在吗"]))
-        try await waitFor("the server's own answer") { try await status().inbound_server_handled == 1 }
-        XCTAssertEqual(h.messaging.postedCards.count, 1)
+        try await inject(Self.message(eventID: "ev_e2e_2", messageID: "om_e2e_2", content: ["text": "hi"]))
+        try await waitFor("the server dropping it") { try await status().inbound_server_handled == 1 }
         let afterQuit = try await status()
-        XCTAssertEqual(afterQuit.inbound_forwarded, 2)
+        XCTAssertEqual(afterQuit.inbound_forwarded, 1)
+        XCTAssertEqual(afterQuit.owner_open_id ?? "", "")
     }
 }

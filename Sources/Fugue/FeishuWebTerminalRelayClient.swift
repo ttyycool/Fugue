@@ -1,28 +1,5 @@
 import Foundation
 
-enum FeishuWebTerminalRelayState: Equatable, Sendable {
-    case disconnected
-    case connecting
-    case connected(publicBaseURL: String)
-    case reconnecting(String)
-    case failed(String)
-
-    var isConnected: Bool {
-        if case .connected = self { return true }
-        return false
-    }
-
-    var label: String {
-        switch self {
-        case .disconnected: return L("Disconnected")
-        case .connecting: return L("Connecting…")
-        case .connected: return L("Connected")
-        case .reconnecting: return L("Reconnecting…")
-        case .failed: return L("Connection failed")
-        }
-    }
-}
-
 /// The relay tunnel this app ran itself before fugue-server did: its ID and secret, which the server
 /// takes over once so the public address stays.
 enum FeishuWebTerminalRelayIdentity {

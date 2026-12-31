@@ -75,7 +75,7 @@ final class FeishuServerSchedulesTests: XCTestCase {
 
     /// A coordinator with the bridge configured but off, so neither side contacts Feishu.
     private func makeCoordinator() -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",

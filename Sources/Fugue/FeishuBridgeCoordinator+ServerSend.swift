@@ -7,7 +7,7 @@ import FugueControlProtocol
 /// The server keeps the topics, the scheduled runs (silent ones included) and the Feishu
 /// connection, so it sends a terminal's messages into that terminal's topic, app or no app. This
 /// app's control socket forwards the requests it receives (a terminal it hosts locally, or the
-/// CLI outside any terminal) with the pane's server block; `fugue feishu title` stays the app's.
+/// CLI outside any terminal) with the pane's server block.
 extension FeishuBridgeCoordinator {
     /// The connection to a server that answers `fugue feishu send|chats|status`; nil without one.
     var serverSendClient: FugueServerClient? {

@@ -174,28 +174,6 @@ final class SessionAutosave {
 struct SessionRestoreSnapshot: Codable, Equatable {
     static let currentFormat = "fugue-session-restore-v1"
 
-    /// Panes of the run that saved this snapshot whose agent conversation the next launch resumes.
-    var resumedAgentPaneIDs: Set<UUID> {
-        func collect(_ layout: Layout, into ids: inout Set<UUID>) {
-            switch layout {
-            case .pane(let pane):
-                if pane.agent != nil, let id = pane.previousPaneID { ids.insert(id) }
-            case .split(_, _, let first, let second):
-                collect(first, into: &ids)
-                collect(second, into: &ids)
-            }
-        }
-        var ids = Set<UUID>()
-        for window in windows {
-            for session in window.sessions {
-                for tab in session.tabs {
-                    collect(tab.layout, into: &ids)
-                    tab.floating.forEach { collect($0.layout, into: &ids) }
-                }
-            }
-        }
-        return ids
-    }
     /// The snapshot with every pane's record passed through `transform`.
     func mappingPanes(_ transform: (Pane) -> Pane) -> SessionRestoreSnapshot {
         func map(_ layout: Layout) -> Layout {
@@ -622,21 +600,6 @@ extension SessionRestoreSnapshot.Pane {
         guard agent == .claude else { return nil }
         if entries.contains(where: { agent.startedByOwnLauncher(execPath: $0.execPath, argv: $0.argv) }) { return true }
         return serverSaysByHand() == true ? true : nil
-    }
-
-    /// Whether the running `agent` was started with an account, backend or config folder of its
-    /// own, for whoever would start it again once it has exited; nil when that cannot be told.
-    /// Always no for an agent of which nothing is known of how it chooses them.
-    static func ownSetup(
-        of agent: CodingAgent,
-        in entries: [ProcessArgvEntry],
-        serverSaysByHand: () -> Bool? = { nil },
-        ownFolder: (CodingAgent, [Int32]) -> Bool? = { AgentConfigFolder.isOwn(of: $0, pids: $1) }
-    ) -> Bool? {
-        if agent.keepsAccountInFolder { return serverSaysByHand() ?? ownFolder(agent, entries.map(\.pid)) }
-        if agent == .agy { return serverSaysByHand() ?? false }
-        guard agent == .claude else { return false }
-        return entries.contains(where: { agent.startedByOwnLauncher(execPath: $0.execPath, argv: $0.argv) }) ? true : serverSaysByHand()
     }
 
     private static func locateSessionFromSnapshot(
@@ -1067,7 +1030,6 @@ extension WorkspaceModel {
                     label: placeholderLabel,
                     paneID: focused.id,
                     baselinePaneTitle: focused.title,
-                    previousTabLabel: nil,
                     agent: CodingAgent.detect(programName: focused.programName)
                         ?? focused.restoredAgentKind.flatMap(CodingAgent.init(rawValue:))
                         ?? SessionClearTabNaming.extractAgent(fromPlaceholderLabel: placeholderLabel, template: clearTemplate),

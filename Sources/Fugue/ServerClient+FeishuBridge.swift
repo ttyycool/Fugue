@@ -19,10 +19,6 @@ struct ServerFeishuBridgeSettingsDTO: Codable, Equatable, Sendable {
 }
 
 extension FeishuBridgeCoordinator {
-    /// The server's feature for its Feishu launcher: the owner's new messages (`/new`, any text
-    /// or image) are answered by fugue-server and never offered to this app.
-    nonisolated static let serverLauncherFeature = "feishu_launcher.v1"
-
     nonisolated static func serverBridgeSettings(_ prefs: FeishuBridgePreferences) -> ServerFeishuBridgeSettingsDTO {
         ServerFeishuBridgeSettingsDTO(
             auto_bind_agent_panes: prefs.autoBindAgentPanes,

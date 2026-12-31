@@ -4,8 +4,7 @@ import FugueControlProtocol
 
 /// fugue-server answers `fugue feishu send|chats|status` itself (`feishu_send.v1`): over its
 /// control socket for the CLI in its terminals, and through `feishu.cli` for the requests this
-/// app's own control socket receives. With an older server (or none) the app's
-/// `FeishuProactiveSendService` answers as before.
+/// app's own control socket receives. Without a server they fail: it holds the Feishu connection.
 let serverFeishuSendFeature = "feishu_send.v1"
 
 extension FugueServerClient {

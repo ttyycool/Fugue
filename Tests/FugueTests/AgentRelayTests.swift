@@ -5,54 +5,6 @@ import XCTest
 @testable import Fugue
 import FugueTestDefaults
 
-private final class MockRelayFeishuMessaging: FeishuBridgeMessaging, @unchecked Sendable {
-    var postedCards: [(data: Data, receiveID: String, receiveType: String)] = []
-    var repliedCards: [(rootID: String, data: Data)] = []
-    var patchedCards: [(messageID: String, data: Data)] = []
-    var repliedTexts: [(rootID: String, text: String)] = []
-    var nextMessageID = "om_root_relay_1"
-    var nextReplyID = "om_reply_relay_1"
-
-    func postCard(
-        cardData: Data,
-        preferences: FeishuBridgePreferences,
-        receiveIDOverride: String?,
-        receiveIDTypeOverride: String?
-    ) async throws -> String {
-        let rID = receiveIDOverride ?? preferences.trimmedTargetID
-        let rType = receiveIDTypeOverride ?? preferences.effectiveReceiveIDType.rawValue
-        postedCards.append((cardData, rID, rType))
-        return "om_root_relay_\(postedCards.count)"
-    }
-
-    func replyCardInThread(
-        rootMessageID: String,
-        cardData: Data,
-        preferences: FeishuBridgePreferences
-    ) async throws -> String {
-        repliedCards.append((rootID: rootMessageID, data: cardData))
-        return "om_reply_relay_\(repliedCards.count)"
-    }
-
-    func patchCard(
-        messageID: String,
-        cardData: Data,
-        preferences: FeishuBridgePreferences
-    ) async throws {
-        patchedCards.append((messageID, cardData))
-    }
-
-    func replyText(
-        rootMessageID: String,
-        text: String,
-        inThread: Bool,
-        preferences: FeishuBridgePreferences
-    ) async throws -> String {
-        repliedTexts.append((rootMessageID, text))
-        return "om_text_1"
-    }
-}
-
 @MainActor
 final class AgentRelayTests: XCTestCase {
     private var suites: [String] = []
@@ -293,86 +245,6 @@ final class AgentRelayTests: XCTestCase {
         XCTAssertEqual(model.agentRelayHistory.count, 1)
         XCTAssertEqual(model.agentRelayHistory.first?.targetHarness, .codex)
         XCTAssertEqual(model.agentRelayHistory.first?.customInstruction, "please finish the remaining tests")
-    }
-
-    @MainActor
-    func testLocalAgentRelayAutoBindsPartnerTopicAndRoutesTopicReplies() async throws {
-        let defaults = try makeDefaults()
-        let tempDir = try makeTempDir()
-        let model = WorkspaceModel(cwd: tempDir.path, defaults: defaults, startShell: false)
-        let window = WorkspaceWindow(model: model)
-        window.setContentSize(NSSize(width: 1280, height: 800))
-        window.contentView?.layoutSubtreeIfNeeded()
-        defer { window.close(); model.closeAll() }
-
-        let sourcePane = try XCTUnwrap(model.newTab(cwd: tempDir.path, command: .testAgent()))
-        sourcePane.title = "claude"
-        sourcePane.cwd = tempDir.path
-        try await waitForProcess(in: sourcePane)
-
-        let messaging = MockRelayFeishuMessaging()
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: messaging,
-            modelsProvider: { [model] }
-        )
-        var deliveredPrompts: [(UUID, String)] = []
-        coordinator.textDeliveryObserver = { id, text, _ in deliveredPrompts.append((id, text)) }
-        coordinator.setPreferences(FeishuBridgePreferences(
-            enabled: true,
-            appID: "cli_test",
-            appSecret: "sec_test",
-            targetID: "oc_group",
-            receiveIDType: .chatID,
-            domain: .feishu,
-            autoBindAgentPanes: true,
-            ownerOpenID: "ou_user_1"
-        ))
-
-        // 1. Bind source pane (`claude`) to its Feishu topic
-        let synced = try await coordinator.syncPaneInternal(pane: sourcePane, in: model, force: true, allowCreateTopic: true)
-        XCTAssertNotNil(synced)
-
-        // 2. Relay from Fugue (`claude` -> `codex`) and run streaming tick -> partner pane auto-binds its own Feishu topic
-        let outcome = try XCTUnwrap(model.performAgentRelay(
-            from: sourcePane.id,
-            to: .codex,
-            disposition: .newTab,
-            role: .implementPlan,
-            customInstruction: "implement the API"
-        ))
-        XCTAssertEqual(model.agentRelayHistory.count, 1)
-        let relayRecord = try XCTUnwrap(model.agentRelayHistory.first)
-        XCTAssertEqual(relayRecord.targetHarness, .codex)
-        XCTAssertEqual(relayRecord.customInstruction, "implement the API")
-
-        // The partner tab is labelled after its agent at once, but a label is not an agent: the tab
-        // gets its topic when the relayed agent runs there, seen here through its status hook
-        // ("done", which the shell's prompts in this tab do not clear).
-        try await waitForProcess(in: outcome.targetPane)
-        await coordinator.tickStreamingLoop()
-        XCTAssertNil(coordinator.boundTopics[outcome.targetPane.id])
-        outcome.targetPane.statuses["agent"] = ProgramStatus(
-            id: "agent", state: 2, kind: 0, progress: -1, app: "codex", message: "", title: "Codex", since: Date()
-        )
-        await coordinator.tickStreamingLoop()
-        let partnerBinding = try XCTUnwrap(coordinator.boundTopics[outcome.targetPane.id])
-        XCTAssertEqual(partnerBinding.agentName, "Codex")
-
-        // 3. Replying inside the partner topic delivers the follow-up prompt directly to the relayed `codex` pane
-        _ = await coordinator.handleInboundEvent(.message(FeishuInboundMessage(
-            eventID: "evt_partner_reply_1",
-            messageID: "om_user_reply_1",
-            rootID: partnerBinding.rootMessageID,
-            parentID: partnerBinding.streamingMessageID,
-            chatID: "oc_group",
-            chatType: "group",
-            senderOpenID: "ou_user_1",
-            text: "Add unit tests for the new endpoint"
-        )))
-        XCTAssertEqual(deliveredPrompts.count, 1)
-        XCTAssertEqual(deliveredPrompts[0].0, outcome.targetPane.id)
-        XCTAssertEqual(deliveredPrompts[0].1, "Add unit tests for the new endpoint")
     }
 
     func testReturnFindingsToPartnerAndParallelAgentComparison() throws {
@@ -780,7 +652,7 @@ final class AgentRelayTests: XCTestCase {
         tc_terminal_write(targetPane.engine, enable2004, enable2004.count)
 
         var sentPayloads: [Data] = []
-        let token = targetPane.addInputObserver { data, _ in
+        let token = targetPane.addInputObserver { data in
             sentPayloads.append(data)
         }
         defer { targetPane.removeInputObserver(token) }

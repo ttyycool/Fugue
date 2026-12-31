@@ -5,10 +5,9 @@ import XCTest
 @testable import Fugue
 import FugueTestDefaults
 
-/// Text the Terminal app delivers into a server-backed pane with its Enter (the Feishu bridge's
-/// `deliverText`, Agent Relay's kickoff): a server listing `block.submit_prompt` pastes it and
-/// presses Enter once its screen shows the text (`TerminalPane.submitThroughServer`). An older
-/// server, a local PTY and a single key (`y`) keep the paste and an Enter a pause later.
+/// Text the Terminal app delivers into a server-backed pane with its Enter (Agent Relay's
+/// kickoff): a server listing `block.submit_prompt` pastes it and presses Enter once its screen
+/// shows the text (`TerminalPane.submitThroughServer`).
 final class ServerSubmitPromptTests: XCTestCase {
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
@@ -53,11 +52,11 @@ final class ServerSubmitPromptTests: XCTestCase {
         XCTAssertNil(TerminalPane.serverSubmitText([]))
     }
 
-    /// The Feishu bridge's prompt goes to the server's submit (bracketed when the program asked for
-    /// bracketed paste), the pane noting the paste and its Enter at once and no Enter of its own
-    /// after. A single key, and any text for a server without the feature, go as before.
+    /// The pane hands the prompt to the server's submit (bracketed when the program asked for
+    /// bracketed paste) and notes the paste and its Enter at once, as `send` would. A server
+    /// without the feature takes nothing: the caller types the text.
     @MainActor
-    func testTheFeishuBridgeHandsAPromptToTheServersSubmit() throws {
+    func testThePaneHandsAPromptToTheServersSubmit() throws {
         let client = FugueServerClient(remoteHostID: UUID(), remoteHostName: "devbox")
         client.setFeaturesForTesting(["activity.v1", serverSubmitPromptFeature])
         let pane = try TerminalPane(serverClient: client, block: block("block:submit"))
@@ -65,75 +64,29 @@ final class ServerSubmitPromptTests: XCTestCase {
         let calls = Calls()
         pane.submitPromptCall = { _, blockID, text, bracketed in calls.add(blockID, text, bracketed) }
         var sent: [Data] = []
-        let token = pane.addInputObserver { data, origin in
-            XCTAssertEqual(origin, .feishuBridge)
-            sent.append(data)
-        }
+        let token = pane.addInputObserver { sent.append($0) }
         defer { pane.removeInputObserver(token) }
-        let suite = "fg-submit-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(TestDefaults.suite(suite))
-        defer { defaults.removeTestSuite(named: suite) }
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("fg-submit-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: cache) }
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging(), exitCacheDirectory: cache)
-        let sharing = coordinator.topicSharing
 
-        sharing.deliverText(to: pane, text: "fix the lint", submit: true)
+        XCTAssertTrue(pane.submitThroughServer(TerminalInputController.encodedDeliveryBytes(for: "fix the lint", engine: pane.engine)))
         XCTAssertTrue(waitUntil { calls.all.count == 1 })
         XCTAssertEqual(calls.all.first?.block, "block:submit")
         XCTAssertEqual(calls.all.first?.text, "fix the lint")
         XCTAssertEqual(calls.all.first?.bracketed, false)
         XCTAssertEqual(sent, [Data("fix the lint".utf8), Data("\r".utf8)])
-        spin(FeishuBridgeTopicSharing.submitEnterDelay + 0.15)
-        XCTAssertEqual(sent.count, 2, "no Enter of the pane's own after the server's")
 
         // The program asked for bracketed paste: the server pastes it so.
         let on = Array("\u{1b}[?2004h".utf8)
         tc_terminal_write(pane.engine, on, on.count)
-        sharing.deliverText(to: pane, text: "/compact", submit: true)
+        XCTAssertTrue(pane.submitThroughServer(TerminalInputController.encodedDeliveryBytes(for: "/compact", engine: pane.engine)))
         XCTAssertTrue(waitUntil { calls.all.count == 2 })
         XCTAssertEqual(calls.all.last?.text, "/compact")
         XCTAssertEqual(calls.all.last?.bracketed, true)
 
-        // A single key: typed raw, Enter after a pause, never the server's submit.
-        sent.removeAll()
-        sharing.deliverText(to: pane, text: "y", submit: true)
-        spin(FeishuBridgeTopicSharing.submitEnterDelay + 0.15)
-        XCTAssertEqual(sent, [Data("y".utf8), Data("\r".utf8)])
-
-        // A server without the feature: the paste, Enter after a pause.
         client.setFeaturesForTesting(["activity.v1"])
         sent.removeAll()
-        sharing.deliverText(to: pane, text: "again", submit: true)
-        spin(FeishuBridgeTopicSharing.submitEnterDelay + 0.15)
-        XCTAssertEqual(sent, [Data("\u{1b}[200~again\u{1b}[201~".utf8), Data("\r".utf8)])
+        XCTAssertFalse(pane.submitThroughServer(TerminalInputController.encodedDeliveryBytes(for: "again", engine: pane.engine)))
+        XCTAssertEqual(sent, [])
         XCTAssertEqual(calls.all.count, 2)
-    }
-
-    /// Feishu's `/esc` on Claude Code is written by the server, which deletes the prompt Claude Code
-    /// puts back into its input box; another agent gets the key from the pane, as before.
-    @MainActor
-    func testFeishusEscapeStopsClaudeCodeThroughTheServer() throws {
-        let suite = "fg-esc-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(TestDefaults.suite(suite))
-        defer { defaults.removeTestSuite(named: suite) }
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
-        defer { try? FileManager.default.removeItem(at: cache) }
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging(), exitCacheDirectory: cache)
-        let client = FugueServerClient(remoteHostID: UUID(), remoteHostName: "devbox")
-        for (agent, asked) in [("claude", ["block:claude"]), ("codex", [])] {
-            let pane = try TerminalPane(serverClient: client, block: block("block:\(agent)", agent: agent))
-            defer { pane.detach() }
-            let calls = Calls()
-            pane.interruptCall = { _, blockID in calls.add(blockID, "", false) }
-            var sent: [Data] = []
-            let token = pane.addInputObserver { data, _ in sent.append(data) }
-            defer { pane.removeInputObserver(token) }
-            XCTAssertTrue(coordinator.topicSharing.deliverKey(to: pane, keySpec: "esc"))
-            _ = waitUntil(1) { !calls.all.isEmpty }
-            XCTAssertEqual(calls.all.map(\.block), asked, agent)
-            XCTAssertEqual(sent, [Data("\u{1b}".utf8)], "\(agent): one key, noted once")
-        }
     }
 
     // MARK: A real fugue-server and a busy terminal UI
@@ -226,7 +179,7 @@ final class ServerSubmitPromptTests: XCTestCase {
 
         // The old way: the paste, Enter 250 ms later. Read together: Enter held, nothing sent.
         _ = try client.callRaw(method: "block.write", params: ["block_id": snapshot.block_id, "data": "\u{1b}[200~run the tests\u{1b}[201~"])
-        spin(FeishuBridgeTopicSharing.submitEnterDelay)
+        spin(0.25)
         _ = try client.callRaw(method: "block.write", params: ["block_id": snapshot.block_id, "data": "\r"])
         spin(1.5)
         XCTAssertEqual(records(), [], "the paused Enter was held")
@@ -240,7 +193,7 @@ final class ServerSubmitPromptTests: XCTestCase {
         let on = Array("\u{1b}[?2004h".utf8)
         tc_terminal_write(pane.engine, on, on.count)
         let encoded = TerminalInputController.encodedDeliveryBytes(for: "fix the lint", engine: pane.engine)
-        XCTAssertTrue(pane.submitThroughServer(encoded, origin: .feishuBridge))
+        XCTAssertTrue(pane.submitThroughServer(encoded))
         XCTAssertTrue(waitUntil(10) { records().count == 2 }, "\(records())")
         XCTAssertEqual(records().last, "SUBMIT:fix the lint")
     }

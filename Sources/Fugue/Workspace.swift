@@ -1291,8 +1291,7 @@ final class WorkspaceModel: ObservableObject {
         if window != nil, currentTab?.paneIDs.contains(pane.id) == true { pane.markStatusesSeen(reportingToServer: userSeesWindow) }
         if pane.usesServerActivity {
             // Alerts follow the server's activity (`receiveActivity`); the raw records only feed
-            // "show each process" and Feishu.
-            syncFeishuIfStatesChanged(pane, old: old, new: new)
+            // "show each process".
             onNotificationStateChanged?()
             return
         }
@@ -1329,20 +1328,7 @@ final class WorkspaceModel: ObservableObject {
         } else {
             cancelPendingStatusAlerts(for: pane.id)
         }
-        syncFeishuIfStatesChanged(pane, old: old, new: new)
         onNotificationStateChanged?()
-    }
-
-    private func syncFeishuIfStatesChanged(_ pane: TerminalPane, old: [String: ProgramStatus], new: [String: ProgramStatus]) {
-        guard let feishuBridge else { return }
-        let statusStateChanged = old.count != new.count || new.contains { old[$0.key]?.state != $0.value.state }
-        guard statusStateChanged else { return }
-        let paneID = pane.id
-        Task { @MainActor in
-            if feishuBridge.preferences.enabled {
-                feishuBridge.syncPane(paneID, force: false)
-            }
-        }
     }
 
     /// A block's server activity changed (`activity.v1`). Alerts fire on its transitions: the
@@ -2224,6 +2210,7 @@ final class WorkspaceModel: ObservableObject {
         if session.appendTab(pane: pane, label: label, focus: shouldFocus, id: tabID) {
             requestFocus(pane)
         }
+        #if DEBUG
         let inherited: FeishuGroupDefaultRoute? = {
             switch feishuRouteBehavior {
             case .inheritGroupDefault: return feishuDefaultRoute
@@ -2231,19 +2218,10 @@ final class WorkspaceModel: ObservableObject {
             case .none: return nil
             }
         }()
-        if let defaultRoute = inherited,
-           let bridge = feishuBridge {
-            let paneID = pane.id
-            if Thread.isMainThread {
-                MainActor.assumeIsolated {
-                    bridge.applyInheritedGroupDefaultRoute(defaultRoute, toPane: paneID)
-                }
-            } else {
-                Task { @MainActor in
-                    bridge.applyInheritedGroupDefaultRoute(defaultRoute, toPane: paneID)
-                }
-            }
+        if let inherited, let bridge = feishuBridge, Thread.isMainThread {
+            MainActor.assumeIsolated { bridge.previewInheritedGroupDefaultRoute(inherited, toPane: pane.id) }
         }
+        #endif
         return pane
     }
 

@@ -2,13 +2,11 @@ import Foundation
 
 /// Collaborator grants kept by fugue-server (`feishu_grants.v1`).
 ///
-/// With such a server the grants are the server's: it answers replies in its topics with them
-/// (owner, collaborators, read-only guests) and keeps them in its persistent directory. This
-/// app's `collaboratorGrants` preference becomes a mirror of the server's list, refreshed when
-/// `feishu.status`'s `grants_revision` moves, so Settings and the app's own topics see the same
-/// grants. A change the app makes itself (a `/grant` in one of its topics, Revoke in Settings)
-/// goes to the server as a diff. The first time, the app hands its grants over
-/// (`feishu.grants.import`); the server takes them only while it has none.
+/// The server answers replies in its topics with them (owner, collaborators, read-only guests)
+/// and keeps them in its persistent directory. This app's `collaboratorGrants` preference is a
+/// mirror of the server's list, refreshed when `feishu.status`'s `grants_revision` moves. The
+/// first time, the app hands over the grants an earlier version kept (`feishu.grants.import`);
+/// the server takes them only while it has none.
 extension FeishuBridgeCoordinator {
     nonisolated static let serverGrantsFeature = "feishu_grants.v1"
     static let grantsHandedToServerDefaultsKey = "feishuBridgeGrantsHandedToServer"
@@ -18,17 +16,6 @@ extension FeishuBridgeCoordinator {
             return nil
         }
         return client
-    }
-
-    /// The JSON the server keeps for an app grant: `blockID` (the pane's server block) for `paneID`.
-    nonisolated static func serverGrantJSON(_ grant: FeishuCollaboratorGrant, blockID: (UUID) -> String?) -> [String: Any]? {
-        guard let data = try? JSONEncoder().encode(grant),
-              var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        if let pane = grant.paneID {
-            object.removeValue(forKey: "paneID")
-            if let block = blockID(pane) { object["blockID"] = block }
-        }
-        return object
     }
 
     /// An app grant for one the server keeps: its block id becomes the pane's UUID (the app's
@@ -41,11 +28,6 @@ extension FeishuBridgeCoordinator {
         }
         guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
         return try? JSONDecoder().decode(FeishuCollaboratorGrant.self, from: data)
-    }
-
-    private func serverBlockID(forPane paneID: UUID, client: FugueServerClient) -> String? {
-        guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client else { return nil }
-        return pane.serverBlockID
     }
 
     /// Hands the server this app's grants once, then mirrors the server's.
@@ -93,27 +75,6 @@ extension FeishuBridgeCoordinator {
         lastServerGrantsRevision = (reply["revision"] as? NSNumber)?.uint64Value
         let grants = list.compactMap(Self.appGrant(fromServer:))
         guard grants != preferences.collaboratorGrants else { return }
-        mirroringServerGrants = true
         updatePreferences { $0.collaboratorGrants = grants }
-        mirroringServerGrants = false
-    }
-
-    /// A grant change this app made (not the mirror's): sent to the server as a diff.
-    func sendGrantChangesToServer(old: [FeishuCollaboratorGrant], new: [FeishuCollaboratorGrant]) {
-        guard !mirroringServerGrants, old != new, let client = serverGrantsClient else { return }
-        let newIDs = Set(new.map(\.id))
-        let removed = old.map(\.id).filter { !newIDs.contains($0) }
-        let oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let added = new
-            .filter { oldByID[$0.id] != $0 }
-            .compactMap { Self.serverGrantJSON($0) { self.serverBlockID(forPane: $0, client: client) } }
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            do {
-                let reply = try client.feishuGrantsApply(removedIDs: removed, added: added)
-                DispatchQueue.main.async { self?.applyServerGrants(reply) }
-            } catch {
-                FeishuBridgeLogger.lifecycle.error("Could not send a grant change to fugue-server: \(error.localizedDescription, privacy: .public)")
-            }
-        }
     }
 }

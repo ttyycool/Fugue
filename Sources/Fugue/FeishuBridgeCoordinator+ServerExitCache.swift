@@ -2,10 +2,9 @@ import Foundation
 
 /// The exit cache kept by fugue-server (`feishu_exit_cache.v1`).
 ///
-/// A server that streams the topics (`feishu_sync.v1`) keeps each topic's last segment text
-/// itself, so this app's `FeishuExitCacheStore` is no longer written. The texts the app still
-/// holds for topics it handed over go to the server once (`feishu.exit_cache.import`), keyed by
-/// the server block of their pane; panes not on that server are left out.
+/// The server keeps each topic's last segment text itself. The texts an earlier version of this
+/// app saved for the topics it handed over go to the server once (`feishu.exit_cache.import`),
+/// keyed by the server block of their pane; panes not on that server are left out.
 extension FeishuBridgeCoordinator {
     /// Set once this app's exit cache went to a server.
     static let exitCacheHandedToServerDefaultsKey = "feishuBridgeExitCacheHandedToServer"
@@ -15,9 +14,8 @@ extension FeishuBridgeCoordinator {
               client.features?.contains("feishu_exit_cache.v1") == true,
               !defaults.bool(forKey: Self.exitCacheHandedToServerDefaultsKey) else { return }
         defaults.set(true, forKey: Self.exitCacheHandedToServerDefaultsKey)
-        topicStore.flushExitCacheSynchronously()
         var entries: [String: String] = [:]
-        let files = (try? FileManager.default.contentsOfDirectory(at: topicStore.exitCacheDirectoryURL, includingPropertiesForKeys: nil)) ?? []
+        let files = (try? FileManager.default.contentsOfDirectory(at: exitCacheDirectoryURL, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "txt" {
             guard let paneID = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
                   let blockID = serverBlockID(forStoredPane: paneID, client: client),

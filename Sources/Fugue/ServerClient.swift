@@ -491,21 +491,6 @@ struct ServerFeishuInboundEvent: Equatable, Sendable {
     }
 }
 
-/// One terminal this app streams into a Feishu topic, and every message id of that topic a
-/// reply may point at. fugue-server owns the Feishu connection: it types a reply in the topic
-/// into `block_id`.
-struct ServerFeishuTopicRouteDTO: Codable, Equatable, Sendable {
-    var block_id: String
-    var message_ids: [String]
-}
-
-struct ServerFeishuWebLinkDTO: Codable, Equatable, Sendable {
-    var url: String
-    var block_id: String
-    var writable: Bool
-    var expires_at_unix: Int64
-}
-
 // MARK: - Client Runtime
 
 enum FugueServerError: LocalizedError {
@@ -1637,31 +1622,6 @@ final class FugueServerClient: @unchecked Sendable {
 
     func feishuStatus() throws -> ServerFeishuStatusDTO {
         try callDecodable(ServerFeishuStatusDTO.self, method: "feishu.status")
-    }
-
-    /// Replaces the server's routes for this app's topics with `routes`. Returns how many message
-    /// ids they cover.
-    @discardableResult
-    /// `flatGroups`: the group chats this app binds to one tab, whose messages stay this app's.
-    func feishuSetTopicRoutes(_ routes: [ServerFeishuTopicRouteDTO], flatGroups: [String] = []) throws -> Int {
-        let data = try JSONEncoder().encode(routes)
-        let list = try JSONSerialization.jsonObject(with: data)
-        struct Reply: Decodable { var topic_route_count: Int }
-        return try callDecodable(
-            Reply.self,
-            method: "feishu.set_topic_routes",
-            params: ["routes": list, "flat_groups": flatGroups]
-        ).topic_route_count
-    }
-
-    /// A one-time link to the server's web page for `blockID`; `workspace` also lets the page open
-    /// the other terminals (the owner's own links only).
-    func feishuCreateWebLink(blockID: String, writable: Bool = true, workspace: Bool = false) throws -> ServerFeishuWebLinkDTO {
-        try callDecodable(
-            ServerFeishuWebLinkDTO.self,
-            method: "feishu.create_web_link",
-            params: ["block_id": blockID, "writable": writable, "workspace": workspace]
-        )
     }
 
     // MARK: - Inbound Feishu events

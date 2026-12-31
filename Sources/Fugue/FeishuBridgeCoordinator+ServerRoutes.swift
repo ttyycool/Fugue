@@ -3,21 +3,19 @@ import FugueControlProtocol
 
 /// Topic routes kept by fugue-server (`feishu_routes.v1`).
 ///
-/// A server that streams the topics opens them, so the routes are its own: it keeps each
-/// terminal's route and each session's default group, gives a new tab its session's default, and
-/// moves a live topic when a route changes. This app then shows the server's routes
-/// (`feishu.routes.get`, read again on `settings.changed` of `feishu_routes`) and changes them
-/// through `feishu.route.*` and `feishu.session_route.*`; its own topic store's routes are not
-/// used. A server that streams the topics but keeps no routes (an older one) has no topic
-/// routing: the routes of this app's store would change nothing there.
+/// The server opens the topics, so the routes are its own: it keeps each terminal's route and
+/// each session's default group, gives a new tab its session's default, and moves a live topic
+/// when a route changes. This app shows the server's routes (`feishu.routes.get`, read again on
+/// `settings.changed` of `feishu_routes`) and changes them through `feishu.route.*` and
+/// `feishu.session_route.*`.
 extension FeishuBridgeCoordinator {
     /// Who keeps the topic routes.
     enum TopicRoutesOwner {
-        /// This app's own bridge opens the topics and reads the routes of its topic store.
-        case app
-        /// fugue-server opens the topics and keeps the routes.
         case server(FugueServerClient)
-        /// fugue-server opens the topics and has no routes.
+        /// No fugue-server is connected.
+        case notConnected
+        /// The connected fugue-server keeps none: an older one still running after an update of
+        /// the app, or one that has not said what it supports yet.
         case unavailable
     }
 
@@ -27,16 +25,11 @@ extension FeishuBridgeCoordinator {
     }
 
     var topicRoutesOwner: TopicRoutesOwner {
-        #if DEBUG
-        // The debug harness's preview fills this app's own store, whatever streams the topics.
-        if debugTopicRoutingPreviewActive { return .app }
-        #endif
         if let client = serverRoutesClient { return .server(client) }
-        return serverRunsSync ? .unavailable : .app
+        return isServerMode ? .unavailable : .notConnected
     }
 
-    /// Whether topic routing can be shown and used: not with a server that streams the topics
-    /// and keeps no routes.
+    /// Whether Settings shows topic routing: not with a connected server that keeps no routes.
     var topicRoutingAvailable: Bool {
         if case .unavailable = topicRoutesOwner { return false }
         return true
@@ -47,7 +40,7 @@ extension FeishuBridgeCoordinator {
     /// The server block of `paneID`; nil for a pane that `client` does not host (another host's
     /// terminal has no route here).
     func serverRouteBlockID(forPane paneID: UUID, client: FugueServerClient) -> String? {
-        guard let pane = syncEngine.locatePane(paneID)?.1, pane.serverClient === client else { return nil }
+        guard let pane = locatePane(paneID)?.1, pane.serverClient === client else { return nil }
         return pane.serverBlockID
     }
 
@@ -76,16 +69,16 @@ extension FeishuBridgeCoordinator {
         guard let routes = serverTopicRoutes, let blockID = serverRouteBlockID(forPane: paneID, client: client),
               let found = routes.flat.first(where: { Self.sameBlock($0.block_id, blockID) }) else { return nil }
         let name = found.chat_name.flatMap { $0.isEmpty ? nil : $0 } ?? found.chat_id
-        return FeishuGroupBinding(chatID: found.chat_id, chatName: name, paneID: paneID, boundAt: Date(timeIntervalSince1970: 0))
+        return FeishuGroupBinding(chatID: found.chat_id, chatName: name, paneID: paneID)
     }
 
-    /// The group `paneID`'s topics open in, whoever keeps the routes; nil without a route.
+    /// The group `paneID`'s topics open in; nil without a route.
     func routedChatID(forPane paneID: UUID) -> String? {
-        switch topicRoutesOwner {
-        case .server(let client): return serverPaneRoute(forPane: paneID, client: client)?.route.chatID
-        case .app: return topicStore.paneRoute(forPane: paneID)?.chatID
-        case .unavailable: return nil
-        }
+        #if DEBUG
+        if debugTopicRoutingPreviewActive { return debugPreviewRoutes[paneID]?.chatID }
+        #endif
+        guard case .server(let client) = topicRoutesOwner else { return nil }
+        return serverPaneRoute(forPane: paneID, client: client)?.route.chatID
     }
 
     /// The groups the server offers for routing, in its order (topic groups, then recently used).
@@ -126,16 +119,8 @@ extension FeishuBridgeCoordinator {
             bumpTopicRoutingRevision()
         }
         if serverGroupsClient === client, preferences.isGroupFlatChatEnabled {
-            let flatGroups = routes.flat.map { flat -> ServerFeishuGroupBindingDTO in
-                let existingBoundAt = serverGroupBindings.first(where: {
-                    $0.chat_id == flat.chat_id && $0.block_id.caseInsensitiveCompare(flat.block_id) == .orderedSame
-                })?.bound_at_ms
-                return ServerFeishuGroupBindingDTO(
-                    chat_id: flat.chat_id,
-                    chat_name: flat.chat_name,
-                    block_id: flat.block_id,
-                    bound_at_ms: existingBoundAt
-                )
+            let flatGroups = routes.flat.map { flat in
+                ServerFeishuGroupBindingDTO(chat_id: flat.chat_id, chat_name: flat.chat_name, block_id: flat.block_id)
             }
             if serverGroupBindings != flatGroups {
                 serverGroupBindings = flatGroups
@@ -187,7 +172,7 @@ extension FeishuBridgeCoordinator {
         }
     }
 
-    /// `routePane` on the server: its reply with this app's `pane_id`.
+    /// The server's reply to a route, with this app's `pane_id`.
     func routePaneOnServer(_ paneID: UUID, chatID: String, client: FugueServerClient) async throws -> [String: Any] {
         guard let blockID = serverRouteBlockID(forPane: paneID, client: client) else {
             throw LocalControlFailure("The terminal is no longer available", code: .notFound)
@@ -236,21 +221,15 @@ extension FeishuBridgeCoordinator {
     }
 
     /// The route a tab just opened in `model` inherited from its session, for the `new` reply;
-    /// nil when it has none. A server that keeps the routes gave the tab its route as it made
-    /// it, so it is asked, and only for a session that has a default to give.
+    /// nil when it has none. The server gave the tab its route as it made it, so it is asked, and
+    /// only for a session that has a default to give.
     func inheritedRouteStatus(ofNewPane paneID: UUID, in model: WorkspaceModel) -> [String: Any]? {
-        switch topicRoutesOwner {
-        case .app:
-            return topicStore.paneRoute(forPane: paneID) != nil ? paneRouteStatus(paneID) : nil
-        case .server(let client):
-            guard model.feishuDefaultRoute != nil, let blockID = serverRouteBlockID(forPane: paneID, client: client),
-                  var status = try? client.feishuRouteStatus(blockID: blockID, timeout: 3),
-                  status["state"] as? String != "unrouted" else { return nil }
-            status["pane_id"] = paneID.uuidString
-            refreshServerRoutes(client: client)
-            return status
-        case .unavailable:
-            return nil
-        }
+        guard case .server(let client) = topicRoutesOwner,
+              model.feishuDefaultRoute != nil, let blockID = serverRouteBlockID(forPane: paneID, client: client),
+              var status = try? client.feishuRouteStatus(blockID: blockID, timeout: 3),
+              status["state"] as? String != "unrouted" else { return nil }
+        status["pane_id"] = paneID.uuidString
+        refreshServerRoutes(client: client)
+        return status
     }
 }

@@ -4,13 +4,6 @@ import XCTest
 @testable import Fugue
 import FugueTestDefaults
 
-private final class NoOpFeishuTransport: FeishuLongConnectionTransport, @unchecked Sendable {
-    var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-    var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-    func start(preferences: FeishuBridgePreferences) {}
-    func stop() {}
-}
-
 private final class TerminateSelectorSpy: NSObject {
     var callCount = 0
     var onTerminate: (() -> Void)?
@@ -588,169 +581,46 @@ final class AppLifecycleKeepRunningTests: XCTestCase {
         }
     }
 
-    func testLastWindowQuitDeadlockReproductionOldMainQueueVsNewRunLoop() {
+    /// AppKit's `applicationShouldTerminateAfterLastWindowClosed` can come from a main-queue block,
+    /// where the main queue does not drain until the block returns. The question and the quit run
+    /// through `RunLoop.main` instead, so main-queue and `@MainActor` work goes on while the
+    /// question is open.
+    func testLastWindowQuitQuestionKeepsTheMainQueueRunning() {
         let app = NSApplication.shared
+        let delegate = AppDelegate()
+        delegate.preferencesOverride = defaults
+        WorkspacePreferencesStore.setKeepRunningAfterLastWindowClosed(false, in: defaults)
+        delegate.activeScheduledTaskCountProvider = { 6 }
 
-        // Part A (Control — reproduces the build 263 deadlock):
-        // Calling `applicationShouldTerminate` -> `.terminateLater` and entering AppKit's nested
-        // run loop from inside a serial `DispatchQueue.main.async` block deadlocks both the
-        // `@MainActor` Feishu shutdown finalizer and the `DispatchQueue.main.asyncAfter` deadline.
-        do {
-            let delegate = AppDelegate()
-            delegate.preferencesOverride = defaults
-            delegate.shutdownFinalizationDeadline = 0.08
-            delegate.feishuShutdownFinalizer = {
-                try? await Task.sleep(nanoseconds: 10_000_000)
+        var modalMainQueueServiced = false
+        var modalMainActorServiced = false
+        var terminateDecision: NSApplication.TerminateReply?
+        let quitCompleted = expectation(description: "run-loop scheduled last-window quit completed")
+        delegate.confirmLastWindowClosed = { count in
+            XCTAssertEqual(count, 6)
+            // Simulate NSAlert.runModal() running in .modalPanel mode while main-queue work arrives.
+            DispatchQueue.main.async { modalMainQueueServiced = true }
+            Task { @MainActor in modalMainActorServiced = true }
+            let modalDeadline = Date().addingTimeInterval(1.0)
+            while (!modalMainQueueServiced || !modalMainActorServiced) && Date() < modalDeadline {
+                _ = RunLoop.main.run(mode: .modalPanel, before: Date().addingTimeInterval(0.01))
             }
-
-            var replied = false
-            let unwoundReply = expectation(description: "reply fires only after serial main-queue block unwinds")
-            delegate.replyToTermination = { _, allow in
-                XCTAssertTrue(allow)
-                replied = true
-                unwoundReply.fulfill()
-            }
-
-            var decisionInsideMainQueue: NSApplication.TerminateReply?
-            var repliedDuringNestedLoop = false
-            let controlBlockDone = expectation(description: "control main-queue block finished")
-
-            DispatchQueue.main.async {
-                decisionInsideMainQueue = delegate.applicationShouldTerminate(app)
-                // Spin nested RunLoop for 0.25s (> 10ms finalizer AND > 80ms deadline), simulating
-                // AppKit's `-[NSApplication _shouldTerminate]` waiting for replyToApplicationShouldTerminate:.
-                let probeEnd = Date().addingTimeInterval(0.25)
-                while !replied && Date() < probeEnd {
-                    _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
-                }
-                repliedDuringNestedLoop = replied
-                controlBlockDone.fulfill()
-            }
-
-            wait(for: [controlBlockDone], timeout: 2.0)
-            XCTAssertEqual(decisionInsideMainQueue, .terminateLater)
-            XCTAssertFalse(
-                repliedDuringNestedLoop,
-                "Old DispatchQueue.main.async path must deadlock: neither @MainActor finalizer nor asyncAfter deadline can run while inside _dispatch_main_queue_drain"
-            )
-            // Once the serial main-queue block unwinds, the queued finalizer/deadline drains cleanly.
-            wait(for: [unwoundReply], timeout: 2.0)
+            return LastWindowClosedPromptOutcome(shouldTerminate: true, rememberKeepRunning: false)
+        }
+        delegate.terminateAfterLastWindowClosed = {
+            // AppKit's `NSApp.terminate(nil)` asks `applicationShouldTerminate`.
+            terminateDecision = delegate.applicationShouldTerminate(app)
+            quitCompleted.fulfill()
         }
 
-        // Part B (Fixed flow — normal Feishu shutdown finalizer):
-        // Even when `applicationShouldTerminateAfterLastWindowClosed` is triggered from a main-queue
-        // block, both the modal alert and Quit termination run via RunLoop.main, so:
-        // 1. Main-queue and @MainActor work keep running during the modal alert.
-        // 2. `.terminateLater` finalizer completes and replies promptly inside the nested quit loop.
-        do {
-            let delegate = AppDelegate()
-            delegate.preferencesOverride = defaults
-            WorkspacePreferencesStore.setKeepRunningAfterLastWindowClosed(false, in: defaults)
-            delegate.activeScheduledTaskCountProvider = { 6 }
-            delegate.shutdownFinalizationDeadline = 0.8
-
-            var modalMainQueueServiced = false
-            var modalMainActorServiced = false
-            var finalizerCompleted = false
-            var replied = false
-            var repliedAllow: Bool?
-            var terminateDecision: NSApplication.TerminateReply?
-            let quitCompleted = expectation(description: "run-loop scheduled last-window quit completed")
-
-            delegate.feishuShutdownFinalizer = {
-                try? await Task.sleep(nanoseconds: 20_000_000)
-                finalizerCompleted = true
-            }
-            delegate.replyToTermination = { _, allow in
-                repliedAllow = allow
-                replied = true
-            }
-            delegate.confirmLastWindowClosed = { count in
-                XCTAssertEqual(count, 6)
-                // Simulate NSAlert.runModal() running in .modalPanel mode while main-queue work arrives.
-                DispatchQueue.main.async { modalMainQueueServiced = true }
-                Task { @MainActor in modalMainActorServiced = true }
-                let modalDeadline = Date().addingTimeInterval(1.0)
-                while (!modalMainQueueServiced || !modalMainActorServiced) && Date() < modalDeadline {
-                    _ = RunLoop.main.run(mode: .modalPanel, before: Date().addingTimeInterval(0.01))
-                }
-                return LastWindowClosedPromptOutcome(shouldTerminate: true, rememberKeepRunning: false)
-            }
-            delegate.terminateAfterLastWindowClosed = {
-                // Simulate AppKit's `NSApp.terminate(nil)` -> `applicationShouldTerminate` -> nested loop.
-                let decision = delegate.applicationShouldTerminate(app)
-                terminateDecision = decision
-                if decision == .terminateLater {
-                    let quitDeadline = Date().addingTimeInterval(1.5)
-                    while !replied && Date() < quitDeadline {
-                        _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
-                    }
-                }
-                quitCompleted.fulfill()
-            }
-
-            let start = ProcessInfo.processInfo.systemUptime
-            DispatchQueue.main.async {
-                XCTAssertFalse(delegate.applicationShouldTerminateAfterLastWindowClosed(app))
-            }
-
-            wait(for: [quitCompleted], timeout: 3.0)
-            let elapsed = ProcessInfo.processInfo.systemUptime - start
-            XCTAssertTrue(modalMainQueueServiced, "Main queue must stay live while last-window confirmation is open")
-            XCTAssertTrue(modalMainActorServiced, "@MainActor tasks must stay live while last-window confirmation is open")
-            XCTAssertEqual(terminateDecision, .terminateLater)
-            XCTAssertTrue(finalizerCompleted, "Feishu @MainActor shutdown finalizer must run to completion")
-            XCTAssertTrue(replied, "replyToTermination must be invoked inside nested .terminateLater loop")
-            XCTAssertEqual(repliedAllow, true)
-            XCTAssertLessThan(elapsed, 0.8, "Finalizer should complete well before the fallback deadline")
-        }
-
-        // Part C (Fixed flow — hung finalizer hits bounded DispatchQueue.main.asyncAfter deadline):
-        do {
-            let delegate = AppDelegate()
-            delegate.preferencesOverride = defaults
-            WorkspacePreferencesStore.setKeepRunningAfterLastWindowClosed(false, in: defaults)
-            delegate.activeScheduledTaskCountProvider = { 2 }
-            delegate.shutdownFinalizationDeadline = 0.1
-
-            var taskCancelled = false
-            var replied = false
-            let deadlineQuitCompleted = expectation(description: "deadline fallback completed inside nested quit loop")
-
-            delegate.feishuShutdownFinalizer = {
-                do {
-                    try await Task.sleep(nanoseconds: 5_000_000_000)
-                } catch {
-                    taskCancelled = Task.isCancelled
-                }
-            }
-            delegate.replyToTermination = { _, allow in
-                XCTAssertTrue(allow)
-                replied = true
-            }
-            delegate.confirmLastWindowClosed = { _ in
-                LastWindowClosedPromptOutcome(shouldTerminate: true, rememberKeepRunning: false)
-            }
-            delegate.terminateAfterLastWindowClosed = {
-                let decision = delegate.applicationShouldTerminate(app)
-                XCTAssertEqual(decision, .terminateLater)
-                let quitDeadline = Date().addingTimeInterval(1.5)
-                while !replied && Date() < quitDeadline {
-                    _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
-                }
-                deadlineQuitCompleted.fulfill()
-            }
-
-            let start = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.main.async {
             XCTAssertFalse(delegate.applicationShouldTerminateAfterLastWindowClosed(app))
-
-            wait(for: [deadlineQuitCompleted], timeout: 3.0)
-            let elapsed = ProcessInfo.processInfo.systemUptime - start
-            XCTAssertTrue(replied, "Deadline fallback must fire and reply inside nested .terminateLater loop")
-            XCTAssertLessThan(elapsed, 1.0, "Deadline fallback must bound termination time")
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            XCTAssertTrue(taskCancelled, "Hung finalizer task must be cancelled by the deadline")
         }
+
+        wait(for: [quitCompleted], timeout: 3.0)
+        XCTAssertTrue(modalMainQueueServiced, "Main queue must stay live while last-window confirmation is open")
+        XCTAssertTrue(modalMainActorServiced, "@MainActor tasks must stay live while last-window confirmation is open")
+        XCTAssertEqual(terminateDecision, .terminateNow, "nothing is left to wait for")
     }
 
     func testConfirmRestoreOnlyCalledOnLastWindowCloseWhenKeepRunningIsEnabled() {

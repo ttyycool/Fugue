@@ -210,7 +210,6 @@ final class SessionClearTabNamingTests: XCTestCase {
         let applied = source.applySessionClearTabPlaceholder(forPaneID: pane.id, detectedAgent: .claude)
         XCTAssertEqual(applied, "new · Fugue · Claude")
         XCTAssertEqual(source.currentTab?.label, "new · Fugue · Claude")
-        XCTAssertEqual(source.currentTab?.clearPlaceholder?.previousTabLabel, "fix-login-bug")
 
         // Stale pre-clear title re-emission must NOT prematurely yield the placeholder.
         pane.title = "Fix login bug"
@@ -418,13 +417,13 @@ final class SessionClearTabNamingTests: XCTestCase {
         model.localTabClearMonitor.sessionIdentityProvider = { _ in currentSessionKey }
 
         // 1. Switch OFF: Signal 1 local `/new` does not rename the tab.
-        model.localTabClearMonitor.handleLocalPaneInput(pane: pane, in: model, data: Data("\r".utf8), origin: .terminal)
+        model.localTabClearMonitor.handleLocalPaneInput(pane: pane, in: model, data: Data("\r".utf8))
         try await Task.sleep(nanoseconds: 30_000_000)
         XCTAssertEqual(model.currentTab?.label, "old-task")
 
         // 2. Switch ON: Signal 1 local `/new` confirms and updates the tab label to `new · Fugue · Codex`.
         model.resetTabNameOnSessionClear = true
-        model.localTabClearMonitor.handleLocalPaneInput(pane: pane, in: model, data: Data("\r".utf8), origin: .terminal)
+        model.localTabClearMonitor.handleLocalPaneInput(pane: pane, in: model, data: Data("\r".utf8))
         currentScreen = "OpenAI Codex\n› "
         currentSnapshot = TerminalViewportCursorSnapshot(
             viewportLines: ["OpenAI Codex", "› "],

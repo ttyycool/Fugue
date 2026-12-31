@@ -67,7 +67,7 @@ server/
 - **Shared `libghostty-vt.dylib`**: Both `Fugue.app/Contents/MacOS/Fugue` and `Fugue.app/Contents/Helpers/fugue-server` dynamically link `@rpath/libghostty-vt.dylib` stored once in `Fugue.app/Contents/Frameworks/`, avoiding duplicate static copies.
 - **Control CLI**: `fugue` CLI connects directly to `fugue-server` (auto-starting it only when appropriate or targeting the running server) and continues supporting `ls`, `new`, `run`, `split`, `capture`, `send`, `send-key`, `wait`, `events`, `api call`, etc., even when no GUI window is open.
 - **Feishu & Web Terminal**: Hosted inside `fugue-server` so closing the macOS frontend never drops Feishu long-connection, active Coding Agent cards, or mobile Web Terminal sessions.
-- **One relay tunnel per machine**: `fugue-server` opens the only tunnel to `relay/fugue_relay.py` (configured once, in `server-config.json`; on the Mac in Settings › Remote Hosts). Everything reachable from outside goes through it: `/v1/ws`, `/mobile`, Feishu's one-time web terminal links and the permanent Web Shell. The Mac app runs no web terminal and no tunnel of its own while it is connected to the server (only Debug/Dev builds running their own PTYs without a server still do).
+- **One relay tunnel per machine**: `fugue-server` opens the only tunnel to `relay/fugue_relay.py` (configured once, in `server-config.json`; on the Mac in Settings › Remote Hosts). Everything reachable from outside goes through it: `/v1/ws`, `/mobile`, Feishu's one-time web terminal links and the permanent Web Shell. The Mac app runs no web terminal, no tunnel and no Feishu connection of its own.
 
 ## 4a. Web Terminal and the Permanent Web Shell
 
@@ -153,4 +153,4 @@ The scheduler runs in the server (`server/crates/fugue-schedules`; its Feishu si
 - `precondition`: the task's bash script before a run (Unix `/bin/bash`; Windows `bash.exe` on PATH, else the run fails with a reason).
 - `commands`: `/schedule` in Feishu, answered by the server whether or not the app runs.
 - RPCs: `feishu.schedule.state` (tasks and runs in the app's `Codable` JSON, `revision`), `.add`, `.update {id, patch}`, `.pause`, `.resume`, `.delete`, `.run`, `.calendars.refresh`, `.cli {subcommand, args}` (what `fugue feishu schedule.*` answers), `.import` (the app's own files, once, into a server with none). `feishu.status` carries `schedule_revision` and `server_owned_blocks` (blocks the app must not open a topic for). The settings (`ScheduleSettings`) come with `feishu.set_config`'s `schedule`; the bridge language with its `language`.
-- The Terminal app shows and edits the server's tasks when the server lists `feishu_schedules.v1`, and runs its own engine only with an older server.
+- The Terminal app shows and edits the server's tasks when the server lists `feishu_schedules.v1`, and has no engine of its own.

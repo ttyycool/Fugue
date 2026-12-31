@@ -3,12 +3,11 @@ import XCTest
 @testable import Fugue
 import FugueTestDefaults
 
-/// Feishu topics streamed by fugue-server (`feishu_sync.v1`): the app hands the server its topic
-/// store once and then runs no streaming of its own (no tick, no output- or hook-triggered syncs,
-/// no route pushes); without such a server the app's sync engine streams as before.
+/// Feishu topics streamed by fugue-server (`feishu_sync.v1`): the app hands the server the topics
+/// an earlier version stored, once, and its pane menu asks the server.
 /// Runs a scratch `fugue-server` (`server/target/debug`) in its own state directory, with the
-/// Feishu bridge off on the server so nothing reaches Feishu. The app's coordinators use a mock
-/// messaging layer and a no-op long connection, and never push an enabled bridge to the server.
+/// Feishu bridge off on the server so nothing reaches Feishu. The app's coordinators never push an
+/// enabled bridge to the server.
 @MainActor
 final class FeishuServerSyncTests: XCTestCase {
     private var proc: Process?
@@ -18,13 +17,6 @@ final class FeishuServerSyncTests: XCTestCase {
     private var previousRuntime: FugueServerClient?
     private var coordinators: [FeishuBridgeCoordinator] = []
     private var models: [WorkspaceModel] = []
-
-    private final class NoOpTransport: FeishuLongConnectionTransport, @unchecked Sendable {
-        var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-        var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-        func start(preferences: FeishuBridgePreferences) {}
-        func stop() {}
-    }
 
     override func setUp() async throws {
         try await super.setUp()
@@ -123,23 +115,11 @@ final class FeishuServerSyncTests: XCTestCase {
     /// no server is the runtime: preferences changed in server mode are pushed to the server.
     private func makeCoordinator(
         models: [WorkspaceModel],
-        enabled: Bool = false,
-        messaging: MockFeishuMessaging = MockFeishuMessaging(),
-        bind binding: FeishuTopicBinding? = nil
+        enabled: Bool = false
     ) -> FeishuBridgeCoordinator {
         XCTAssertFalse(enabled && FugueServerRuntime.shared != nil, "an enabled bridge must not reach the server")
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: messaging,
-            transport: NoOpTransport(),
-            modelsProvider: { models }
-        )
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: { models })
         coordinators.append(coordinator)
-        coordinator.terminalCaptureProvider = { _ in "" }
-        if let binding {
-            coordinator.topicStore.setBinding(binding, for: binding.paneID)
-            coordinator.topicStore.persistBindings(immediate: true)
-        }
         var prefs = Self.preferences
         prefs.enabled = enabled
         coordinator.setPreferences(prefs)
@@ -147,23 +127,25 @@ final class FeishuServerSyncTests: XCTestCase {
         return coordinator
     }
 
-    private func binding(_ paneID: UUID, root: String, card: String) -> FeishuTopicBinding {
-        var binding = FeishuTopicBinding(
-            paneID: paneID,
-            blockID: "block:\(paneID.uuidString.lowercased())",
-            rootMessageID: root,
-            streamingMessageID: card,
-            workspaceName: "w",
-            tabTitle: "t",
-            agentName: "Claude Code",
-            displayPath: "/tmp",
-            activityState: .idle,
-            lastSignature: "",
-            lastUpdatedAt: Date()
-        )
-        binding.chatType = "p2p"
-        binding.rootChatTypesByMessageID = [root: "p2p"]
-        return binding
+    /// Stores a bound topic as an earlier version of the app did: the JSON of `[UUID: binding]`, a
+    /// list of keys and values.
+    private func storeTopic(_ paneID: UUID, root: String, card: String) throws {
+        let binding: [String: Any] = [
+            "paneID": paneID.uuidString, "blockID": "block:\(paneID.uuidString.lowercased())",
+            "rootMessageID": root, "streamingMessageID": card, "workspaceName": "w", "tabTitle": "t",
+            "agentName": "Claude Code", "displayPath": "/tmp", "activityState": "idle", "lastSignature": "",
+            "lastUpdatedAt": Date().timeIntervalSinceReferenceDate,
+            "chatType": "p2p", "rootChatTypesByMessageID": [root: "p2p"],
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: [paneID.uuidString, binding]),
+                     forKey: FeishuTopicStore.bindingsDefaultsKey)
+    }
+
+    private func storeGroup(_ chatID: String, name: String, paneID: UUID) throws {
+        let group: [String: Any] = [
+            "chatID": chatID, "chatName": name, "paneID": paneID.uuidString, "boundAt": Date().timeIntervalSinceReferenceDate,
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: [chatID: group]), forKey: FeishuTopicStore.groupBindingsDefaultsKey)
     }
 
     // MARK: - Tests
@@ -179,11 +161,12 @@ final class FeishuServerSyncTests: XCTestCase {
         defer { client.disconnect() }
         let (model, pane) = try serverPane(client)
         let blockID = try XCTUnwrap(pane.serverBlockID)
-        let coordinator = makeCoordinator(models: [model], bind: binding(pane.id, root: "om_sync_root", card: "om_sync_card"))
-        XCTAssertFalse(coordinator.serverRunsSync, "no server is the runtime yet")
+        try storeTopic(pane.id, root: "om_sync_root", card: "om_sync_card")
+        let coordinator = makeCoordinator(models: [model])
+        XCTAssertNil(coordinator.serverSyncClient, "no server is the runtime yet")
 
         FugueServerRuntime.shared = client
-        XCTAssertTrue(coordinator.serverRunsSync)
+        XCTAssertTrue(coordinator.serverSyncClient === client)
         let payload = coordinator.makeTopicImportPayload(client: client)
         XCTAssertEqual(payload["pane_blocks"] as? [String: String], [pane.id.uuidString: blockID])
         let stored = try XCTUnwrap(payload["defaults"] as? [String: Any])
@@ -197,7 +180,7 @@ final class FeishuServerSyncTests: XCTestCase {
         let status = try client.feishuStatus()
         let bound = status.active_bindings.first { $0.block_id == blockID }
         XCTAssertEqual(bound?.root_message_id, "om_sync_root", "the server streams the app's topic in its terminal")
-        XCTAssertNotNil(coordinator.topicStore.binding(for: pane.id), "the app keeps its own copy of the store")
+        XCTAssertNotNil(defaults.data(forKey: FeishuTopicStore.bindingsDefaultsKey), "the app keeps its own copy of the store")
 
         // The server takes the store only once; a later attach sends nothing.
         let again = try client.feishuTopicsImport(coordinator.makeTopicImportPayload(client: client))
@@ -214,8 +197,9 @@ final class FeishuServerSyncTests: XCTestCase {
         let blockID = try XCTUnwrap(pane.serverBlockID)
         let savedID = UUID()
         pane.restoredFromPaneID = savedID
-        let coordinator = makeCoordinator(models: [model], bind: binding(savedID, root: "om_saved_root", card: "om_saved_card"))
-        _ = coordinator.topicStore.setGroupBinding(chatID: "oc_saved_group", chatName: "Saved", paneID: savedID)
+        try storeTopic(savedID, root: "om_saved_root", card: "om_saved_card")
+        try storeGroup("oc_saved_group", name: "Saved", paneID: savedID)
+        let coordinator = makeCoordinator(models: [model])
         FugueServerRuntime.shared = client
 
         XCTAssertEqual(coordinator.serverBlockID(forStoredPane: savedID, client: client), blockID)
@@ -234,62 +218,12 @@ final class FeishuServerSyncTests: XCTestCase {
                        "the group the saved terminal was bound to follows it")
     }
 
-    func testInServerModeTheAppRunsNoStreamingAndPushesNoRoutes() async throws {
-        let client = try startServer()
-        defer { client.disconnect() }
-        let (model, pane) = try serverPane(client)
-        let messaging = MockFeishuMessaging()
-        // The bridge runs in the app (local mode) with a bound topic: the tick timer runs.
-        let coordinator = makeCoordinator(
-            models: [model],
-            enabled: true,
-            messaging: messaging,
-            bind: binding(pane.id, root: "om_srv_root", card: "om_srv_card")
-        )
-        XCTAssertNotNil(coordinator.syncEngine.tickTimer, "applyLifecycle started the app's streaming")
-
-        // The server now runs and says it streams the topics; its status poll attaches.
-        FugueServerRuntime.shared = client
-        XCTAssertTrue(coordinator.serverRunsSync)
-        coordinator.attachServerSyncIfNeeded()
-        XCTAssertTrue(coordinator.serverSyncAttachedClient === client)
-        XCTAssertNil(coordinator.syncEngine.tickTimer, "attaching stops the app's tick")
-        let handedOver = await poll(until: 5) { self.defaults.bool(forKey: FeishuBridgeCoordinator.topicsHandedToServerDefaultsKey) }
-        XCTAssertTrue(handedOver, "the hand-over did not complete")
-
-        // No entry point starts the app's streaming again.
-        coordinator.syncEngine.ensureTickTimer()
-        XCTAssertNil(coordinator.syncEngine.tickTimer)
-        coordinator.syncEngine.notifyBoundPaneOutputArrived(paneID: pane.id)
-        XCTAssertNil(coordinator.syncEngine.tickTimer, "output wakes no tick")
-        XCTAssertFalse(coordinator.syncEngine.handleAgentHook(paneID: pane.id, agent: "claude", event: "Stop"))
-        coordinator.syncEngine.syncPane(pane.id)
-        XCTAssertNil(coordinator.topicStore.paneStates[pane.id]?.queuedSyncForce, "no pane sync is queued")
-        await coordinator.syncEngine.tickStreamingLoop()
-        await coordinator.syncEngine.flushDirtyOutputPanes()
-        await coordinator.syncEngine.refreshBoundTopicsForOutputDisplayToggle()
-        await coordinator.syncEngine.refreshBoundTopicCardsForControlToggle()
-        _ = await poll(until: 0.5) { false }
-        XCTAssertNil(coordinator.syncEngine.tickTimer)
-        XCTAssertTrue(messaging.postedCards.isEmpty)
-        XCTAssertTrue(messaging.repliedCards.isEmpty)
-        XCTAssertTrue(messaging.patchedCards.isEmpty, "the app sends no card of its own")
-
-        // The routes are the server's: the app sends none, though it still holds the topic.
-        XCTAssertNotNil(coordinator.topicStore.binding(for: pane.id), "the app's tick never finalized the topic")
-        coordinator.syncTopicRoutesToServer(force: true)
-        _ = await poll(until: 1) { false }
-        XCTAssertEqual(try client.feishuStatus().topic_route_count, 0)
-    }
-
-    /// The pane menu's Feishu items ask the server, which streams the terminal: the app opens no
-    /// second topic of its own for it.
+    /// The pane menu's Feishu items ask the server, which streams the terminal.
     func testThePaneMenusFeishuItemsGoToTheServer() async throws {
         let client = try startServer()
         defer { client.disconnect() }
         let (model, pane) = try serverPane(client)
-        let messaging = MockFeishuMessaging()
-        let coordinator = makeCoordinator(models: [model], enabled: true, messaging: messaging)
+        let coordinator = makeCoordinator(models: [model], enabled: true)
         XCTAssertEqual(coordinator.paneTopicActions(for: pane), [], "no server is the runtime yet")
         FugueServerRuntime.shared = client
 
@@ -306,33 +240,6 @@ final class FeishuServerSyncTests: XCTestCase {
         XCTAssertEqual(coordinator.statusBanner?.message, "Feishu is disabled or not configured")
         XCTAssertEqual(coordinator.statusBanner?.isError, true)
         XCTAssertEqual(coordinator.paneTopicActions(for: pane), [], "the status read after it is the server's own")
-        XCTAssertTrue(messaging.postedCards.isEmpty)
     }
 
-    func testWithoutTheFeatureTheAppStreamsAndRoutesAsBefore() throws {
-        // No server at all: the bridge starts the app's tick in applyLifecycle.
-        let localModel = WorkspaceModel(cwd: "/tmp", defaults: defaults, startShell: false)
-        models.append(localModel)
-        let local = makeCoordinator(models: [localModel], enabled: true, bind: binding(UUID(), root: "om_l_root", card: "om_l_card"))
-        XCTAssertFalse(local.serverRunsSync)
-        XCTAssertNotNil(local.syncEngine.tickTimer, "the app streams without a server")
-
-        // A server that does not stream the topics (an older one): the app keeps streaming and
-        // sends it the routes of its topics.
-        let client = try startServer()
-        defer { client.disconnect() }
-        let (model, pane) = try serverPane(client)
-        let coordinator = makeCoordinator(models: [model], enabled: true, bind: binding(pane.id, root: "om_old_root", card: "om_old_card"))
-        client.setFeaturesForTesting(client.features?.subtracting([serverFeishuSyncFeature]))
-        FugueServerRuntime.shared = client
-        XCTAssertFalse(coordinator.serverRunsSync)
-        coordinator.attachServerSyncIfNeeded()
-        XCTAssertNil(coordinator.serverSyncAttachedClient)
-        coordinator.syncEngine.ensureTickTimer()
-        XCTAssertNotNil(coordinator.syncEngine.tickTimer, "the app's tick keeps running")
-        coordinator.syncTopicRoutesToServer(force: true)
-        XCTAssertTrue(runLoop(until: 5) { (try? client.feishuStatus().topic_route_count) == 2 },
-                      "the app sends the routes of its topic (root and card)")
-        XCTAssertFalse(defaults.bool(forKey: FeishuBridgeCoordinator.topicsHandedToServerDefaultsKey))
-    }
 }

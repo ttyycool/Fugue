@@ -368,7 +368,7 @@ final class LocalControlTests:XCTestCase {
         let identifier = "block:" + pane.id.uuidString
 
         var observed: [Data] = []
-        _ = pane.addInputObserver { data, _ in observed.append(data) }
+        _ = pane.addInputObserver { data in observed.append(data) }
 
         // Default (DEC mode 2004 off): newlines convert to CR and unsafe control bytes become spaces.
         _ = try router.handle(LocalControlRequest(op: "send", block: identifier, text: "line1\nline2"))

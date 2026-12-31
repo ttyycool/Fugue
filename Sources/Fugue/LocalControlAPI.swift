@@ -990,16 +990,8 @@ extension LocalControlRouter {
                     }
                 }
                 let statusHandled = pane.receiveAgentHook(agent: agent, event: event)
-                let bridgeHandled = model.feishuBridge?.handleAgentHook(
-                    paneID: paneID,
-                    agent: agent,
-                    event: event,
-                    source: source,
-                    sessionID: sessionID
-                ) ?? false
                 var localStartHandled = false
                 if normalizedEvent == "sessionstart",
-                   !bridgeHandled,
                    normalizedSource == nil || normalizedSource == "startup" {
                     localStartHandled = model.localTabClearMonitor.handleUnboundSessionStartHook(
                         pane: pane,
@@ -1009,7 +1001,7 @@ extension LocalControlRouter {
                         sessionID: sessionID
                     )
                 }
-                return (clearHandled || statusHandled || bridgeHandled || localStartHandled, currentWindowLabel())
+                return (clearHandled || statusHandled || localStartHandled, currentWindowLabel())
             }
             return ["block_id": blockID, "handled": outcome.handled, "window_label": outcome.windowLabel]
         default:

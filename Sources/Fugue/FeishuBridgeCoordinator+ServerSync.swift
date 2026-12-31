@@ -2,19 +2,17 @@ import Foundation
 
 /// Feishu topics streamed by fugue-server (`feishu_sync.v1`).
 ///
-/// With such a server the streaming is the server's: it binds agent tabs, posts their segment
-/// cards and turn notices, finalizes a topic when its agent exits, and owns the topics' routes.
-/// This app then runs no `FeishuBridgeSyncEngine` streaming at all (no tick, no auto-binding, no
-/// output- or hook-triggered syncs, no route pushes: `Environment.serverStreamsTopics`). The first
-/// time the app meets such a server it hands over its topic store (`feishu.topics.import`), so
-/// the topics it was streaming continue from their last card; the server takes it only once.
-/// The app keeps its own copy of the store (it streams again with an older server or none).
+/// The streaming is the server's: it binds agent tabs, posts their segment cards and turn
+/// notices, finalizes a topic when its agent exits, and owns the topics' routes. The first time
+/// the app meets a server it hands over the topics an earlier version of this app streamed
+/// itself (`feishu.topics.import`), so they continue from their last card; the server takes them
+/// only once.
 extension FeishuBridgeCoordinator {
     /// Set once this app's topic store went to a server (`feishu.topics.import`).
     static let topicsHandedToServerDefaultsKey = "feishuBridgeTopicsHandedToServer"
 
-    /// The connection to the server that streams the topics; nil without one (no server, an older
-    /// server, or one that has not said what it supports yet).
+    /// The connection to the server that streams the topics; nil without one (no server, or one
+    /// that has not said what it supports yet).
     var serverSyncClient: FugueServerClient? {
         guard let client = FugueServerRuntime.shared, client.isConnected, client.supportsFeishuSync else {
             return nil
@@ -22,12 +20,9 @@ extension FeishuBridgeCoordinator {
         return client
     }
 
-    var serverRunsSync: Bool { serverSyncClient != nil }
-
-    /// Stops this app's streaming and hands the server the topic store once.
+    /// Hands the server the topics this app stored, once.
     func attachServerSync(client: FugueServerClient) {
         serverSyncAttachedClient = client
-        syncEngine.stop()
         guard !defaults.bool(forKey: Self.topicsHandedToServerDefaultsKey) else { return }
         let payload = makeTopicImportPayload(client: client)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -75,7 +70,7 @@ extension FeishuBridgeCoordinator {
     func paneTopicActions(for pane: TerminalPane) -> [ServerFeishuPaneAction] {
         guard paneTopicServer(for: pane) != nil else { return [] }
         let bound = isServerOwnedPane(pane.id)
-        let agent: [ServerFeishuPaneAction] = Self.isAgentCandidatePane(pane) ? [bound ? .sync : .bind] : []
+        let agent: [ServerFeishuPaneAction] = AgentForeground.isAgentRunningInForeground(pane) ? [bound ? .sync : .bind] : []
         return agent + (bound ? [.unbind] : [])
     }
 
@@ -113,7 +108,7 @@ extension FeishuBridgeCoordinator {
     /// pane after an update from a Fugue that had no server, so the one-time hand-overs resolve
     /// through both; nil for a pane this server does not host.
     func serverBlockID(forStoredPane paneID: UUID, client: FugueServerClient) -> String? {
-        if let pane = syncEngine.locatePane(paneID)?.1 {
+        if let pane = locatePane(paneID)?.1 {
             return pane.serverClient === client ? pane.serverBlockID : nil
         }
         for model in allWorkspaceModels where !model.isClosed {
@@ -125,43 +120,53 @@ extension FeishuBridgeCoordinator {
         return nil
     }
 
-    /// What `feishu.topics.import` takes: the topic store's UserDefaults values by key (each the
+    /// What `feishu.topics.import` takes: the stored topics' UserDefaults values by key (each the
     /// JSON its `Data` holds, the exited roots as their string array, null when unset), and where
     /// the panes they name live on the server (`pane_blocks`: app pane UUID → server block id;
     /// panes not on this server are left out and their topics dropped by the server).
     func makeTopicImportPayload(client: FugueServerClient) -> [String: Any] {
-        // Write out what the store still holds in memory, so the values read below are current.
-        if topicStore.hasPendingBindingsPersist {
-            topicStore.persistBindings(immediate: true)
-        }
-        FeishuTopicStore.waitForPendingAsyncPersistence()
-
-        func jsonValue(_ key: String) -> Any {
+        var stored: [String: Any] = [:]
+        var paneIDs = Set<UUID>()
+        for key in [
+            FeishuTopicStore.bindingsDefaultsKey,
+            FeishuTopicStore.archivedBindingsBySessionDefaultsKey,
+            FeishuTopicStore.archivedBindingsByPaneDefaultsKey,
+            FeishuTopicStore.groupBindingsDefaultsKey,
+            FeishuTopicStore.groupPrimaryBotDefaultsKey,
+        ] {
             guard let data = defaults.data(forKey: key),
                   let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
-                return NSNull()
+                stored[key] = NSNull()
+                continue
             }
-            return object
+            stored[key] = object
+            Self.collectUUIDs(in: object, into: &paneIDs)
         }
-        var stored: [String: Any] = [:]
-        stored[FeishuTopicStore.bindingsDefaultsKey] = jsonValue(FeishuTopicStore.bindingsDefaultsKey)
-        stored[FeishuTopicStore.archivedBindingsBySessionDefaultsKey] = jsonValue(FeishuTopicStore.archivedBindingsBySessionDefaultsKey)
-        stored[FeishuTopicStore.archivedBindingsByPaneDefaultsKey] = jsonValue(FeishuTopicStore.archivedBindingsByPaneDefaultsKey)
-        stored[FeishuTopicStore.exitedRootsDefaultsKey] = defaults.stringArray(forKey: FeishuTopicStore.exitedRootsDefaultsKey) ?? NSNull()
-        stored[FeishuTopicStore.groupBindingsDefaultsKey] = jsonValue(FeishuTopicStore.groupBindingsDefaultsKey)
-        stored[FeishuTopicStore.groupPrimaryBotDefaultsKey] = jsonValue(FeishuTopicStore.groupPrimaryBotDefaultsKey)
+        stored[FeishuTopicStore.exitedRootsDefaultsKey] =
+            defaults.stringArray(forKey: FeishuTopicStore.exitedRootsDefaultsKey) ?? NSNull()
 
-        var paneIDs = Set(topicStore.boundTopics.keys)
-        paneIDs.formUnion(topicStore.boundTopics.values.map(\.paneID))
-        paneIDs.formUnion(topicStore.archivedBindingsByPaneID.keys)
-        paneIDs.formUnion(topicStore.archivedBindingsByPaneID.values.map(\.paneID))
-        paneIDs.formUnion(topicStore.archivedBindingsBySessionKey.values.map(\.paneID))
-        paneIDs.formUnion(topicStore.groupBindings.values.map(\.paneID))
         var paneBlocks: [String: String] = [:]
         for paneID in paneIDs {
             guard let blockID = serverBlockID(forStoredPane: paneID, client: client) else { continue }
             paneBlocks[paneID.uuidString] = blockID
         }
         return ["defaults": stored, "pane_blocks": paneBlocks]
+    }
+
+    /// Every UUID in `json`, as a key or a value: the panes the stored topics name are among them.
+    private static func collectUUIDs(in json: Any, into ids: inout Set<UUID>) {
+        switch json {
+        case let text as String:
+            if let id = UUID(uuidString: text) { ids.insert(id) }
+        case let list as [Any]:
+            for item in list { collectUUIDs(in: item, into: &ids) }
+        case let object as [String: Any]:
+            for (key, value) in object {
+                if let id = UUID(uuidString: key) { ids.insert(id) }
+                collectUUIDs(in: value, into: &ids)
+            }
+        default:
+            break
+        }
     }
 }

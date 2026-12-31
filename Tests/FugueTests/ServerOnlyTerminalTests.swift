@@ -76,31 +76,4 @@ final class ServerOnlyTerminalTests: XCTestCase {
         XCTAssertEqual(defaults.data(forKey: SessionRestore.snapshotKey), saved, "the snapshot waits for the server")
     }
 
-    @MainActor
-    func testFeishuIsNotTakenOverByTheAppWithoutAServer() async throws {
-        final class CountingTransport: FeishuLongConnectionTransport, @unchecked Sendable {
-            var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-            var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-            var startedCount = 0
-            func start(preferences: FeishuBridgePreferences) { startedCount += 1 }
-            func stop() {}
-        }
-        let transport = CountingTransport()
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging(), transport: transport, modelsProvider: { [] })
-        coordinator.setPreferences(FeishuBridgePreferences(
-            enabled: true, appID: "cli_mock", appSecret: "sec_mock", targetID: "ou_owner",
-            receiveIDType: .openID, ownerOpenID: "ou_owner"
-        ))
-        coordinator.startIfEnabled()
-        try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(transport.startedCount, 0, "fugue-server holds the Feishu connection; the app waits for it")
-        XCTAssertEqual(coordinator.connectionState, .disconnected)
-
-        // Debug builds without a server still run Feishu in the app, as before.
-        FugueServerRuntime.localPTYAllowedForTesting = nil
-        coordinator.startIfEnabled()
-        try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(transport.startedCount, 1)
-        coordinator.stop()
-    }
 }

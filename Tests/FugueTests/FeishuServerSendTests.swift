@@ -108,7 +108,7 @@ final class FeishuServerSendTests: XCTestCase {
     }
 
     func testAControlBlockNamesTheServersBlock() {
-        let coordinator = FeishuBridgeCoordinator(defaults: TestDefaults.suite("fugue-send-\(UUID().uuidString)")!, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: TestDefaults.suite("fugue-send-\(UUID().uuidString)")!)
         XCTAssertNil(coordinator.serverBlockID(forControlBlock: nil))
         XCTAssertEqual(coordinator.serverBlockID(forControlBlock: "block:ABC-123"), "block:ABC-123", "a server terminal names its own block")
         let unknownPane = UUID().uuidString
@@ -122,7 +122,7 @@ final class FeishuServerSendTests: XCTestCase {
         let suite = TestDefaults.name("fugue-exit-cache-" + UUID().uuidString)
         let defaults = try XCTUnwrap(TestDefaults.suite(suite))
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: MockFeishuMessaging())
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults)
         FugueServerRuntime.shared = client
         coordinator.attachServerExitCacheIfNeeded()
         XCTAssertTrue(defaults.bool(forKey: FeishuBridgeCoordinator.exitCacheHandedToServerDefaultsKey))

@@ -119,7 +119,7 @@ final class ServerClientTests: XCTestCase {
         }
         XCTAssertTrue(restored, "Expected GHOSTSNP snapshot to restore prior output; got: \(paneB.capture())")
 
-        // 4. Test server-backed newTab & Feishu RPC (config/status/web link hosted on Rust server)
+        // 4. Test server-backed newTab & Feishu RPC (config/status hosted on Rust server)
         let tab2Pane = modelB.newTab(cwd: "/tmp", command: TerminalLaunchCommand(arguments: ["/bin/sh"]), label: "second-tab")
         XCTAssertNotNil(tab2Pane)
         XCTAssertTrue(tab2Pane?.isServerBacked == true)
@@ -130,16 +130,6 @@ final class ServerClientTests: XCTestCase {
         XCTAssertFalse(feishuCfg.enabled)
         let feishuStatus = try clientB.feishuStatus()
         XCTAssertEqual(feishuStatus.connection_state, "disabled")
-        if let bid = paneB.serverBlockID {
-            let link = try clientB.feishuCreateWebLink(blockID: bid, writable: true)
-            // Web terminal pages are addressed by the block UUID in lower case, without the
-            // `block:` prefix (fugue-feishu `web_terminal::page_id`).
-            let pageID = (bid.split(separator: ":", maxSplits: 1).last.map(String.init) ?? bid).lowercased()
-            XCTAssertTrue(link.url.contains("/s/\(pageID)?ticket="), link.url)
-            XCTAssertTrue(link.writable)
-        } else {
-            XCTFail("Expected serverBlockID on paneB")
-        }
 
         // 5. Verify server.info RPC reports live counts & mobile URL, then graceful server.shutdown
         let info = try clientB.fetchServerInfo()

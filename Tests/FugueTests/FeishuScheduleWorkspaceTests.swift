@@ -74,29 +74,11 @@ final class FeishuScheduleWorkspaceTests: XCTestCase {
     private func makeCoordinator(
         prefs: FeishuBridgePreferences,
         modelsProvider: @escaping () -> [WorkspaceModel]
-    ) -> (coordinator: FeishuBridgeCoordinator, mock: MockFeishuMessaging) {
-        let mock = MockFeishuMessaging()
-        mock.identityToReturn = FeishuBotIdentity(
-            botName: "Fugue",
-            avatarURL: nil,
-            chatName: nil,
-            chatMode: "p2p",
-            botOpenID: "ou_bot_p15"
-        )
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: mock,
-            modelsProvider: modelsProvider
-        )
-        coordinator.botDisplayName = "Fugue"
-        coordinator.botOpenID = "ou_bot_p15"
-        coordinator.terminalCaptureProvider = { _ in "Ready" }
-        coordinator.shellReadinessProbe = { _ in true }
-        coordinator.shellReadinessSettleDelay = 0
-        coordinator.textDeliveryObserver = { _, _, _ in }
+    ) -> FeishuBridgeCoordinator {
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: modelsProvider)
         coordinator.setPreferences(prefs)
         coordinator.workCalendarFileURL = nil
-        return (coordinator, mock)
+        return coordinator
     }
 
     // MARK: - 1. Preferences Defaults, Normalization, Validation & Legacy JSON Compatibility
@@ -178,7 +160,7 @@ final class FeishuScheduleWorkspaceTests: XCTestCase {
         defer { dedicated.closeAll() }
 
         let prefs = basePrefs(useDedicatedWorkspace: true, workspaceName: "定时任务")
-        let (coordinator, _) = makeCoordinator(prefs: prefs, modelsProvider: { store.sessions })
+        let coordinator = makeCoordinator(prefs: prefs, modelsProvider: { store.sessions })
         defer { coordinator.stop() }
         coordinator.rememberDedicatedScheduleWorkspaceID(dedicated.controlID)
 

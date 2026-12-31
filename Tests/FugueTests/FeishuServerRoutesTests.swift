@@ -115,13 +115,6 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
     private var coordinators: [FeishuBridgeCoordinator] = []
     private var models: [WorkspaceModel] = []
 
-    private final class NoOpTransport: FeishuLongConnectionTransport, @unchecked Sendable {
-        var onStateChange: (@Sendable (FeishuConnectionState) -> Void)?
-        var onInboundEvent: (@Sendable (FeishuInboundEvent) async -> [String: Any]?)?
-        func start(preferences: FeishuBridgePreferences) {}
-        func stop() {}
-    }
-
     private static let group = FeishuGroupDefaultRoute(chatID: "oc_dispatch", chatName: "Dispatch", chatMode: "topic")
 
     override func setUp() async throws {
@@ -215,14 +208,8 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
     }
 
     private func makeCoordinator(models: [WorkspaceModel]) -> FeishuBridgeCoordinator {
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: MockFeishuMessaging(),
-            transport: NoOpTransport(),
-            modelsProvider: { models }
-        )
+        let coordinator = FeishuBridgeCoordinator(defaults: defaults, modelsProvider: { models })
         coordinators.append(coordinator)
-        coordinator.terminalCaptureProvider = { _ in "" }
         coordinator.setPreferences(FeishuBridgePreferences(
             enabled: false,
             appID: "cli_test_app",
@@ -253,7 +240,13 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
         let session = try client.createSession(label: "routes", cwd: "/tmp", command: ["/bin/cat"], cols: 80, rows: 24)
         let (model, pane) = try window(on: session, client: client)
         let coordinator = makeCoordinator(models: [model])
-        guard case .app = coordinator.topicRoutesOwner else { return XCTFail("with no server the app's own store keeps the routes") }
+        guard case .notConnected = coordinator.topicRoutesOwner else { return XCTFail("no server keeps the routes yet") }
+        do {
+            _ = try await coordinator.routeStatus(ofPane: pane.id)
+            XCTFail("a route without a server")
+        } catch let failure as LocalControlFailure {
+            XCTAssertEqual(failure.code, .internalError)
+        }
 
         await follow(coordinator, client)
         guard case .server = coordinator.topicRoutesOwner else { return XCTFail("the server keeps the routes") }
@@ -261,10 +254,6 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
         XCTAssertEqual(coordinator.paneRouteDisplayState(for: pane.id), .directMessage)
         XCTAssertNil(coordinator.routedChatID(forPane: pane.id))
         XCTAssertEqual(try client.feishuRoutesGet().routes, [])
-
-        // The app's own store is not what the card shows any more.
-        coordinator.topicStore.setPaneRoute(chatID: "oc_app_only", chatName: "App", chatMode: nil, paneID: pane.id)
-        XCTAssertEqual(coordinator.paneRouteDisplayState(for: pane.id), .directMessage)
     }
 
     func testASessionsDefaultGroupIsKeptByTheServerAndFollowedFromIt() async throws {
@@ -432,7 +421,6 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
         }
         XCTAssertEqual(route.chatName, "Team Room")
         XCTAssertTrue(coordinator.isRecentRouteChat("oc_team"), "a group just chosen is a recent one")
-        XCTAssertNil(coordinator.topicStore.paneRoute(forPane: pane.id), "the app's own store was not written")
 
         // The session's default group: new tabs take it from the server.
         _ = try coordinator.setSessionDefaultRoute(FeishuDiscoveredChat(id: "oc_ops", name: "Ops", chatMode: "group"), for: model)
@@ -451,7 +439,6 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
         let shown = await poll(until: 5) { coordinator.routedChatID(forPane: inheriting.id) == "oc_ops" }
         XCTAssertTrue(shown, "the new tab did not take its session's default group")
         XCTAssertNil(coordinator.routedChatID(forPane: optedOut.id), "a tab opened without a route has none")
-        XCTAssertNil(coordinator.topicStore.paneRoute(forPane: inheriting.id), "the server gave the route; the app's store has none")
         let inherited = try XCTUnwrap(coordinator.inheritedRouteStatus(ofNewPane: inheriting.id, in: model), "the `new` reply reports the inherited route")
         XCTAssertEqual(inherited["chat_id"] as? String, "oc_ops")
         XCTAssertNil(coordinator.inheritedRouteStatus(ofNewPane: optedOut.id, in: model))

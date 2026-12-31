@@ -850,6 +850,40 @@ async fn a_new_owner_is_never_made_without_the_macs_user() {
 }
 
 #[tokio::test]
+async fn an_owner_the_macs_user_allows_is_welcomed_once() {
+    let fx = fixture_with(vec![block("block:a", "zsh", None)], "topic");
+    let mut cfg = fx.svc.get_config();
+    cfg.receive_id.clear();
+    cfg.owner_open_id.clear();
+    fx.svc.replace_config_quietly(cfg);
+    // The app takes the event and asks; nothing is sent before the answer.
+    let (tx, mut offered) = tokio::sync::mpsc::channel(4);
+    fx.svc.subscribe_app_inbound(7, tx);
+    let svc = fx.svc.clone();
+    let taken = tokio::spawn(async move {
+        let frame = offered.recv().await.unwrap();
+        let event: Value = serde_json::from_slice(&frame.payload).unwrap();
+        svc.app_inbound().claim(7, event["id"].as_str().unwrap()).unwrap();
+    });
+    deliver(&fx, message("ev1", "om_1", GUEST, "p2p", "hello", &[], None)).await;
+    taken.await.unwrap();
+    assert!(fx.feishu.sent().is_empty());
+
+    // Someone else set in Settings is not the one who was asked about; the one allowed is.
+    fx.svc.update_config(&json!({ "owner_open_id": GUEST, "receive_id": GUEST, "receive_id_type": "open_id" })).unwrap();
+    for _ in 0..50 {
+        if !posts_to(&fx, GUEST).is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(posts_to(&fx, GUEST).len(), 1, "the welcome card: {:?}", fx.feishu.sent());
+    fx.svc.update_config(&json!({ "show_tools": false })).unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert_eq!(posts_to(&fx, GUEST).len(), 1, "once");
+}
+
+#[tokio::test]
 async fn a_topic_title_is_set_on_every_root_card() {
     let (fx, root) = topic_in_dm().await;
     let answer = fx.svc.handle_groups_rpc("feishu.topic.title", &json!({ "block_id": "block:c", "title": "  Release prep " })).await.unwrap();

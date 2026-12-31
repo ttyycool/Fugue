@@ -5,8 +5,9 @@
 
 use serde_json::{json, Value};
 
-use super::launcher_flow_tests::{deliver, fixture, Fixture, OWNER};
+use super::launcher_flow_tests::{card_action, deliver, fixture, Fixture, OWNER};
 use super::messenger::Sent;
+use fugue_conversations::i18n::l;
 
 const ROOT: &str = "om_topic_root";
 const GUEST: &str = "ou_5c1d9e8f7a6b5c4d3e2f1a0b9c8d7e6f";
@@ -142,6 +143,62 @@ async fn web_sends_the_owner_a_writable_link_in_direct_messages() {
     assert_eq!(kind, "open_id");
     assert!(card.to_string().contains("http"), "{card}");
     assert!(writes(&fx).is_empty(), "/web is not typed");
+}
+
+/// A press of one of the topic card's buttons, and what the bot answers and sends to whoever pressed.
+async fn press(fx: &Fixture, event: &str, operator: &str, op: &str) -> (String, String, usize) {
+    let mut payload = card_action(event, "om_topic_card", json!({ "op": op, "block": "block:w1" }), None);
+    payload["event"]["operator"]["open_id"] = json!(operator);
+    payload["event"]["context"]["open_chat_id"] = json!("oc_group");
+    let toast = deliver(fx, payload).await.expect("an answer")["toast"].clone();
+    let links = fx.feishu.sent().into_iter().filter(|s| matches!(s, Sent::Post { receive_id, card, .. }
+        if receive_id == operator && card.to_string().contains("/s/"))).count();
+    (toast["type"].as_str().unwrap().into(), toast["content"].as_str().unwrap().into(), links)
+}
+
+#[tokio::test]
+async fn the_web_terminal_button_sends_a_link_to_whoever_may_have_one() {
+    let fx = bound();
+    // Without the Mac app too: the button is the server's.
+    assert!(!fx.svc.status().app_inbound_connected);
+    let sent = |writable: bool| {
+        l(if writable {
+            "Sent one-time writable web terminal link to your Direct Message."
+        } else {
+            "Sent read-only web terminal link to your Direct Message."
+        })
+    };
+    let gone = l("Agent window is no longer open.");
+    assert_eq!(press(&fx, "ev0", OWNER, "open_web_terminal").await, ("warning".into(), gone, 0));
+    fx.bridge.run_agent(Some("codex"));
+    assert_eq!(press(&fx, "ev1", OWNER, "open_web_terminal").await, ("success".into(), sent(true), 1));
+    let refused = l("Only the session owner or granted collaborators (/grant @member) can open the web terminal.");
+    assert_eq!(press(&fx, "ev2", GUEST, "open_web_terminal").await, ("warning".into(), refused, 0));
+
+    // A collaborator's link and a guest's (where the owner allows guests) are read-only.
+    deliver(&fx, reply("ev3", "om_g", OWNER, "/grant 2", &[(GUEST, "Alice")])).await;
+    assert_eq!(press(&fx, "ev4", GUEST, "open_web_terminal").await, ("success".into(), sent(false), 1));
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge = Some(json!({ "allow_guest_read_only_web_terminal": true, "allow_inbound_control": false }));
+    fx.svc.replace_config_quietly(cfg);
+    assert_eq!(press(&fx, "ev5", "ou_someone", "open_web_terminal").await, ("success".into(), sent(false), 1));
+    // Without inbound control the owner may only look.
+    assert_eq!(press(&fx, "ev6", OWNER, "open_web_terminal").await.1, sent(false));
+    assert!(writes(&fx).is_empty());
+}
+
+#[tokio::test]
+async fn a_button_this_version_does_not_know_is_answered() {
+    let fx = bound();
+    let reply_in_thread = l("Please reply directly in this topic thread to send prompts.");
+    assert_eq!(press(&fx, "ev1", OWNER, "an_older_op").await, ("info".into(), reply_in_thread, 0));
+    let owner_only = l("Only the paired Fugue owner can control this session.");
+    assert_eq!(press(&fx, "ev2", GUEST, "an_older_op").await, ("warning".into(), owner_only, 0));
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge = Some(json!({ "allow_inbound_control": false }));
+    fx.svc.replace_config_quietly(cfg);
+    let off = l("Inbound prompt control is disabled in Fugue settings.");
+    assert_eq!(press(&fx, "ev3", OWNER, "an_older_op").await, ("warning".into(), off, 0));
 }
 
 #[tokio::test]

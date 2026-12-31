@@ -44,7 +44,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -163,6 +163,8 @@ pub struct FeishuService {
     pub(crate) ask: bridge::ask::AskRuntime,
     /// Moves when the server records the owner or pairs the bot itself (`bridge::pairing`).
     pairing_revision: AtomicU64,
+    /// Who the Terminal app was last asked to allow as the owner of an unpaired bot.
+    asked_owner: Mutex<Option<String>>,
     /// The collaborator grants (`bridge::grants`, `feishu-grants.json`) and their revision.
     grants: RwLock<bridge::grants::FeishuGrantStore>,
     grants_revision: AtomicU64,
@@ -262,6 +264,7 @@ impl FeishuService {
             routing: bridge::routing::RoutingState::default(),
             ask: bridge::ask::AskRuntime::default(),
             pairing_revision: AtomicU64::new(1),
+            asked_owner: Mutex::new(None),
             state_dir,
             media_dir,
             config: RwLock::new(cfg),
@@ -450,6 +453,7 @@ impl FeishuService {
             let _change = self.config_update.lock();
             self.store_config(next)?;
         }
+        self.welcome_confirmed_owner();
         self.reconcile_runtime();
         Ok(self.status())
     }
@@ -504,6 +508,7 @@ impl FeishuService {
             let next: FeishuConfigDto = serde_json::from_value(merged)?;
             self.store_config(next)?;
         }
+        self.welcome_confirmed_owner();
         #[cfg(not(test))]
         self.reconcile_runtime();
         Ok(self.status())
@@ -1248,7 +1253,6 @@ impl FeishuService {
                 None
             }
             FeishuInboundEvent::CardAction(action) => {
-                let arrived = Instant::now();
                 let event_id = action.event_id.trim();
                 if !event_id.is_empty() && !self.first_sighting(&format!("event:{event_id}")) {
                     return None;
@@ -1292,38 +1296,8 @@ impl FeishuService {
                     return Some(answer);
                 }
                 if !is_server_card_action(&action) {
-                    match self
-                        .app_inbound
-                        .forward(InboundKind::CardAction, &raw, CARD_CLAIM_TIMEOUT)
-                        .await
-                    {
-                        Forwarded::Claimed { id, answer } => {
-                            self.inbound_forwarded.fetch_add(1, Ordering::Relaxed);
-                            let answer = answer?;
-                            let left = CARD_ANSWER_BUDGET.saturating_sub(arrived.elapsed());
-                            return match tokio::time::timeout(left, answer).await {
-                                Ok(Ok(response)) => response,
-                                _ => {
-                                    self.app_inbound.forget(&id);
-                                    None
-                                }
-                            };
-                        }
-                        Forwarded::NoApp => {
-                            self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
-                            return Some(toast(
-                                "warning",
-                                "Fugue 未运行，这个按钮现在用不了。打开 Fugue 后再点一次。",
-                            ));
-                        }
-                        Forwarded::Unclaimed => {
-                            self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
-                            return Some(toast(
-                                "warning",
-                                "Fugue 没有响应，这个按钮没有生效。稍后再点一次。",
-                            ));
-                        }
-                    }
+                    self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
+                    return Some(self.answer_topic_card_action(&action).await);
                 }
                 self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
                 if !self.is_authorized(&action.operator_open_id) {
@@ -1955,8 +1929,7 @@ pub(crate) enum ServerHandles {
     AppNotResponding,
 }
 
-/// A button on one of the server's own cards (its launcher, its streaming cards) names an
-/// `action`; the app's cards name an `op`, and go to the app.
+/// The buttons of the first server-made cards name an `action`; all others name an `op`.
 fn is_server_card_action(action: &FeishuInboundCardAction) -> bool {
     action.value.get("op").is_none() && !action.action.trim().is_empty()
 }
@@ -2758,9 +2731,21 @@ mod forwarding_tests {
         assert!(fx.replies().is_empty(), "{:?}", fx.replies());
     }
 
-    #[tokio::test]
-    async fn the_apps_card_buttons_go_to_the_app_and_its_answer_is_the_callback_answer() {
+    /// A bot without an owner: only the Mac's user may make the person who acts its owner.
+    fn unpaired() -> Fixture {
         let fx = fixture();
+        {
+            let mut cfg = fx.svc.config.write();
+            cfg.enabled = true;
+            cfg.owner_open_id.clear();
+            cfg.receive_id.clear();
+        }
+        fx
+    }
+
+    #[tokio::test]
+    async fn an_unpaired_bots_button_goes_to_the_app_and_its_answer_is_the_callback_answer() {
+        let fx = unpaired();
         let offered = fx.connect_app();
         let toast = json!({ "toast": { "type": "success", "content": "Sent to your direct messages." } });
         let app = app_takes_next(&fx.svc, offered, Some(toast.clone()));
@@ -2815,20 +2800,9 @@ mod forwarding_tests {
         assert!(offered.try_recv().is_err(), "offered to the app too");
     }
 
-    #[tokio::test]
-    async fn without_the_app_its_card_buttons_say_so() {
-        let fx = fixture();
-
-        let answer = deliver(&fx, &card_action("ev_c1", "om_launcher", json!({ "op": "open_web_terminal" }))).await;
-
-        let content = answer.unwrap()["toast"]["content"].as_str().unwrap().to_string();
-        assert!(content.starts_with("Fugue 未运行"), "{content}");
-        assert!(fx.writes().is_empty());
-    }
-
     #[tokio::test(start_paused = true)]
     async fn a_card_answer_later_than_feishu_allows_is_dropped() {
-        let fx = fixture();
+        let fx = unpaired();
         let mut offered = fx.connect_app();
         let svc = Arc::clone(&fx.svc);
         let press = card_action("ev_c1", "om_launcher", json!({ "op": "open_web_terminal" })).to_string();

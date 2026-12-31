@@ -1,11 +1,11 @@
 //! Inbound Feishu events passed to the Mac app.
 //!
-//! fugue-server holds the only Feishu long connection, but most of what a Feishu message does
-//! lives in the Mac app, beside the windows, tabs and topics it acts on: the launcher, slash
-//! commands, images and files, group bindings, collaborators, schedules. While the app is
-//! connected it subscribes (`feishu.subscribe_inbound`); the server passes each inbound event
-//! down that connection as a `feishu.inbound` event, and the app claims it
-//! (`feishu.inbound_claim`) before it handles it.
+//! fugue-server holds the only Feishu long connection and answers what comes in. One thing needs
+//! the Mac app: an event that would make its sender the owner of an unpaired bot, since only the
+//! Mac's user can allow that (`bridge::pairing`). While the app is connected it subscribes
+//! (`feishu.subscribe_inbound`); the server passes such an event down that connection as a
+//! `feishu.inbound` event, and the app claims it (`feishu.inbound_claim`) before it handles it.
+//! Messages that nothing in the server takes go the same way; the app takes them and does nothing.
 //!
 //! Exactly one side handles an event. The app handles it only if its claim arrives while the
 //! server still waits for it; the server handles it only when no claim came in time (no app is

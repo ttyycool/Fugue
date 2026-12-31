@@ -66,6 +66,13 @@ impl Bridge {
     pub(super) fn catalog_calls(&self) -> usize {
         *self.catalog_calls.lock()
     }
+
+    /// The program every block runs from now on, as the detection reports it.
+    pub(super) fn run_agent(&self, agent: Option<&str>) {
+        for block in self.sessions.lock().iter_mut().flat_map(|s| s.windows.iter_mut()).flat_map(|w| w.blocks.iter_mut()) {
+            block.agent = agent.map(str::to_string);
+        }
+    }
 }
 
 impl ServerBridge for Bridge {
@@ -253,6 +260,27 @@ async fn a_new_message_gets_the_launcher_card_with_the_agents_models() {
         .collect();
     assert_eq!(models, vec!["default", "gpt-6", "__custom__"]);
     assert_eq!(*fx.bridge.catalog_calls.lock(), 1);
+}
+
+/// A file or voice message sent as a reply to a message outside any topic is a new task about it.
+#[tokio::test]
+async fn a_file_sent_as_a_reply_outside_a_topic_gets_the_launcher_card() {
+    let fx = fixture();
+    let mut msg = message("ev1", "om_file", "p2p", "", false);
+    msg["event"]["message"]["message_type"] = json!("file");
+    msg["event"]["message"]["content"] = json!(json!({ "file_key": "file_1", "file_name": "crash.log" }).to_string());
+    msg["event"]["message"]["parent_id"] = json!("om_other");
+    msg["event"]["message"]["root_id"] = json!("om_other");
+    fx.feishu.set_resource(
+        "om_file",
+        "file_1",
+        Ok(super::media::ResourceBody { content_type: "text/plain".into(), bytes: b"panic".to_vec() }),
+    );
+    deliver(&fx, msg).await;
+    let posts = posted_cards(&fx);
+    assert_eq!(posts.len(), 1, "{:?}", fx.feishu.sent());
+    let prompt = named(&posts[0].1, "prompt").unwrap()["default_value"].as_str().unwrap().to_string();
+    assert!(prompt.contains("crash.log"), "{prompt}");
 }
 
 /// The drafts live in memory: a launcher card posted before the server restarted is the server's all

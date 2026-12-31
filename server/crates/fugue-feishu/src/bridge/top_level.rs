@@ -159,7 +159,7 @@ impl FeishuService {
             if super::slash::parse_esc_follow_up(&command_text).is_some() {
                 return Some(TopLevelRequest::EscNotice);
             }
-            if !matches!(msg.message_type.as_str(), "text" | "post" | "image" | "interactive" | "merge_forward") {
+            if !matches!(msg.message_type.as_str(), "text" | "post" | "image" | "file" | "audio" | "interactive" | "merge_forward") {
                 return None;
             }
             return Some(TopLevelRequest::Quoted);

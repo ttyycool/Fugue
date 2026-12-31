@@ -5,6 +5,7 @@
 //! and keeps its settings in step.
 
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use tracing::{info, warn};
 
@@ -73,6 +74,8 @@ impl FeishuService {
         if settings.trimmed_owner_open_id().is_empty() {
             if !self.app_inbound.is_subscribed() {
                 warn!("refused owner pairing: no Terminal app to confirm it on this machine");
+            } else {
+                *self.asked_owner.lock() = Some(transition.owner_open_id.clone());
             }
             return PairOutcome::NeedsConfirmation;
         }
@@ -95,15 +98,40 @@ impl FeishuService {
             }
         }
         info!(target_type = transition.receive_id_type.raw(), "{}", transition.status_message);
-        // `sendWelcomeCard`: the bot says it is ready where it was paired.
+        self.post_welcome_card(&transition.target_id, transition.receive_id_type.raw()).await;
+        PairOutcome::Paired
+    }
+
+    /// `sendWelcomeCard`: the bot says it is ready where it was paired.
+    async fn post_welcome_card(&self, receive_id: &str, receive_id_type: &str) {
         let cfg = self.get_config();
         let bound = self.topics.read().bindings().len();
         let bot = self.runtime.read().bot_identity.bot_open_id.clone();
         let mention = super::auth::resolved_mention_open_id(None, true, &self.auth_settings(), bot.as_deref());
         let card = super::cards::build_connection_ready_card_object(bound, mention.as_deref());
-        if let Err(err) = self.messenger().post_card(&cfg, &transition.target_id, transition.receive_id_type.raw(), &card).await {
+        if let Err(err) = self.messenger().post_card(&cfg, receive_id, receive_id_type, &card).await {
             warn!(error = %err, "could not post the welcome card after pairing");
         }
-        PairOutcome::Paired
+    }
+
+    /// After a settings change: the Mac's user allowed the person the app asked about
+    /// (`PairOutcome::NeedsConfirmation`), and the app stored them as the owner with a target.
+    /// The bot says it is ready there.
+    pub(crate) fn welcome_confirmed_owner(self: &Arc<Self>) {
+        let cfg = self.get_config();
+        {
+            let mut asked = self.asked_owner.lock();
+            if cfg.receive_id.trim().is_empty() || asked.is_none() {
+                return;
+            }
+            if asked.take().as_deref() != Some(cfg.owner_open_id.trim()) {
+                return;
+            }
+        }
+        if tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        let service = Arc::clone(self);
+        tokio::spawn(async move { service.post_welcome_card(&cfg.receive_id, &cfg.receive_id_type).await });
     }
 }

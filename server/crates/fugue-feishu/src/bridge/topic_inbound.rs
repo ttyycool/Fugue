@@ -27,9 +27,10 @@ use super::auth::{
 use super::grant_commands::{handle_collaborator_command, GrantCommandInput};
 use super::grants::{FeishuCollaboratorGrant, GrantChanges};
 use super::settings::BridgeSettings;
+use super::launcher::inline_response;
 use super::slash;
 use crate::card20;
-use crate::inbound::FeishuInboundMessage;
+use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
 use crate::FeishuService;
 use fugue_conversations::i18n::l;
 
@@ -353,6 +354,94 @@ impl FeishuService {
         if !writable && !topic.root_message_id.is_empty() {
             let _ = self.messenger().reply_card_in_thread(&cfg, &topic.root_message_id, &card).await;
         }
+    }
+
+    /// A button of a topic's card that no other handler took (`handleInboundCardAction`): the web
+    /// terminal one, or one this version does not know.
+    pub(crate) async fn answer_topic_card_action(&self, action: &FeishuInboundCardAction) -> Value {
+        let settings = self.auth_settings();
+        if action.value_map.get("op").is_some_and(|op| op == "open_web_terminal") {
+            return self.open_web_terminal(action, &settings).await;
+        }
+        if !settings.allow_inbound_control {
+            return inline_response("warning", &l("Inbound prompt control is disabled in Fugue settings."), None);
+        }
+        if !auth::is_owner_card_action(action, &settings) {
+            return inline_response("warning", &l("Only the paired Fugue owner can control this session."), None);
+        }
+        inline_response("info", &l("Please reply directly in this topic thread to send prompts."), None)
+    }
+
+    /// `handleOpenWebTerminal`: a link to the card's terminal, sent to the direct messages of
+    /// whoever pressed the button. The owner's is writable (and reaches the other terminals); a
+    /// collaborator's is read-only, and so is a guest's where the owner allows guests.
+    async fn open_web_terminal(&self, action: &FeishuInboundCardAction, settings: &FeishuAuthSettings) -> Value {
+        let Some((block_id, binding)) = self.card_source_block(action) else {
+            return inline_response("warning", &l("Agent window is no longer open."), None);
+        };
+        let owner = auth::is_owner_card_action(action, settings);
+        if !owner && !settings.allow_guest_read_only_web_terminal {
+            let topic = self.own_topic_view(&block_id);
+            let grants = self.grants.read().grants().to_vec();
+            let granted = auth::matching_collaborator_grant(
+                &grants,
+                &action.operator_open_id,
+                action.open_chat_id.as_deref(),
+                topic.as_ref().map(|t| t as &dyn TopicBindingView),
+                Utc::now(),
+            );
+            if granted.is_none() {
+                return inline_response(
+                    "warning",
+                    &l("Only the session owner or granted collaborators (/grant @member) can open the web terminal."),
+                    None,
+                );
+            }
+        }
+        let writable = owner && settings.allow_inbound_control;
+        let workspace = writable && auth::is_verified_owner(&action.operator_open_id, settings);
+        let link = match self.create_web_link(&block_id, writable, workspace, "http://127.0.0.1") {
+            Ok(link) => link,
+            Err(err) => {
+                warn!(block = %block_id, error = %err, "no web terminal link for a Feishu card");
+                return inline_response("error", &l("Live Web Terminal server is not ready."), None);
+            }
+        };
+        let (agent, workspace_name, path) = self.topic_labels(&block_id);
+        let card = super::cards::build_web_terminal_access_card_object(&agent, &workspace_name, &path, &link.url, writable, None);
+        let cfg = self.get_config();
+        let recipient = action.operator_open_id.trim();
+        if !recipient.is_empty() {
+            match self.messenger().post_card(&cfg, recipient, "open_id", &card).await {
+                Ok(_) => {
+                    let sent = if writable {
+                        l("Sent one-time writable web terminal link to your Direct Message.")
+                    } else {
+                        l("Sent read-only web terminal link to your Direct Message.")
+                    };
+                    return inline_response("success", &sent, None);
+                }
+                Err(err) => warn!(error = %err, "could not send a web terminal link in a direct message"),
+            }
+        }
+        // The thread's members all see its cards: only a read-only link goes there.
+        let root = binding.map(|b| b.root_message_id).filter(|r| !r.is_empty());
+        if let (Some(root), Ok(link)) = (root, self.create_web_link(&block_id, false, false, "http://127.0.0.1")) {
+            let bot = self.runtime.read().bot_identity.bot_open_id.clone();
+            let mention = auth::resolved_mention_open_id(Some(recipient), owner, settings, bot.as_deref());
+            let card = super::cards::build_web_terminal_access_card_object(
+                &agent,
+                &workspace_name,
+                &path,
+                &link.url,
+                false,
+                mention.as_deref(),
+            );
+            if let Err(err) = self.messenger().reply_card_in_thread(&cfg, &root, &card).await {
+                warn!(root, error = %err, "could not post a web terminal link in its topic");
+            }
+        }
+        inline_response("info", &l("Posted live web terminal link in thread."), None)
     }
 
     /// The agent, workspace and path a topic's cards name.

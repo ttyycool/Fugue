@@ -55,7 +55,10 @@ async fn public_addresses_and_fugues_own_ports_are_never_connected_to() {
     let port = listener.local_addr().unwrap().port();
     assert!(dial_private("localhost", port, &free).await.is_ok());
     assert_eq!(dial_private("localhost", port, &|p| p == port).await.err(), Some(DialError::Refused));
-    drop(listener);
+    // A port that is held and not listened on: a freed one may be another test's by now.
+    let held = tokio::net::TcpSocket::new_v4().unwrap();
+    held.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = held.local_addr().unwrap().port();
     assert_eq!(dial_private("127.0.0.1", port, &free).await.err(), Some(DialError::Unreachable));
 }
 

@@ -112,12 +112,16 @@ async fn bind(site: &Site) -> std::io::Result<(Vec<TcpListener>, u16)> {
 /// Whether nothing here answers on `port`. Asked by connecting: beside a program that listens on
 /// every address, one of them can still be bound, and would take its visitors.
 async fn free(port: u16) -> bool {
-    for ip in [IpAddr::V4(Ipv4Addr::LOCALHOST), IpAddr::V6(Ipv6Addr::LOCALHOST)] {
-        if !matches!(tokio::time::timeout(PROBE_TIMEOUT, TcpStream::connect((ip, port))).await, Ok(Err(_))) {
-            return false;
+    let refused = |ip: IpAddr| async move {
+        match tokio::time::timeout(PROBE_TIMEOUT, TcpStream::connect((ip, port))).await {
+            Ok(answer) => answer.is_err(),
+            // Windows tries a refused port of its own again and says so only after some 2 s; one
+            // that somebody listens on is connected at once there too.
+            Err(_) => cfg!(windows),
         }
-    }
-    true
+    };
+    let (v4, v6) = tokio::join!(refused(Ipv4Addr::LOCALHOST.into()), refused(Ipv6Addr::LOCALHOST.into()));
+    v4 && v6
 }
 
 /// Both loopback addresses on one port (0: any), as browsers try either for `localhost`.

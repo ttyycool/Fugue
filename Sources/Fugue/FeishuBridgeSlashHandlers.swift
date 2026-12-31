@@ -1215,13 +1215,12 @@ final class FeishuBridgeSlashHandlers {
         let writable = callerIsOwner && prefs.allowInboundControl
         let workspace = writable && authPolicy.isVerifiedOwner(openID: action.operatorOpenID, preferences: prefs)
         // A collaborator's or guest's read-only link is tied to what admitted them, so it ends with it.
-        let viewAccess = callerIsOwner ? nil : FeishuWebTerminalHost.viewAccess(forCollaboratorGrant: callerGrant)
+        let viewLifetime = callerIsOwner ? nil : FeishuWebTerminalHost.viewLifetime(forCollaboratorGrant: callerGrant)
         guard let link = webTerminalHost.issueAccessLink(
             for: pane.id,
             writable: writable,
             workspace: workspace,
-            preferences: prefs,
-            viewAccess: viewAccess
+            viewLifetime: viewLifetime
         ) else {
             return Self.inlineCardCallbackResponse(
                 toastType: "error",
@@ -1282,7 +1281,7 @@ final class FeishuBridgeSlashHandlers {
         }
 
         // Fallback only when DM open_id is unavailable: reply a strictly read-only link inside the thread.
-        if let roLink = webTerminalHost.issueReadOnlyLink(for: pane.id, preferences: prefs, viewAccess: viewAccess),
+        if let roLink = webTerminalHost.issueReadOnlyLink(for: pane.id, viewLifetime: viewLifetime),
            let binding,
            !binding.rootMessageID.isEmpty {
             do {
@@ -1317,13 +1316,12 @@ final class FeishuBridgeSlashHandlers {
         let ownerMsg = authPolicy.isOwnerMessage(msg, preferences: prefs)
         let writable = writableOverride ?? (ownerMsg && prefs.allowInboundControl)
         let workspace = writable && ownerMsg && authPolicy.isVerifiedOwner(openID: msg.senderOpenID, preferences: prefs)
-        let viewAccess = ownerMsg ? nil : FeishuWebTerminalHost.viewAccess(forCollaboratorGrant: collaboratorGrant)
+        let viewLifetime = ownerMsg ? nil : FeishuWebTerminalHost.viewLifetime(forCollaboratorGrant: collaboratorGrant)
         guard let link = webTerminalHost.issueAccessLink(
             for: pane.id,
             writable: writable,
             workspace: workspace,
-            preferences: prefs,
-            viewAccess: viewAccess
+            viewLifetime: viewLifetime
         ) else {
             return
         }

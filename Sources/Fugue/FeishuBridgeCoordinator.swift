@@ -185,10 +185,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
 
     // MARK: - Compatibility Forwarding Properties & Test Hooks
 
-    var webTerminalServer: FeishuWebTerminalServer { webTerminalHost.server }
-    var webTerminalRelayClient: FeishuWebTerminalRelayClient { webTerminalHost.relayClient }
-    var effectiveWebTerminalExternalBaseURL: String { webTerminalHost.effectiveExternalBaseURL(preferences: preferences) }
-
     var tickTimer: Timer? { syncEngine.tickTimer }
     var currentTickInterval: TimeInterval { syncEngine.currentTickInterval }
     var idleCompletionSettleInterval: TimeInterval {
@@ -429,47 +425,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         let topicStore = FeishuTopicStore(defaults: defaults, exitCacheDirectory: exitCacheDirectory)
         let authPolicy = FeishuBridgeAuthPolicy()
         let webTerminalHost = FeishuWebTerminalHost(
-            defaults: defaults,
-            initialPreferences: loadedPreferences,
-            paneLookup: { paneID in
-                guard let coord = weakBox.coordinator,
-                      let (model, pane) = coord.syncEngine.locatePane(paneID),
-                      !pane.isClosed else { return nil }
-                let agentName = FeishuBridgeSyncEngine.resolveAgentDisplayName(for: pane)
-                let tab = model.tabs.first { $0.paneIDs.contains(pane.id) }
-                let context = tab?.label ?? (pane.title.isEmpty ? model.workspaceName : pane.title)
-                let title = (context.isEmpty || context.lowercased() == agentName.lowercased())
-                    ? "Fugue · \(agentName)"
-                    : "Fugue · \(agentName) · \(context)"
-                return (pane: pane, title: title)
-            },
-            desktopThemeIDProvider: { paneID in
-                guard let coord = weakBox.coordinator,
-                      let (model, pane) = coord.syncEngine.locatePane(paneID),
-                      !pane.isClosed else { return nil }
-                return model.themeID
-            },
-            navigator: FeishuWebTerminalNavigator(
-                tree: { current in
-                    guard let coord = weakBox.coordinator,
-                          coord.preferences.allowInboundControl || coord.preferences.webShellEnabled else { return nil }
-                    return WebTerminalWorkspace(models: coord.modelsProvider()).tree(current: current)
-                },
-                perform: { current, origin, request in
-                    guard let coord = weakBox.coordinator,
-                          coord.preferences.allowInboundControl || coord.preferences.webShellEnabled else {
-                        return .failure("forbidden", status: 403)
-                    }
-                    return WebTerminalWorkspace(models: coord.modelsProvider())
-                        .perform(current: current, origin: origin, request: request)
-                },
-                defaultPane: {
-                    guard let coord = weakBox.coordinator else { return nil }
-                    return WebTerminalWorkspace(models: coord.modelsProvider()).defaultPaneID()
-                }
-            )
-        )
-        webTerminalHost.serverLinks = FeishuWebTerminalHost.ServerLinks(
             hostsPane: { paneID in weakBox.coordinator?.serverHostedBlock(for: paneID) != nil },
             issue: { paneID, writable, workspace in
                 guard let (client, blockID) = weakBox.coordinator?.serverHostedBlock(for: paneID) else { return nil }
@@ -487,17 +442,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 }
             }
         )
-        webTerminalHost.server.onConnectionsChanged = { [weak webTerminalHost] in
-            Task { @MainActor [weak webTerminalHost] in
-                // In server mode the count is fugue-server's (`webshell.status`).
-                guard let coord = weakBox.coordinator, let host = webTerminalHost, !coord.isServerMode else { return }
-                let count = host.server.activePermanentSessionCount
-                if coord.webShellActiveSessionCount != count {
-                    coord.webShellActiveSessionCount = count
-                }
-            }
-        }
-
         let syncEngine = FeishuBridgeSyncEngine(
             topicStore: topicStore,
             authPolicy: authPolicy,
@@ -830,18 +774,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         topicStore.onGroupBindingsChanged = { [weak self] updated in
             self?.groupBindings = updated
         }
-        webTerminalHost.onRelayStateChange = { [weak self] newState in
-            guard let self else { return }
-            // In server mode the relay status is the server's (`applyServerFeishuStatus`).
-            if !self.isServerMode {
-                self.webTerminalRelayState = newState
-            }
-        }
-        webTerminalHost.onServerEndpointChanged = { [weak self] in
-            guard let self, !self.boundTopics.isEmpty else { return }
-            Task { await self.syncEngine.refreshBoundTopicCardsForControlToggle() }
-        }
-
         if defaults === UserDefaults.standard {
             let avatarURL = Self.avatarCacheURL()
             Task.detached(priority: .utility) { [weak self] in
@@ -871,7 +803,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 let loaded = FeishuBridgePreferences.load(self.defaults)
                 if loaded != self.preferences {
                     let previousWorkspaceName = self.preferences.resolvedScheduleWorkspaceName
-                    let revokedViewers = FeishuWebTerminalHost.viewAudiencesRevoked(from: self.preferences, to: loaded)
                     // Saved by another part of the app: a change of this app's, for the server too.
                     if let client = FugueServerRuntime.shared, client.isConnected {
                         self.pushFeishuPreferenceChange(from: self.preferences, to: loaded, client: client)
@@ -880,9 +811,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
                     if loaded.resolvedScheduleWorkspaceName != previousWorkspaceName {
                         self.syncDedicatedScheduleWorkspaceName(to: loaded.resolvedScheduleWorkspaceName)
                     }
-                    self.webTerminalHost.revokeViewAccess(revokedViewers)
-                    let relayChanged = self.webTerminalHost.syncRelayConfiguration(preferences: loaded)
-                    self.applyLifecycle(forceRelayRestart: relayChanged)
+                    self.applyLifecycle()
                     self.refreshBotIdentity()
                 }
             }
@@ -1008,7 +937,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
         // A server from before `relay.tunnel_identity` would take the ID without the secret and
         // be refused by the relay, so it gets neither and asks the relay for a new address.
         let ownTunnel = handOver && client.features?.contains("relay.tunnel_identity") == true
-            ? FeishuWebTerminalRelayClient.persistedIdentityIfAny(
+            ? FeishuWebTerminalRelayIdentity.persistedIdentityIfAny(
                 defaults: defaults, preferredTunnelID: prefs.trimmedWebTerminalRelayTunnelID)
             : nil
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1104,14 +1033,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
 
     var isServerMode: Bool {
         FugueServerRuntime.shared?.isConnected ?? false
-    }
-
-    /// Whether this app runs its own web terminal and relay tunnel: outside server mode whenever
-    /// Feishu or Web Shell is on, never in server mode, where fugue-server serves Feishu's links
-    /// and the permanent Web Shell through its own tunnel (one tunnel per Mac).
-    nonisolated static func appRunsWebTerminal(_ prefs: FeishuBridgePreferences, serverMode: Bool) -> Bool {
-        if serverMode { return false }
-        return (prefs.enabled && prefs.hasCredentials) || prefs.webShellEnabled
     }
 
     // MARK: - Permanent Web Shell in fugue-server
@@ -1216,7 +1137,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
     /// Without defaults (no window open) the server keeps the ones it has.
     nonisolated static func webShellAppearanceParams(themeID: String?, defaults: [String: Any] = [:]) -> [String: Any] {
         var params: [String: Any] = [
-            "themes": FeishuWebTerminalHTMLTemplate.themesPayload(),
+            "themes": WebShellThemeCatalog.themesPayload(),
             "desktop_theme_id": themeID.flatMap { WorkspaceThemes.theme($0)?.id } ?? "merino-dark",
         ]
         if !defaults.isEmpty {
@@ -1551,14 +1472,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
         applyLifecycle()
     }
 
-    func applyLifecycle(forceRelayRestart: Bool = false) {
+    func applyLifecycle() {
         // In separated client-server mode `fugue-server` owns the Feishu long connection, the card
         // pump, the web terminal (Feishu's one-time links and the permanent Web Shell) and the
         // one relay tunnel of this Mac. The app runs neither a web terminal nor a tunnel.
         if let serverClient = FugueServerRuntime.shared, serverClient.isConnected {
             wsClient.stop()
-            webTerminalRelayClient.stop()
-            webTerminalServer.stop()
             webShellURLRevision &+= 1
             followServerSettings()
             reconcileFeishuConfigWithServer(client: serverClient)
@@ -1588,23 +1507,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
             stop()
             return
         }
-        let feishuActive = preferences.enabled && preferences.hasCredentials
-        let webShellActive = preferences.webShellEnabled
-        guard feishuActive || webShellActive else {
+        guard preferences.enabled && preferences.hasCredentials else {
             stop()
             return
         }
-        webTerminalHost.ensureServer(preferences: preferences)
-        webTerminalHost.ensureRelay(preferences: preferences, forceRestart: forceRelayRestart)
-        if feishuActive {
-            wsClient.start(preferences: preferences)
-            startAppFeishuEngines()
-        } else {
-            stopAppFeishuEngines()
-            wsClient.stop()
-            connectionState = .disconnected
-        }
-        webShellURLRevision &+= 1
+        wsClient.start(preferences: preferences)
+        startAppFeishuEngines()
     }
 
     /// What the bridge runs in the app whichever side holds the Feishu connection: streaming and
@@ -1731,71 +1639,34 @@ final class FeishuBridgeCoordinator: ObservableObject {
         topicStore.flushForStop()
         wsClient.stop()
         userOAuthService.stopAll()
-        webTerminalHost.stop()
         connectionState = .disconnected
         webTerminalRelayState = .disconnected
         webShellActiveSessionCount = 0
-    }
-
-    func reconnectWebTerminalRelay() {
-        webTerminalHost.reconnectRelay(preferences: preferences)
     }
 
     var permanentWebShellURL: String? {
         permanentWebShellURL(for: nil)
     }
 
-    /// In server mode the link fugue-server serves (from its last `webshell.status`), else this
-    /// app's own web terminal's.
+    /// The link fugue-server serves (from its last `webshell.status`); nil without a server.
     func permanentWebShellURL(for paneID: UUID? = nil) -> String? {
-        if isServerMode {
-            guard let status = serverWebShellStatus, status.enabled else { return nil }
-            return Self.webShellURL(status.url, pane: paneID.map(permanentWebShellPaneParameter(for:)))
-        }
-        return webTerminalHost.permanentPortalURL(preferences: preferences, paneID: paneID, includeToken: true)
-    }
-
-    func permanentWebShellDisplayURL(for paneID: UUID? = nil) -> String? {
-        if isServerMode {
-            guard let status = serverWebShellStatus, status.enabled else { return nil }
-            return Self.webShellURL(status.display_url, pane: paneID.map(permanentWebShellPaneParameter(for:)))
-        }
-        return webTerminalHost.permanentPortalURL(preferences: preferences, paneID: paneID, includeToken: false)
-    }
-
-    /// The Web Shell relay state as `fugue web status` and Settings name it: in server mode the
-    /// server's tunnel (`off` without a relay), else this app's.
-    var webShellRelayStateLabel: String {
-        if isServerMode {
-            return serverWebShellStatus?.relay_state ?? "disconnected"
-        }
-        switch webTerminalRelayState {
-        case .connected: return "connected"
-        case .connecting: return "connecting"
-        case .reconnecting: return "reconnecting"
-        case .failed: return "failed"
-        case .disconnected: return preferences.webTerminalRelayEnabled ? "disconnected" : "off"
-        }
+        guard isServerMode, let status = serverWebShellStatus, status.enabled else { return nil }
+        return Self.webShellURL(status.url, pane: paneID.map(permanentWebShellPaneParameter(for:)))
     }
 
     func setWebShellEnabled(_ enabled: Bool) {
         updatePreferences { $0.webShellEnabled = enabled }
     }
 
-    /// A new permanent link: the old one and every browser session it opened stop working. In
-    /// server mode fugue-server makes it (a blocking call, made for a user's action).
+    /// A new permanent link: the old one and every browser session it opened stop working.
+    /// fugue-server makes it (a blocking call, made for a user's action); nil without one.
     @discardableResult
     func rotatePermanentWebShellURL() -> String? {
-        if let client = FugueServerRuntime.shared, client.isConnected {
-            guard let status = try? client.webShellRotate() else { return nil }
-            applyServerWebShellStatus(status)
-            webShellURLRevision &+= 1
-            return status.enabled ? status.url : nil
-        }
-        let rotated = webTerminalHost.rotatePermanentAccessToken(preferences: preferences)
+        guard let client = FugueServerRuntime.shared, client.isConnected,
+              let status = try? client.webShellRotate() else { return nil }
+        applyServerWebShellStatus(status)
         webShellURLRevision &+= 1
-        webShellActiveSessionCount = webTerminalHost.server.activePermanentSessionCount
-        return rotated
+        return status.enabled ? status.url : nil
     }
 
     /// fugue-server's Web Shell status, asked now (blocking; for `fugue web`). nil outside server
@@ -1847,9 +1718,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         let cardFooterChanged =
             cardFooterCommandChanged ||
             newValue.cardFooterExtensionRefreshSeconds != preferences.cardFooterExtensionRefreshSeconds
-        let webTerminalNetworkChanged =
-            newValue.webTerminalBindAllInterfaces != preferences.webTerminalBindAllInterfaces ||
-            newValue.webTerminalPort != preferences.webTerminalPort
         let webTerminalRelayChanged =
             newValue.webTerminalRelayEnabled != preferences.webTerminalRelayEnabled ||
             newValue.trimmedWebTerminalRelayHost != preferences.trimmedWebTerminalRelayHost ||
@@ -1857,12 +1725,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
             newValue.trimmedWebTerminalRelayAuthToken != preferences.trimmedWebTerminalRelayAuthToken ||
             newValue.trimmedWebTerminalRelayTunnelID != preferences.trimmedWebTerminalRelayTunnelID
         let webTerminalURLChanged =
-            webTerminalNetworkChanged ||
+            newValue.webTerminalBindAllInterfaces != preferences.webTerminalBindAllInterfaces ||
+            newValue.webTerminalPort != preferences.webTerminalPort ||
             webTerminalRelayChanged ||
             webShellChanged ||
             newValue.trimmedWebTerminalExternalBaseURL != preferences.trimmedWebTerminalExternalBaseURL
 
-        let revokedViewers = FeishuWebTerminalHost.viewAudiencesRevoked(from: preferences, to: newValue)
         let previousGrants = preferences.collaboratorGrants
 
         preferences = newValue
@@ -1873,16 +1741,8 @@ final class FeishuBridgeCoordinator: ObservableObject {
         if scheduleWorkspaceNameChanged {
             syncDedicatedScheduleWorkspaceName(to: newValue.scheduleWorkspaceName)
         }
-        // Every way a collaborator grant or guest viewing ends goes through here (/revoke, Revoke
-        // All, expiry and quota pruning, pane closure), so their read-only links end with them.
-        webTerminalHost.revokeViewAccess(revokedViewers)
-        let relayClientUpdated = webTerminalHost.syncRelayConfiguration(preferences: newValue)
         if inboundControlChanged && !newValue.allowInboundControl {
-            webTerminalHost.revokeWorkspaceSessions()
             askCoordinator.resetAll()
-        }
-        if webShellChanged {
-            webTerminalHost.syncPermanentAccessToken(preferences: newValue)
         }
 
         if targetChanged || credentialsChanged {
@@ -1915,26 +1775,15 @@ final class FeishuBridgeCoordinator: ObservableObject {
             if credentialsChanged {
                 Task { await FeishuAuthClient.shared.invalidate() }
             }
-            applyLifecycle(forceRelayRestart: webTerminalRelayChanged || relayClientUpdated)
+            applyLifecycle()
             if credentialsChanged {
                 refreshBotIdentity()
             }
         } else {
-            let webActive = webTerminalHost.shouldRunWebTerminal(preferences: newValue)
-            if webActive {
-                let appWebTerminal = Self.appRunsWebTerminal(newValue, serverMode: serverClient != nil)
-                if appWebTerminal && webTerminalNetworkChanged {
-                    webTerminalHost.ensureServer(preferences: newValue, forceRestart: true)
-                }
-                if appWebTerminal && (webTerminalRelayChanged || relayClientUpdated) {
-                    webTerminalHost.ensureServer(preferences: newValue)
-                    webTerminalHost.ensureRelay(preferences: newValue, forceRestart: true)
-                }
-                if newValue.enabled && newValue.hasCredentials {
-                    syncEngine.ensureTickTimer()
-                    if inboundControlChanged || webTerminalURLChanged {
-                        Task { await self.syncEngine.refreshBoundTopicCardsForControlToggle() }
-                    }
+            if newValue.enabled && newValue.hasCredentials {
+                syncEngine.ensureTickTimer()
+                if inboundControlChanged || webTerminalURLChanged {
+                    Task { await self.syncEngine.refreshBoundTopicCardsForControlToggle() }
                 }
             }
             if newValue.enabled && newValue.hasCredentials && groupMentionRulesChanged {
@@ -1951,7 +1800,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 refreshBotIdentity()
             }
         }
-        if webTerminalURLChanged || relayClientUpdated {
+        if webTerminalURLChanged {
             webShellURLRevision &+= 1
         }
     }

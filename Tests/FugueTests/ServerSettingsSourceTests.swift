@@ -298,8 +298,10 @@ final class ServerSettingsSourceTests: XCTestCase {
             $0.webTerminalRelayPort = 8765
         }
         // As a Fugue that ran the tunnel left it: the ID in its defaults, the secret kept for it.
-        let own = FeishuWebTerminalRelayClient.loadOrCreatePersistedIdentity(defaults: defaults)
-        XCTAssertEqual(FeishuWebTerminalRelayClient.persistedIdentityIfAny(defaults: defaults)?.tunnelID, own.tunnelID)
+        let own = (tunnelID: "tunnel_of_the_app_01", tunnelSecret: String(repeating: "5e", count: 32))
+        defaults.set(own.tunnelID, forKey: "fugue.feishu.webTerminalRelay.tunnelID")
+        FeishuCredentialStore.saveRelayTunnelSecret(own.tunnelSecret, for: own.tunnelID, defaults: defaults)
+        XCTAssertEqual(FeishuWebTerminalRelayIdentity.persistedIdentityIfAny(defaults: defaults)?.tunnelID, own.tunnelID)
         try startServer()
         let terminal = connectTerminal()
         XCTAssertEqual(try terminal.serverGetConfig().config.tunnel_id, "", "a new server has no tunnel of its own choosing")

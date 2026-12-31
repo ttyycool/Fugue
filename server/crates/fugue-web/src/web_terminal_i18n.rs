@@ -1,5 +1,4 @@
-//! The web terminal page's strings, as the Mac app's `FeishuWebTerminalHTMLTemplate` has them.
-//! Keep in step with that file.
+//! The web terminal page's strings.
 
 pub const ZH: &[(&str, &str)] = &[
     ("navOpenAria", "切换会话与标签页"),

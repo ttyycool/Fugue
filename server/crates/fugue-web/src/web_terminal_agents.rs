@@ -1,6 +1,6 @@
 //! The web terminal's coding-agent launchers (feature `web_terminal_agents.v1`): the pane
 //! picker's "new tab" and "new session" offer a shell and every coding agent installed on the
-//! server's machine, as the Mac app's own web terminal did (`WebTerminalWorkspace.launchOptions`).
+//! server's machine, as the Mac app's own web terminal did.
 //! An agent starts with the server's `agent.launch` (contract C3), always in its default
 //! permission mode: an agent started from the web terminal asks before it acts. (The Feishu
 //! bridge setting `web_terminal_agents_skip_permissions` once started it in its `bypass` mode;

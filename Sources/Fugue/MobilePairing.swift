@@ -27,7 +27,7 @@ enum MobilePairing: Equatable {
     }
 
     static func resolve(_ info: ServerInfoDTO,
-                        lanAddress: () -> String? = { FeishuWebTerminalServer.primaryLANIPv4Address() }) -> MobilePairing {
+                        lanAddress: () -> String? = { LANAddress.primaryIPv4() }) -> MobilePairing {
         if let pairing = info.mobile_pairing {
             if let url = pairing.url?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty {
                 return .reachable(url: url, via: pairing.via == "relay" ? .relay : .lan)
@@ -107,5 +107,71 @@ enum MobilePairing: Equatable {
     var offersLANAccess: Bool {
         if case .unreachable(.loopbackOnly) = self { return true }
         return false
+    }
+}
+
+/// This Mac's address on the local network.
+enum LANAddress {
+    /// Detects the primary non-loopback IPv4 LAN address (preferring `en0`, then `en1` / `en*`, and skipping TUN Fake-IP ranges).
+    static func primaryIPv4() -> String? {
+        var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddrPtr) == 0, let first = ifaddrPtr else { return nil }
+        defer { freeifaddrs(first) }
+
+        var en0IP: String?
+        var en1IP: String?
+        var otherEnIP: String?
+        var physicalFallbackIP: String?
+        var tunnelFallbackIP: String?
+
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let current = cursor {
+            let iface = current.pointee
+            cursor = iface.ifa_next
+            let flags = Int32(iface.ifa_flags)
+            guard (flags & IFF_UP) != 0,
+                  (flags & IFF_RUNNING) != 0,
+                  (flags & IFF_LOOPBACK) == 0,
+                  let addr = iface.ifa_addr,
+                  addr.pointee.sa_family == UInt8(AF_INET) else {
+                continue
+            }
+
+            let name = String(cString: iface.ifa_name)
+            var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(
+                addr,
+                socklen_t(addr.pointee.sa_len),
+                &hostname,
+                socklen_t(hostname.count),
+                nil,
+                0,
+                NI_NUMERICHOST
+            ) == 0 else {
+                continue
+            }
+            let ip = String(cString: hostname)
+            guard !ip.isEmpty,
+                  !ip.hasPrefix("127."),
+                  !ip.hasPrefix("0."),
+                  !ip.hasPrefix("169.254."),
+                  !ip.hasPrefix("198.18."),
+                  !ip.hasPrefix("198.19.") else {
+                continue
+            }
+            if name == "en0" {
+                en0IP = ip
+                break
+            } else if name == "en1" {
+                if en1IP == nil { en1IP = ip }
+            } else if name.hasPrefix("en") {
+                if otherEnIP == nil { otherEnIP = ip }
+            } else if name.hasPrefix("utun") || name.hasPrefix("ppp") || name.hasPrefix("ipsec") {
+                if tunnelFallbackIP == nil { tunnelFallbackIP = ip }
+            } else if !name.hasPrefix("awdl") && !name.hasPrefix("llw") {
+                if physicalFallbackIP == nil { physicalFallbackIP = ip }
+            }
+        }
+        return en0IP ?? en1IP ?? otherEnIP ?? physicalFallbackIP ?? tunnelFallbackIP
     }
 }

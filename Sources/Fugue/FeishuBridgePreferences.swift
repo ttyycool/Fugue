@@ -115,32 +115,6 @@ enum FeishuCredentialStore {
         saveSecret(token, for: webShellTokenAccount, defaults: defaults)
     }
 
-    static func loadOrCreateWebShellToken(defaults: UserDefaults) -> String {
-        if let existing = loadWebShellToken(defaults: defaults)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           existing.count >= 24 {
-            return existing
-        }
-        let fresh = generateRandomHexToken(byteCount: 24)
-        saveWebShellToken(fresh, defaults: defaults)
-        return fresh
-    }
-
-    static func rotateWebShellToken(defaults: UserDefaults) -> String {
-        let fresh = generateRandomHexToken(byteCount: 24)
-        saveWebShellToken(fresh, defaults: defaults)
-        return fresh
-    }
-
-    private static func generateRandomHexToken(byteCount: Int) -> String {
-        var bytes = [UInt8](repeating: 0, count: max(16, byteCount))
-        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess {
-            return bytes.map { String(format: "%02x", $0) }.joined()
-        }
-        return (UUID().uuidString + UUID().uuidString)
-            .replacingOccurrences(of: "-", with: "")
-            .lowercased()
-    }
-
     static func loadRelayTunnelSecret(for tunnelID: String, defaults: UserDefaults) -> String? {
         let cleaned = tunnelID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }

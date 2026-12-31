@@ -959,63 +959,7 @@ final class LocalControlRouter {
                 explicitPaneID = nil
             }
             return try MainActor.assumeIsolated {
-                if bridge.isServerMode {
-                    return try Self.serverWebShellReply(subcommand: subcommand, paneID: explicitPaneID, bridge: bridge)
-                }
-                if subcommand == "on" || subcommand == "off" {
-                    bridge.setWebShellEnabled(subcommand == "on")
-                }
-                let relayStateLabel = bridge.webShellRelayStateLabel
-
-                if subcommand == "status" || subcommand == "on" || subcommand == "off" {
-                    let enabled = bridge.preferences.webShellEnabled
-                    let url = enabled ? bridge.permanentWebShellURL(for: explicitPaneID) : nil
-                    let displayURL = enabled ? bridge.permanentWebShellDisplayURL(for: explicitPaneID) : nil
-                    return [
-                        "enabled": enabled,
-                        "url": url ?? NSNull(),
-                        "display_url": displayURL ?? NSNull(),
-                        "relay_enabled": bridge.preferences.webTerminalRelayEnabled,
-                        "relay_state": relayStateLabel,
-                        "active_sessions": bridge.webShellActiveSessionCount,
-                    ]
-                }
-
-                guard bridge.preferences.webShellEnabled else {
-                    throw LocalControlFailure("Web Shell is disabled. Enable it in Settings › Integrations › Web Shell.", code: .conflict)
-                }
-
-                if subcommand == "rotate" {
-                    guard let rotated = bridge.rotatePermanentWebShellURL() else {
-                        throw LocalControlFailure("Unable to rotate Web Shell URL", code: .internalError)
-                    }
-                    let finalURL = explicitPaneID.flatMap { bridge.permanentWebShellURL(for: $0) } ?? rotated
-                    return [
-                        "enabled": true,
-                        "url": finalURL,
-                        "display_url": bridge.permanentWebShellDisplayURL(for: explicitPaneID) ?? NSNull(),
-                        "relay_state": relayStateLabel,
-                        "active_sessions": bridge.webShellActiveSessionCount,
-                    ]
-                }
-
-                guard let url = bridge.permanentWebShellURL(for: explicitPaneID) else {
-                    throw LocalControlFailure("Web Shell server is not ready", code: .internalError)
-                }
-                var payload: [String: Any] = [
-                    "enabled": true,
-                    "url": url,
-                    "display_url": bridge.permanentWebShellDisplayURL(for: explicitPaneID) ?? NSNull(),
-                    "relay_state": relayStateLabel,
-                    "active_sessions": bridge.webShellActiveSessionCount,
-                ]
-                if let explicitPaneID {
-                    payload["block_id"] = "block:" + explicitPaneID.uuidString
-                }
-                if subcommand == "qr" {
-                    payload["qr"] = FeishuQRCodeGenerator.generateTerminalString(from: url) ?? NSNull()
-                }
-                return payload
+                try Self.serverWebShellReply(subcommand: subcommand, paneID: explicitPaneID, bridge: bridge)
             }
 
         case .actions:

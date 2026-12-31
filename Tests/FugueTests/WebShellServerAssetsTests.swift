@@ -10,7 +10,7 @@ import XCTest
 /// app never attached to: the app's theme catalog (`web-themes.json`), and its program icons
 /// (`program-icons.json`: which glyph each program name shows, and the name it shows when the app
 /// renames it; `program-icons.pack`: each glyph's
-/// tile, light and dark, as `ProgramIconCatalog.tilePNG` draws it for the app's own web page).
+/// tile, light and dark, as `ProgramIconCatalog.drawTile` paints it).
 /// It also ships the app's Symbols Nerd Font (`symbols-nerd-font.ttf.gz`, with its license), which
 /// the page draws the terminal's icons with, as the app's font cascade does.
 /// Run with FUGUE_WRITE_SERVER_WEB_ASSETS=1 to write them again after the catalogs change.
@@ -20,7 +20,7 @@ final class WebShellServerAssetsTests: XCTestCase {
     private var writing: Bool { ProcessInfo.processInfo.environment["FUGUE_WRITE_SERVER_WEB_ASSETS"] == "1" }
 
     static func themesJSON() throws -> Data {
-        try JSONSerialization.data(withJSONObject: FeishuWebTerminalHTMLTemplate.themesPayload(), options: [.sortedKeys])
+        try JSONSerialization.data(withJSONObject: WebShellThemeCatalog.themesPayload(), options: [.sortedKeys])
     }
 
     /// Every name the app recognises, normalised, with the glyph it shows; names showing the terminal
@@ -201,10 +201,12 @@ final class WebShellServerAssetsTests: XCTestCase {
     }
 
     /// The page's terminal icons (a powerline prompt's folder and branch) come from the app's own
-    /// Symbols Nerd Font: fugue-server embeds it gzipped, the app's server serves it from the
-    /// bundle, and the page's `@font-face` names it for every code point the font has.
+    /// Symbols Nerd Font: fugue-server embeds it gzipped, and the page's `@font-face` names it for
+    /// every code point the font has.
     func testTheServerShipsTheAppsSymbolsFont() throws {
-        let font = try XCTUnwrap(FeishuWebTerminalAssets.symbolsFont?.data, "the app's bundled Symbols Nerd Font")
+        let bundled = try XCTUnwrap(TerminalCustomGlyphs.bundledSymbolsFontURL())
+        let raw = try Data(contentsOf: bundled)
+        let font = try XCTUnwrap(bundled.pathExtension == "lzfse" ? CompressedResource.decompressLZFSE(raw) : raw, "the app's bundled Symbols Nerd Font")
         let appLicense = try Data(contentsOf: XCTUnwrap(FugueResources.bundle?.url(forResource: "SymbolsNerdFont-LICENSE", withExtension: nil, subdirectory: "SymbolFonts")))
         let gzFile = Self.assets.appendingPathComponent("symbols-nerd-font.ttf.gz")
         let licenseFile = Self.assets.appendingPathComponent("symbols-nerd-font-LICENSE")
@@ -225,7 +227,7 @@ final class WebShellServerAssetsTests: XCTestCase {
             try appLicense.write(to: licenseFile)
         }
         let stale = "is out of date: run this test with FUGUE_WRITE_SERVER_WEB_ASSETS=1"
-        let shipped = try XCTUnwrap(FeishuWebTerminalAssets.gunzip(try Data(contentsOf: gzFile)), "symbols-nerd-font.ttf.gz does not decompress")
+        let shipped = try Gunzip.data(try Data(contentsOf: gzFile))
         XCTAssertTrue(shipped == font, "symbols-nerd-font.ttf.gz " + stale)
         XCTAssertEqual(try Data(contentsOf: licenseFile), appLicense, "symbols-nerd-font-LICENSE " + stale)
 
@@ -238,8 +240,8 @@ final class WebShellServerAssetsTests: XCTestCase {
         // The page's @font-face: the served font, after the terminal's font, for the private-use code
         // points the app draws from it (`TerminalCustomGlyphs.isPUA`), and no others: the app draws the
         // font's few other symbols (⏻ ☰ ⭘) from the system's cascade unless the user names fallbacks.
-        let page = try XCTUnwrap(FeishuWebTerminalAssets.templateHTML())
-        XCTAssertTrue(page.contains("@font-face{font-family:SymbolsNF;src:url(__ASSET_BASE__/\(FeishuWebTerminalAssets.symbolsFontFilename))"), "the page names the font")
+        let page = try String(contentsOf: Checkout.root.appendingPathComponent("clients/fugue-web/index.html"), encoding: .utf8)
+        XCTAssertTrue(page.contains("@font-face{font-family:SymbolsNF;src:url(__ASSET_BASE__/symbols-nerd-font.ttf)"), "the page names the font")
         XCTAssertTrue(page.contains("_WB_DESKTOP_FONT_FAMILY='Menlo,SymbolsNF,"), "the desktop layout's terminals draw with it after Menlo")
         XCTAssertTrue(page.contains("'JetBrains Mono','Fira Code',SymbolsNF,monospace"), "the phone's terminals draw with it")
         let declared = try XCTUnwrap(page.range(of: #"unicode-range:([^;}]+)"#, options: .regularExpression).map { String(page[$0].dropFirst("unicode-range:".count)) })
@@ -262,11 +264,5 @@ final class WebShellServerAssetsTests: XCTestCase {
                 XCTAssertTrue(UnicodeScalar(scalar).map(TerminalCustomGlyphs.isPUA) ?? false, "U+\(String(scalar, radix: 16)) is not private use")
             }
         }
-
-        // The app's own web server serves the same font and license.
-        let served = try XCTUnwrap(FeishuWebTerminalAssets.asset(named: FeishuWebTerminalAssets.symbolsFontFilename, preferGzip: true))
-        XCTAssertEqual(served.descriptor.contentType, "font/ttf")
-        XCTAssertTrue(served.body == font)
-        XCTAssertEqual(FeishuWebTerminalAssets.asset(named: FeishuWebTerminalAssets.symbolsFontLicenseFilename, preferGzip: true)?.body, appLicense)
     }
 }

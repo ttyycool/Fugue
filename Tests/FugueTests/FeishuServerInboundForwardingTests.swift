@@ -401,14 +401,11 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
     // MARK: - Web terminal links
 
     @MainActor
-    func testAPaneTheServerHostsGetsTheServersLinkAndNoLocalWebTerminal() {
+    func testAPaneTheServerHostsGetsTheServersLink() {
         let hosted = UUID()
         let other = UUID()
-        let prefs = FeishuBridgePreferences(enabled: true, appID: "cli_x", appSecret: "sec", targetID: Self.owner, receiveIDType: .openID, ownerOpenID: Self.owner)
-        let host = FeishuWebTerminalHost(defaults: defaults, initialPreferences: prefs, paneLookup: { _ in nil })
-        defer { host.stop() }
         var requests: [(UUID, Bool, Bool)] = []
-        host.serverLinks = FeishuWebTerminalHost.ServerLinks(
+        let host = FeishuWebTerminalHost(
             hostsPane: { $0 == hosted },
             issue: { paneID, writable, workspace in
                 requests.append((paneID, writable, workspace))
@@ -416,20 +413,17 @@ final class FeishuServerInboundForwardingTests: XCTestCase {
             }
         )
 
-        let link = host.issueAccessLink(for: hosted, writable: true, workspace: true, preferences: prefs)
-        XCTAssertEqual(link?.url, "https://relay.example/t/abc/s/block:X?ticket=t")
-        let readOnly = host.issueReadOnlyLink(for: hosted, preferences: prefs)
-        XCTAssertEqual(readOnly?.writable, false)
+        XCTAssertEqual(host.issueAccessLink(for: hosted, writable: true, workspace: true)?.url, "https://relay.example/t/abc/s/block:X?ticket=t")
+        XCTAssertEqual(host.issueReadOnlyLink(for: hosted)?.writable, false)
+        XCTAssertNil(host.issueReadOnlyLink(for: hosted, viewLifetime: 0), "the collaborator's grant has just run out")
+        XCTAssertNil(host.issueAccessLink(for: other, writable: true, workspace: true), "another host's terminal")
         XCTAssertEqual(requests.map(\.1), [true, false])
         XCTAssertEqual(requests.map(\.2), [true, false])
-        XCTAssertFalse(host.server.isRunning, "this app's web terminal is not started for the server's panes")
 
-        // Cards ask for the link when the button is pressed.
-        let options = host.cardOptions(for: hosted, isGroup: false, preferences: prefs)
-        XCTAssertNil(options.url)
-        XCTAssertTrue(options.enableCallback)
-        XCTAssertFalse(host.server.isRunning)
-        XCTAssertTrue(requests.allSatisfy { $0.0 == hosted }, "\(other) is not the server's")
+        // A card offers the button, never the link itself.
+        XCTAssertNil(host.cardOptions(for: hosted).url)
+        XCTAssertTrue(host.cardOptions(for: hosted).enableCallback)
+        XCTAssertFalse(host.cardOptions(for: other).enableCallback)
     }
 
     // MARK: - End to end, with a real fugue-server

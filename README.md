@@ -269,8 +269,8 @@ the same mode. Every smoke run closes its owned windows, PTYs and recorder.
 
 ### Web Shell against the desktop
 
-The Web Shell page's source is `clients/fugue-web/index.html`; fugue-server and the Mac app
-serve `shared/resources/WebTerminalAssets/index.html.gz`, regenerated from it with
+The Web Shell page's source is `clients/fugue-web/index.html`; fugue-server
+serves `shared/resources/WebTerminalAssets/index.html.gz`, regenerated from it with
 `sh scripts/build-web-shell.sh` (`--check` compares them; the fugue-web test
 `page_gz_matches_its_source` fails when they disagree).
 

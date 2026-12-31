@@ -2438,16 +2438,6 @@ final class WorkspaceModel: ObservableObject {
     }
 
     @discardableResult
-    func splitPaneInAnyTab(_ direction: PaneDirection, pane anchor: UUID, ratio: Double = 0.5) -> TerminalPane? {
-        guard !isClosed,
-              let index = tabs.firstIndex(where: { $0.paneIDs.contains(anchor) }),
-              let source = panes[anchor], !source.isClosed else { return nil }
-        guard let added = createPane(cwd: source.currentDirectory(), command: nil) else { return nil }
-        session.insertSplitPaneInAnyTab(direction: direction, anchor: anchor, added: added, tabIndex: index, ratio: ratio, rebalance: autobalanceSplits)
-        return added
-    }
-
-    @discardableResult
     func resizeDividerInAnyTab(_ dividerID: UUID, ratio: Double) -> Bool {
         session.resizeDividerInAnyTab(dividerID, ratio: ratio)
     }

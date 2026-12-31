@@ -597,7 +597,7 @@ final class FeishuPaneRouteTests: XCTestCase {
     }
 
     @MainActor
-    func testLocalControlWebShellAndTopicSharingInheritanceRules() async throws {
+    func testLocalControlAndTopicSharingInheritanceRules() async throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let h = try await makeHarness()
@@ -641,14 +641,7 @@ final class FeishuPaneRouteTests: XCTestCase {
         XCTAssertNil(h.coordinator.topicStore.paneRoute(forPane: optOutPaneID))
         XCTAssertNil(optOutReply["feishu"])
 
-        // 3. Web Shell `newTab` inherits session default automatically.
-        let webNav = WebTerminalWorkspace(models: [h.model])
-        let webBody = try JSONSerialization.data(withJSONObject: ["action": "newTab", "session": h.model.controlID.uuidString])
-        let webResult = webNav.perform(current: inheritedPaneID, request: webBody)
-        let webPaneID = try XCTUnwrap(webResult.openPane, "Expected Web Shell newTab to open a pane")
-        XCTAssertEqual(h.coordinator.topicStore.paneRoute(forPane: webPaneID)?.chatID, Self.dispatchGroup)
-
-        // 4. Feishu `/new` & scheduled-task spawner (`spawnPaneInNewTab`) skips session default.
+        // 3. Feishu `/new` & scheduled-task spawner (`spawnPaneInNewTab`) skips session default.
         let spawned = try XCTUnwrap(h.coordinator.topicSharing.spawnPaneInNewTab(in: h.model, cwd: "/tmp", label: "feishu-new", focus: false))
         XCTAssertNil(h.coordinator.topicStore.paneRoute(forPane: spawned.id))
     }

@@ -5,7 +5,7 @@ Fugue desktop connects outbound to `/_fugue/tunnel` over WebSocket, registers a
 random tunnel ID (owned by whoever first presented its per-tunnel secret; the
 relay keeps a SHA-256 of that secret, on disk when `--state-file` is given), and
 multiplexes incoming browser HTTP and WebSocket connections addressed to
-`/t/<tunnelId>/...` back to Fugue's local FeishuWebTerminalServer.
+`/t/<tunnelId>/...` back to the local fugue-server.
 
 With `--preview-port`, a second port (same TLS certificate) carries the Web Shell
 side panel's previews of local pages and files: a request there is routed to a

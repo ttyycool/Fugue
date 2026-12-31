@@ -1312,7 +1312,7 @@ final class DebugControlServer {
             result["alternateScreen"] = tc_terminal_alternate_screen(pane.engine)
             // The terminal's grid and who set it: a mirror window or the Web Shell ("server").
             result["grid"] = [Int(pane.currentGridSize.columns), Int(pane.currentGridSize.rows)]
-            result["gridOwner"] = { switch pane.gridOwner { case .desktop: return "desktop"; case .web: return "web"; case .server: return "server" } }()
+            result["gridOwner"] = { switch pane.gridOwner { case .desktop: return "desktop"; case .server: return "server" } }()
             result["headerHeight"] = model.headerHeight(for: id)
             result["programBackground"] = pane.programBackground.map { $0 as Any } ?? NSNull()
             result["chromeProgramBackground"] = model.chromeProgramBackground(for: pane).map { $0 as Any } ?? NSNull()

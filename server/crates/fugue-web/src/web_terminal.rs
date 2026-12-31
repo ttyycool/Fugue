@@ -1664,8 +1664,7 @@ macro_rules! web_asset {
     };
 }
 
-/// The Mac app's bundled page assets (`shared/resources/WebTerminalAssets`, see its
-/// `FeishuWebTerminalAssets`): the same files and integrity hashes.
+/// The page's bundled assets (`shared/resources/WebTerminalAssets`), with the integrity hashes the page names.
 static ASSETS: &[Asset] = &[
     web_asset!("xterm.min.css", "text/css; charset=utf-8", "sha384-tStR1zLfWgsiXCF3IgfB3lBa8KmBe/lG287CL9WCeKgQYcp1bjb4/+mwN6oti4Co", "\"xterm-css-5.5.0\""),
     web_asset!("xterm.min.js", "application/javascript; charset=utf-8", "sha384-J4qzUjBl1FxyLsl/kQPQIOeINsmp17OHYXDOMpMxlKX53ZfYsL+aWHpgArvOuof9", "\"xterm-js-5.5.0\""),
@@ -1946,7 +1945,7 @@ fn i18n_json(zh: bool, permanent: bool) -> String {
     escape_for_inline_script(&serde_json::to_string(&map).unwrap_or_else(|_| "{}".into()))
 }
 
-/// The app's theme catalog (`FeishuWebTerminalHTMLTemplate.themesPayload`), escaped for the page.
+/// The app's theme catalog (`WebShellThemeCatalog.themesPayload`), escaped for the page.
 fn builtin_themes_json() -> &'static str {
     static THEMES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     THEMES.get_or_init(|| escape_for_inline_script(include_str!("../assets/web-themes.json").trim()))
@@ -2457,8 +2456,7 @@ fn should_claim_grid(text: &str) -> bool {
     !consume_terminal_tokens(text.as_bytes(), true, true)
 }
 
-/// True when `bytes` is made only of the reports named (see the Mac app's
-/// `FeishuWebTerminalServer.consumeTerminalTokens`, which this follows).
+/// True when `bytes` is made only of the reports named.
 fn consume_terminal_tokens(bytes: &[u8], allow_focus: bool, allow_passive_motion: bool) -> bool {
     let n = bytes.len();
     if n == 0 {

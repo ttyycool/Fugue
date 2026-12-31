@@ -522,7 +522,6 @@ final class FeishuBridgeSyncEngine {
             for: paneID,
             needRead: removedBinding != nil && !FeishuTopicStore.bufferHasRecoverableRawTail(removedBuffer)
         )
-        webTerminalHost.revoke(paneID: paneID)
         authPolicy.pruneGrants(
             forClosedPaneIDs: [paneID],
             preferences: env.preferences(),
@@ -1620,8 +1619,7 @@ final class FeishuBridgeSyncEngine {
         chatType: String?,
         chatID: String?
     ) -> (url: String?, enableCallback: Bool) {
-        let isGroup = isGroupConversation(chatType: chatType, chatID: chatID)
-        return webTerminalHost.cardOptions(for: paneID, isGroup: isGroup, preferences: env.preferences())
+        webTerminalHost.cardOptions(for: paneID)
     }
 
     /// Whether the agent `binding` mirrors is gone from `pane`: no agent holds its foreground, and
@@ -2064,7 +2062,6 @@ final class FeishuBridgeSyncEngine {
             for: paneID,
             needRead: !rootOwnedByAnotherLivePane && !FeishuTopicStore.bufferHasRecoverableRawTail(removedBuffer)
         )
-        webTerminalHost.revoke(paneID: paneID)
         authPolicy.pruneGrants(
             forClosedPaneIDs: [paneID],
             preferences: env.preferences(),

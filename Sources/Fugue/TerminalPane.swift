@@ -581,7 +581,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     private var input = Data()
     private var inputOffset = 0
     typealias GridOwner = TerminalWebGridArbitrator.GridOwner
-    typealias PreferredWebGridMode = TerminalWebGridArbitrator.PreferredWebGridMode
 
     private var outputObservers: [UUID: (Data) -> Void] = [:]
     private var outputActivityObservers: [UUID: () -> Void] = [:]
@@ -595,12 +594,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// Injectable check for whether the Fugue desktop app is currently active (frontmost).
     /// Defaults to `NSApplication.shared.isActive`; tests may override to exercise ownership transitions.
     static var isDesktopApplicationActive: () -> Bool = { NSApplication.shared.isActive }
-    /// Injectable uptime clock for desktop idle grace calculations in tests.
-    static var desktopOwnershipClock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
-    /// Seconds of desktop inactivity after which a newly opened writable Web Terminal
-    /// automatically claims ownership even if Fugue was left frontmost on an unattended Mac.
-    static var desktopActiveIdleGrace: TimeInterval = 30.0
-
     var currentGridSize: (columns: UInt16, rows: UInt16) { (size.columns, size.rows) }
 
     /// True while this pane is visibly displayed in a non-miniaturized, unhidden,
@@ -623,44 +616,9 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         Self.isDesktopApplicationActive() && isVisiblyDisplayedOnDesktop
     }
 
-    /// True when the pane is actively displayed on desktop AND the user interacted with it
-    /// recently (within `desktopActiveIdleGrace`), so a passive web viewer does not yank it.
-    var isDesktopRecentlyActive: Bool { gridArbitrator.isDesktopRecentlyActive }
-
     func recordDesktopSize(columns: UInt16, rows: UInt16, cellWidth: UInt32, cellHeight: UInt32) {
         gridArbitrator.desktopGridChanged(columns: columns, rows: rows)
         gridArbitrator.recordDesktopSize(columns: columns, rows: rows, cellWidth: cellWidth, cellHeight: cellHeight)
-    }
-
-    func addGridOwnershipObserver(
-        for connectionID: String,
-        handler: @escaping (GridOwner, UInt16, UInt16) -> Void
-    ) {
-        gridArbitrator.addObserver(for: connectionID, handler: handler)
-    }
-
-    @discardableResult
-    func registerWritableWebClientOnConnect(
-        connectionID: String,
-        preferredMode: PreferredWebGridMode = .auto
-    ) -> GridOwner {
-        gridArbitrator.registerWritableWebClientOnConnect(connectionID: connectionID, preferredMode: preferredMode)
-    }
-
-    func removeGridOwnershipObserver(for connectionID: String) {
-        gridArbitrator.removeObserver(for: connectionID)
-    }
-
-    func claimWebGridOwnership(connectionID: String, explicit: Bool) {
-        gridArbitrator.claimWebOwnership(connectionID: connectionID, explicit: explicit)
-    }
-
-    func yieldWebGridOwnership(connectionID: String, explicitFollow: Bool) {
-        gridArbitrator.yieldWebOwnership(connectionID: connectionID, explicitFollow: explicitFollow)
-    }
-
-    func canWebClientResize(_ connectionID: String) -> Bool {
-        gridArbitrator.canWebClientResize(connectionID)
     }
 
     func markDesktopInteraction(reclaimSize: Bool = true) {
@@ -3298,7 +3256,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         outputActivityObservers.removeAll()
         inputObservers.removeAll()
         resizeObservers.removeAll()
-        gridArbitrator.clearAll()
         FugueEventBus.shared.detach(self)
         onNotification = nil; onStatusesChanged = nil
         startupTicket?.cancel(); startupTicket = nil; starting = false

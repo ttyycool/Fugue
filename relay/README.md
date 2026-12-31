@@ -5,7 +5,7 @@
 ## 工作原理
 
 - Mac 上的 **Fugue 桌面端** 主动向转发服务器建立一条出站 WebSocket 隧道连接（`/_fugue/tunnel`），无需在 Mac 上开放入站端口。
-- 手机 / 浏览器打开飞书中的网页终端链接 `http(s)://<服务器地址>:<端口>/t/<tunnelId>/s/<paneId>?ticket=...` 后，转发服务器将 HTTP 与 WebSocket 流量通过隧道实时转发到 Mac 本地的 `FeishuWebTerminalServer`。
+- 手机 / 浏览器打开飞书中的网页终端链接 `http(s)://<服务器地址>:<端口>/t/<tunnelId>/s/<paneId>?ticket=...` 后，转发服务器将 HTTP 与 WebSocket 流量通过隧道实时转发到 Mac 本地的 `fugue-server`。
 - 一次性门票、会话 Cookie、只读/可写权限和撤销的**校验**都由 Mac 本地的 Fugue 完成，转发服务器不参与判断。但转发服务器**能看到并能改动它转发的全部内容**，见下面的「传输安全」。
 
 ## 传输安全

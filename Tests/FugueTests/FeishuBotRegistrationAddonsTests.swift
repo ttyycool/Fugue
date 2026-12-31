@@ -100,7 +100,7 @@ final class FeishuBotRegistrationAddonsTests: XCTestCase {
             base64 += String(repeating: "=", count: 4 - remainder)
         }
         let gzipped = try XCTUnwrap(Data(base64Encoded: base64))
-        let plain = try XCTUnwrap(FeishuWebTerminalAssets.gunzip(gzipped))
+        let plain = try Gunzip.data(gzipped)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: plain) as? [String: Any])
     }
 

@@ -4,6 +4,7 @@
 use super::*;
 
 pub(super) const HEADER: f32 = 44.;
+pub(super) const ROW_GAP: f32 = 20.;
 const SETTLE: Duration = Duration::from_millis(150);
 const SIDE: f32 = 26.;
 
@@ -41,7 +42,7 @@ impl Column {
             .pb(px(43.))
             .flex()
             .flex_col()
-            .gap(px(20.))
+            .gap(px(ROW_GAP))
             .flex_shrink_0()
     }
 }

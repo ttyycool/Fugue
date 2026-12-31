@@ -271,6 +271,40 @@ pub(super) async fn verify(
         };
         key!("ctrl-3");
         let review = state!().3.unwrap();
+        // Move into a previously unmeasured part of a long transcript. A
+        // streamed tail must neither rebuild history nor shift the reader.
+        deliver!(400, "");
+        assert!(sample!().1 <= 2.);
+        macro_rules! thumb {
+            () => { handle.update(cx, |v, _, _| v.reader_thumb()).unwrap() }
+        }
+        let (x, y, _) = thumb!();
+        t.send(WM_MOUSEMOVE, x, y, false);
+        wait!(90);
+        t.send(WM_LBUTTONDOWN, x, y, true);
+        wait!(110);
+        assert!(thumb!().2, "conversation thumb did not capture the press");
+        drag!(x - 100., y - 220.);
+        t.send(WM_LBUTTONUP, x - 100., y - 220., false);
+        wait!(210);
+        let (_, moved, held) = thumb!();
+        assert!(!held && moved < y - 100. && sample!().0, "thumb did not move");
+        let before_page = sample!().1;
+        t.click(x, moved - 55.);
+        wait!(210);
+        assert!(sample!().1 > before_page, "click above thumb did not page up");
+        scroll!(Some(14_000.));
+        let anchor = location!().1;
+        assert!(anchor.is_some());
+        deliver!(400, " Updated.");
+        same(anchor, location!().1);
+        let built = handle.update(cx, |v, _, _| v.reader_built_rows()).unwrap();
+        eprintln!("Long transcript built {built} of 400 rows");
+        assert!((1..60).contains(&built));
+        let (x, y) = sample!().3;
+        t.click(x, y);
+        wait!(230);
+        assert!(sample!().1 <= 2.);
         deliver!(32, "");
         shot!("read-bottom");
         assert!(!sample!().0 && sample!().1 <= 2., "{:?}", sample!());

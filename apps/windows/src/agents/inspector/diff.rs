@@ -33,6 +33,7 @@ struct Rows {
     offsets: Vec<f32>,
     width: f32,
     wrapped: Rc<Cell<f32>>,
+    horizontal: ScrollHandle,
 }
 impl Rows {
     fn new(file: &Patch, all: bool) -> Self {
@@ -255,7 +256,7 @@ impl Agents {
             .font_family("Consolas")
             .text_size(px(11.2))
             .line_height(px(14.))
-            .when(!wrap, column::horizontal)
+            .when(!wrap, |s| column::horizontal(s).track_scroll(&rows.horizontal))
             .child(div().h(px(rows.offsets[range.start])).w(px(width)));
         for idx in range.clone() {
             match rows.items[idx] {
@@ -415,7 +416,7 @@ impl Agents {
             }
         }
         let height = rows.wrapped.clone();
-        body.child(
+        let content = body.child(
             div()
                 .h(px(rows.height() - rows.offsets[range.end]))
                 .w(px(width)),
@@ -430,7 +431,14 @@ impl Agents {
                 .inset_0(),
             )
         })
-        .into_any_element()
+        .into_any_element();
+        if wrap {
+            content
+        } else {
+            div().relative().w_full().child(content)
+                .child(Self::rail(&rows.horizontal, RailAxis::Horizontal, p, cx))
+                .into_any_element()
+        }
     }
 }
 
@@ -730,8 +738,10 @@ impl Agents {
             .size_full()
             .flex()
             .flex_col()
+            .relative()
             .child(self.filter_box(Some(n), p, c, cx))
             .child(list)
+            .child(Self::rail(&i.change_scroll, RailAxis::Vertical, p, cx))
             .into_any_element()
     }
 }
@@ -837,6 +847,11 @@ impl Agents {
             f32::from(b.center().y),
             f32::from(b.right()),
         )
+    }
+    pub(in crate::workspace_view) fn diff_rail(&self) -> (f32, f32, f32) {
+        let s = &self.inspector.change_scroll;
+        let b = s.bounds();
+        (f32::from(b.right()) - 9., f32::from(b.top()) + 18., -f32::from(s.offset().y))
     }
     pub(in crate::workspace_view) fn diff_bottom(&self, cx: &mut Context<Self>) {
         let s = &self.inspector.change_scroll;

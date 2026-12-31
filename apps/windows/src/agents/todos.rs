@@ -448,7 +448,9 @@ impl Agents {
             for task in list.items() {
                 body = body.child(item_row(task, p, dark))
             }
-            card = card.child(body);
+            card = card.child(body).when(count > 10, |card| {
+                card.child(Self::rail(&self.todos.scroll, RailAxis::Vertical, p, cx))
+            });
             if let Some(text) = note {
                 card = card.child(
                     div()

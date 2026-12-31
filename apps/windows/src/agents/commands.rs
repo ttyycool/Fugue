@@ -893,6 +893,9 @@ impl Agents {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(head)
             .child(results)
+            .when(count > 0, |panel| {
+                panel.child(Self::rail(&s.scroll, RailAxis::Vertical, p, cx))
+            })
             .child(footer);
         Some(transition::layer(
             div()

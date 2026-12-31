@@ -1943,7 +1943,17 @@ pub(super) async fn verify(
             );
             t.click(right - 55., 25.);
             wait!(470);
-            handle.update(cx, |v, _, cx| v.diff_bottom(cx)).unwrap();
+            let (x, y, _) = handle.update(cx, |v, _, _| v.diff_rail()).unwrap();
+            t.send(WM_MOUSEMOVE, x, y, false);
+            wait!(100);
+            t.send(WM_LBUTTONDOWN, x, y, true);
+            wait!(90);
+            t.send(WM_MOUSEMOVE, x - 70., 848., true);
+            wait!(130);
+            t.send(WM_LBUTTONUP, x - 70., 848., false);
+            wait!(210);
+            let (_, _, offset) = handle.update(cx, |v, _, _| v.diff_rail()).unwrap();
+            assert!((offset - diff_state!().3).abs() < 2., "Changes scrollbar did not reach the end: {offset}");
             shot!("diff-limit");
             let (x, y, _) = handle.update(cx, |v, _, _| v.diff_point(true)).unwrap();
             eprintln!("More button at {x},{y} {:?}", diff_state!());

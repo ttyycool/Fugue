@@ -214,7 +214,7 @@ impl Agents {
             .bg(rgb(if dark { 0x090a0c } else { 0xf9fafb }))
             .text_color(rgb(if dark { 0xe5e7eb } else { 0x181a20 }));
         let body = div().w_full().px(px(14.)).py(px(12.)).flex_shrink_0();
-        display
+        let output = display
             .child(if empty {
                 body.text_color(p.tertiary())
                     .child(if self.language.is_chinese() {
@@ -224,7 +224,9 @@ impl Agents {
                     })
             } else {
                 body.child(self.drawer_detail(p, cx))
-            })
+            });
+        div().relative().size_full().child(output)
+            .child(Self::rail(&self.drawer.scroll, RailAxis::Vertical, p, cx))
             .into_any_element()
     }
 

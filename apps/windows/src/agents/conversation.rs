@@ -19,6 +19,8 @@ struct Cursor {
 #[derive(Default)]
 pub(super) struct Timeline {
     docs: Vec<Document>,
+    // Geometry is reusable only for the unchanged prefix of the last layout.
+    pub(super) measured: usize,
     work: work::Log,
     sections: grid::Sections,
     expanded: HashSet<(usize, usize)>,
@@ -45,6 +47,7 @@ impl Timeline {
             return;
         }
         let shift = |r: usize| if r >= at { r + rows.len() } else { r };
+        self.measured = self.measured.min(at);
         self.sections.insert(at, rows.len());
         self.work.insert(at, rows, &mut self.docs);
         self.expanded = self.expanded.drain().map(|(r, p)| (shift(r), p)).collect();
@@ -65,7 +68,7 @@ impl Timeline {
     }
     pub fn update(&mut self, old: &[Message], new: &[Message]) {
         let common = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-        self.docs.truncate(common);
+        self.measured = self.measured.min(common);
         self.expanded.retain(|(r, _)| *r < common);
         self.sections.update(common, old, new);
         self.work.update(old, new, common, &mut self.docs);
@@ -1043,6 +1046,7 @@ impl Agents {
                                 .child(rich(*n, cx)),
                         ),
                 )
+                .child(Self::rail(&state.sections.scroll(row, *n), RailAxis::Horizontal, c.p, cx))
                 .into_any_element(),
             Block::Table(rows) => {
                 let doc = &state.docs[row];
@@ -1235,7 +1239,8 @@ impl Agents {
         let user = self.thread.messages[row].is_user();
         let timeline = &self.thread.timeline;
         let opacity = timeline.opacity(row, self.motion, w);
-        let mut base = div()
+        let (base, reuse) = self.segment_layout(row);
+        let mut base = base
             .id(("agents-turn", row))
             .w_full()
             .flex()
@@ -1288,7 +1293,7 @@ impl Agents {
                 ),
             );
         } else {
-            base = base.children(self.assistant_segments(Origin::Reply(row), c, w, cx));
+            base = base.children(self.assistant_segments(Origin::Reply(row), &reuse, c, w, cx));
             if self.thread.messages[row].text.trim().is_empty() {
                 return base.into_any_element();
             }

@@ -273,7 +273,7 @@ impl Agents {
                 t.hover.insert(row, (Instant::now(), start, *inside));
                 cx.notify()
             }))
-            .children(self.assistant_segments(origin, c, w, cx));
+            .children(self.assistant_segments(origin, &[], c, w, cx));
         if !msg.text.is_empty() {
             base = base.child(
                 div()
@@ -486,7 +486,8 @@ impl Agents {
             .border_1()
             .border_color(c.border)
             .child(header)
-            .child(div().relative().flex_1().min_h_0().child(list).child(jump));
+            .child(div().relative().flex_1().min_h_0().child(list)
+                .child(Self::rail(&s.scroll, RailAxis::Vertical, p, cx)).child(jump));
         Some(
             div()
                 .id("subagent-layer")

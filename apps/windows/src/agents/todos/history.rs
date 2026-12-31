@@ -352,6 +352,7 @@ impl Agents {
                     }),
             )
             .child(body)
+            .child(Self::rail(&popup.scroll, RailAxis::Vertical, p, cx))
             .on_mouse_down_out(cx.listener(|v, e: &MouseDownEvent, _, cx| {
                 // The trigger handles its own click. Dismissing on mouse down
                 // there would reopen the popover and send a second request.

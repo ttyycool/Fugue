@@ -20,6 +20,7 @@ mod inspector;
 mod links;
 mod markdown;
 mod paging;
+use paging::scrollbar::Axis as RailAxis;
 mod pending;
 mod plan;
 mod questions;
@@ -311,6 +312,7 @@ pub(super) struct Agents {
     header: header::Header,
     todos: todos::Cards,
     thread: Conversation,
+    rail: Option<paging::scrollbar::Drag>,
     bookmarks: std::collections::VecDeque<paging::Bookmark>,
     column: column::Column,
     forms: std::collections::HashMap<Key, questions::Form>,
@@ -414,6 +416,8 @@ impl Agents {
                 v.inspector.deactivate();
                 v.inspector.preview.file_text.release();
                 v.inspector.preview.source_text.release();
+                v.thread.release_scrollbar();
+                v.rail = None;
                 v.thread.timeline.release();
                 v.thread.approval.text.release();
                 v.thread.dialog_text.release();
@@ -485,6 +489,7 @@ impl Agents {
             header: Default::default(),
             todos: Default::default(),
             thread: Conversation::default(),
+            rail: None,
             bookmarks: Default::default(),
             column: Default::default(),
             forms: Default::default(),
@@ -888,6 +893,9 @@ impl Agents {
         let mut body = self.column.body();
         let first = self.thread.carried.last().map_or(0, |c| c.0);
         let earlier = self.has_earlier() && first < self.thread.messages.len();
+        let reuse = self.thread.reusable_heights(
+            self.column.text_width(), w.scale_factor(), self.language.is_chinese(),
+        );
         let placement = self.thread.placement();
         let mut items = Vec::with_capacity(self.thread.messages.len());
         let mut button = None;
@@ -900,7 +908,11 @@ impl Agents {
             }
             items.push(child);
             child += 1;
-            body = body.child(placement.mark(row, self.message_row(row, p, w, cx)));
+            let element = match reuse.get(row).copied().flatten() {
+                Some(height) => div().w_full().h(px(height)).flex_shrink_0().into_any_element(),
+                None => self.message_row(row, p, w, cx),
+            };
+            body = body.child(placement.mark(row, element));
             if let Some((_, switch)) = self.thread.carried.iter().find(|(end, _)| *end == row + 1) {
                 body = body.child(handoff_history::divider(&switch.label, p));
                 child += 1;
@@ -912,6 +924,7 @@ impl Agents {
                 .children(self.work_status(p, cx)),
             items,
             button,
+            reuse,
         );
         let list = div()
             .id("agents-conversation")
@@ -933,6 +946,7 @@ impl Agents {
             .relative()
             .size_full()
             .child(list)
+            .child(self.conversation_scrollbar(p, w, cx))
             .children(self.jump_button(p, w, cx))
             .into_any_element()
     }
@@ -1170,6 +1184,7 @@ impl Render for Agents {
             .line_height(px(18.))
             .track_focus(&self.focus)
             .child(self.context_menu_release(cx))
+            .child(self.rail_capture(cx))
             .capture_key_down(cx.listener(|v, _: &KeyDownEvent, _, cx| {
                 if v.tips.interrupt(None) { cx.notify(); }
             }))
@@ -1410,7 +1425,7 @@ impl Render for Agents {
             .children(self.session_drag_capture(cx))
             .children(self.sidebar_menu(right, w, cx))
             .children(self.footer_popup(p, sidebar, w, cx))
-            .children(self.photo_viewer(w, cx))
+            .children(self.photo_viewer(p, w, cx))
             .children(close)
             .child(self.tips.layer(w, self.theme, shortcut_tip::Scope::Agents, cx))
     }

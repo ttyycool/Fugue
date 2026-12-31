@@ -25,6 +25,8 @@ def build(project, bins, env, *, offline, release=False, frontend=None):
         args.append("--offline")
     if release:
         args.append("--release")
+    if frontend == "agents-ui" and not release:
+        args.extend(["--profile", "agents-dev"])
     if frontend:
         args.extend(["--no-default-features", "--features", frontend])
     for name in bins:

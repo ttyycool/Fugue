@@ -530,7 +530,7 @@ impl Agents {
                         .line_height(px(18.))
                         .text_color(p.ink)
                         .child(self.side_detail(1, p, cx)),
-                );
+                ).child(Self::rail(&item.scroll, RailAxis::Vertical, p, cx));
                 if item.partial {
                     card = card.child(
                         note(if zh {

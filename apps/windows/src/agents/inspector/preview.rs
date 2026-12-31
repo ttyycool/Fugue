@@ -827,7 +827,15 @@ impl Agents {
             .flex()
             .flex_col()
             .child(header)
-            .child(div().flex_1().min_h_0().overflow_hidden().child(body))
+            .child(div().relative().flex_1().min_h_0().overflow_hidden().child(body)
+                .map(|d| match &file.content {
+                    Content::Text { markdown: true, .. } if !file.source =>
+                        d.child(Self::rail(&i.preview.document_scroll, RailAxis::Vertical, p, cx)),
+                    Content::Picture(_) if file.actual_size =>
+                        d.child(Self::rail(&i.preview.document_scroll, RailAxis::Vertical, p, cx))
+                            .child(Self::rail(&i.preview.document_scroll, RailAxis::Horizontal, p, cx)),
+                    _ => d,
+                }))
             .into_any_element()
     }
 
@@ -975,7 +983,10 @@ impl Agents {
             .size_full()
             .py(px(8.))
             .bg(rgb(if dark { 0x111215 } else { 0xf7f8fa }))
+            .relative()
             .child(rows)
+            .child(Self::rail(&data.source_scroll.0.borrow().base_handle, RailAxis::Vertical, p, cx))
+            .child(Self::rail(&data.source_scroll.0.borrow().base_handle, RailAxis::Horizontal, p, cx))
             .into_any_element()
     }
 }

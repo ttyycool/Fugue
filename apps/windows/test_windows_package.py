@@ -41,6 +41,10 @@ class WindowsDevPackage(unittest.TestCase):
             self.assertIn("--no-default-features", args)
             self.assertEqual(args.count("--features"), 1)
             self.assertEqual(args[args.index("--features") + 1], feature)
+            if feature == "agents-ui":
+                self.assertEqual(args[args.index("--profile") + 1], "agents-dev")
+            else:
+                self.assertNotIn("--profile", args)
             self.assertEqual(args.count("--bin"), 1)
             self.assertEqual(output, self.dest / (name + ".exe"))
 

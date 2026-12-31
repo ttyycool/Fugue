@@ -47,6 +47,7 @@ impl FoldTop {
         parent.on_children_prepainted(move |rows, _, _| top.set(rows.get(first).map(|b| b.top())))
     }
 }
+#[derive(Debug, PartialEq, Eq)]
 enum Segment {
     Text(Range<usize>, bool),
     Work(Range<usize>),
@@ -55,6 +56,7 @@ enum Segment {
 struct Layout {
     parts: Vec<Segment>,
     details: Vec<Detail>,
+    measured: paging::Segments,
 }
 #[derive(Default)]
 pub(super) struct Log {
@@ -157,16 +159,53 @@ impl Layout {
             };
         };
         let mut log = Self::default();
-        for (i, s) in seq.steps.iter().enumerate() {
+        log.append(&seq.steps, doc);
+        log
+    }
+
+    // Markdown fences stop at step boundaries. Keep the parsed blocks, ANSI
+    // output, and piece indices of every unchanged step of a streaming turn.
+    fn revise(&mut self, common: usize, steps: &[Step], doc: &mut Document) {
+        if let Some(detail) = self.details.get(common) {
+            doc.blocks.truncate(detail.blocks.start);
+            doc.pieces.truncate(detail.pieces.start);
+        }
+        self.details.truncate(common);
+        let mut step = 0;
+        self.parts.retain_mut(|part| {
+            if step >= common {
+                return false;
+            }
+            match part {
+                Segment::Text(..) => step += 1,
+                Segment::Work(run) => {
+                    run.end = run.end.min(common);
+                    step = run.end;
+                }
+            }
+            true
+        });
+        // The last work group may have shrunk or may absorb the next step.
+        let work = matches!(self.parts.last(), Some(Segment::Work(_)));
+        self.measured.truncate(self.parts.len() - usize::from(work));
+        self.append(steps, doc);
+    }
+
+    fn append(&mut self, steps: &[Step], doc: &mut Document) {
+        for (i, s) in steps.iter().enumerate().skip(self.details.len()) {
             let mut d = Detail::default();
             let start = doc.pieces.len();
+            let block = doc.blocks.len();
+            d.blocks = block..block;
             match &s.kind {
                 Kind::Text(text) | Kind::Commentary(text) => {
-                    log.parts.push(Segment::Text(
-                        doc.append(text),
+                    d.blocks = doc.append(text);
+                    d.pieces = start..doc.pieces.len();
+                    self.parts.push(Segment::Text(
+                        d.blocks.clone(),
                         matches!(s.kind, Kind::Commentary(_)),
                     ));
-                    log.details.push(d);
+                    self.details.push(d);
                     continue;
                 }
                 Kind::Thought(text) => {
@@ -189,14 +228,13 @@ impl Layout {
                 }
             }
             d.pieces = start..doc.pieces.len();
-            log.details.push(d);
-            if let Some(Segment::Work(r)) = log.parts.last_mut() {
+            self.details.push(d);
+            if let Some(Segment::Work(r)) = self.parts.last_mut() {
                 r.end = i + 1
             } else {
-                log.parts.push(Segment::Work(i..i + 1))
+                self.parts.push(Segment::Work(i..i + 1))
             }
         }
-        log
     }
 }
 fn folded(len: usize) -> usize {
@@ -260,8 +298,18 @@ impl Log {
         self.toggled.retain(same);
         self.fade
             .retain(|k, (start, _)| same(k) && start.elapsed().as_secs_f32() < 0.16);
-        self.rows.truncate(common);
-        for m in &new[common..] {
+        let mut kept = common;
+        if let Some((a, b)) = old.get(common).and_then(Message::sequence)
+            .zip(new.get(common).and_then(Message::sequence))
+            .filter(|(a, b)| !a.id.is_empty() && a.id == b.id && a.agent == b.agent)
+        {
+            let shared = a.steps.iter().zip(&b.steps).take_while(|(x, y)| x == y).count();
+            self.rows[common].revise(shared, &b.steps, &mut docs[common]);
+            kept += 1;
+        }
+        self.rows.truncate(kept);
+        docs.truncate(kept);
+        for m in &new[kept..] {
             let mut doc = Document::default();
             self.rows.push(Layout::parse(m, &mut doc));
             docs.push(doc)
@@ -672,9 +720,15 @@ impl Agents {
         )
     }
 
+    pub(super) fn segment_layout(&self, row: usize) -> (gpui::Div, Vec<Option<f32>>) {
+        let layout = &self.thread.timeline.work.rows[row];
+        layout.measured.prepare(&self.thread, row, layout.parts.len())
+    }
+
     pub(super) fn assistant_segments(
         &self,
         origin: Origin,
+        reuse: &[Option<f32>],
         c: Paint,
         w: &mut Window,
         cx: &mut Context<Self>,
@@ -689,6 +743,10 @@ impl Agents {
         let parts = &t.work.rows[row].parts;
         let mut result = Vec::new();
         for (i, part) in parts.iter().enumerate() {
+            if let Some(Some(height)) = reuse.get(i) {
+                result.push(div().w_full().h(px(*height)).flex_shrink_0().into_any_element());
+                continue;
+            }
             match part {
                 Segment::Text(blocks, comment) => {
                     let mut body = column().gap(px(10.));
@@ -1471,6 +1529,47 @@ mod tests {
             assert_eq!(log.faded(key, Motion::Snappy), (0.25, true));
         }
         assert_eq!(log.faded(key, Motion::Off), (1., false));
+    }
+
+    #[test]
+    fn streaming_reuses_ansi_and_matches_a_fresh_parse_after_rewrites() {
+        let mut layout = Layout::default();
+        let mut doc = Document::default();
+        let mut steps = Vec::new();
+        for (index, kind) in [
+            Kind::Commentary("Inspect".into()),
+            Kind::Tool(Box::new(Tool {
+                name: "Bash".into(),
+                detail: "example".into(),
+                output: Some("output".into()),
+                ..Default::default()
+            })),
+            Kind::Thought("**note**".into()),
+            Kind::Text("Done".into()),
+        ].into_iter().enumerate() {
+            steps.push(Step { id: index.to_string(), kind });
+            layout.revise(index, &steps, &mut doc);
+        }
+        let output = doc.pieces[layout.details[1].output.unwrap()].text.as_ptr();
+        for (common, replacement) in [
+            (3, Some(Kind::Text("Updated".into()))),
+            (2, None),
+            (2, Some(Kind::Thought("A different note".into()))),
+            (3, Some(Kind::Commentary("Check again".into()))),
+            (2, Some(Kind::Text("Ready".into()))),
+        ] {
+            steps.truncate(common);
+            if let Some(kind) = replacement {
+                steps.push(Step { id: common.to_string(), kind });
+            }
+            layout.revise(common, &steps, &mut doc);
+            assert_eq!(doc.pieces[layout.details[1].output.unwrap()].text.as_ptr(), output);
+            let mut fresh = Layout::default();
+            let mut expected = Document::default();
+            fresh.append(&steps, &mut expected);
+            assert_eq!(format!("{doc:?}"), format!("{expected:?}"));
+            assert_eq!(layout.parts, fresh.parts);
+        }
     }
 
     #[test]

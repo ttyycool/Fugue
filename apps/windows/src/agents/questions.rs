@@ -1028,6 +1028,7 @@ impl Agents {
                 )
             })
             .child(body.h(px(visible)).when(busy, |s| s.opacity(0.65)))
+            .child(Self::rail(&f.scroll, RailAxis::Vertical, p, cx))
             .child(
                 div()
                     .h(px(30.))

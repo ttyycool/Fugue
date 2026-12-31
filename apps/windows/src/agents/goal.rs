@@ -376,7 +376,9 @@ impl Agents {
                             .when(f == 0., |s| s.line_clamp(2))
                             .child(text.clone()),
                     ),
-            );
+            ).when(f >= 1. && full > limit, |s| {
+                s.child(Self::rail(&card.scroll, RailAxis::Vertical, p, cx))
+            });
         }
         (height + 8., Some(view.h(px(height)).into_any_element()))
     }

@@ -477,7 +477,8 @@ impl Agents {
                     .bg(dim.opacity(0.55)),
             )
             .child(header)
-            .child(rows.h(px(height)));
+            .child(rows.h(px(height)))
+            .child(Self::rail(&item.scroll, RailAxis::Vertical, p, cx));
         height += 48.;
         if item.asks() {
             body = body.child(self.follow_field(id, p, cx));

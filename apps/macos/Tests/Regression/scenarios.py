@@ -6249,6 +6249,9 @@ def windows_inspector_diff(directory):
         raise AssertionError('The folded file still displays diff lines')
     large, wrapped, limit, tail = map(shot, (
         'diff-large', 'diff-wrap', 'diff-limit', 'diff-end'))
+    # Dragging the Changes thumb removes it from the top of the track.
+    if changes(large, limit, (1372, 100, 1378, 197), 24) < 180:
+        raise AssertionError('Missing draggable scrollbar on the Changes list')
     if changes(large, wrapped, (965, 168, 1350, 832), 30) < 3000:
         raise AssertionError('Long patch lines did not wrap')
     if changes(limit, tail, (951, 778, 1368, 850), 12) < 1000:

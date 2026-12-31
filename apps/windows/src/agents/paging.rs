@@ -8,6 +8,7 @@ use crate::terminal::transcript::{
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 mod placement;
+pub(super) mod scrollbar;
 const KEEP: usize = 400;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -175,15 +176,101 @@ impl Bookmark {
 
 #[derive(Default)]
 pub(super) struct Reading {
+    bar: scrollbar::Bar,
     history: History,
     loading: Option<gpui::Task<()>>,
     position: Rc<Cell<Position>>,
     restore: Cell<Option<Restore>>,
     rows: Rc<std::cell::RefCell<Vec<placement::Geometry>>>,
+    layout: Option<(f32, f32, bool)>,
+    #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+    built: Cell<usize>,
     hold: Option<placement::Hold>,
     entry: Option<(Instant, Signature)>,
     detached: bool,
     transition: Option<(Instant, f32)>,
+}
+
+// Rows are relative to the previous viewport. Apply wheel input before deciding
+// which rows to build. Keep a viewport of overscan for dragging and fast scrolls.
+fn offscreen_heights(
+    rows: &[placement::Geometry],
+    delta: f32,
+    viewport: f32,
+    follow: bool,
+) -> Vec<Option<f32>> {
+    if viewport <= 0. || rows.is_empty() {
+        return Vec::new();
+    }
+    // scroll_to_bottom is applied during prepaint. A streamed reply can shrink
+    // or disappear, so keep the end of the unchanged prefix ready in that frame.
+    let tail = rows.last().map_or(0., |b| b.top + b.height);
+    rows.iter()
+        .map(|b| {
+            let bottom = b.top + b.height;
+            let outside = bottom < delta - viewport || b.top > delta + 2. * viewport;
+            (outside && (!follow || bottom < tail - 2. * viewport)).then_some(b.height)
+        })
+        .collect()
+}
+
+// A single assistant turn can span hundreds of screens. Measure its work
+// groups and text independently while keeping one message for copy/selection.
+#[derive(Default)]
+pub(super) struct Segments {
+    layout: Cell<Option<(f32, f32, bool)>>,
+    rows: Rc<std::cell::RefCell<Vec<placement::Geometry>>>,
+}
+
+impl Segments {
+    pub(super) fn truncate(&mut self, count: usize) {
+        self.rows.borrow_mut().truncate(count);
+    }
+
+    pub(super) fn prepare(
+        &self,
+        thread: &Conversation,
+        row: usize,
+        count: usize,
+    ) -> (gpui::Div, Vec<Option<f32>>) {
+        if count <= 6 {
+            return (div(), Vec::new());
+        }
+        let r = &thread.reading;
+        let mut reuse = Vec::new();
+        if self.layout.replace(r.layout) == r.layout && r.hold.is_none() {
+            if let Some(parent) = r.rows.borrow().get(row) {
+                let delta = -f32::from(thread.scroll.offset().y) - r.position.get().offset;
+                reuse = offscreen_heights(
+                    &self.rows.borrow(),
+                    delta - parent.top,
+                    thread.bounds.map_or(0., |(_, h)| h),
+                    !r.detached && row + 1 == thread.messages.len(),
+                );
+            }
+        }
+        let cached = reuse.clone();
+        let rows = self.rows.clone();
+        let scroll = thread.scroll.clone();
+        let base = div().on_children_prepainted(move |bounds, w, _| {
+            let mut measured = rows.borrow_mut();
+            measured.clear();
+            let Some(first) = bounds.first() else { return };
+            let viewport = scroll.bounds();
+            for (i, child) in bounds.iter().take(count).enumerate() {
+                if cached.get(i).is_some_and(Option::is_some)
+                    && child.bottom() > viewport.top() && child.top() < viewport.bottom()
+                {
+                    w.request_animation_frame();
+                }
+                measured.push(placement::Geometry {
+                    top: (child.top() - first.top()).into(),
+                    height: child.size.height.into(),
+                });
+            }
+        });
+        (base, reuse)
+    }
 }
 
 fn following(previous: bool, delta: f32, remaining: f32) -> bool {
@@ -229,6 +316,43 @@ impl Reading {
     }
 }
 impl Conversation {
+    pub(super) fn reusable_heights(
+        &mut self,
+        width: f32,
+        scale: f32,
+        chinese: bool,
+    ) -> Vec<Option<f32>> {
+        let reading = &mut self.reading;
+        let layout = (width, scale, chinese);
+        let prefix = std::mem::replace(&mut self.timeline.measured, self.messages.len());
+        let reflow = reading.layout.replace(layout) != Some(layout);
+        let viewport = self.bounds.map_or(0., |(_, h)| h);
+        if reading.hold.is_some()
+            || reading.restore.get().is_some_and(|r| r.row != reading.position.get().row)
+        {
+            return Vec::new();
+        }
+        // A shortened tail can put formerly estimated rows at the end.
+        // Recompute the initial band instead of carrying their estimates over.
+        if reflow || prefix == 0 || self.messages.len() < reading.rows.borrow().len() {
+            // Opening at the end: even if every message were empty, the gaps
+            // alone put this prefix outside the viewport and its overscan.
+            // Use Deck's initial estimate until these rows approach the reader.
+            if !reading.detached && viewport > 0. {
+                let keep = (2. * viewport / column::ROW_GAP).ceil() as usize + 1;
+                return vec![Some(120.); self.messages.len().saturating_sub(keep)];
+            }
+            return Vec::new();
+        }
+        let rows = reading.rows.borrow();
+        let delta = -f32::from(self.scroll.offset().y) - reading.position.get().offset;
+        offscreen_heights(
+            &rows[..rows.len().min(prefix)],
+            delta,
+            viewport,
+            !reading.detached,
+        )
+    }
     pub(super) fn refresh_reading(&mut self, messages: &[Message]) {
         if self.reading.entry.is_some() {
             self.observe_reading();
@@ -242,6 +366,7 @@ impl Conversation {
         self.reading.entry = None;
     }
     pub(super) fn follow_latest(&mut self) {
+        self.reading.bar.release();
         self.reader_input();
         self.reading.restore.set(None);
         self.reading.detach(false);
@@ -448,11 +573,14 @@ impl Agents {
         body: gpui::Div,
         items: Vec<usize>,
         button: Option<usize>,
+        reuse: Vec<Option<f32>>,
     ) -> gpui::Div {
         let scroll = self.thread.scroll.clone();
+        #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
+        self.thread.reading.built.set(items.len() - reuse.iter().flatten().count());
         let position = self.thread.reading.position.clone();
         let rows = self.thread.reading.rows.clone();
-        body.on_children_prepainted(move |bounds, _, _| {
+        body.on_children_prepainted(move |bounds, w, _| {
             let top = scroll.bounds().top();
             let mut measured = rows.borrow_mut();
             measured.clear();
@@ -463,6 +591,14 @@ impl Agents {
                     height: b.size.height.into(),
                 }
             }));
+            // Layout can clamp a scroll after a large fold or viewport change.
+            // Never leave a newly exposed placeholder on screen.
+            let height = f32::from(scroll.bounds().size.height);
+            if measured.iter().zip(&reuse).any(|(b, cached)| {
+                cached.is_some() && b.top < height && b.top + b.height > 0.
+            }) {
+                w.request_animation_frame();
+            }
             let row = measured
                 .iter()
                 .enumerate()
@@ -613,6 +749,9 @@ pub(super) fn arrow(down: bool, color: Hsla, scale: f32) -> impl IntoElement {
 
 #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
 impl Agents {
+    pub(in crate::workspace_view) fn reader_built_rows(&self) -> usize {
+        self.thread.reading.built.get()
+    }
     pub(in crate::workspace_view) fn reader_fixture(
         &mut self,
         count: usize,
@@ -700,6 +839,63 @@ mod tests {
             text: id.into(),
         }
     }
+    #[test]
+    fn long_history_builds_only_the_visible_band_after_scroll() {
+        let mut t = Conversation::default();
+        t.bounds = Some((900., 600.));
+        t.messages = (0..400).map(|i| turn(&i.to_string())).collect();
+        let initial = t.reusable_heights(848., 1., false);
+        assert_eq!(initial.len(), 339);
+        assert!(initial.iter().all(Option::is_some));
+        t.reading.rows.borrow_mut().resize(400, placement::Geometry { top: 0., height: 120. });
+        t.messages.truncate(32);
+        assert!(t.reusable_heights(848., 1., false).is_empty());
+        let rows: Vec<_> = (0..400)
+            .map(|i| placement::Geometry {
+                top: (i as f32 - 320.) * 100.,
+                height: 80.,
+            })
+            .collect();
+        for delta in [0., -30_000., 4_000.] {
+            let cached = offscreen_heights(&rows, delta, 600., false);
+            assert!(cached.iter().filter(|h| h.is_none()).count() <= 19);
+            for (b, height) in rows.iter().zip(cached) {
+                if b.top + b.height >= delta && b.top <= delta + 600. {
+                    assert_eq!(height, None);
+                }
+                assert_eq!(height.unwrap_or(b.height), b.height);
+            }
+        }
+        let jump = offscreen_heights(&rows, 0., 600., true);
+        assert_eq!(jump[0], Some(80.));
+        assert!(jump[388..].iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn changed_reply_prepend_and_reflow_invalidate_heights() {
+        let mut t = Conversation::default();
+        t.bounds = Some((840., 100.));
+        let old = vec![turn("a"), turn("b"), turn("c")];
+        t.timeline.update(&[], &old);
+        t.messages = old.clone();
+        assert!(t.reusable_heights(800., 1., false).is_empty());
+        t.reading.rows.borrow_mut().extend((0..3).map(|i| placement::Geometry {
+            top: -900. + i as f32 * 300.,
+            height: 280.,
+        }));
+        t.reading.detached = true;
+        let mut new = old.clone();
+        new[1].text.push_str(" streamed text");
+        t.timeline.update(&old, &new);
+        t.messages = new;
+        assert_eq!(t.reusable_heights(800., 1., false), vec![Some(280.)]);
+        assert!(t.reusable_heights(700., 1., false).is_empty());
+        assert!(t.reusable_heights(700., 1.5, false).is_empty());
+        assert!(t.reusable_heights(700., 1.5, true).is_empty());
+        t.timeline.insert(0, &[turn("earlier")]);
+        assert!(t.reusable_heights(700., 1.5, true).is_empty());
+    }
+
     #[test]
     fn returning_to_history_only_follows_new_confirmed_content_during_entry() {
         let rows = vec![turn("a"), turn("b")];

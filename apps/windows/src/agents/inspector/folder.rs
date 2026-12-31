@@ -332,6 +332,7 @@ impl Agents {
         let indices = i.matches_in_folder();
         let theme = self.theme;
         let zh = self.language.is_chinese();
+        let has_files = !indices.is_empty();
         let content = if indices.is_empty() {
             self.folder_message(false, p, c)
         } else {
@@ -464,7 +465,11 @@ impl Agents {
                     .w_full()
                     .px(px(8.))
                     .py(px(6.))
-                    .child(content),
+                    .relative()
+                    .child(content)
+                    .when(has_files, |d| d.child(Self::rail(
+                        &i.files_scroll.0.borrow().base_handle, RailAxis::Vertical, p, cx,
+                    ))),
             )
             .into_any_element()
     }

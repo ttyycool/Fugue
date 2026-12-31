@@ -553,6 +553,7 @@ impl Agents {
     }
     pub(in crate::workspace_view::deck) fn photo_viewer(
         &self,
+        p: Palette,
         w: &Window,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
@@ -651,6 +652,8 @@ impl Agents {
                                 .child(image),
                         ),
                 )
+                .child(Self::rail(&z.scroll, RailAxis::Vertical, p, cx))
+                .child(Self::rail(&z.scroll, RailAxis::Horizontal, p, cx))
             } else {
                 layer.child(image)
             };

@@ -309,7 +309,7 @@ impl Agents {
             kind @ (State::Agent | State::Hosted) => self.empty_agent(kind == State::Hosted, p),
             State::Buffer => self.terminal_buffer(p, cx),
         };
-        div()
+        let list = div()
             .id("agents-empty")
             .size_full()
             .overflow_y_scroll()
@@ -321,7 +321,9 @@ impl Agents {
                 self.column.body()
                     .child(view)
                     .children(self.work_status(p, cx)),
-            )
+            );
+        div().relative().size_full().child(list)
+            .child(Self::rail(&opening.scroll, RailAxis::Vertical, p, cx))
             .into_any_element()
     }
 }

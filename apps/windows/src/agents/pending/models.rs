@@ -1271,6 +1271,7 @@ impl Agents {
             .border_color(p.ink.opacity(0.08))
             .child(head)
             .child(list)
+            .child(Self::rail(&view.scroll, RailAxis::Vertical, p, cx))
             .children(footer.map(|(_, element)| element))
             .into_any_element()
     }

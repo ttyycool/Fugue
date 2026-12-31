@@ -120,10 +120,19 @@ impl Conversation {
                 offset: place.offset,
                 old_height: None,
             })
-        } else if r.detached && (p.offset - offset).abs() <= 0.5 && p.row.is_some() {
-            // Preserve the visible line across width changes, never fight a scroll.
-            Some(TargetRow {
-                row: p.row,
+        } else if r.detached {
+            // Apply the wheel movement to the previous geometry first. Measuring
+            // newly reached rows above this anchor must not add to that movement.
+            let delta = offset - p.offset;
+            let row = if delta.abs() <= 0.5 {
+                p.row
+            } else {
+                let rows = r.rows.borrow();
+                let i = rows.partition_point(|b| b.top + b.height <= delta);
+                rows.get(i).map(|b| (i, b.top - delta))
+            };
+            row.map(|anchor| TargetRow {
+                row: Some(anchor),
                 offset,
                 old_height: None,
             })

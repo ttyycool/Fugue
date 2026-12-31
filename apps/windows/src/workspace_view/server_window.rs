@@ -1301,6 +1301,9 @@ pub(super) fn observe(
     isolated: bool,
     cx: &mut Context<FugueWorkspace>,
 ) {
+    // A dev server UUID always resolves to a private named pipe. Without an
+    // explicit peer the scratch window must remain entirely offline.
+    let isolated = isolated && crate::remote::dev_server_pipe().is_none();
     observe_language(cx);
     #[cfg(windows)]
     let hwnd = crate::app_icon::native::hwnd(_window);

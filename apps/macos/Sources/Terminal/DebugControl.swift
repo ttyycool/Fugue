@@ -1023,12 +1023,15 @@ final class DebugControlServer {
                     editor.setSelectedRange(range)
                 }
                 editor.scrollRangeToVisible(editor.selectedRange())
-            case let value? where value.hasPrefix("settingsSearch:") || value == "settingsOpenPaneBehavior" || value.hasPrefix("settingsInterfaceSection:") || value.hasPrefix("settingsTerminalSection:") || value == "settingsRelayDiscovery":
+            case let value? where value.hasPrefix("settingsSearch:") || value == "settingsOpenPaneBehavior" || value.hasPrefix("settingsInterfaceSection:") || value.hasPrefix("settingsTerminalSection:") || value == "settingsRelayDiscovery" || value == "settingsServerDiscovery":
                 // The normal debug text responder targets the terminal window.
                 guard let settings = NSApp.windows.compactMap({ $0 as? WorkspaceSettingsWindow })
                     .first(where: { $0.isVisible && $0.workspaceModel === model }),
                     let navigation = settings.settingsNavigation else { throw DebugFailure("Open Settings first") }
-                if value == "settingsRelayDiscovery" {
+                if value == "settingsServerDiscovery" {
+                    settings.makeFirstResponder(nil)
+                    navigation.select(.remoteHosts, target: "remote-hosts-mesh")
+                } else if value == "settingsRelayDiscovery" {
                     settings.makeFirstResponder(nil)
                     navigation.select(.remoteHosts, target: "remote-hosts-discovery")
                 } else if value.hasPrefix("settingsTerminalSection:") {

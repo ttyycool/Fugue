@@ -189,6 +189,7 @@ enum ResultData {
     Local(Box<local::Snapshot>),
     Saved(Box<local::Settings>),
     Hosts(Box<crate::host_settings::HostSettings>),
+    Mesh(crate::host_settings::Mesh),
     Updated(Report, String),
     Revoked(Collaborators),
     Calendars(Value, Option<Value>),
@@ -1036,7 +1037,8 @@ impl FugueWorkspace {
             return;
         }
         #[cfg(not(feature = "visual-tests"))]
-        if self.search.server_only && cfg!(debug_assertions) && std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some() {
+        if self.search.server_only && cfg!(debug_assertions) && std::env::var_os("FUGUE_GPUI_DEV_DIR").is_some()
+            && crate::remote::dev_server_pipe().is_none() {
             s.error=Some(self.prefs.language.text("The local Fugue Server is offline.").into());
             s.finish_read(s.error.clone());
             return;
@@ -1182,7 +1184,7 @@ impl FugueWorkspace {
         // Keep the editor usable and discard stale reads after a save or page change.
         let checking = method == "feishu.schedule.cli";
         let applying_defaults = params.pointer("/patch/schedule/default_target").is_some();
-        let hosts = !local_page && method.starts_with("server.");
+        let hosts = !local_page && (method.starts_with("server.") || method.starts_with("mesh."));
         let local_read = !restoring && local_page && method == "server.get_config" && s.local.report.is_some();
         let local_request = s.local.begin(local_page, local_read, &params);
         let refreshing =
@@ -1448,6 +1450,14 @@ impl FugueWorkspace {
                     Err(error) if bot_write.is_some() => {
                         s.reject_bot_write(bot_write.unwrap(), error, this.prefs.language);
                     }
+                    Err(_) if method.starts_with("mesh.") => {
+                        s.hosts.mesh_error = Some(match method {
+                            "mesh.enable" => "Cannot enable discovery. Check this server’s token.",
+                            _ => "Could not update discovery. Try again.",
+                        });
+                        this.poll_host_status(cx);
+                        this.poll_mesh(cx);
+                    }
                     Err(error) => {
                         s.options.pending = None;
                         s.options.grant = false;
@@ -1466,6 +1476,15 @@ impl FugueWorkspace {
                         s.accept_local(*report);
                         this.poll_local(cx);
                     }
+                    Ok(ResultData::Mesh(mesh)) => {
+                        if let Some(report) = &mut s.hosts.report {
+                            report.mesh = Some(mesh);
+                            report.mesh_failed = false;
+                        }
+                        s.hosts.mesh_error = None;
+                        this.poll_host_status(cx);
+                        this.poll_mesh(cx);
+                    }
                     Ok(ResultData::Hosts(report)) => {
                         s.accept_hosts(*report, params_apply);
                         // The short local rebind checks must not trigger one
@@ -1473,6 +1492,7 @@ impl FugueWorkspace {
                         if params_apply || !s.hosts.checking_listener() {
                             this.refresh_relay_machines(cx);
                         }
+                        this.poll_mesh(cx);
                         this.poll_host_status(cx);
                     }
                     Ok(ResultData::Web(..)) => unreachable!("Web Shell writes complete independently"),
@@ -2037,6 +2057,10 @@ async fn server_update(
     if method.starts_with("agent.commands.") {
         return client.call_rpc_async(method, params).await.map(ResultData::Command);
     }
+    if method.starts_with("mesh.") {
+        let value = client.call_rpc_async(method, params).await?;
+        return Ok(ResultData::Mesh(serde_json::from_value(value)?));
+    }
     if matches!(method, "server.get_config" | "server.set_config") {
         return Ok(ResultData::Hosts(Box::new(
             crate::host_settings::HostSettings::load(client, method, params).await?,
@@ -2230,6 +2254,7 @@ impl FugueWorkspace {
             "Machines on the Relay" => "remote-hosts-discovery",
             "Connect to This PC" => "remote-hosts-this-mac",
             "Configured Hosts" => "remote-hosts",
+            "Discovered Servers" => "remote-hosts-mesh",
             _ => return heading,
         };
         self.anchor(id, heading)

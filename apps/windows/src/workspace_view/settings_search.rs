@@ -1090,7 +1090,9 @@ mod tests {
 
     #[test]
     fn catalog_and_rank_follow_settings_navigation() {
-        assert_eq!(ENTRIES.len(), 102);
+        assert_eq!(ENTRIES.len(), 103);
+        assert_eq!(ids("mesh")[0], "remote-hosts-mesh");
+        assert_eq!(matches_query("自动发现", Language::SimplifiedChinese)[0].target, "remote-hosts-mesh");
         assert_eq!(
             ENTRIES.len(),
             ENTRIES

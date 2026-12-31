@@ -1,6 +1,8 @@
 use super::*;
 #[path = "relay_machines.rs"]
 mod relay_machines;
+#[path = "mesh.rs"]
+mod mesh;
 #[path = "relay_refresh.rs"]
 mod relay_refresh;
 #[path = "relay_form.rs"]
@@ -17,6 +19,7 @@ use rows::{HostMenu, HostRemoval};
 
 #[derive(Default)]
 pub(super) struct HostPage {
+    pub(super) mesh_error: Option<&'static str>,
     pub(super) report: Option<HostSettings>,
     pub(super) draft: Relay,
     // An explicitly emptied token is also an edit. After the baseline is
@@ -62,6 +65,7 @@ pub(super) enum CopyKind {
 }
 #[derive(Clone)]
 pub(super) enum HostAction {
+    Mesh(mesh::Command),
     Edit(Uuid),
     Toggle,
     RevealToken(usize),
@@ -564,6 +568,7 @@ impl HostPage {
     }
 
     pub(super) fn disconnected(&mut self) {
+        self.mesh_error = None;
         self.lan_update = LanUpdate::Idle;
         self.pairing_target = local::next_target();
         self.token_target = local::next_target();
@@ -727,6 +732,7 @@ impl FugueWorkspace {
         }
         let page = &mut self.services.hosts;
         match action {
+            Mesh(command) => self.mesh_action(command, cx),
             Edit(id) => self.edit_host(Some(id), String::new(), String::new(), cx),
             Toggle => {
                 if page.report.as_ref().is_none_or(|c| c.locked("relay_url")) {
@@ -1228,6 +1234,8 @@ impl FugueWorkspace {
                 let message = self.tr("Could not sync remote hosts with Fugue Server.");
                 panel.child(relay_notice(self.host_label(HostLabel::RegistryError, message.into(), rgb(0xff3b30).into(), cx), true, self.theme()))
             }))
+            .child(self.host_heading("Discovered Servers"))
+            .child(self.mesh_section(cx))
             .child(self.host_heading("Relay Server"));
         if let Some(msg) = &self.services.error {
             root = root.child(self.server_error(msg.clone(), cx))

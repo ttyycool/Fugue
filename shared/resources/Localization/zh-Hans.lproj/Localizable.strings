@@ -3364,3 +3364,14 @@
 "Check whether the command was changed, or update the config folder in Settings, then try again." = "检查命令是不是改过，或者到设置里更新配置目录，再试一次。";
 "Check the command in Settings. Without a config folder there, it starts unchecked." = "到设置里检查这个命令；把配置目录清空后，启动时不再核对。";
 "Register it again in Settings." = "可以到设置里重新登记。";
+
+/* Remote server discovery */
+"Discovered Servers" = "已发现的服务器";
+"Automatically discover servers" = "自动发现服务器";
+"Find servers through saved hosts and relay encrypted traffic. Each destination requires its own token." = "通过已保存的主机发现其他服务器，并双向转发加密数据。访问目标服务器需使用它自己的令牌。";
+"Update the local Fugue Server to use automatic discovery." = "更新本机 Fugue Server 后即可自动发现服务器。";
+"No servers discovered yet. Save an HTTP or HTTPS host with its token to get started." = "还没有发现服务器。请先添加一台 HTTP 或 HTTPS 主机并保存它的令牌。";
+"Cannot enable discovery. Check this server’s token." = "无法启用自动发现，请检查本机服务器令牌。";
+"Could not update discovery. Try again." = "无法更新发现列表，请重试。";
+"This device · %@    %d discovered" = "本机 · %@    已发现 %d 台";
+"%d hops" = "%d 跳";

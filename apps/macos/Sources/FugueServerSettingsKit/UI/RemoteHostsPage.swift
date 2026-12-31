@@ -77,6 +77,10 @@ struct RemoteHostsPage: View {
                 }
             }
 
+            if store.transport.isLocal {
+                DiscoveredServersSection(store: store, present: present)
+                    .id("remote-hosts-mesh")
+            }
             RelaySection(store: store)
                 .id("remote-hosts-relay")
             RelayMachinesSection(store: store, connect: { node, base in
@@ -858,6 +862,143 @@ enum RelayPatch {
             patch["node_name"] = nodeName.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return .success(patch)
+    }
+}
+
+/// No second host list or token store. An existing route opens the original
+/// saved host. A new destination starts with an empty secure token field.
+private struct DiscoveredServersSection: View {
+    struct Node: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let address: String
+        let direct_address: String?
+        let hops: Int
+        let path: [String]
+    }
+
+    struct Snapshot: Decodable {
+        let enabled: Bool
+        let name: String
+        let nodes: [Node]
+    }
+
+    @ObservedObject var store: ServerSettingsStore
+    let present: (HostEditorModel) -> Void
+    @State private var snapshot: Snapshot?
+    @State private var failure: String?
+    @State private var busy = false
+    @State private var revision = 0
+
+    private var available: Bool {
+        store.isConnected && store.transport.isLocal && store.supports("mesh.v1")
+    }
+
+    @MainActor
+    private func refresh(_ enabled: Bool? = nil) async {
+        guard available, !busy else { return }
+        revision += 1
+        let request = revision
+        if enabled != nil { busy = true }
+        defer { if request == revision { busy = false } }
+        do {
+            let method = enabled.map { $0 ? "mesh.enable" : "mesh.disable" } ?? "mesh.list"
+            let result = try await store.decode(Snapshot.self, method)
+            guard request == revision, available, !Task.isCancelled else { return }
+            snapshot = result
+            if enabled != nil || failure == SL("Could not update discovery. Try again.") { failure = nil }
+        } catch {
+            guard request == revision, available, !Task.isCancelled else { return }
+            failure = SL(enabled == true ? "Cannot enable discovery. Check this server’s token." : "Could not update discovery. Try again.")
+        }
+    }
+
+    var body: some View {
+        Section(header: SSSectionHeader("Discovered Servers")) {
+            if !store.supports("mesh.v1") {
+                Text(SL("Update the local Fugue Server to use automatic discovery."))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if let status = snapshot {
+                Toggle(isOn: Binding(get: { status.enabled }, set: { enabled in
+                    Task { await refresh(enabled) }
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SL("Automatically discover servers"))
+                        Text(SL("Find servers through saved hosts and relay encrypted traffic. Each destination requires its own token."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+                .disabled(!available || busy)
+                .accessibilityIdentifier("fugue-discovery-toggle")
+                if status.enabled {
+                    HStack {
+                        Text(SL(format: "This device · %@    %d discovered", status.name, status.nodes.count))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Button(SL("Refresh")) { Task { failure = nil; await refresh() } }
+                            .controlSize(.small).disabled(!available || busy)
+                    }
+                    if status.nodes.isEmpty {
+                        Text(SL("No servers discovered yet. Save an HTTP or HTTPS host with its token to get started."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(status.nodes.sorted { $0.hops < $1.hops }) { node in
+                        row(node, in: status)
+                    }
+                }
+            } else if failure == nil {
+                ProgressView().controlSize(.small)
+            }
+            if let failure {
+                Label(failure, systemImage: "exclamationmark.circle.fill").font(.caption).foregroundStyle(.red)
+            }
+        }
+        .task(id: available) {
+            revision += 1
+            busy = false
+            guard available else { snapshot = nil; failure = nil; return }
+            while !Task.isCancelled {
+                await refresh()
+                do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { return }
+            }
+        }
+    }
+
+    private func row(_ node: Node, in status: Snapshot) -> some View {
+        let saved = store.remoteHosts.first { $0.address == node.address || $0.address == node.direct_address }
+        let hops = node.hops == 1 ? SL("Direct") : SL(format: "%d hops", node.hops)
+        func display(_ item: Node) -> String {
+            if let host = store.remoteHosts.first(where: { $0.address == item.address || $0.address == item.direct_address }) {
+                return host.name
+            }
+            if status.nodes.contains(where: { $0.id != item.id && $0.name == item.name }) {
+                return "\(item.name) · \(item.id.prefix(6))"
+            }
+            return item.name
+        }
+        let route = node.hops == 1 ? node.name : node.path.compactMap { id in
+            status.nodes.first { $0.id == id }.map(display)
+        }.joined(separator: " → ")
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(display(node)).font(.body.weight(.medium)).lineLimit(1)
+                Text("\(hops) · \(route)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let saved {
+                Button(SL("Edit Host…")) { present(HostEditorModel(host: saved)) }
+                    .controlSize(.small)
+            } else {
+                Button(SL("Connect…")) {
+                    present(HostEditorModel(name: node.name, address: node.address, authRequired: true))
+                }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+                .accessibilityIdentifier("fugue-discovery-connect-\(node.id)")
+            }
+        }
+        .padding(.vertical, 4)
+        .disabled(!available || busy)
     }
 }
 

@@ -62,6 +62,22 @@ struct HttpStatus {
     error: Option<String>,
 }
 
+#[derive(Deserialize, Default)]
+pub struct Mesh {
+    pub enabled: bool,
+    pub name: String,
+    pub nodes: Vec<MeshNode>,
+}
+#[derive(Deserialize)]
+pub struct MeshNode {
+    pub direct_address: Option<String>,
+    pub id: String,
+    pub name: String,
+    pub address: String,
+    pub hops: usize,
+    pub path: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct HostReply {
     config: Runtime,
@@ -75,6 +91,8 @@ struct HostReply {
 #[derive(Deserialize)]
 #[serde(from = "HostReply")]
 pub struct HostSettings {
+    pub mesh: Option<Mesh>,
+    pub mesh_failed: bool,
     pub config: Relay,
     pub effective: Runtime,
     pub overridden: Vec<String>,
@@ -93,6 +111,8 @@ impl From<HostReply> for HostSettings {
         // only when the daemon does not supply a separate runtime view.
         let saved = reply.config;
         Self {
+            mesh: None,
+            mesh_failed: false,
             config: Relay {
                 relay_enabled: saved.relay_enabled,
                 relay_url: saved.relay_url.clone(),
@@ -243,9 +263,18 @@ impl HostSettings {
     }
     pub async fn load(client: &FugueClient, method: &str, params: Value) -> anyhow::Result<Self> {
         let reply = client.call_rpc_async(method, params).await?;
-        // The daemon has already acknowledged this read or save. The
-        // directory is a separate, potentially slow HTTP request.
-        Ok(serde_json::from_value(reply)?)
+        let mut report: Self = serde_json::from_value(reply)?;
+        // This is a local snapshot. Never probe a peer or send it the saved token.
+        match client.settings_features().await {
+            Ok(features) if features.iter().any(|s| s == "mesh.v1") => {
+                report.mesh = client.call_rpc_async("mesh.list", json!({})).await.ok()
+                    .and_then(|value| serde_json::from_value(value).ok());
+                report.mesh_failed = report.mesh.is_none();
+            }
+            Err(_) => report.mesh_failed = true,
+            _ => {}
+        }
+        Ok(report)
     }
     pub fn set_nodes(&mut self, base: &str, mut nodes: Vec<Machine>) {
         let own = self

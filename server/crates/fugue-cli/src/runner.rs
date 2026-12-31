@@ -501,6 +501,9 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
         println_out(SKILL_HELP);
         return 0;
     }
+    if first == Some("mesh") {
+        return crate::mesh::run(&args[1..], &env);
+    }
     if first == Some("hooks") && (args.len() == 1 || args.iter().any(|a| a == "--help")) {
         println_out(TURN_HOOKS_HELP);
         return 0;

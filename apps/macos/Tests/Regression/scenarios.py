@@ -9925,6 +9925,12 @@ def settings_relay_directory(d):
     d.op('toggle', value='settings:remoteHosts')
     d.wait_server_settings()
     current = d.window()['settingsWindow']['id']
+    d.op('toggle', value='settingsServerDiscovery')
+    d.expect(lambda w: w['settingsWindow']['id'] == current
+             and w['settingsWindow']['page'] == 'remoteHosts'
+             and w['serverSettings']['connected'] and not w['remoteHosts']
+             and not w['settingsWindow']['hasSheet'],
+             'automatic server discovery stays separate from saved hosts and opens no token sheet')
     # Re-enter while discovery is settling. Windows' directory-loading,
     # directory-refreshing and directory-unavailable fixtures additionally
     # exercise a delayed relay with and without previously loaded machines.

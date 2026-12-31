@@ -525,6 +525,7 @@ pub fn handles(method: &str) -> bool {
 }
 
 fn broadcast_change(state: &ServerState) {
+    if let Some(mesh) = state.mesh.get() { mesh.sync_hosts(); }
     let payload = state.remote_hosts().list_json(false);
     state.emit_event(CHANGED_EVENT, None, None, None, payload);
 }

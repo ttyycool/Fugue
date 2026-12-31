@@ -19,6 +19,7 @@ pub mod framed;
 pub mod help;
 pub mod hook_stdin;
 pub mod json;
+mod mesh;
 pub mod open_url;
 pub mod parser;
 pub mod remote;

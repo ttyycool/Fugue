@@ -513,6 +513,9 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
         info!(endpoints = rebound, "listening on the previous server's app-server endpoints again");
     }
     state.start_http_listener().await?;
+    if let Err(error) = state.start_mesh() {
+        tracing::warn!(%error, "discovery unavailable, continuing with direct connections");
+    }
     state.set_endpoints(
         Some(cfg.server_socket.to_string_lossy().into_owned()),
         Some(cfg.control_socket.to_string_lossy().into_owned()),

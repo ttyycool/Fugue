@@ -34,6 +34,7 @@ portable-pty.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+snow = { version = "0.10.3", default-features = false, features = ["use-curve25519", "use-sha2", "use-chacha20poly1305", "use-getrandom"] }
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 tower-http.workspace = true

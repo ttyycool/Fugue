@@ -3,6 +3,7 @@
 pub const HELP: &str = r#"Usage: fugue COMMAND [OPTIONS] [-- EXECUTABLE ARGUMENT...]
 
 version                Show CLI and running app version info
+mesh                   Show automatically discovered servers (see fugue mesh --help)
 ls                     List live workspaces, tabs and terminals
 whoami                 Show the live terminal context
 session ls             List workspaces

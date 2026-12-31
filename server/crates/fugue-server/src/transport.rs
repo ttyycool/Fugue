@@ -52,6 +52,12 @@ impl ClientSession {
                             None => return,
                         }
                     }
+                    Ok(req) if req.method.starts_with("mesh.") => {
+                        match crate::mesh::dispatch(state, &req.method, &req.params, self.local) {
+                            Ok(value) => fugue_protocol::RpcResponse::ok(req.id, value),
+                            Err(error) => fugue_protocol::RpcResponse::err(req.id, error.to_string()),
+                        }
+                    }
                     Ok(req) if crate::remote_hosts::handles(&req.method) => {
                         match crate::remote_hosts::dispatch(state, &req.method, &req.params, self.local) {
                             Ok(val) => {
@@ -510,14 +516,14 @@ fn is_blocking_rpc(method: &str) -> bool {
     )
 }
 
-async fn handle_framed_io<R, W>(state: Arc<ServerState>, mut reader: R, mut writer: W)
+pub(crate) async fn handle_framed_io<R, W>(state: Arc<ServerState>, mut reader: R, mut writer: W, local: bool)
 where
     R: AsyncRead + Unpin + Send + 'static,
     W: AsyncWrite + Unpin + Send + 'static,
 {
     let (tx, mut rx) = mpsc::channel::<Frame>(CLIENT_SEND_QUEUE);
     let mut events_rx = state.subscribe_events();
-    let mut client = ClientSession::new(&state, tx.clone(), true);
+    let mut client = ClientSession::new(&state, tx.clone(), local);
 
     let event_tx = tx.clone();
     let event_task = tokio::spawn(async move {
@@ -588,7 +594,7 @@ pub async fn serve_uds(state: Arc<ServerState>, socket_path: &Path) -> anyhow::R
         let state = Arc::clone(&state);
         tokio::spawn(async move {
             let (reader, writer) = stream.into_split();
-            handle_framed_io(state, reader, writer).await;
+            handle_framed_io(state, reader, writer, true).await;
         });
     }
 }
@@ -620,7 +626,7 @@ pub async fn serve_local_ipc(state: Arc<ServerState>, endpoint: &Path) -> anyhow
         let state = Arc::clone(&state);
         tokio::spawn(async move {
             let (reader, writer) = tokio::io::split(connected);
-            handle_framed_io(state, reader, writer).await;
+            handle_framed_io(state, reader, writer, true).await;
         });
     }
 }
@@ -652,6 +658,7 @@ pub fn build_http_router(state: Arc<ServerState>) -> Router {
         .route("/healthz", get(healthz))
         .route("/v1/state", get(get_state))
         .route("/v1/ws", get(ws_upgrade))
+        .route("/v1/mesh", get(crate::mesh::link::upgrade))
         .route("/mobile", get(serve_mobile))
         .with_state(state)
         .merge(web_terminal);

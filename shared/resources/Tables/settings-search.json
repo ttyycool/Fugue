@@ -907,6 +907,15 @@
     "keywords": "remote host server ssh http https websocket tunnel connect devbox linux windows 远程 主机 服务器 连接 configured hosts add machine"
   },
   {
+    "id": "remote-hosts-mesh",
+    "target": "remote-hosts-mesh",
+    "page": "remoteHosts",
+    "section": "Discovered Servers",
+    "title": "Automatically discover servers",
+    "detail": "Find servers through saved hosts and relay encrypted traffic. Each destination requires its own token.",
+    "keywords": "mesh server discovery multi-hop routing 组网 自动发现 已发现的服务器 多跳 路由"
+  },
+  {
     "id": "remote-hosts-relay",
     "target": "remote-hosts-relay",
     "page": "remoteHosts",

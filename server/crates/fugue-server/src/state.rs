@@ -85,6 +85,8 @@ pub const SERVER_FEATURES: &[&str] = &[
     fugue_protocol::AGENT_META_FEATURE,
     // `remote_hosts.*` and `remote_hosts.changed`: the saved remote host list (`remote_hosts/`).
     crate::remote_hosts::FEATURE,
+    // Mesh management over local IPC and encrypted links over /v1/mesh.
+    "mesh.v1",
     // `block.search_history`: a Web Shell find bar's history matches (scrollback, transcript).
     crate::remote_web::HISTORY_FEATURE,
     fugue_protocol::vt_images::FEATURE,
@@ -1878,6 +1880,8 @@ pub struct ServerState {
     started_at: chrono::DateTime<Utc>,
     /// Connections serving another machine's terminals (`peer.register`, see `peers.rs`).
     peers: crate::peers::PeerRegistry,
+    /// Routing between saved servers, independent of any connected desktop.
+    pub(crate) mesh: OnceLock<Arc<crate::mesh::Mesh>>,
     /// The activity pump's bookkeeping, set once it runs (`state/activity.rs`).
     activity_pump: OnceLock<activity::PumpStats>,
     /// How long a change of a block's title alone may be held (`state/meta_throttle.rs`).
@@ -1986,6 +1990,7 @@ impl ServerState {
             feishu: OnceLock::new(),
             shutdown_notify: Arc::new(tokio::sync::Notify::new()),
             started_at: Utc::now(),
+            mesh: OnceLock::new(),
             peers: Default::default(),
             activity_pump: OnceLock::new(),
             title_meta_interval_ms: std::sync::atomic::AtomicI64::new(TITLE_META_INTERVAL_MS),
@@ -2366,7 +2371,15 @@ impl ServerState {
     }
 
     pub fn set_auth_token(&self, token: Option<String>) {
-        *self.auth_token.write() = token.filter(|s| !s.trim().is_empty());
+        let next = token.filter(|s| !s.trim().is_empty());
+        let mut current = self.auth_token.write();
+        if *current != next {
+            *current = next;
+            drop(current);
+            if let Some(mesh) = self.mesh.get() {
+                mesh.token_changed();
+            }
+        }
     }
 
     pub fn auth_token(&self) -> Option<String> {

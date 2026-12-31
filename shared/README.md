@@ -10,7 +10,7 @@ platform: a file only one of them uses stays with that one.
 | `resources/Tables/palette-keywords.json` | Extra words the Command Palette's search matches | Mac app, Windows client |
 | `resources/Themes`, `InterfaceMaterials`, `SymbolFonts`, `ProgramGlyphs`, `SettingsArt`, `ActivitySounds` | Colours, fonts, pictures and sounds | Mac apps, Windows client, server (web page) |
 | `resources/Help`, `LuaConfig`, `ShellIntegration`, `AgentIntegration` | Help pages, configuration prelude, shell and agent hooks | Mac app, Windows client, server |
-| `resources/WebTerminalAssets` | The Web Shell page as built by `scripts/build-web-shell.sh`; do not edit | Server, Mac app |
+| `resources/WebTerminalAssets` | The Web Shell page as built by `scripts/build-web-shell.sh`; do not edit | Server |
 | `lua` | Vendored Lua with process and native-code access removed (`provenance.json`) | Mac app, Windows client |
 | `icons` | Sources of the app icons (`scripts/build-app-icon.sh`) | Mac apps, Windows client |
 | `contracts` | Lists each client writes in its own code, in the order they must have | Tests only |

@@ -9,7 +9,7 @@ let ghostty = root + "/.cache/ghostty-vt"
 // link there (Sources/Fugue/Shared, Sources/FugueDeck/Shared, Sources/CLua). The resource bundles
 // keep the folders under these names.
 let sharedResources = ["ShellIntegration", "Localization", "ProgramGlyphs", "SymbolFonts", "Themes", "InterfaceMaterials",
-                       "SettingsArt", "ActivitySounds", "AgentIntegration", "LuaConfig", "Help", "Tables", "WebTerminalAssets"]
+                       "SettingsArt", "ActivitySounds", "AgentIntegration", "LuaConfig", "Help", "Tables"]
 
 let package = Package(
     name: "Fugue",

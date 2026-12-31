@@ -213,163 +213,6 @@ final class AppLifecycleKeepRunningTests: XCTestCase {
         )
     }
 
-    // MARK: - ScheduleKeepAlive Controller
-
-    func testScheduleKeepAliveBeginEndIdempotencyAndDeinitCleanup() {
-        var begins: [(options: ProcessInfo.ActivityOptions, reason: String, token: NSObject)] = []
-        var endedTokens: [NSObject] = []
-
-        do {
-            let keepAlive = ScheduleKeepAlive(
-                reason: "Test schedule keep-alive",
-                beginActivity: { options, reason in
-                    let token = NSObject()
-                    begins.append((options, reason, token))
-                    return token
-                },
-                endActivity: { token in
-                    if let obj = token as? NSObject {
-                        endedTokens.append(obj)
-                    }
-                }
-            )
-
-            XCTAssertFalse(keepAlive.isActive)
-
-            // Bridge disabled with active tasks -> must not begin.
-            keepAlive.update(bridgeEnabled: false, activeTaskCount: 2)
-            XCTAssertFalse(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 0)
-
-            // Bridge enabled with 0 active tasks -> must not begin.
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 0)
-            XCTAssertFalse(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 0)
-
-            // Condition becomes true -> begins once with expected options.
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 1)
-            XCTAssertTrue(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 1)
-            XCTAssertEqual(begins[0].options, .userInitiatedAllowingIdleSystemSleep)
-            XCTAssertEqual(begins[0].reason, "Test schedule keep-alive")
-            XCTAssertEqual(endedTokens.count, 0)
-
-            // Repeated updates while condition stays true -> idempotent (no duplicate begin).
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 1)
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 5)
-            keepAlive.updateActiveTaskCount(2)
-            keepAlive.updateBridgeEnabled(true)
-            XCTAssertTrue(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 1)
-            XCTAssertEqual(endedTokens.count, 0)
-
-            // Active count drops to 0 -> ends exact token once.
-            keepAlive.updateActiveTaskCount(0)
-            XCTAssertFalse(keepAlive.isActive)
-            XCTAssertEqual(endedTokens.count, 1)
-            XCTAssertTrue(endedTokens[0] === begins[0].token)
-
-            // Repeated end/false updates -> idempotent (no duplicate end).
-            keepAlive.updateActiveTaskCount(0)
-            keepAlive.updateBridgeEnabled(false)
-            keepAlive.stop()
-            XCTAssertEqual(endedTokens.count, 1)
-
-            // Re-activating begins a fresh token; stopping bridge ends it even while tasks exist.
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 3)
-            XCTAssertTrue(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 2)
-
-            keepAlive.updateBridgeEnabled(false)
-            XCTAssertFalse(keepAlive.isActive)
-            XCTAssertEqual(endedTokens.count, 2)
-            XCTAssertTrue(endedTokens[1] === begins[1].token)
-
-            // Leave active at end of scope so deinit cleanup is exercised.
-            keepAlive.update(bridgeEnabled: true, activeTaskCount: 1)
-            XCTAssertTrue(keepAlive.isActive)
-            XCTAssertEqual(begins.count, 3)
-        }
-
-        XCTAssertEqual(endedTokens.count, 3, "deinit must release any still-held activity token")
-        XCTAssertTrue(endedTokens[2] === begins[2].token)
-    }
-
-    @MainActor
-    func testFeishuBridgeCoordinatorHooksSyncScheduleKeepAlive() throws {
-        var beginCount = 0
-        var endCount = 0
-        let transport = NoOpFeishuTransport()
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: MockFeishuMessaging(),
-            transport: transport,
-            modelsProvider: { [] }
-        )
-        coordinator.scheduleKeepAlive = ScheduleKeepAlive(
-            beginActivity: { _, _ in
-                beginCount += 1
-                return NSObject()
-            },
-            endActivity: { _ in
-                endCount += 1
-            }
-        )
-        defer { coordinator.stop() }
-
-        // Bridge disabled initially -> adding a task does not begin activity and active count reports 0.
-        let task = try coordinator.addScheduledTask(
-            name: "Daily Standup",
-            trigger: .interval(minutes: 60),
-            prompt: "Summarize updates",
-            deliveryMode: .notifyOnly
-        )
-        XCTAssertEqual(coordinator.activeScheduledTaskCount, 0)
-        XCTAssertFalse(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(beginCount, 0)
-
-        // Enabling bridge with credentials starts schedule engine & keep-alive.
-        var enabledPrefs = FeishuBridgePreferences.standard
-        enabledPrefs.enabled = true
-        enabledPrefs.appID = "cli_keep_alive"
-        enabledPrefs.appSecret = "secret_keep_alive"
-        enabledPrefs.allowInboundControl = false
-        enabledPrefs.webShellEnabled = false
-        coordinator.setPreferences(enabledPrefs)
-
-        XCTAssertEqual(coordinator.activeScheduledTaskCount, 1)
-        XCTAssertTrue(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(beginCount, 1)
-        XCTAssertEqual(endCount, 0)
-
-        // Pausing the only active task releases keep-alive.
-        XCTAssertNotNil(coordinator.setScheduledTaskPaused(true, idOrName: task.id))
-        XCTAssertEqual(coordinator.activeScheduledTaskCount, 0)
-        XCTAssertFalse(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(endCount, 1)
-
-        // Resuming the task acquires keep-alive again.
-        XCTAssertNotNil(coordinator.setScheduledTaskPaused(false, idOrName: task.id))
-        XCTAssertEqual(coordinator.activeScheduledTaskCount, 1)
-        XCTAssertTrue(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(beginCount, 2)
-
-        // Stopping the coordinator releases keep-alive.
-        coordinator.stop()
-        XCTAssertFalse(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(endCount, 2)
-
-        // Starting again re-acquires; deleting the last task releases.
-        coordinator.startIfEnabled()
-        XCTAssertTrue(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(beginCount, 3)
-
-        XCTAssertNotNil(coordinator.deleteScheduledTask(idOrName: task.id))
-        XCTAssertEqual(coordinator.activeScheduledTaskCount, 0)
-        XCTAssertFalse(coordinator.scheduleKeepAlive.isActive)
-        XCTAssertEqual(endCount, 3)
-    }
-
     // MARK: - AppDelegate Last Window Closed & Async Prompt
 
     func testAppDelegateLastWindowClosedBranchesAndNonInteractiveGuard() {
@@ -907,6 +750,61 @@ final class AppLifecycleKeepRunningTests: XCTestCase {
             XCTAssertLessThan(elapsed, 1.0, "Deadline fallback must bound termination time")
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
             XCTAssertTrue(taskCancelled, "Hung finalizer task must be cancelled by the deadline")
+        }
+    }
+
+    func testConfirmRestoreOnlyCalledOnLastWindowCloseWhenKeepRunningIsEnabled() {
+        let previousShell = ProcessInfo.processInfo.environment["SHELL"]
+        setenv("SHELL", "/bin/sh", 1)
+        defer {
+            if let previousShell { setenv("SHELL", previousShell, 1) } else { unsetenv("SHELL") }
+        }
+
+        // Case 1: keepRunningAfterLastWindowClosed == false -> unconfirmed restore counter MUST NOT be cleared!
+        do {
+            SessionRestore.setEnabled(true, defaults: defaults)
+            WorkspacePreferencesStore.setKeepRunningAfterLastWindowClosed(false, in: defaults)
+            defaults.set(1, forKey: SessionRestore.unconfirmedRestoresKey)
+
+            let delegate = AppDelegate()
+            delegate.preferencesOverride = defaults
+            #if DEBUG
+            delegate.debugExecutionMode = .background
+            #endif
+            defer { for window in Array(delegate.windows) { window.close() } }
+
+            let window = delegate.createWorkspaceWindow(directory: tempDir.path)!
+            XCTAssertEqual(delegate.windows.count, 1)
+            window.close()
+
+            XCTAssertEqual(
+                defaults.integer(forKey: SessionRestore.unconfirmedRestoresKey),
+                1,
+                "Closing the last window with keepRunning OFF must NOT clear unconfirmedRestoresKey"
+            )
+        }
+
+        // Case 2: keepRunningAfterLastWindowClosed == true -> unconfirmed restore counter IS cleared!
+        do {
+            SessionRestore.setEnabled(true, defaults: defaults)
+            WorkspacePreferencesStore.setKeepRunningAfterLastWindowClosed(true, in: defaults)
+            defaults.set(1, forKey: SessionRestore.unconfirmedRestoresKey)
+
+            let delegate = AppDelegate()
+            delegate.preferencesOverride = defaults
+            #if DEBUG
+            delegate.debugExecutionMode = .background
+            #endif
+            defer { for window in Array(delegate.windows) { window.close() } }
+
+            let window = delegate.createWorkspaceWindow(directory: tempDir.path)!
+            XCTAssertEqual(delegate.windows.count, 1)
+            window.close()
+
+            XCTAssertNil(
+                defaults.object(forKey: SessionRestore.unconfirmedRestoresKey),
+                "Closing the last window with keepRunning ON must confirm the restore"
+            )
         }
     }
 }

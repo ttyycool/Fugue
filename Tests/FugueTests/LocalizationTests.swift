@@ -81,7 +81,6 @@ final class LocalizationTests: XCTestCase {
             fails { _ = try TerminalLaunchCommand.parse("vim 'open") }
             fails { _ = try FeishuCronExpression("* * *") }
             out.append(FeishuWorkCalendarDefinition.ValidationError.invalidDate("2026-13-01").localizedDescription)
-            out.append(FeishuWorkCalendarUpdateValidationError.yearMismatch(expected: 2026, actual: 2025).localizedDescription)
             fails { _ = try ThemeImporter.read(FileManager.default.temporaryDirectory) }
             out.append(serverStateText("reconnecting (attempt 3)", L))
             return out
@@ -91,7 +90,6 @@ final class LocalizationTests: XCTestCase {
             "Close the quote in the startup command.",
             "Cron expression must have 5 fields (minute hour day month weekday); found 3.",
             "Invalid calendar date: 2026-13-01",
-            "Holiday data year mismatch: expected 2026, got 2025",
             "Choose a Ghostty theme or an iTerm color file.",
             "reconnecting (attempt 3)",
         ])
@@ -100,7 +98,6 @@ final class LocalizationTests: XCTestCase {
             "请闭合启动命令中的引号。",
             "Cron 表达式必须有 5 个字段（分 时 日 月 周），当前有 3 个。",
             "日历中的日期无效：2026-13-01",
-            "节假日数据的年份不符：应为 2026，实际为 2025",
             "选取 Ghostty 主题或 iTerm 颜色文件。",
             "正在重连",
         ])

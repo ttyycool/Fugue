@@ -158,61 +158,18 @@ struct FeishuCalendarCheck: Codable, Equatable, Sendable {
     var displayNames: FeishuWorkCalendarDisplayNames? = nil
     var dayType: FeishuCalendarDayType? = nil
     var matches: Bool? = nil
-
-    var localizedSummary: String {
-        let name = displayNames?.localized.isEmpty == false ? displayNames!.localized : calendar
-        switch status {
-        case .working:
-            return L(format: "%@: Workday (%@)", name, date ?? "")
-        case .rest:
-            return L(format: "%@: Rest day (%@)", name, date ?? "")
-        case .bypassed:
-            return L(format: "%@: Manual run (calendar bypassed)", name)
-        case .error:
-            return L(format: "%@: Calendar error (%@)", name, reason.rawValue)
-        }
-    }
 }
 
-struct FeishuWorkCalendarSummary: Equatable, Identifiable, Sendable {
-    enum Kind: String, Equatable, Sendable {
-        case builtin
-        case autoUpdated = "auto_updated"
-        case local
-
-        var localizedLabel: String {
-            switch self {
-            case .builtin: return L("Built-in")
-            case .autoUpdated: return L("Auto-updated")
-            case .local: return L("Custom")
-            }
-        }
-
-        var cliSourceLabel: String {
-            switch self {
-            case .builtin: return "builtin"
-            case .autoUpdated: return "auto_updated"
-            case .local: return "custom"
-            }
-        }
-    }
-
-    var id: String
-    var kind: Kind
-    var displayNames: FeishuWorkCalendarDisplayNames?
-    var timeZone: String?
-    var coverage: FeishuWorkCalendarCoverage?
-    var error: String?
-
-    var displayLabel: String {
-        let title = displayNames?.localized ?? ""
-        return title.isEmpty ? id : "\(title) (\(id))"
-    }
+/// Where a work calendar's days come from.
+enum FeishuWorkCalendarSource: Equatable, Sendable {
+    case builtin
+    case autoUpdated
+    case local
 }
 
 struct FeishuWorkCalendarResolution: Equatable, Sendable {
     var definition: FeishuWorkCalendarDefinition
-    var source: FeishuWorkCalendarSummary.Kind
+    var source: FeishuWorkCalendarSource
 }
 
 // MARK: - Work Calendar Registry (Built-in CN Statutory Work Calendar + Auto-Updated + Local Extensions)
@@ -316,7 +273,7 @@ enum FeishuWorkCalendarRegistry {
         case invalid
     }
 
-    private static func sourcePriority(_ kind: FeishuWorkCalendarSummary.Kind) -> Int {
+    private static func sourcePriority(_ kind: FeishuWorkCalendarSource) -> Int {
         switch kind {
         case .local: return 3
         case .autoUpdated: return 2
@@ -419,77 +376,6 @@ enum FeishuWorkCalendarRegistry {
             return nil
         }
         return valid
-    }
-
-    static func listCalendars(localFileURL: URL? = defaultLocalCalendarsURL) -> [FeishuWorkCalendarSummary] {
-        listCalendars(
-            localFileURL: localFileURL,
-            autoFileURL: inferredAutoCalendarsURL(for: localFileURL)
-        )
-    }
-
-    static func listCalendars(
-        localFileURL: URL? = defaultLocalCalendarsURL,
-        autoFileURL: URL?
-    ) -> [FeishuWorkCalendarSummary] {
-        var result: [FeishuWorkCalendarSummary] = []
-        var listedIDs = Set<String>()
-
-        for id in builtinCalendars.keys.sorted() {
-            let resolved = (try? resolveDetailed(calendarID: id, localFileURL: localFileURL, autoFileURL: autoFileURL))
-                ?? FeishuWorkCalendarResolution(definition: builtinCalendars[id]!, source: .builtin)
-            result.append(FeishuWorkCalendarSummary(
-                id: id,
-                kind: resolved.source,
-                displayNames: resolved.definition.displayNames,
-                timeZone: resolved.definition.timeZone,
-                coverage: resolved.definition.coverage,
-                error: nil
-            ))
-            listedIDs.insert(id)
-        }
-
-        if let rawEntries = loadRawLocalCalendarObjects(from: localFileURL) {
-            for id in rawEntries.keys.sorted() where !listedIDs.contains(id) {
-                listedIDs.insert(id)
-                guard isValidCalendarName(id) else {
-                    result.append(FeishuWorkCalendarSummary(id: id, kind: .local, displayNames: nil, timeZone: nil, coverage: nil, error: FeishuCalendarReason.calendarInvalid.rawValue))
-                    continue
-                }
-                if let resolved = try? resolveDetailed(calendarID: id, localFileURL: localFileURL, autoFileURL: autoFileURL) {
-                    result.append(FeishuWorkCalendarSummary(
-                        id: id,
-                        kind: resolved.source,
-                        displayNames: resolved.definition.displayNames,
-                        timeZone: resolved.definition.timeZone,
-                        coverage: resolved.definition.coverage,
-                        error: nil
-                    ))
-                } else {
-                    result.append(FeishuWorkCalendarSummary(id: id, kind: .local, displayNames: nil, timeZone: nil, coverage: nil, error: FeishuCalendarReason.calendarInvalid.rawValue))
-                }
-            }
-        }
-
-        if let autoMap = try? loadLocalCalendarsMap(from: autoFileURL) {
-            for id in autoMap.keys.sorted() where !listedIDs.contains(id) {
-                guard isValidCalendarName(id),
-                      let valid = try? autoMap[id]?.validated() else {
-                    continue
-                }
-                listedIDs.insert(id)
-                result.append(FeishuWorkCalendarSummary(
-                    id: id,
-                    kind: .autoUpdated,
-                    displayNames: valid.displayNames,
-                    timeZone: valid.timeZone,
-                    coverage: valid.coverage,
-                    error: nil
-                ))
-            }
-        }
-
-        return result
     }
 
     static func check(
@@ -610,40 +496,6 @@ enum FeishuWorkCalendarRegistry {
         }
     }
 
-    static func manualBypassCheck(
-        calendarID: String?,
-        dayType: FeishuCalendarDayType,
-        localFileURL: URL? = defaultLocalCalendarsURL
-    ) -> FeishuCalendarCheck? {
-        manualBypassCheck(
-            calendarID: calendarID,
-            dayType: dayType,
-            localFileURL: localFileURL,
-            autoFileURL: inferredAutoCalendarsURL(for: localFileURL)
-        )
-    }
-
-    static func manualBypassCheck(
-        calendarID: String?,
-        dayType: FeishuCalendarDayType,
-        localFileURL: URL? = defaultLocalCalendarsURL,
-        autoFileURL: URL?
-    ) -> FeishuCalendarCheck? {
-        guard let rawID = calendarID?.trimmingCharacters(in: .whitespacesAndNewlines), !rawID.isEmpty else {
-            return nil
-        }
-        let names = (try? resolve(calendarID: rawID, localFileURL: localFileURL, autoFileURL: autoFileURL))?.displayNames
-            ?? builtinCalendars[rawID]?.displayNames
-        return FeishuCalendarCheck(
-            calendar: rawID,
-            status: .bypassed,
-            reason: .manualBypass,
-            displayNames: names,
-            dayType: dayType,
-            matches: true
-        )
-    }
-
     // MARK: - Date Helpers
 
     static func localDateString(for date: Date, in timeZone: TimeZone) -> String {
@@ -656,30 +508,9 @@ enum FeishuWorkCalendarRegistry {
         return String(format: "%04d-%02d-%02d", y, m, d)
     }
 
-    static func localYear(for date: Date, in timeZone: TimeZone) -> Int {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = timeZone
-        return cal.component(.year, from: date)
-    }
-
     static func isoYear(of isoDate: String) -> Int? {
         guard FeishuWorkCalendarDefinition.isValidISODate(isoDate) else { return nil }
         return Int(isoDate.prefix(4))
-    }
-
-    static func daysUntilCoverageEnd(for calendar: FeishuWorkCalendarDefinition, at instant: Date) -> Int? {
-        let todayStr = localDateString(for: instant, in: calendar.resolvedTimeZone)
-        return daysBetweenISODates(from: todayStr, to: calendar.coverage.end)
-    }
-
-    static func daysBetweenISODates(from startDate: String, to endDate: String) -> Int? {
-        guard let start = utcMidnightDate(fromISODate: startDate),
-              let end = utcMidnightDate(fromISODate: endDate) else {
-            return nil
-        }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        return cal.dateComponents([.day], from: start, to: end).day
     }
 
     private static func utcMidnightDate(fromISODate value: String) -> Date? {

@@ -231,8 +231,7 @@ final class FeishuServerRoutesLiveTests: XCTestCase {
             receiveIDType: .openID,
             ownerOpenID: "ou_7d8a6e6df7621556ce0d21922b676706"
         ))
-        coordinator.scheduleEngine.calendarFileURL = nil
-        coordinator.scheduleEngine.autoCalendarFileURL = nil
+        coordinator.workCalendarFileURL = nil
         for model in models { model.feishuBridge = coordinator }
         return coordinator
     }

@@ -133,44 +133,6 @@ enum FeishuScheduleTitleTemplate {
         return base
     }
 
-    /// Computes a preview of the next topic title for `task` at `nextRunAt`.
-    /// Falls back to `defaultTemplate` when `task.titleTemplate` is nil/empty, and to `task.name` on any error.
-    static func preview(
-        for task: FeishuScheduledTask,
-        nextRunAt: Date,
-        defaultTemplate: String = FeishuBridgePreferences.defaultScheduleTitleTemplate,
-        defaultTimeZoneID: String? = nil,
-        systemTimeZone: TimeZone = .current,
-        nextRunNumber: Int = 1,
-        language: AppLanguage? = nil
-    ) -> String {
-        let template: String
-        if let custom = task.titleTemplate?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
-            template = custom
-        } else {
-            template = defaultTemplate
-        }
-        let context = Context(
-            taskName: task.name,
-            scheduledAt: nextRunAt,
-            timeZone: task.runtimeTimeZone(
-                defaultTimeZoneID: defaultTimeZoneID,
-                systemTimeZone: systemTimeZone
-            ),
-            runNumber: max(1, nextRunNumber),
-            agentName: task.agent.displayName,
-            language: language
-        )
-        if let rendered = try? render(template, context: context) {
-            return rendered
-        }
-        let fallback = task.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if fallback.count > maxRenderedLength {
-            return String(fallback.prefix(maxRenderedLength - 1)) + "…"
-        }
-        return fallback
-    }
-
     // MARK: - Parsing
 
     private static func parse(_ template: String) throws -> [Token] {

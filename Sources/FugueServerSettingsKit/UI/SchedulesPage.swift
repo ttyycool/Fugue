@@ -276,7 +276,7 @@ struct SchedulesPage: View {
         return result
     }
 
-    /// "0 9 * * 1-5 · Asia/Shanghai · cn/Workday", as `FeishuScheduleDisplayHelpers.taskMetadataLine`.
+    /// "0 9 * * 1-5 · Asia/Shanghai · cn/Workday".
     static func schedulePart(_ task: ScheduledTaskDTO, schedule: [String: Any] = [:]) -> String {
         let summary = triggerText(task.trigger)
         // The zone the task runs in: its own (cron), else the default, else this Mac's.
@@ -341,7 +341,7 @@ struct SchedulesPage: View {
         }
     }
 
-    /// `FeishuScheduleTrigger.displaySummary`.
+    /// The trigger as the list shows it: "0 9 * * 1-5", "Every 90 min", "2026-12-10 09:00".
     static func triggerText(_ trigger: ScheduledTaskDTO.Trigger) -> String {
         switch trigger.type {
         case "interval": return SL(format: "Every %d min", trigger.minutes ?? 0)
@@ -353,7 +353,7 @@ struct SchedulesPage: View {
         }
     }
 
-    /// "2026-12-10 09:00" in this Mac's time zone (`FeishuScheduleTrigger.formatLocalTimestamp`).
+    /// "2026-12-10 09:00" in this Mac's time zone.
     static func timestamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -606,8 +606,8 @@ struct SchedulesPage: View {
 
 // MARK: - Schedule Defaults as a draft
 
-/// What the Schedule Defaults card edits before Apply (the Terminal's `FeishuScheduleDefaultsDraft`),
-/// read from and written to the `schedule` part of the server's Feishu settings.
+/// What the Schedule Defaults card edits before Apply, read from and written to the `schedule`
+/// part of the server's Feishu settings.
 struct ScheduleDefaultsDraft: Equatable {
     struct Invalid: Error { let message: String }
 
@@ -779,7 +779,7 @@ final class ScheduleEditorModel: ObservableObject, Identifiable {
     enum TriggerKind: String, CaseIterable {
         case cron, once, interval
 
-        /// The Terminal's names (`FeishuScheduleFormDraft.TriggerKind.label`).
+        /// The names in the form's menu.
         var label: String {
             switch self {
             case .cron: return "Cron"
@@ -982,10 +982,9 @@ final class ScheduleEditorModel: ObservableObject, Identifiable {
         return out
     }
 
-    /// What keeps the task from being saved, worded as the Terminal's editor words it; nil when
-    /// it can go to the server. The trigger, the precondition and the idle hours are checked as
-    /// the Terminal's form checks them (`FeishuScheduleFormDraft`), then the prompt, the group
-    /// and the title template as its scheduler does.
+    /// What keeps the task from being saved; nil when it can go to the server. The trigger, the
+    /// precondition and the idle hours are checked first, then the prompt, the group and the
+    /// title template as the server's scheduler does.
     var validationError: String? {
         if trimmed(name).isEmpty { return SL("Schedule name cannot be empty.") }
         switch triggerKind {

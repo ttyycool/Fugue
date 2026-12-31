@@ -3,14 +3,12 @@ import FugueControlProtocol
 
 /// Scheduled tasks run by fugue-server (`feishu_schedules.v1`).
 ///
-/// With such a server the scheduler is the server's: it keeps the tasks and their runs in its
-/// persistent directory, fires them whether this app runs or not, posts their Feishu topics and
-/// answers `/schedule`. This app then runs no `FeishuScheduleEngine` timer: Settings > Scheduled
-/// Tasks and `fugue feishu schedule …` read the server's tasks and change them through
-/// `feishu.schedule.*` (`ServerClient+FeishuSchedules.swift`). The app's engine object stays as a
-/// read-only mirror of the server's tasks and runs, so the settings' previews and run lists keep
-/// working. The first time the app meets such a server it hands over its own tasks, runs and
-/// in-flight runs (`feishu.schedule.import`); the server takes them only while it has none.
+/// The scheduler is the server's: it keeps the tasks and their runs in its persistent directory,
+/// fires them whether this app runs or not, posts their Feishu topics and answers `/schedule`.
+/// Settings › Scheduled Tasks and `fugue feishu schedule …` read and change them through
+/// `feishu.schedule.*`. This app shows how many there are when it quits and previews their titles.
+/// The first time it meets such a server it hands over the tasks, runs and in-flight runs an
+/// earlier version kept (`feishu.schedule.import`); the server takes them only while it has none.
 extension FeishuBridgeCoordinator {
     /// Set once this app's scheduled tasks went to a server (`feishu.schedule.import`).
     static let schedulesHandedToServerDefaultsKey = "feishuBridgeSchedulesHandedToServer"
@@ -24,12 +22,14 @@ extension FeishuBridgeCoordinator {
         return client
     }
 
-    var serverRunsSchedules: Bool { serverScheduleClient != nil }
+    /// Number of enabled scheduled tasks while the Feishu bridge is enabled.
+    var activeScheduledTaskCount: Int {
+        guard preferences.enabled && preferences.hasCredentials else { return 0 }
+        return scheduleStore.tasks.filter { $0.state == .active }.count
+    }
 
     /// Hands the server this app's tasks once, then shows the server's.
     func attachServerSchedules(client: FugueServerClient) {
-        scheduleEngine.stop()
-        scheduleKeepAlive.update(bridgeEnabled: false, activeTaskCount: 0)
         let payload: [String: Any]? = defaults.bool(forKey: Self.schedulesHandedToServerDefaultsKey)
             ? nil
             : makeScheduleImportPayload(client: client)
@@ -52,8 +52,8 @@ extension FeishuBridgeCoordinator {
                     self.defaults.set(true, forKey: Self.schedulesHandedToServerDefaultsKey)
                     if imported {
                         // The server tracks the runs in flight and the tabs to close from now on.
-                        self.scheduleEngine.store.replaceActiveRuns([])
-                        self.scheduleEngine.store.replaceSettledTabs([])
+                        self.scheduleStore.replaceActiveRuns([])
+                        self.scheduleStore.replaceSettledTabs([])
                     }
                 }
                 self.refreshServerSchedules(client: client)
@@ -81,25 +81,15 @@ extension FeishuBridgeCoordinator {
 
     func applyServerScheduleState(_ state: ServerFeishuScheduleStateDTO) {
         lastServerScheduleRevision = state.revision
-        scheduleEngine.store.mirrorServerState(tasks: state.tasks, runs: state.runs)
+        scheduleStore.mirrorServerState(tasks: state.tasks, runs: state.runs)
         scheduledTasks = state.tasks
         scheduleRuns = state.runs
         // The dedicated workspace is a server session: show it as the window this app has for it.
         if let sessionID = state.dedicated_workspace_session_id,
-           let workspace = slashHandlers.liveLauncherSessions().first(where: { $0.serverSessionID == sessionID }),
+           let workspace = allWorkspaceModels.first(where: { $0.serverSessionID == sessionID }),
            scheduleDedicatedWorkspaceID != workspace.controlID {
             rememberDedicatedScheduleWorkspaceID(workspace.controlID)
         }
-    }
-
-    /// Runs `body` against the server and refreshes the mirror right after (blocking: these are
-    /// a user's own actions, as the app's engine calls were).
-    func withServerSchedules<T>(_ client: FugueServerClient, _ body: (FugueServerClient) throws -> T) rethrows -> T {
-        let result = try body(client)
-        if let state = try? client.feishuScheduleState() {
-            applyServerScheduleState(state)
-        }
-        return result
     }
 
     /// What `feishu.schedule.import` takes: the app's five schedule files as their `Codable` JSON,
@@ -107,7 +97,7 @@ extension FeishuBridgeCoordinator {
     /// server (`pane_blocks`: app pane UUID → server block id; panes not on this server are left
     /// out and their in-flight runs dropped by the server).
     func makeScheduleImportPayload(client: FugueServerClient) -> [String: Any] {
-        let store = scheduleEngine.store
+        let store = scheduleStore
         var payload: [String: Any] = [:]
         payload["tasks"] = (try? FugueServerClient.scheduleJSONObject(store.tasks)) ?? []
         payload["runs"] = (try? FugueServerClient.scheduleJSONObject(store.runs)) ?? []
@@ -123,15 +113,14 @@ extension FeishuBridgeCoordinator {
             paneBlocks[paneID.uuidString] = blockID
         }
         payload["pane_blocks"] = paneBlocks
-        if let customURL = scheduleEngine.calendarFileURL,
+        if let customURL = workCalendarFileURL,
            let data = try? Data(contentsOf: customURL),
            let text = String(data: data, encoding: .utf8) {
             payload["custom_calendars"] = text
         }
-        if let workspace = FeishuScheduleWorkspaceResolver.findLiveSession(
-            id: scheduleDedicatedWorkspaceID,
-            in: slashHandlers.liveLauncherSessions()
-        ), workspace.serverClient === client {
+        if let dedicated = scheduleDedicatedWorkspaceID,
+           let workspace = allWorkspaceModels.first(where: { $0.controlID == dedicated }),
+           workspace.serverClient === client {
             payload["dedicated_workspace_session_id"] = workspace.serverSessionID
         }
         return payload

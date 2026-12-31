@@ -696,16 +696,6 @@ struct FeishuBridgePreferences: Codable, Equatable {
         FugueScheduleWorkspaceName.normalizeOptional(raw) ?? defaultScheduleWorkspaceName
     }
 
-    static func validateScheduleWorkspaceName(_ raw: String) throws -> String {
-        do {
-            return try FugueScheduleWorkspaceName.validateOptional(raw) ?? defaultScheduleWorkspaceName
-        } catch FugueScheduleWorkspaceName.ValidationError.containsControlCharacters {
-            throw FeishuScheduleWorkspaceError.containsControlCharacters
-        } catch FugueScheduleWorkspaceName.ValidationError.tooLong(let maxLength) {
-            throw FeishuScheduleWorkspaceError.nameTooLong(maxLength: maxLength)
-        }
-    }
-
     var resolvedScheduleWorkspaceName: String {
         Self.normalizedScheduleWorkspaceName(scheduleWorkspaceName)
     }

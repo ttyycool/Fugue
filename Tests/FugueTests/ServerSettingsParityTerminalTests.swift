@@ -256,13 +256,13 @@ final class ServerSettingsParityTerminalTests: XCTestCase {
         XCTAssertTrue(task.silent)
         if case .cron(_, let zone) = task.trigger { XCTAssertEqual(zone, "Asia/Singapore") } else { XCTFail("a cron task") }
 
-        // Edited in the Terminal: the shared settings show it.
-        var patch = FeishuScheduledTaskPatch()
-        patch.effort = "low"
-        patch.silent = false
-        patch.precondition = .clear
-        patch.titleTemplate = "🗓 {{name}}"
-        _ = try coordinator.updateScheduledTask(idOrName: task.id, patch: patch)
+        // Edited through the command line of the Terminal: the shared settings show it.
+        let client = try XCTUnwrap(coordinator.serverScheduleClient)
+        _ = try await FeishuBridgeCoordinator.forwardScheduleControl(
+            subcommand: "schedule.update",
+            args: ["id": task.id, "effort": "low", "silent": false, "clear_precondition": true, "title_template": "🗓 {{name}}"],
+            client: client, bridge: coordinator
+        )
         await eventually("the shared settings show the Terminal's edit") {
             let shown = shared.schedules?.tasks.first { $0.id == task.id }
             return shown?.effort == "low" && shown?.silent == false && shown?.precondition == nil && shown?.titleTemplate == "🗓 {{name}}"

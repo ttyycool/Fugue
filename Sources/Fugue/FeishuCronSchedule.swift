@@ -314,39 +314,12 @@ enum FeishuScheduleTrigger: Codable, Equatable, Sendable {
         return (systemTimeZone.identifier, systemTimeZone)
     }
 
-    func runtimeTimeZoneIdentifier(
-        defaultTimeZoneID: String? = nil,
-        systemTimeZone: TimeZone = .current
-    ) -> String {
-        runtimeTimeZone(defaultTimeZoneID: defaultTimeZoneID, systemTimeZone: systemTimeZone).identifier
-    }
-
-    /// Time zone used for evaluating cron fire times and rendering schedule title templates.
-    /// Uses the cron trigger's explicit `timeZoneID` when valid, otherwise the current system time zone.
-    var resolvedTimeZone: TimeZone {
-        runtimeTimeZone().timeZone
-    }
-
-    var displaySummary: String {
-        switch self {
-        case .cron(let expr, let tzID):
-            if let tzID, !tzID.isEmpty, tzID != TimeZone.current.identifier {
-                return "\(expr) (\(tzID))"
-            }
-            return expr
-        case .once(let date):
-            return Self.formatLocalTimestamp(date)
-        case .interval(let mins):
-            return L(format: "Every %d min", mins)
-        }
-    }
-
     func validate() throws {
         switch self {
         case .cron(let expr, let tzID):
             _ = try FeishuCronExpression(expr)
             if let tzID, !tzID.isEmpty, FugueScheduleTimeZone.validatedIdentifier(tzID) == nil {
-                throw FeishuScheduleEngine.LocalScheduleError.invalidTimeZone(tzID)
+                throw FeishuScheduleInputError.invalidTimeZone(tzID)
             }
         case .once:
             break
@@ -355,39 +328,6 @@ enum FeishuScheduleTrigger: Codable, Equatable, Sendable {
                 throw FeishuCronExpression.ParseError.outOfRange(field: "interval", value: minutes, min: 1, max: 10_080)
             }
         }
-    }
-
-    static let minCatchUpGraceSeconds: TimeInterval = 120
-    static let maxCatchUpGraceSeconds: TimeInterval = 2 * 60 * 60
-
-    /// Computes the catch-up grace window for a fire time `scheduledAt`.
-    /// - `.once`: returns `nil` (one-shot tasks always execute no matter how late).
-    /// - `.interval`: half of the interval, clamped to `[120s, 7200s]`.
-    /// - `.cron`: half of the interval between `scheduledAt` and the next cron trigger after it, clamped to `[120s, 7200s]`.
-    func catchUpGraceWindow(
-        from scheduledAt: Date,
-        defaultTimeZoneID: String? = nil,
-        systemTimeZone: TimeZone = .current
-    ) -> TimeInterval? {
-        let period: TimeInterval
-        switch self {
-        case .once:
-            return nil
-        case .interval(let minutes):
-            period = TimeInterval(max(1, minutes) * 60)
-        case .cron:
-            if let next = nextRawFireDate(
-                after: scheduledAt,
-                defaultTimeZoneID: defaultTimeZoneID,
-                systemTimeZone: systemTimeZone
-            ), next > scheduledAt {
-                period = next.timeIntervalSince(scheduledAt)
-            } else {
-                period = Self.minCatchUpGraceSeconds
-            }
-        }
-        let half = floor(period / 2.0)
-        return min(Self.maxCatchUpGraceSeconds, max(Self.minCatchUpGraceSeconds, half))
     }
 
     func nextRawFireDate(
@@ -571,13 +511,5 @@ enum FeishuScheduleTrigger: Codable, Equatable, Sendable {
             if let d = df.date(from: trimmed) { return d }
         }
         return nil
-    }
-
-    static func formatLocalTimestamp(_ date: Date) -> String {
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = .current
-        df.dateFormat = "yyyy-MM-dd HH:mm"
-        return df.string(from: date)
     }
 }

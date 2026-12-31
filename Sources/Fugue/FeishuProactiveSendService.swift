@@ -314,27 +314,6 @@ enum FeishuProactiveSendService {
         let imageURLs = try validateLocalFiles(imagePaths, label: "image")
         let fileURLs = try validateLocalFiles(filePaths, label: "file")
 
-        // Silent scheduled panes stay unbound until their first topic-targeted `fugue feishu send`.
-        let cleanChat = chatID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let cleanOpenID = openID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let cleanReplyTo = replyTo?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let paneID,
-           cleanChat.isEmpty,
-           cleanOpenID.isEmpty,
-           cleanReplyTo.isEmpty,
-           !topLevel,
-           !noQuote,
-           coordinator.topicStore.binding(for: paneID) == nil,
-           coordinator.hasPendingSilentScheduledTopic(for: paneID) {
-            do {
-                _ = try await coordinator.materializeSilentScheduledTopic(for: paneID)
-            } catch let failure as LocalControlFailure {
-                throw failure
-            } catch {
-                throw LocalControlFailure(error.localizedDescription, code: .internalError)
-            }
-        }
-
         let resolution = try resolveTarget(
             chatID: chatID,
             openID: openID,

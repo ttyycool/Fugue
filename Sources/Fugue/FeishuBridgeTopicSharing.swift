@@ -30,8 +30,6 @@ final class FeishuBridgeTopicSharing {
         let hasGroupAllMessageScope: () -> Bool?
         let setHasGroupAllMessageScope: (Bool?) -> Void
         var isScheduleDedicatedGroup: (String) -> Bool = { _ in false }
-        var onScheduledAgentObservedRunning: (UUID) -> Void = { _ in }
-        var onScheduledAgentDidNotStart: (UUID) async -> Void = { _ in }
     }
 
     let topicStore: FeishuTopicStore
@@ -1465,7 +1463,7 @@ final class FeishuBridgeTopicSharing {
         await launchConfirmationTasks[paneID]?.value
     }
 
-    func startLaunchConfirmationMonitor(for pane: TerminalPane, isScheduledTask: Bool) {
+    func startLaunchConfirmationMonitor(for pane: TerminalPane) {
         let paneID = pane.id
         cancelLaunchConfirmation(for: paneID)
         let generation = (launchConfirmationGenerations[paneID] ?? 0) &+ 1
@@ -1477,17 +1475,12 @@ final class FeishuBridgeTopicSharing {
                     self.launchConfirmationTasks.removeValue(forKey: paneID)
                 }
             }
-            // Yield once so callers (e.g. FeishuScheduleEngine.execute) commit activeRuns before
-            // any accelerated-clock check can fire `onScheduledAgentDidNotStart`.
             await Task.yield()
             guard let self, let pane, !Task.isCancelled else { return }
 
             let startedFirstWindow = await self.waitForAgentStartupWindow(pane: pane)
             guard !Task.isCancelled else { return }
-            if startedFirstWindow {
-                self.notifyAgentObservedIfConfirmed(pane: pane, isScheduledTask: isScheduledTask)
-                return
-            }
+            if startedFirstWindow { return }
             guard !pane.isClosed, pane.exited == nil else { return }
 
             FeishuBridgeLogger.sync.notice(
@@ -1497,25 +1490,12 @@ final class FeishuBridgeTopicSharing {
 
             let startedSecondWindow = await self.waitForAgentStartupWindow(pane: pane)
             guard !Task.isCancelled else { return }
-            if startedSecondWindow {
-                self.notifyAgentObservedIfConfirmed(pane: pane, isScheduledTask: isScheduledTask)
-                return
-            }
+            if startedSecondWindow { return }
             guard !pane.isClosed, pane.exited == nil else { return }
 
-            if isScheduledTask {
-                FeishuBridgeLogger.sync.warning(
-                    "Scheduled agent did not start after retry Enter in pane \(paneID.uuidString, privacy: .public); marking run failed"
-                )
-                if self.launchConfirmationGenerations[paneID] == generation {
-                    self.launchConfirmationTasks.removeValue(forKey: paneID)
-                }
-                await self.env.onScheduledAgentDidNotStart(paneID)
-            } else {
-                FeishuBridgeLogger.sync.warning(
-                    "Launched agent did not start after retry Enter in pane \(paneID.uuidString, privacy: .public)"
-                )
-            }
+            FeishuBridgeLogger.sync.warning(
+                "Launched agent did not start after retry Enter in pane \(paneID.uuidString, privacy: .public)"
+            )
         }
         launchConfirmationTasks[paneID] = task
     }
@@ -1539,11 +1519,6 @@ final class FeishuBridgeTopicSharing {
             let remaining = window - elapsed
             await sleepForLaunch(min(pollInterval, remaining))
         }
-    }
-
-    private func notifyAgentObservedIfConfirmed(pane: TerminalPane, isScheduledTask: Bool) {
-        guard isScheduledTask else { return }
-        env.onScheduledAgentObservedRunning(pane.id)
     }
 
     /// Types `selectedAgent`'s launch command into `targetPane` and binds the pane to a Feishu root:
@@ -1790,7 +1765,7 @@ final class FeishuBridgeTopicSharing {
         syncEngine.ensureTickTimer()
         topicStore.persistBindings(immediate: true)
         scheduleDelayedSync(for: targetPane.id)
-        startLaunchConfirmationMonitor(for: targetPane, isScheduledTask: scheduledTaskID != nil)
+        startLaunchConfirmationMonitor(for: targetPane)
         return LaunchedTopic(
             binding: binding,
             rootCardObject: rootCardObject,

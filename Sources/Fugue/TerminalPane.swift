@@ -139,16 +139,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// `SessionRestore` first-prompt auto-typing). Used by FeishuBridge to distinguish restored
     /// historical rendering from genuine post-revive local turns.
     private(set) var lastDesktopInteractionAt: Date?
-    /// Timestamp when this pane was reopened by `SessionRestore` (`nil` for panes created fresh during
-    /// this launch). Retained even after user input clears `restoredOnLaunch` so idle-tab cleanup can
-    /// ignore post-restore startup/resume output noise during its grace window.
-    var restoredAt: Date?
-    /// Timestamp of the last genuine user input delivered to this pane (keyboard, paste, pointer
-    /// interaction, Feishu topic reply, web terminal, or CLI send). Never set by `SessionRestore`
-    /// first-prompt auto-typing, VT query replies, focus events, or automated scheduled launches.
-    var lastUserInputAt: Date?
-    /// Timestamp of the most recent PTY output batch received by this pane.
-    var lastOutputAt: Date?
     /// Timestamp of the most recent terminal output or input activity on this pane.
     var lastActivityAt: Date = Date()
     /// Foreground process group whose in-process `/clear` / `/new` invalidated startup `argv`
@@ -221,9 +211,8 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         ArgvSessionFallback(suppressedProcessGroup: suppressedArgvFallbackProcessGroup, observed: observedLiveSession)
     }
 
-    func markRestoredOnLaunch(at date: Date = Date()) {
+    func markRestoredOnLaunch() {
         restoredOnLaunch = true
-        restoredAt = date
         hasObservedRestoredAgentRunning = false
         restoredWorkingSince = nil
     }
@@ -624,7 +613,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     func markDesktopInteraction(reclaimSize: Bool = true) {
         let now = Date()
         lastDesktopInteractionAt = now
-        lastUserInputAt = now
         lastActivityAt = now
         gridArbitrator.markDesktopInteraction(reclaimSize: reclaimSize)
     }
@@ -2422,7 +2410,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         }
         if batch.total > 0, !isClosed {
             let now = Date()
-            lastOutputAt = now
             lastActivityAt = now
             TerminalPaneProcessMonitor.shared.noteActivity(for: self)
             view?.terminalOutputArrived()
@@ -2685,7 +2672,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             if restoredOnLaunch {
                 clearRestoredOnLaunch()
             }
-            lastUserInputAt = now
             lastActivityAt = now
             (view?.window as? WorkspaceWindow)?.cursorEffectOverlay.noteUserInput(paneID: id)
         }

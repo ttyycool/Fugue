@@ -156,10 +156,8 @@ final class FeishuScheduleTitleTemplateTests: XCTestCase {
         XCTAssertNoThrow(try FeishuScheduleTitleTemplate.validate("{literal} {{name}} [ok]"))
     }
 
-    func testTruncationEmptyFallbackAndCronTimeZonePreview() throws {
+    func testTruncationAndEmptyFallback() throws {
         let utc = TimeZone(identifier: "UTC")!
-        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
-        // 2026-12-01 23:30 UTC is 2026-12-02 08:30 Asia/Tokyo.
         let instant = makeDate(2026, 12, 1, 23, 30, 0, timeZoneID: "UTC")
 
         // Trimming whitespace and truncating over 120 characters with ellipsis.
@@ -196,36 +194,84 @@ final class FeishuScheduleTitleTemplateTests: XCTestCase {
             agentName: "Claude Code"
         )
         XCTAssertEqual(try FeishuScheduleTitleTemplate.render("   \n\t  ", context: emptyCtx), "Fallback Task")
+    }
 
-        // Task preview honors cron trigger's timeZoneID (Asia/Tokyo vs UTC).
-        let tokyoTask = FeishuScheduledTask(
-            id: "task-tz-1",
-            name: "Tokyo Report",
-            trigger: .cron(expression: "30 8 * * *", timeZoneID: tokyo.identifier),
-            agent: .claude,
-            prompt: "report",
-            titleTemplate: "{{name}} {{date}} {{time}} #{{run}}"
-        )
-        XCTAssertEqual(
-            FeishuScheduleTitleTemplate.preview(for: tokyoTask, nextRunAt: instant, nextRunNumber: 3),
-            "Tokyo Report 2026-12-02 08:30 #3"
-        )
+    func testTheTaskFormsPreviewUsesTheNextRunAndTheDefaultTemplate() throws {
+        let ref = makeDate(2026, 12, 1, 8, 0, 0)
+        let trigger = FeishuScheduleTrigger.cron(expression: "0 9 * * *", timeZoneID: "Asia/Shanghai")
 
-        // Task with nil titleTemplate uses the supplied global default template.
-        let defaultTplTask = FeishuScheduledTask(
-            id: "task-tz-2",
-            name: "Global Default Task",
-            trigger: .cron(expression: "30 23 * * *", timeZoneID: utc.identifier),
-            agent: .codex,
-            prompt: "check"
+        // Blank custom template falls back to global default and renders next run date.
+        let defaultPreview = FeishuScheduleDisplayHelpers.titleTemplatePreview(
+            rawTemplate: "   ",
+            defaultTemplate: "⏰ {{name}} {{date}} #{{run}}",
+            taskName: "Morning Brief",
+            prompt: "Check inbox",
+            trigger: trigger,
+            calendarID: nil,
+            calendarDayType: .workday,
+            agentName: "Claude Code",
+            nextRunNumber: 5,
+            localFileURL: nil,
+            autoFileURL: nil,
+            referenceDate: ref,
+            language: .english
         )
-        XCTAssertEqual(
-            FeishuScheduleTitleTemplate.preview(
-                for: defaultTplTask,
-                nextRunAt: instant,
-                defaultTemplate: FeishuBridgePreferences.defaultScheduleTitleTemplate
-            ),
-            "⏰ Global Default Task 2026-12-01"
+        XCTAssertEqual(defaultPreview, .preview("⏰ Morning Brief 2026-12-01 #5", usesDefault: true))
+
+        // Invalid custom template produces an error result.
+        let badPreview = FeishuScheduleDisplayHelpers.titleTemplatePreview(
+            rawTemplate: "{{unknown_var}}",
+            defaultTemplate: "⏰ {{name}}",
+            taskName: "Brief",
+            prompt: "Hi",
+            trigger: trigger,
+            calendarID: nil,
+            calendarDayType: .workday,
+            agentName: "Claude Code",
+            referenceDate: ref
         )
+        if case .error(let msg) = badPreview {
+            XCTAssertTrue(msg.contains("unknown_var"))
+        } else {
+            XCTFail("Expected .error for unknown variable")
+        }
+    }
+
+    /// The preview shows the day and hour of the task's own zone, or of the default zone for a
+    /// task without one.
+    func testThePreviewIsInTheTasksTimeZone() {
+        let la = TimeZone(identifier: "America/Los_Angeles")!
+        // 2026-12-01 17:00 UTC: LA = 2026-12-01 09:00 Tue, SG = 2026-12-02 01:00 Wed
+        let ref = makeDate(2026, 12, 1, 17, 0, 0, timeZoneID: "UTC")
+        func preview(_ trigger: FeishuScheduleTrigger, defaultZone: String?) -> FeishuScheduleTitlePreviewResult {
+            FeishuScheduleDisplayHelpers.titleTemplatePreview(
+                rawTemplate: "⏰ {{name}} {{date}} {{time}} {{weekday}}", defaultTemplate: "{{name}}",
+                taskName: "Brief", prompt: "hi", trigger: trigger, calendarID: nil, calendarDayType: .workday,
+                agentName: "Claude Code", defaultTimeZoneID: defaultZone, systemTimeZone: la,
+                localFileURL: nil, autoFileURL: nil, referenceDate: ref, language: .english
+            )
+        }
+        XCTAssertEqual(preview(.cron(expression: "30 2 * * *", timeZoneID: "Asia/Singapore"), defaultZone: nil),
+                       .preview("⏰ Brief 2026-12-02 02:30 Wed", usesDefault: false))
+        XCTAssertEqual(preview(.interval(minutes: 90), defaultZone: "Asia/Singapore"),
+                       .preview("⏰ Brief 2026-12-02 02:30 Wed", usesDefault: false))
+        XCTAssertEqual(preview(.interval(minutes: 90), defaultZone: nil),
+                       .preview("⏰ Brief 2026-12-01 10:30 Tue", usesDefault: false))
+    }
+
+    /// What the task form's trigger fields give, and refuse.
+    func testTheFormsTriggerFields() throws {
+        var draft = FeishuScheduleFormDraft()
+        XCTAssertEqual(try draft.buildTrigger(defaultTimeZoneID: "Asia/Singapore"), .cron(expression: "0 9 * * 1-5", timeZoneID: "Asia/Singapore"))
+        draft.timeZoneIDText = "Asia/Tokyo"
+        XCTAssertEqual(try draft.buildTrigger(defaultTimeZoneID: "Asia/Singapore"), .cron(expression: "0 9 * * 1-5", timeZoneID: "Asia/Tokyo"))
+        draft.timeZoneIDText = "Mars/Olympus"
+        XCTAssertThrowsError(try draft.buildTrigger())
+        draft = FeishuScheduleFormDraft(triggerKind: .interval, triggerExpression: "45")
+        XCTAssertEqual(try draft.buildTrigger(), .interval(minutes: 45))
+        draft.triggerExpression = "0"
+        XCTAssertThrowsError(try draft.buildTrigger())
+        draft = FeishuScheduleFormDraft(triggerKind: .once, triggerExpression: "tomorrow-ish")
+        XCTAssertThrowsError(try draft.buildTrigger())
     }
 }

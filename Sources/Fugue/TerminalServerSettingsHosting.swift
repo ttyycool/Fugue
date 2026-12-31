@@ -176,7 +176,7 @@ enum TerminalServerSettingsHosting {
         }
     }
 
-    // MARK: Title template previews (as `FeishuScheduleSettingsView` and its task form draw them)
+    // MARK: Title template previews (drawn by this app for the shared page and its task form)
 
     private struct ScheduleDefaultTitlePreview: View {
         let template: String
@@ -207,7 +207,7 @@ enum TerminalServerSettingsHosting {
         let request: ScheduleTitlePreviewRequest
 
         private var result: FeishuScheduleTitlePreviewResult {
-            var draft = FeishuScheduleFormDraft.newTask()
+            var draft = FeishuScheduleFormDraft()
             draft.triggerKind = FeishuScheduleFormDraft.TriggerKind(rawValue: request.triggerKind) ?? .cron
             draft.triggerExpression = request.triggerExpression
             draft.timeZoneIDText = request.timeZone
@@ -222,11 +222,11 @@ enum TerminalServerSettingsHosting {
                 calendarID: draft.triggerKind == .once ? nil : request.calendarID,
                 calendarDayType: FeishuCalendarDayType(rawValue: request.calendarDayType) ?? .workday,
                 agentName: agent.displayName,
-                nextRunNumber: request.taskID.map { coordinator.scheduleEngine.nextDispatchedRunNumber(for: $0) } ?? 1,
+                nextRunNumber: request.taskID.map { coordinator.scheduleStore.nextDispatchedRunNumber(for: $0) } ?? 1,
                 defaultTimeZoneID: defaultZone,
-                localFileURL: coordinator.scheduleEngine.calendarFileURL,
-                autoFileURL: coordinator.scheduleEngine.autoCalendarFileURL,
-                referenceDate: coordinator.scheduleEngine.now()
+                localFileURL: coordinator.workCalendarFileURL,
+                autoFileURL: FeishuWorkCalendarRegistry.inferredAutoCalendarsURL(for: coordinator.workCalendarFileURL),
+                referenceDate: Date()
             )
         }
 

@@ -11,7 +11,6 @@ final class FeishuBridgeInboundRouter {
         let botOpenID: () -> String?
         let setStatusBanner: ((message: String, isError: Bool)?) -> Void
         let sendWelcomeCard: () -> Void
-        let scheduleEngine: () -> FeishuScheduleEngine?
         /// How to ask the Mac's user before an inbound event makes its sender the owner; `nil` denies.
         var confirmOwnerPairing: () -> FeishuOwnerPairingConfirmation? = { nil }
         /// Returns true when `chatID` is reserved as a dedicated scheduled-task group.
@@ -298,21 +297,6 @@ final class FeishuBridgeInboundRouter {
                 await handlePrimaryBotCommand(command, msg: msg)
             }
             return
-        }
-
-        if let scheduleArgs = FeishuSlashCommand.parseScheduleArgs(from: trimmed),
-           let engine = env.scheduleEngine() {
-            let addressed: Bool
-            if msg.chatType == "p2p" {
-                addressed = true
-            } else {
-                addressed = await isForThisBot(msg)
-            }
-            if addressed {
-                let binding = topicStore.findBinding(forMessage: msg)
-                await slashHandlers.handleScheduleCommand(scheduleArgs, msg: msg, binding: binding, engine: engine)
-                return
-            }
         }
 
         if let authArgs = FeishuSlashCommand.parseAuthCommandArgs(from: trimmed), let userOAuthHandler {

@@ -104,16 +104,15 @@ final class ServerSettingsDriftTests: XCTestCase {
         XCTAssertEqual(FeishuPage.launcherAgents.map(\.label), FeishuLauncherAgent.allCases.map(\.displayName))
     }
 
-    /// A new task starts as the Terminal's editor starts one.
+    /// A new task starts with the workday mornings of the China calendar.
     @MainActor
-    func testANewTaskStartsAsTheTerminalsDoes() {
-        let terminal = FeishuScheduleFormDraft.newTask(defaultAgent: .claude)
+    func testWhatANewTaskStartsWith() {
         let kit = ScheduleEditorModel(defaultAgent: "claude")
-        XCTAssertEqual(kit.calendarID, terminal.calendarID)
-        XCTAssertEqual(kit.calendarDayType, terminal.calendarDayType.rawValue)
-        XCTAssertEqual(kit.cron, terminal.triggerExpression)
-        XCTAssertEqual(kit.timeZone, terminal.timeZoneIDText)
-        XCTAssertEqual(kit.agent, terminal.agent.rawValue)
+        XCTAssertEqual(kit.calendarID, FeishuWorkCalendarRegistry.chinaCalendarID)
+        XCTAssertEqual(kit.calendarDayType, FeishuCalendarDayType.workday.rawValue)
+        XCTAssertEqual(kit.cron, FeishuScheduleFormDraft().triggerExpression)
+        XCTAssertEqual(kit.timeZone, "")
+        XCTAssertEqual(kit.agent, "claude")
         XCTAssertEqual(ScheduleEditorModel.newTaskCalendarID, FeishuWorkCalendarRegistry.chinaCalendarID)
     }
 
@@ -126,7 +125,7 @@ final class ServerSettingsDriftTests: XCTestCase {
             XCTAssertEqual(ScheduleValidation.timeZone(zone), FugueScheduleTimeZone.validatedIdentifier(zone), "time zone “\(zone)”")
         }
         XCTAssertEqual(ScheduleValidation.invalidTimeZone("Mars/Olympus"),
-                       FeishuScheduleEngine.LocalScheduleError.invalidTimeZone("Mars/Olympus").localizedDescription)
+                       FeishuScheduleInputError.invalidTimeZone("Mars/Olympus").localizedDescription)
 
         for chat in ["oc_team", " oc_team ", "oc_", "oc", "team", "", "ou_me", "oc_a b", "oc_\u{4e2d}", "OC_team", "oc_a-b_c9"] {
             XCTAssertEqual(ScheduleValidation.isGroupChatID(chat), FeishuScheduleTarget.isValidGroupChatID(chat), "group “\(chat)”")
@@ -191,30 +190,35 @@ final class ServerSettingsDriftTests: XCTestCase {
         }
     }
 
-    /// The work calendar's detail line shows when the Terminal shows it.
+    /// The work calendar's detail line leaves out what the coverage beside it says, in either
+    /// language, and shows everything else.
     @MainActor
-    func testTheCalendarsDetailShowsWhenTheTerminalShowsIt() {
-        let details = ["", "  ", "CN work calendar already covers through 2026-12-31.", "Coverage through 2027-12-31", "已覆盖至 2026-12-31。",
-                       "中国法定工作日历已覆盖至 2026-12-31", "覆盖至 2026-02-30", "Coverage through soon", "The 2026 calendar expires in 20 days.",
-                       "Automatic work calendar updates are disabled.", "工作日历自动更新已关闭", "Turned off by policy.", "Updated: 2027",
-                       "The source did not answer."]
-        let outcomes: [FeishuWorkCalendarAutoUpdateStatus.Outcome] = [.neverChecked, .updated, .upToDate, .notPublished, .disabled, .validationFailed, .failed]
-        for outcome in outcomes {
-            for detail in details {
-                for (updated, pending, coverage) in [([Int](), [Int](), "2026-12-31" as String?), ([2027], [], "2027-12-31"), ([], [2027], nil)] {
-                    let terminal = FeishuWorkCalendarAutoUpdateStatus(enabled: true, outcome: outcome, detail: detail, currentCoverageEnd: coverage,
-                                                                      updatedYears: updated, pendingYears: pending)
-                    var raw: [String: Any] = ["enabled": true, "outcome": outcome.rawValue, "detail": detail,
-                                              "updated_years": updated, "pending_years": pending]
-                    raw["coverage_end"] = coverage
-                    let kit = WorkCalendarAutoUpdateDTO(raw: raw)
-                    XCTAssertEqual(kit.detailToDisplay, FeishuScheduleDisplayHelpers.calendarAutoUpdateDetailToDisplay(terminal),
-                                   "\(outcome.rawValue) “\(detail)” \(updated) \(pending)")
-                    XCTAssertEqual(kit.isError, outcome.isError)
-                    XCTAssertEqual(SchedulesPage.outcomeLabel(outcome.rawValue), outcome.localizedLabel)
-                }
-            }
+    func testTheCalendarsDetailLeavesOutWhatTheCoverageSays() {
+        func shown(_ outcome: String, _ detail: String, coverage: String? = "2027-12-31", updated: [Int] = [], pending: [Int] = []) -> String? {
+            var raw: [String: Any] = ["enabled": outcome != "disabled", "outcome": outcome, "detail": detail,
+                                      "updated_years": updated, "pending_years": pending]
+            raw["coverage_end"] = coverage
+            return WorkCalendarAutoUpdateDTO(raw: raw).detailToDisplay
         }
+        XCTAssertNil(shown("never_checked", ""))
+        XCTAssertNil(shown("up_to_date", "CN work calendar already covers through 2027-12-31."))
+        XCTAssertNil(shown("up_to_date", "中国法定工作日历已覆盖至 2027-12-31。"))
+        XCTAssertNil(shown("disabled", "Automatic work calendar updates are disabled."))
+        XCTAssertNil(shown("disabled", "工作日历自动更新已关闭。"))
+        for (outcome, detail, updated, pending) in [
+            ("up_to_date", "Work calendar expires in 14 days.", [Int](), [Int]()),
+            ("updated", "已更新 2028 年中国法定工作日历（覆盖至 2028-12-31）。", [2028], []),
+            ("not_published", "2028 年节假日数据尚未发布。", [], [2028]),
+            ("failed", "The Internet connection appears to be offline.", [], []),
+            ("validation_failed", "Discarded invalid holiday data (2028: year mismatch).", [], []),
+            ("disabled", "日历将于 11 天后到期。", [], []),
+        ] {
+            XCTAssertEqual(shown(outcome, detail, updated: updated, pending: pending), detail, outcome)
+        }
+        let labels = ["never_checked": L("Never checked"), "updated": L("Updated"), "up_to_date": L("Up to date"),
+                      "not_published": L("Not published yet"), "disabled": L("Disabled"),
+                      "validation_failed": L("Validation failed"), "failed": L("Check failed")]
+        for (outcome, label) in labels { XCTAssertEqual(SchedulesPage.outcomeLabel(outcome), label) }
     }
 
     /// Add Remote Host reads an address as the Terminal's dialog does, and refuses it in its words.

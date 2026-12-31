@@ -144,7 +144,7 @@ A block's `agent` (and with it the conversation list of Fugue Agents, the Web Sh
 
 ## 7. Feishu Scheduled Tasks (`feishu_schedules.v1`)
 
-The scheduler runs in the server (`server/crates/fugue-schedules`; its Feishu side, `service`, `commands` and `card_text`, is `server/crates/fugue-feishu/src/schedule/`), so scheduled tasks fire with the Terminal app closed and on Linux and Windows servers. It is a port of the Mac app's `FeishuSchedule*`, `FeishuCronSchedule`, `FeishuWorkCalendar*` and `ScheduleKeepAlive`:
+The scheduler runs in the server (`server/crates/fugue-schedules`; its Feishu side, `service`, `commands` and `card_text`, is `server/crates/fugue-feishu/src/schedule/`), so scheduled tasks fire with the Terminal app closed and on Linux and Windows servers. The Mac app runs no scheduler of its own: it hands the tasks an earlier version kept to the server once, and reads the server's for the title previews and the count of active tasks it shows on quitting:
 
 - `types`, `model`, `store`: the tasks, runs, runs in flight and finished tabs, in the files the app used (same JSON), in the persistent directory. Pane ids are server block ids.
 - `cron`, `timezone`, `calendar`, `calendar_update`, `title`: triggers (cron with IANA zones via chrono-tz, once, interval), the China statutory work calendar with custom and auto-updated (holiday-cn) calendars, topic title templates.

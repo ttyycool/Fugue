@@ -18,7 +18,6 @@ final class FeishuBridgeSyncEngine {
         let boundChatMode: () -> String?
         let hasGroupAllMessageScope: () -> Bool?
         let discoveredChats: () -> [FeishuDiscoveredChat]
-        var isSilentScheduledPane: (UUID) -> Bool = { _ in false }
         /// fugue-server streams this pane's terminal to Feishu itself (its own topic, a run it
         /// scheduled): the app never opens a second topic for it.
         var isServerOwnedPane: (UUID) -> Bool = { _ in false }
@@ -5291,7 +5290,6 @@ final class FeishuBridgeSyncEngine {
     /// and a flat group target only shows the tab bound to it.
     func mayCreateTopic(for paneID: UUID) -> Bool {
         if topicStore.binding(for: paneID) != nil { return true }
-        if env.isSilentScheduledPane(paneID) { return false }
         if env.isServerOwnedPane(paneID) { return false }
         if activeGroupBinding(forPane: paneID) != nil || topicStore.paneRoute(forPane: paneID) != nil {
             // A pane bound to a flat group, or routed to a group from the CLI, opens its topic there

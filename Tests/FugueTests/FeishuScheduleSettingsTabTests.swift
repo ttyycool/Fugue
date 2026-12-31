@@ -199,4 +199,16 @@ final class FeishuScheduleSettingsTabTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(settingsWindow.title, "设置 - 定时任务")
     }
+
+    func testSettingsSearchNoLongerListsTheRemovedIntegrationsRows() {
+        let navigation = SettingsNavigation()
+        let removed = ["local-control", "feishu-flat-group-auto-rename", "feishu-multi-bot-policy", "feishu-card-usage",
+                       "feishu-reply-timing", "feishu-user-oauth-keepalive"]
+        for query in ["command channel", "rename", "primary bot", "usage", "quota", "timing", "keepalive", "skip permission",
+                      "feishu", "飞书", "web terminal", "本地命令通道", "保活"] {
+            navigation.query = query
+            let found = navigation.results.map(\.id).filter(removed.contains)
+            XCTAssertTrue(found.isEmpty, "\(query) still finds \(found)")
+        }
+    }
 }

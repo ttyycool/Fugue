@@ -1092,18 +1092,14 @@ final class ParityWorld {
         let suite = TestDefaults.name("fugue-settings-host-parity-" + UUID().uuidString)
         let defaults = try XCTUnwrap(TestDefaults.suite(suite))
         let messaging = MockFeishuMessaging()
+        if !seed.tasks.isEmpty { try seedAppSchedules(seed.tasks, runs: seed.runs.reversed(), in: defaults) }
         let coordinator = FeishuBridgeCoordinator(defaults: defaults, messaging: messaging, modelsProvider: { [] })
-        coordinator.scheduleEngine.calendarFileURL = nil
-        coordinator.scheduleEngine.autoCalendarFileURL = nil
+        coordinator.workCalendarFileURL = nil
         if let feishu = seed.feishu {
             var prefs = coordinator.preferences
             feishu(&prefs)
             prefs.collaboratorGrants = seed.grants
             coordinator.setPreferences(prefs)
-        }
-        if !seed.tasks.isEmpty {
-            coordinator.scheduleEngine.store.replaceTasks(seed.tasks)
-            for run in seed.runs { coordinator.scheduleEngine.store.appendRun(run) }
         }
         coordinator.applyLifecycle()
         await eventually("the Terminal handed its settings over") { ((try? terminal.feishuGetConfigObject())?["saved"] as? Bool) == true }

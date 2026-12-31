@@ -94,21 +94,24 @@ final class FeishuServerSchedulesTests: XCTestCase {
     }
 
     func testTheAppHandsItsTasksToTheServerOnceAndThenShowsTheServers() throws {
-        let coordinator = makeCoordinator()
-        // Made by the app's own engine, before it meets a server that runs schedules.
-        let local = try coordinator.addScheduledTask(
+        // Kept by an earlier version of the app, before it met a server that runs schedules.
+        let local = FeishuScheduledTask(
+            id: "morning-brief",
             name: "Morning brief",
             trigger: .cron(expression: "0 9 * * 1-5", timeZoneID: "Asia/Shanghai"),
             workingDirectory: "~",
             prompt: "Summarise yesterday's commits",
             target: .direct
         )
-        XCTAssertFalse(coordinator.serverRunsSchedules)
+        try seedAppSchedules([local], in: defaults)
+        let coordinator = makeCoordinator()
+        XCTAssertNil(coordinator.serverScheduleClient)
+        XCTAssertEqual(coordinator.scheduledTasks.map(\.id), [local.id])
 
         let client = try startServer()
         defer { client.disconnect() }
         FugueServerRuntime.shared = client
-        XCTAssertTrue(coordinator.serverRunsSchedules)
+        XCTAssertNotNil(coordinator.serverScheduleClient)
         coordinator.attachServerSchedules(client: client)
         XCTAssertTrue(runLoop(until: 5) { coordinator.lastServerScheduleRevision != nil })
         XCTAssertTrue(defaults.bool(forKey: FeishuBridgeCoordinator.schedulesHandedToServerDefaultsKey))
@@ -125,96 +128,46 @@ final class FeishuServerSchedulesTests: XCTestCase {
         XCTAssertEqual(reply["imported"] as? Bool, false)
     }
 
-    func testEditsInServerModeGoToTheServer() throws {
-        let coordinator = makeCoordinator()
-        let client = try startServer()
-        defer { client.disconnect() }
-        FugueServerRuntime.shared = client
-        coordinator.attachServerSchedules(client: client)
-        XCTAssertTrue(runLoop(until: 5) { coordinator.lastServerScheduleRevision != nil })
-
-        let added = try coordinator.addScheduledTask(
-            name: "Nightly tests",
-            trigger: .interval(minutes: 90),
-            agent: .codex,
-            workingDirectory: "/tmp",
-            prompt: "Run the suite",
-            target: .direct,
-            deliveryMode: .notifyOnly
-        )
-        XCTAssertEqual(try client.feishuScheduleState().tasks.map(\.id), [added.id])
-        XCTAssertEqual(coordinator.scheduledTasks.map(\.name), ["Nightly tests"])
-
-        var patch = FeishuScheduledTaskPatch()
-        patch.name = "Nightly suite"
-        patch.precondition = .set(script: "exit 0", enabled: true)
-        patch.tabIdleCloseHours = .set(2)
-        let updated = try coordinator.updateScheduledTask(idOrName: added.id, patch: patch)
-        XCTAssertEqual(updated.name, "Nightly suite")
-        XCTAssertEqual(updated.precondition, FeishuSchedulePrecondition(script: "exit 0", enabled: true))
-        XCTAssertEqual(updated.tabIdleCloseHours, 2)
-        XCTAssertEqual(try client.feishuScheduleState().tasks.first?.name, "Nightly suite")
-
-        XCTAssertEqual(coordinator.setScheduledTaskPaused(true, idOrName: "Nightly suite")?.state, .paused)
-        XCTAssertEqual(try client.feishuScheduleState().tasks.first?.state, .paused)
-        XCTAssertEqual(coordinator.findScheduledTask(matching: added.id)?.state, .paused, "the mirror follows")
-
-        // A refusal comes back with the server's message.
-        XCTAssertThrowsError(try coordinator.addScheduledTask(
-            name: "Bad",
-            trigger: .cron(expression: "not a cron", timeZoneID: nil),
-            prompt: "x"
-        ))
-
-        XCTAssertEqual(coordinator.deleteScheduledTask(idOrName: added.id)?.id, added.id)
-        XCTAssertTrue(try client.feishuScheduleState().tasks.isEmpty)
-        XCTAssertTrue(coordinator.scheduledTasks.isEmpty)
-    }
-
     func testScheduleControlCommandsAreAnsweredByTheServer() async throws {
         let coordinator = makeCoordinator()
         let client = try startServer()
         defer { client.disconnect() }
         FugueServerRuntime.shared = client
-        _ = try client.feishuScheduleAdd(
-            name: "Weekly report",
-            trigger: .cron(expression: "0 17 * * 5", timeZoneID: "Asia/Shanghai"),
-            calendarID: nil,
-            calendarDayType: .workday,
-            agent: .claude,
-            model: nil,
-            effort: nil,
-            workingDirectory: "~",
-            prompt: "Write the weekly report",
-            targetChatID: nil,
-            target: .direct,
-            deliveryMode: .launchAgent,
-            titleTemplate: nil,
-            precondition: nil,
-            silent: false,
-            missedAlert: true,
-            tabIdleCloseHours: nil
-        )
-        let list = try await LocalControlRouter.dispatchFeishuControl(subcommand: "schedule.list", args: [:], bridge: coordinator)()
+        func control(_ subcommand: String, _ args: [String: Any] = [:]) async throws -> [String: Any] {
+            try await FeishuBridgeCoordinator.forwardScheduleControl(subcommand: subcommand, args: args, client: client, bridge: coordinator)
+        }
+        _ = try await control("schedule.add", [
+            "name": "Weekly report", "cron": "0 17 * * 5", "time_zone": "Asia/Shanghai", "prompt": "Write the weekly report", "target": "dm",
+        ])
+        let list = try await control("schedule.list")
         let tasks = try XCTUnwrap(list["tasks"] as? [[String: Any]])
         XCTAssertEqual(tasks.map { $0["name"] as? String }, ["Weekly report"])
         XCTAssertEqual(tasks.first?["time_zone"] as? String, "Asia/Shanghai")
+        for _ in 0..<250 where coordinator.scheduledTasks.isEmpty { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(coordinator.scheduledTasks.map(\.name), ["Weekly report"], "the app shows what the command made")
 
         do {
-            _ = try await LocalControlRouter.dispatchFeishuControl(subcommand: "schedule.show", args: ["id": "nothing-like-it"], bridge: coordinator)()
+            _ = try await control("schedule.show", ["id": "nothing-like-it"])
             XCTFail("an unknown task must be refused")
         } catch let failure as LocalControlFailure {
             XCTAssertEqual(failure.code, .notFound)
         }
     }
 
-    func testWithoutTheSchedulerFeatureTheAppRunsItsOwnEngine() throws {
+    /// Only enabled tasks of an enabled bridge count when the app asks whether to keep running.
+    func testActiveTasksAreCountedOnlyWhileTheBridgeIsOn() throws {
+        var paused = FeishuScheduledTask(id: "paused", name: "Paused", trigger: .interval(minutes: 30), workingDirectory: "~", prompt: "x", target: .direct)
+        paused.state = .paused
+        try seedAppSchedules([
+            FeishuScheduledTask(id: "on", name: "On", trigger: .interval(minutes: 30), workingDirectory: "~", prompt: "x", target: .direct),
+            paused,
+        ], in: defaults)
         let coordinator = makeCoordinator()
-        let client = FugueServerClient(stateDirectory: URL(fileURLWithPath: "/tmp/fg-fsch-none-\(UUID().uuidString.prefix(8))"))
-        FugueServerRuntime.shared = client
-        XCTAssertNil(coordinator.serverScheduleClient, "a server that is not connected runs no schedules")
-        let task = try coordinator.addScheduledTask(name: "Local", trigger: .interval(minutes: 30), prompt: "x")
-        XCTAssertEqual(coordinator.scheduleEngine.tasks.map(\.id), [task.id], "the app's engine keeps it")
+        XCTAssertEqual(coordinator.activeScheduledTaskCount, 0, "the bridge is off")
+        var on = coordinator.preferences
+        on.enabled = true
+        coordinator.preferences = on
+        XCTAssertEqual(coordinator.activeScheduledTaskCount, 1)
     }
 
     func testServerOwnedPanesNeverGetAnAppTopic() {

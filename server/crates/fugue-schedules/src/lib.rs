@@ -1,6 +1,7 @@
 //! Fugue's scheduled tasks, run by the server so they fire with the Terminal app closed and on
-//! Linux and Windows servers. A port of the Mac app's `FeishuSchedule*`, `FeishuCronSchedule`,
-//! `FeishuWorkCalendar*` and `ScheduleKeepAlive`.
+//! Linux and Windows servers. Ported from the Mac app's own scheduler, which is gone: the comments
+//! here name the Swift types and tests (`FeishuScheduleEngine`, `FeishuScheduleLifecycleTests`, …)
+//! as its git history has them.
 //!
 //! `engine` decides what is due and follows the runs; what it needs of the world (starting an
 //! agent, looking at its terminal, sending an alert) is the trait `host::ScheduleHost`, which

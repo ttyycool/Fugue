@@ -143,8 +143,7 @@ final class FeishuServerSyncTests: XCTestCase {
         var prefs = Self.preferences
         prefs.enabled = enabled
         coordinator.setPreferences(prefs)
-        coordinator.scheduleEngine.calendarFileURL = nil
-        coordinator.scheduleEngine.autoCalendarFileURL = nil
+        coordinator.workCalendarFileURL = nil
         return coordinator
     }
 

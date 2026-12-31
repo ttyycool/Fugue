@@ -352,8 +352,9 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     let altScreenHistory = AltScreenHistoryRecorder()
     private var altScreenCaptureTimer: Timer?
     private var wasInAlternateScreen = false
-    private var cachedTranscriptLines: [String] = []
-    private var cachedTranscriptAgentName: String?
+    /// The coding agent's conversation as last read for find in history, and its lines.
+    private var agentHistory: AgentHistoryText?
+    private var agentHistoryLines: [String] = []
     private var lastTranscriptRefreshAt: Date?
     private var transcriptLoadGeneration: UInt64 = 0
     private(set) var hasNavigatedSearch = false
@@ -1179,7 +1180,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         // 1. In Alternate Screen (VT has zero scrollback — search both captured frames & agent transcript), OR
         // 2. A coding agent transcript is available and VT search found 0 matches (e.g. resumed Claude session).
         let useAltCapture = inAlt && !altScreenHistory.lines.isEmpty
-        let useTranscript = !cachedTranscriptLines.isEmpty && (inAlt || viewportTotal == 0)
+        let useTranscript = !agentHistoryLines.isEmpty && (inAlt || viewportTotal == 0)
         guard useAltCapture || useTranscript else {
             let had = !historyMatches.isEmpty || totalHistoryMatches != 0 || selectedHistoryMatchIndex != nil
             historyMatches = []
@@ -1191,8 +1192,8 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             query: query,
             currentViewportText: viewportText(),
             capturedLines: useAltCapture ? altScreenHistory.lines : [],
-            transcriptLines: useTranscript ? cachedTranscriptLines : [],
-            transcriptAgentName: cachedTranscriptAgentName
+            transcriptLines: useTranscript ? agentHistoryLines : [],
+            transcriptAgentName: agentHistory?.agentName
         )
         let changed = result.matches != historyMatches || result.totalCount != totalHistoryMatches
         historyMatches = result.matches
@@ -1208,37 +1209,22 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     }
 
     private func refreshAgentTranscriptHistoryIfNeeded(force: Bool) {
-        guard !isClosed, pid > 0 || foregroundGroup > 0 else { return }
+        guard !isClosed, let serverClient, let serverBlockID else { return }
         if !force, let last = lastTranscriptRefreshAt, Date().timeIntervalSince(last) < 2.0 {
             return
         }
         lastTranscriptRefreshAt = Date()
         transcriptLoadGeneration &+= 1
         let gen = transcriptLoadGeneration
-        let prog = programName
-        let procPID = pid
-        let fgGroup = foregroundGroup
+        let held = agentHistory
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let location = AgentRegistry.locateSession(
-                programName: prog,
-                pid: procPID,
-                foregroundGroup: fgGroup
-            ) else {
-                return
-            }
-            let reading = AgentTranscriptTailReader.shared.read(
-                location,
-                maxTurns: 200,
-                includeSummary: false
-            )
-            let lines = reading?.lines ?? []
-            let agentName = location.agent.label
+            let read = AgentHistoryText.read(blockID: serverBlockID, from: serverClient, held: held) ?? held
+            let lines = read?.lines ?? []
             DispatchQueue.main.async { [weak self] in
-                guard let self, !self.isClosed, self.transcriptLoadGeneration == gen else { return }
-                let changed = self.cachedTranscriptLines != lines || self.cachedTranscriptAgentName != agentName
-                self.cachedTranscriptLines = lines
-                self.cachedTranscriptAgentName = agentName
-                if changed, self.searchOpen, !self.searchQuery.isEmpty {
+                guard let self, !self.isClosed, self.transcriptLoadGeneration == gen, self.agentHistory != read else { return }
+                self.agentHistory = read
+                self.agentHistoryLines = lines
+                if self.searchOpen, !self.searchQuery.isEmpty {
                     let matchChanged = self.recomputeHistoryMatchesIfNeeded(viewportTotal: self.searchState.total)
                     if matchChanged { self.searchBar?.refresh() }
                 }

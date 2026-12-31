@@ -2,6 +2,7 @@ import AppKit
 import FugueCodingAgents
 import FugueServerSettingsKit
 import SwiftUI
+import FugueSettingsUI
 import XCTest
 @testable import Fugue
 
@@ -114,7 +115,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testChineseStringsFileHasNoDuplicateKeysOrCorruptEntries() throws {
-        let url = try XCTUnwrap(Localization.localizedStringsURL())
+        let url = try XCTUnwrap(SharedResources.chineseStringsURL)
         let contents = try String(contentsOf: url, encoding: .utf8)
         let entryRegex = try NSRegularExpression(pattern: #"^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$"#)
         var seen: [String: Int] = [:]

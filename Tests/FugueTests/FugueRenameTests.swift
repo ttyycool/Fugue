@@ -1,3 +1,4 @@
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -14,7 +15,7 @@ final class FugueRenameTests: XCTestCase {
     }
 
     func testAppPresentsItselfAsFugue() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let plist = try XCTUnwrap(NSDictionary(contentsOf: root.appendingPathComponent("Resources/Info.plist")) as? [String: Any])
         XCTAssertEqual(plist["CFBundleName"] as? String, "Fugue")
         XCTAssertEqual(plist["CFBundleDisplayName"] as? String, "Fugue")

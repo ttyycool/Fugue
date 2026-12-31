@@ -168,27 +168,13 @@ impl Bindings {
 mod tests {
     use super::*;
     #[test]
-    fn recorder_order_matches_the_mac_catalog_and_its_expanded_variants() {
-        // Read the native catalog only in tests. Expand the three indexed
-        // groups before comparing the complete ordered lists of action IDs.
-        let swift = include_str!("../../../../Sources/Fugue/ShortcutCatalog.swift");
-        let catalog = swift.split_once("static let sections:").unwrap().1
-            .split_once("static var paletteSections:").unwrap().0
-            .replace("Variant(id: \"", ".action(\"");
-        let mut expected = Vec::new();
-        for part in catalog.split(".action(\"").skip(1) {
-            let id = part.split_once('"').unwrap().0;
-            if let Some(prefix) = id.strip_suffix(r"\($0)") {
-                let count = match prefix {
-                    "chooseTab." => 8,
-                    "focusPaneDirection." | "movePaneDirection." => 4,
-                    _ => panic!("Unknown shortcut variant {prefix}"),
-                };
-                expected.extend((0..count).map(|n| format!("{prefix}{n}")));
-            } else {
-                expected.push(id.to_owned());
-            }
-        }
+    fn recorder_order_matches_the_shared_list() {
+        // Every client's recorder lists these actions in this order.
+        #[derive(serde::Deserialize)]
+        struct Section { actions: Vec<String> }
+        let mut expected: Vec<String> = serde_json::from_str::<Vec<Section>>(
+            include_str!("../../../../shared/contracts/shortcuts.json"),
+        ).unwrap().into_iter().flat_map(|s| s.actions).collect();
         let b = Bindings::default();
         let ids = |palette| b.matches("", Language::English, palette)
             .iter().map(|a| a.id).collect::<Vec<_>>();

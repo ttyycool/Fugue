@@ -5,7 +5,7 @@ import XCTest
 /// the checkout may be in a folder macOS guards, and a server there that answers for itself asks
 /// the user for it.
 final class TestServerBinaryGuardTests: XCTestCase {
-    private static let testsRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    private static let testsRoot = Checkout.root.appendingPathComponent("Tests")
 
     /// Every Swift file under Tests/ but the helpers, with its lines.
     private func testSources() throws -> [(name: String, lines: [String])] {
@@ -52,7 +52,7 @@ final class TestServerBinaryGuardTests: XCTestCase {
     }
 
     func testTheStagedServerLivesOutsideTheCheckout() throws {
-        let checkout = TestServerBinary.repositoryRoot.path
+        let checkout = Checkout.root.path
         XCTAssertTrue(TestServerBinary.isInsideRepository(checkout + "/server/target/debug/fugue-server"))
         XCTAssertTrue(TestServerBinary.isInsideRepository(checkout + "/server/target/../target/release/fugue-server"))
         XCTAssertFalse(TestServerBinary.isInsideRepository("/tmp/fugue-test-server/1/debug/bin/fugue-server"))

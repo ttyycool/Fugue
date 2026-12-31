@@ -1,3 +1,4 @@
+import FugueTestDefaults
 import XCTest
 @testable import FugueDeck
 
@@ -179,9 +180,8 @@ final class DeckSidebarMenuTests: XCTestCase {
             "Reconnect": "重新连接", "New Tab": "新建标签页", "New Session on Host": "在指定主机新建会话",
             "This Mac": "此 Mac", "Add Remote Host…": "添加远程主机…",
         ]
-        let path = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings")
+        let path = Checkout.root
+            .appendingPathComponent("shared/resources/Localization/zh-Hans.lproj/Localizable.strings")
         let strings = try XCTUnwrap(NSDictionary(contentsOf: path) as? [String: String])
         for (english, chinese) in fugueStrings {
             XCTAssertEqual(strings[english], chinese, english)

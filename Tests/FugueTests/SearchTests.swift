@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import CTerminal
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -135,7 +136,7 @@ final class SearchTests: XCTestCase {
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
         defer { pane.close(); window.close() }
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let script = root.appendingPathComponent("examples/showcase.sh").path.replacingOccurrences(of: "'", with: "'\\''")
         pane.send(Data("PS1='READY>'; sh '\(script)' links\n".utf8))
         let ready = expectation(description: "Real shell links output and prompt are ready")
@@ -242,7 +243,7 @@ final class SearchTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
-                let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                let root = Checkout.root
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent(".build/terminal-find-workspace.png"))
             }
             editor.doCommand(by: NSSelectorFromString("insertNewline:"))
@@ -523,7 +524,7 @@ final class SearchTests: XCTestCase {
                 }
                 XCTAssertGreaterThan(pixels, 100, "The native renderer must paint both match styles, not only expose C flags")
             }
-            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let root = Checkout.root
             let artifact = root.appendingPathComponent(".build/terminal-search-\(dark ? "dusk" : "pearl").png")
             try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: artifact)
         }
@@ -656,7 +657,7 @@ final class SearchTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: bitmap)
-            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let root = Checkout.root
             try? bitmap.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent(".build/terminal-alt-history-find.png"))
         }
         XCTAssertTrue(pane.searchInAlternateScreen)

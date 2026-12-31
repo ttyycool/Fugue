@@ -464,10 +464,7 @@ final class ParityCompletionTests: XCTestCase {
     }
 
     func testAllRepositorySchemasAndExamplesValidateUnderCSchema() throws {
-        let repo = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let repo = Checkout.root
         let docs = repo.appendingPathComponent("docs")
         let schemaURLs = try FileManager.default.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasSuffix(".schema.json") }

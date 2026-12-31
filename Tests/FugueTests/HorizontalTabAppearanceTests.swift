@@ -28,7 +28,7 @@ final class HorizontalTabAppearanceTests: XCTestCase {
         let suite = TestDefaults.name("fugue-horizontal-reference-" + UUID().uuidString), defaults = try XCTUnwrap(TestDefaults.suite(suite))
         defaults.set("off", forKey: "animationStyle")
         let oldShell = ProcessInfo.processInfo.environment["SHELL"]; setenv("SHELL", "/bin/sh", 1)
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let repo = Checkout.root
         // A tab's caption includes its directory. In a checkout with a long path that text reaches the
         // points sampled for the track and surface colours, so the fixture uses a fixed short directory.
         let window = WorkspaceWindow(directory: "/tmp", defaults: defaults), model = window.model

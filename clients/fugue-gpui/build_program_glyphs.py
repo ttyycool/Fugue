@@ -1,6 +1,6 @@
 """Build Windows tile and header sprites from Fugue's compressed ProgramGlyphs.
 Run after cargo build from this crate with Pillow, pillow-heif and pypdfium2 installed.
-See Sources/Fugue/ProgramGlyphs/NOTICE.md for resource provenance.
+See shared/resources/ProgramGlyphs/NOTICE.md for resource provenance.
 """
 from io import BytesIO
 import json
@@ -14,7 +14,7 @@ import pypdfium2
 from pillow_heif import register_heif_opener
 
 ROOT = Path(__file__).resolve().parent
-GLYPHS = ROOT.parents[1] / 'Sources/Fugue/ProgramGlyphs'
+GLYPHS = ROOT.parents[1] / 'shared/resources/ProgramGlyphs'
 SIDE = 60
 SCALE = 5
 PIXELS = 24 * SCALE

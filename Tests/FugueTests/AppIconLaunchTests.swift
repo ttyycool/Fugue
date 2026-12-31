@@ -26,7 +26,7 @@ final class AppIconLaunchTests: XCTestCase {
     }
 
     func testIconDocumentShowsTwilightInDarkAppearance() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let icon = root.appendingPathComponent("Resources/AppIcon.icon")
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: icon.appendingPathComponent("icon.json"))) as? [String: Any])
         let layer = try XCTUnwrap(((json["groups"] as? [[String: Any]])?.first?["layers"] as? [[String: Any]])?.first)
@@ -51,7 +51,7 @@ final class AppIconLaunchTests: XCTestCase {
         XCTAssertTrue(AppIconVisibility.menuBar.hidesDockIconWithoutWindows)
         XCTAssertFalse(AppIconVisibility.dock.hidesDockIconWithoutWindows)
         XCTAssertFalse(AppIconVisibility.dockAndMenuBar.hidesDockIconWithoutWindows)
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let sources = try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("Sources/Fugue"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" }
         for file in sources {

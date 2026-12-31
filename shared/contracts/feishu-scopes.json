@@ -1,0 +1,16 @@
+[
+  "application:application:self_manage",
+  "im:message",
+  "im:message:send_as_bot",
+  "im:message:readonly",
+  "im:message.p2p_msg:readonly",
+  "im:message.group_at_msg:readonly",
+  "im:message.group_msg",
+  "im:message.reactions:write_only",
+  "im:message.urgent",
+  "im:resource",
+  "im:chat:read",
+  "im:chat:create",
+  "im:chat:update",
+  "im:chat:operate_as_owner"
+]

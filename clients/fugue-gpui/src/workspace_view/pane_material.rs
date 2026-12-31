@@ -10,7 +10,7 @@ pub(super) fn catalog() -> &'static Value {
     MATERIALS.get_or_init(|| {
         let mut json = Vec::new();
         lzfse_rust::decode_bytes(
-            include_bytes!("../../../../Sources/Fugue/InterfaceMaterials/catalog.json.lzfse"),
+            include_bytes!("../../../../shared/resources/InterfaceMaterials/catalog.json.lzfse"),
             &mut json,
         )
         .expect("bundled interface materials");

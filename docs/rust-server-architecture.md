@@ -68,7 +68,7 @@ server/
 
 ## 4a. Web Terminal and the Permanent Web Shell
 
-`server/crates/fugue-feishu/src/web_terminal.rs` serves the page (the Mac app's `Sources/Fugue/WebTerminalAssets`, embedded in the binary; nothing from a CDN) for both kinds of link, at `/` and under `/t/<tunnel>` behind the relay:
+`server/crates/fugue-feishu/src/web_terminal.rs` serves the page (`shared/resources/WebTerminalAssets`, embedded in the binary; nothing from a CDN) for both kinds of link, at `/` and under `/t/<tunnel>` behind the relay:
 
 | Route | What |
 | --- | --- |

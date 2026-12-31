@@ -1,3 +1,4 @@
+import FugueTestDefaults
 import XCTest
 @testable import FugueDeck
 
@@ -6,7 +7,7 @@ import XCTest
 /// show one card.
 final class DeckPermissionDialogTests: XCTestCase {
     static func screen(_ name: String) throws -> String {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         return try String(contentsOf: root.appendingPathComponent("server/crates/fugue-agents/tests/fixtures/screens/\(name).txt"), encoding: .utf8)
     }
 

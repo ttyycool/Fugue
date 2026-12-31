@@ -199,7 +199,7 @@ mod tests {
     fn match_macos_picker_sequence() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../Tests/FugueTests/Fixtures/reference-theme-chroma-picker-1696.json"
+            "/../../shared/fixtures/reference-theme-chroma-picker-1696.json"
         )))
         .unwrap();
         let parse =

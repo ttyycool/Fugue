@@ -811,27 +811,16 @@ mod tests {
     use crate::model::TabModel;
 
     #[test]
-    fn root_command_ids_order_and_pane_sections_follow_appkit() {
-        let specs = include_str!("../../../../Sources/Fugue/CommandPaletteView.swift")
-            .split_once("let specs: [BuiltInSpec] = [").unwrap().1
-            .split_once("].filter { spec in").unwrap().0;
-        let mut native = Vec::new();
-        for line in specs.lines().map(str::trim) {
-            let mut literals = line.split('"').skip(1).step_by(2);
-            let pin = if line.starts_with("BuiltInSpec(") {
-                line.split_once("pinKey: \"").unwrap().1.split('"').next().unwrap().to_owned()
-            } else if line.starts_with("choice(") {
-                format!("choice.{}", literals.nth(1).unwrap())
-            } else if line.starts_with("toggle(") {
-                literals.nth(2).unwrap().to_owned()
-            } else {
-                continue;
-            };
-            // The dev package has no in-place macOS installer to catch up with.
-            if pin != "relaunchUpdatedFugue" {
-                native.push((pin, line.contains("section: \"Pane\"")));
-            }
-        }
+    fn root_command_ids_order_and_pane_sections_follow_the_shared_list() {
+        #[derive(serde::Deserialize)]
+        struct Command { pin: String, section: Option<String> }
+        // The dev package has no in-place macOS installer to catch up with.
+        let native: Vec<_> = serde_json::from_str::<Vec<Command>>(
+            include_str!("../../../../shared/contracts/palette-commands.json"),
+        ).unwrap().into_iter()
+            .filter(|c| c.pin != "relaunchUpdatedFugue")
+            .map(|c| (c.pin, c.section.as_deref() == Some("Pane")))
+            .collect();
         assert!(native.len() >= 170);
         let actions = PaneActions::sample();
         let mut windows: Vec<_> = FugueWorkspace::palette_catalog(&FuguePreferences::default(), &actions)

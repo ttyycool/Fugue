@@ -6,7 +6,7 @@ use std::{env, fs, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Use the same Lua runtime, prelude and resource limits as the AppKit frontend.
-    let lua = PathBuf::from("../../Sources/CLua");
+    let lua = PathBuf::from("../../shared/lua");
     println!("cargo:rerun-if-changed={}", lua.display());
     let mut library = cc::Build::new();
     library.include(lua.join("vendor")).include(lua.join("include"))
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     // Bundle the same local reference as AppKit, including linked pages
     // and styles. A standalone Windows executable needs no source checkout.
-    let help = PathBuf::from("../../Sources/Fugue/Help");
+    let help = PathBuf::from("../../shared/resources/Help");
     println!("cargo:rerun-if-changed={}", help.display());
     let mut pages = Vec::new();
     for entry in fs::read_dir(&help)? {
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if matches!(path.extension().and_then(|ext| ext.to_str()), Some("html" | "css")) {
             let name = path.file_name().unwrap().to_str().unwrap();
             pages.push(format!(
-                "({name:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../Sources/Fugue/Help/\", {name:?})) as &[u8])"
+                "({name:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../shared/resources/Help/\", {name:?})) as &[u8])"
             ));
         }
     }
@@ -50,8 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     // Each target has its own Explorer icon and dynamic window artwork.
     for (bin, prefix, folder) in [
-        ("fugue-gpui", "", "../../Resources/AppIconSource"),
-        ("fugue-agents-gpui", "Agents", "../../Resources/FugueDeck/AppIconSource"),
+        ("fugue-gpui", "", "../../shared/icons/terminal"),
+        ("fugue-agents-gpui", "Agents", "../../shared/icons/agents"),
     ] {
         for name in ["Bright", "Twilight"] {
             let path = format!("{folder}/{name}.png");

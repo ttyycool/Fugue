@@ -59,7 +59,7 @@ fn entries() -> &'static HashMap<String, Entry> {
     static COLORS: OnceLock<HashMap<String, Entry>> = OnceLock::new();
     COLORS.get_or_init(|| {
         let mut bytes = Vec::new();
-        let data = include_bytes!("../../../../Sources/Fugue/Themes/display-p3.json.lzfse");
+        let data = include_bytes!("../../../../shared/resources/Themes/display-p3.json.lzfse");
         if lzfse_rust::decode_bytes(data, &mut bytes).is_err() {
             return HashMap::new();
         }

@@ -14,7 +14,6 @@ final class ServerClientTests: XCTestCase {
     }
 
     private func resolveServerBinaryForTest() -> String? {
-        let fileURL = URL(fileURLWithPath: #filePath)
         for path in [TestServerBinary.url(.debug).path, TestServerBinary.url(.release).path] {
             if FileManager.default.isExecutableFile(atPath: path) {
                 return path

@@ -1,6 +1,6 @@
 //! The Feishu bridge's user-facing text, as the Mac app words it. The app keys its strings by
 //! their English source (`L("…")`) and translates them with
-//! `Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings`; the server reads the same file
+//! `shared/resources/Localization/zh-Hans.lproj/Localizable.strings`; the server reads the same file
 //! (embedded at build time), so a card or message the server sends reads as the app's did.
 //!
 //! The language is the one the app pushes with the Feishu settings (`language`): `zh-Hans`
@@ -10,7 +10,7 @@ use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const ZH_STRINGS: &str = include_str!("../../../../Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings");
+const ZH_STRINGS: &str = include_str!("../../../../shared/resources/Localization/zh-Hans.lproj/Localizable.strings");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {

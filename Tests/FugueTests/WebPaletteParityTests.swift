@@ -1,4 +1,5 @@
 import JavaScriptCore
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -6,7 +7,7 @@ import XCTest
 /// its ranking, highlights, keywords, titles, value pages and Chinese strings. The page's search
 /// part touches no DOM, so it runs here in JavaScriptCore next to `PaletteSearch`.
 final class WebPaletteParityTests: XCTestCase {
-    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    private static let root = Checkout.root
     /// Commands only the web client has: no keywords or titles of the app's to compare.
     private static let webOnly: Set<String> = ["gridMode", "copyWebShellTabLink"]
 
@@ -123,7 +124,7 @@ final class WebPaletteParityTests: XCTestCase {
     }
 
     private func appChinese() throws -> [String: String] {
-        let url = Self.root.appendingPathComponent("Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings")
+        let url = Self.root.appendingPathComponent("shared/resources/Localization/zh-Hans.lproj/Localizable.strings")
         return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
     }
 

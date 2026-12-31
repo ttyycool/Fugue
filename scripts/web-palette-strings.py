@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PALETTE = ROOT / 'clients/fugue-web/palette.js'
-STRINGS = ROOT / 'Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings'
+STRINGS = ROOT / 'shared/resources/Localization/zh-Hans.lproj/Localizable.strings'
 ENTRY = re.compile(r'^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";\s*$')
 
 

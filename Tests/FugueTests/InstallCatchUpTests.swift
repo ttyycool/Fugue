@@ -399,8 +399,8 @@ final class InstallCatchUpTests: XCTestCase {
 
     /// Every string the notice, the menu and the confirmation show has its Chinese.
     func testEveryCatchUpStringIsTranslated() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings")
+        let url = Checkout.root
+            .appendingPathComponent("shared/resources/Localization/zh-Hans.lproj/Localizable.strings")
         let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
         let notices: [InstallCatchUpNotice] = [.appReplaced(build: "1"), .serverUpdate(build: "1"), .serverUpdateWaiting(build: "1"),
                                                .sessionsAwaitRelaunch, .working(.restartingServer), .working(.relaunching)]

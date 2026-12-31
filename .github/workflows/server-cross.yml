@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      - "shared/**"
       - "scripts/build-server*"
       - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "server/**"
+      - "shared/**"
       - "scripts/build-server*"
       - "scripts/cargo-test.py"
       - "scripts/patches/ghostty-readline-resize.patch"

@@ -1,0 +1,999 @@
+[
+  {
+    "id": "server-status",
+    "page": "server",
+    "section": "Fugue Server",
+    "title": "Fugue Server",
+    "detail": "The server's state, version, uptime, terminals, log and settings file.",
+    "keywords": "status version uptime log restart pid"
+  },
+  {
+    "id": "server-port",
+    "page": "server",
+    "section": "Network",
+    "title": "Web port",
+    "detail": "The port browsers, phones and other Fugue apps connect to.",
+    "keywords": "http port listen"
+  },
+  {
+    "id": "server-lan",
+    "page": "server",
+    "section": "Network",
+    "title": "Allow LAN access",
+    "detail": "Let devices on this network reach the server.",
+    "keywords": "lan network wifi bind"
+  },
+  {
+    "id": "server-name",
+    "page": "server",
+    "section": "Network",
+    "title": "Name",
+    "detail": "The name other machines see for this server.",
+    "keywords": "name node machine"
+  },
+  {
+    "id": "server-token",
+    "page": "server",
+    "section": "Network",
+    "title": "Access token",
+    "detail": "The token other machines need to control this server.",
+    "keywords": "token password secret"
+  },
+  {
+    "id": "color-scheme",
+    "target": "appearance",
+    "page": "interface",
+    "section": "Appearance",
+    "title": "Color scheme",
+    "detail": "Select a live Auto, Light, or Dark material preview. Auto follows the system appearance.",
+    "keywords": "auto light dark appearance"
+  },
+  {
+    "id": "interface-style",
+    "target": "appearance",
+    "page": "interface",
+    "section": "Appearance",
+    "title": "Interface style",
+    "detail": "Preview Glass or Classic materials with the current theme tint and select a surface style.",
+    "keywords": "classic glass material surface"
+  },
+  {
+    "id": "tint-with-theme",
+    "target": "appearance",
+    "page": "interface",
+    "section": "Appearance",
+    "title": "Tint with theme",
+    "detail": "Apply the selected theme's colors to interface surfaces.",
+    "keywords": "tint colors"
+  },
+  {
+    "id": "tabs",
+    "target": "tabs",
+    "page": "interface",
+    "section": "Tabs",
+    "title": "Tab style",
+    "detail": "Place tabs Above, on the Left Side, or on the Right Side of the window.",
+    "keywords": "above left right sidebar position fill available space"
+  },
+  {
+    "id": "fill-tab-space",
+    "target": "tabs",
+    "page": "interface",
+    "section": "Tabs",
+    "title": "Fill available space",
+    "detail": "Available with horizontal tabs: expand tabs equally to fill the bar, showing backgrounds only for two or more tabs.",
+    "keywords": ""
+  },
+  {
+    "id": "tab-icons",
+    "target": "tabs",
+    "page": "interface",
+    "section": "Tabs",
+    "title": "Show tab icons",
+    "detail": "Show zero to three pane icons in vertical tabs, or up to five in horizontal tabs.",
+    "keywords": "icon count slider"
+  },
+  {
+    "id": "tab-icon-colors",
+    "target": "tabs",
+    "page": "interface",
+    "section": "Tabs",
+    "title": "Use color for tab icons",
+    "detail": "Show colored icons Always, For active panes, For active tabs, or Never.",
+    "keywords": ""
+  },
+  {
+    "id": "shell-icon-theme",
+    "target": "tabs",
+    "page": "interface",
+    "section": "Tabs",
+    "title": "Shell icon theme",
+    "detail": "Choose Default artwork, Use theme for background and foreground colors, or Use theme accent for accents.",
+    "keywords": "use theme accent logos"
+  },
+  {
+    "id": "sidebar-text-size",
+    "target": "window",
+    "page": "interface",
+    "section": "Window",
+    "title": "Sidebar text size",
+    "detail": "Available with vertical tabs: set the size of session and tab titles in the sidebar, or follow the Sidebar icon size in System Settings.",
+    "keywords": "session title size sidebar icon size sidebar row size follow system size"
+  },
+  {
+    "id": "window",
+    "target": "window",
+    "page": "interface",
+    "section": "Window",
+    "title": "Preserve width when resizing sidebar",
+    "detail": "Available with vertical tabs: resize panes when showing or hiding the sidebar, keeping the window width unchanged.",
+    "keywords": "keep window width preserve window width fixed window width resizing sidebar keep window size collapse sidebar"
+  },
+  {
+    "id": "sidebar-gesture",
+    "target": "window",
+    "page": "interface",
+    "section": "Window",
+    "title": "Use a gesture to toggle the sidebar",
+    "detail": "Available with vertical tabs: choose whether a swipe or an Option-swipe shows or hides the sidebar, or turn the gesture off. Hold the ⌥ key to scroll content sideways instead.",
+    "keywords": "show or hide sidebar two finger swipe trackpad gesture horizontal scroll option"
+  },
+  {
+    "id": "panes",
+    "target": "panes",
+    "page": "interface",
+    "section": "Panes",
+    "title": "Pane style",
+    "detail": "Choose Comfortable or Compact pane surfaces and spacing.",
+    "keywords": "comfortable compact split"
+  },
+  {
+    "id": "pane-headers",
+    "target": "panes",
+    "page": "interface",
+    "section": "Panes",
+    "title": "Show pane headers",
+    "detail": "Show the title and controls above each pane.",
+    "keywords": ""
+  },
+  {
+    "id": "match-backgrounds",
+    "target": "panes",
+    "page": "interface",
+    "section": "Panes",
+    "title": "Match program backgrounds",
+    "detail": "Color a pane and its header with the background a full-screen program paints.",
+    "keywords": "terminal background program background"
+  },
+  {
+    "id": "pane-behavior",
+    "target": "pane-behavior",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "title": "Pane Behavior",
+    "detail": "Set the space between a pane's edges and its terminal text, and the color drawn there. Opens from Customize pane behavior under Panes.",
+    "keywords": "customize pane behavior terminal padding spacing around text"
+  },
+  {
+    "id": "padding-horizontal",
+    "target": "padding",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Horizontal padding",
+    "detail": "Set the space to the left and right of the terminal text.",
+    "keywords": "padding x horizontal inset horizontal margin"
+  },
+  {
+    "id": "padding-vertical",
+    "target": "padding",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Vertical padding",
+    "detail": "Set the space below the terminal text, and above it when pane headers are hidden.",
+    "keywords": "padding y vertical"
+  },
+  {
+    "id": "padding-color",
+    "target": "padding",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Padding color",
+    "detail": "Use the pane background or extend edge-cell backgrounds into the padding.",
+    "keywords": "extend always background"
+  },
+  {
+    "id": "highlight-active-pane",
+    "target": "active-pane",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Highlight active pane edges",
+    "detail": "Highlight the edges of the focused pane, following focus.",
+    "keywords": "highlight active pane show border on active pane focus ring color opacity animation"
+  },
+  {
+    "id": "fade-inactive-panes",
+    "target": "active-pane",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Fade inactive panes",
+    "detail": "Fade unfocused pane surfaces, content, both, or neither.",
+    "keywords": "surface & content surface and content fade inactive pane content"
+  },
+  {
+    "id": "fade-inactive-windows",
+    "target": "active-pane",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Fade panes for inactive windows",
+    "detail": "Fade inactive windows while respecting the pane fade choice. Glass content fades equally in every pane.",
+    "keywords": "background window window deactivation use pane fade choice"
+  },
+  {
+    "id": "autobalance",
+    "target": "splits-focus",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Autobalance splits",
+    "detail": "Evenly resize a tab's panes when one opens or closes, keeping dividers you drag.",
+    "keywords": "manual split size balance"
+  },
+  {
+    "id": "focus-follows-mouse",
+    "target": "splits-focus",
+    "page": "interface",
+    "subpage": "paneBehavior",
+    "section": "Pane Behavior",
+    "title": "Focus follows mouse",
+    "detail": "Focus a pane by moving the pointer over it, without clicking.",
+    "keywords": "without clicking hover"
+  },
+  {
+    "id": "gestures",
+    "target": "gestures",
+    "page": "interface",
+    "section": "Gestures",
+    "title": "Use trackpad gestures",
+    "detail": "Spread two fingers over a pane to zoom it and pinch them to restore it, and swipe to show or hide the sidebar.",
+    "keywords": "two finger pinch disable gestures turn off gestures trackpad gestures zoom"
+  },
+  {
+    "id": "animation",
+    "target": "animation",
+    "page": "interface",
+    "section": "Animation",
+    "title": "Animation style",
+    "detail": "Choose Snappy, Natural, or Off for pane motion, the active border, and showing or hiding the sidebar. Off while Reduce Motion is on.",
+    "keywords": "disable animations turn off animations sidebar animation motion"
+  },
+  {
+    "id": "app-icon",
+    "target": "app-icon",
+    "page": "interface",
+    "section": "App Icon",
+    "title": "App icon",
+    "detail": "Choose Default — Dynamic, Bright, or Twilight artwork for the app icon.",
+    "keywords": "application icon dock"
+  },
+  {
+    "id": "app-icon-visibility",
+    "target": "app-icon",
+    "page": "interface",
+    "section": "App Icon",
+    "title": "Show app icon",
+    "detail": "Show Fugue's icon in the Dock and menu bar, the Dock only, or the menu bar only while no window is open.",
+    "keywords": "dock and menu bar application switcher hide menu bar icon show menu bar icon"
+  },
+  {
+    "id": "language",
+    "target": "language",
+    "page": "interface",
+    "title": "Language",
+    "detail": "Choose System, English, or 简体中文 for menus, Settings, the command palette, and search.",
+    "keywords": "interface language display language localization locale translation chinese simplified chinese english 中文 简体中文 英文 语言 界面语言"
+  },
+  {
+    "id": "startup",
+    "target": "startup",
+    "page": "interface",
+    "title": "Show window on launch",
+    "detail": "Automatically open workspace windows when Fugue launches.",
+    "keywords": "show window on launch open window on startup launch in background hide window on launch"
+  },
+  {
+    "id": "keep-running-after-last-window-closed",
+    "target": "startup",
+    "page": "interface",
+    "title": "Keep running after the last window closes",
+    "detail": "Keep Fugue running in the background after closing the last window so scheduled tasks continue to run.",
+    "keywords": "keep running background close last window quit dock scheduled tasks 后台 运行 关闭 最后一个窗口 定时任务"
+  },
+  {
+    "id": "automatic-updates",
+    "target": "updates",
+    "page": "interface",
+    "section": "Updates",
+    "title": "Automatic updates",
+    "detail": "Choose whether Fugue only offers updates, downloads them, or installs them when idle.",
+    "keywords": "update automatic automation download install notify sparkle upgrade check for updates"
+  },
+  {
+    "id": "check-for-updates",
+    "target": "updates",
+    "page": "interface",
+    "section": "Updates",
+    "title": "Check for Updates",
+    "detail": "Check whether a newer version of Fugue is available to download and install.",
+    "keywords": "check for updates software update sparkle version upgrade download restart"
+  },
+  {
+    "id": "light-themes",
+    "target": "light-themes",
+    "page": "themes",
+    "section": "Light Mode",
+    "title": "Light theme",
+    "detail": "Choose a custom, default, or built-in palette used in light mode.",
+    "keywords": "edit light theme customize light theme duplicate light theme delete light theme theme customizer palette"
+  },
+  {
+    "id": "light-extended",
+    "target": "light-themes",
+    "page": "themes",
+    "section": "Light Mode",
+    "title": "Use extended theme palette",
+    "detail": "Use the theme's colors 16–255 in light mode, or xterm's standard palette when off.",
+    "keywords": "extended palette extended colours standard palette generated palette"
+  },
+  {
+    "id": "dark-themes",
+    "target": "dark-themes",
+    "page": "themes",
+    "section": "Dark Mode",
+    "title": "Dark theme",
+    "detail": "Choose a custom, default, or built-in palette used in dark mode.",
+    "keywords": "customize dark theme duplicate dark theme delete dark theme palette"
+  },
+  {
+    "id": "dark-extended",
+    "target": "dark-themes",
+    "page": "themes",
+    "section": "Dark Mode",
+    "title": "Use extended theme palette",
+    "detail": "Use the theme's colors 16–255 in dark mode, or xterm's standard palette when off.",
+    "keywords": "extended palette extended colours standard palette"
+  },
+  {
+    "id": "import-theme",
+    "target": "import-theme",
+    "page": "themes",
+    "title": "Import Theme",
+    "detail": "Add a Ghostty or iTerm palette to your custom themes.",
+    "keywords": "ghostty iterm custom remove file"
+  },
+  {
+    "id": "typography",
+    "target": "typography",
+    "page": "terminal",
+    "title": "Typography",
+    "detail": "Preview and choose the terminal font, size, and style.",
+    "keywords": "typography preview font size style character spacing line height ligatures smoothing fallback advanced"
+  },
+  {
+    "id": "terminal-font",
+    "target": "typography",
+    "page": "terminal",
+    "section": "Typography",
+    "title": "Terminal font",
+    "detail": "Browse monospaced or all installed fonts to choose the terminal typeface.",
+    "keywords": "monospaced fonts family"
+  },
+  {
+    "id": "font-size",
+    "target": "typography",
+    "page": "terminal",
+    "section": "Typography",
+    "title": "Font size",
+    "detail": "Adjust terminal text size in points.",
+    "keywords": "points pt"
+  },
+  {
+    "id": "font-style",
+    "target": "typography",
+    "page": "terminal",
+    "section": "Typography",
+    "title": "Font style",
+    "detail": "Choose an installed face of the terminal font, such as Light or Book.",
+    "keywords": "face weight"
+  },
+  {
+    "id": "advanced-font",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "title": "Advanced Font Settings",
+    "detail": "Adjust character spacing, line height, ligatures, smoothing, and fallback fonts. Opens from Advanced under Typography.",
+    "keywords": "advanced font settings advanced typography advanced font options"
+  },
+  {
+    "id": "character-spacing",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Character spacing",
+    "detail": "Tighten or widen terminal character spacing in pixels or percent.",
+    "keywords": "adjust-cell-width letter spacing"
+  },
+  {
+    "id": "line-height",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Line height",
+    "detail": "Add or remove space between terminal lines.",
+    "keywords": "adjust-cell-height leading"
+  },
+  {
+    "id": "ligatures",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Ligatures",
+    "detail": "Join characters like -> and != into single symbols.",
+    "keywords": "calt liga font features"
+  },
+  {
+    "id": "bold-italic",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Bold and italic",
+    "detail": "Draw bold and italic always, only when the font has them, or turn either off.",
+    "keywords": "font-synthetic-style font-style-italic if the font has them synthetic"
+  },
+  {
+    "id": "font-smoothing",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Font smoothing",
+    "detail": "Smooth the edges of terminal text.",
+    "keywords": "thicken"
+  },
+  {
+    "id": "fallback-fonts",
+    "target": "advanced-font",
+    "page": "terminal",
+    "subpage": "advancedFont",
+    "section": "Advanced Font Settings",
+    "title": "Fallback fonts",
+    "detail": "Choose fonts, in order, for characters the terminal font doesn't have.",
+    "keywords": "missing characters"
+  },
+  {
+    "id": "colors",
+    "target": "colors",
+    "page": "terminal",
+    "section": "Colors",
+    "title": "Improve text contrast",
+    "detail": "Adjust low-contrast text against its background; included when using the theme palette.",
+    "keywords": "minimum contrast unreadable text"
+  },
+  {
+    "id": "force-palette",
+    "target": "colors",
+    "page": "terminal",
+    "section": "Colors",
+    "title": "Force theme palette for text",
+    "detail": "Map RGB and extended text colors to the nearest theme color, then correct contrast.",
+    "keywords": "force theme colors force theme colours"
+  },
+  {
+    "id": "display-p3",
+    "target": "colors",
+    "page": "terminal",
+    "section": "Colors",
+    "title": "Use Display P3 color space",
+    "detail": "Read theme and program colors as Display P3, like Ghostty's window-colorspace.",
+    "keywords": "window-colorspace wide gamut"
+  },
+  {
+    "id": "cursor",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Cursor style",
+    "detail": "Choose a block, bar, or underline cursor.",
+    "keywords": "block bar underline shape"
+  },
+  {
+    "id": "blink-speed",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Blink speed",
+    "detail": "Choose Off, Slow, Normal, Fast, or Custom to edit the blink interval.",
+    "keywords": "blink"
+  },
+  {
+    "id": "blink-interval",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Blink interval",
+    "detail": "Set the time between cursor blinks in milliseconds when Blink speed is Custom.",
+    "keywords": "milliseconds custom"
+  },
+  {
+    "id": "force-cursor",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Force style",
+    "detail": "Ignore application requests to change cursor shape.",
+    "keywords": ""
+  },
+  {
+    "id": "cursor-shaders",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Cursor shaders",
+    "detail": "Draw a trail shader, such as Warp, Comet, or Blaze, behind terminal cursors.",
+    "keywords": "cursor trail effect animation smear glow ghostty shader custom-shader shadertoy warp sweep comet blaze rainbow gradient frozen gpu metal"
+  },
+  {
+    "id": "cursor-shader",
+    "target": "cursor",
+    "page": "terminal",
+    "section": "Cursor",
+    "title": "Cursor shader",
+    "detail": "With Cursor shaders on, choose the effect they draw, such as Warp, Comet, or Blaze.",
+    "keywords": "cursor shader trail style effect warp sweep comet blaze tapered rainbow gradient frozen"
+  },
+  {
+    "id": "keyboard",
+    "target": "keyboard",
+    "page": "terminal",
+    "section": "Keyboard",
+    "title": "Show key sequence hints",
+    "detail": "Show the keys that can come next after the first key of a sequence, such as a tmux-style prefix.",
+    "keywords": "prefix tmux"
+  },
+  {
+    "id": "option-key",
+    "target": "keyboard",
+    "page": "terminal",
+    "section": "Keyboard",
+    "title": "Option key",
+    "detail": "Choose whether the Option key sends Alt or types special characters.",
+    "keywords": "special characters alt meta composes layout"
+  },
+  {
+    "id": "scrolling",
+    "target": "scrolling",
+    "page": "terminal",
+    "section": "Scrolling",
+    "title": "Smooth scrolling",
+    "detail": "Move through terminal history by pixels instead of whole lines.",
+    "keywords": "trackpad magic mouse history"
+  },
+  {
+    "id": "resizing",
+    "target": "resizing",
+    "page": "terminal",
+    "section": "Resizing",
+    "title": "Smooth terminal resizing",
+    "detail": "Reflow terminal text on the frame a pane changes size.",
+    "keywords": "reflow resize"
+  },
+  {
+    "id": "selection",
+    "target": "selection",
+    "page": "terminal",
+    "section": "Selection",
+    "title": "Copy on selection",
+    "detail": "Automatically copy selected terminal text to the clipboard.",
+    "keywords": "selection preview clipboard"
+  },
+  {
+    "id": "copy-animation",
+    "target": "selection",
+    "page": "terminal",
+    "section": "Selection",
+    "title": "Play animation on copy",
+    "detail": "Shine across the selection to confirm each copy.",
+    "keywords": "shine"
+  },
+  {
+    "id": "selection-foreground",
+    "target": "selection",
+    "page": "terminal",
+    "section": "Selection",
+    "title": "Selection foreground",
+    "detail": "Choose the text color inside a selection.",
+    "keywords": "theme cell colors"
+  },
+  {
+    "id": "selection-background",
+    "target": "selection",
+    "page": "terminal",
+    "section": "Selection",
+    "title": "Selection background",
+    "detail": "Choose the fill color behind selected text.",
+    "keywords": "theme cell colors"
+  },
+  {
+    "id": "rounded-selection",
+    "target": "selection",
+    "page": "terminal",
+    "section": "Selection",
+    "title": "Rounded corners",
+    "detail": "Round the corners of terminal text selections.",
+    "keywords": ""
+  },
+  {
+    "id": "links",
+    "target": "links",
+    "page": "terminal",
+    "section": "Links",
+    "title": "Links that open apps",
+    "detail": "Ask before, always, or never open links such as ssh:// that launch another app.",
+    "keywords": "ask before opening ask first always never ssh apps"
+  },
+  {
+    "id": "path-browser",
+    "target": "path-browser",
+    "page": "terminal",
+    "section": "Integrated Path Browser",
+    "title": "Show recently used paths",
+    "detail": "List the paths you chose most recently first, shared by every window on this Mac.",
+    "keywords": "insert path file folder recent"
+  },
+  {
+    "id": "titles",
+    "target": "titles",
+    "page": "terminal",
+    "section": "Titles",
+    "title": "Prefer generated titles",
+    "detail": "Show the running program and its directory instead of titles that shells set.",
+    "keywords": "working directory ignore shell titles always use generated titles tab names"
+  },
+  {
+    "id": "shell",
+    "target": "shell",
+    "page": "terminal",
+    "section": "Shell",
+    "title": "Startup command",
+    "detail": "Set the executable and arguments, or leave empty for the default login shell.",
+    "keywords": "shell executable arguments login new tabs splits"
+  },
+  {
+    "id": "restore",
+    "target": "restore",
+    "page": "terminal",
+    "section": "Restore on Launch",
+    "title": "Restore sessions on launch",
+    "detail": "Reopen windows, tabs and splits in their folders and resume coding agent conversations after Fugue restarts.",
+    "keywords": "restore reopen relaunch restart quit sessions tabs splits resume conversation claude codex traex agy antigravity cursor 恢复 重启 会话 对话"
+  },
+  {
+    "id": "toggle-visibility",
+    "target": "shortcuts",
+    "page": "shortcuts",
+    "section": "Global Shortcuts",
+    "title": "Toggle Visibility",
+    "detail": "Record keys that show Fugue from any app, or hide it when it's in front.",
+    "keywords": "toggle-visibility toggle visibility global hotkey"
+  },
+  {
+    "id": "shortcuts",
+    "target": "shortcuts",
+    "page": "shortcuts",
+    "title": "Shortcuts",
+    "detail": "Search every action and the keys bound to it, and record, remove, or reset shortcuts.",
+    "keywords": "keyboard shortcuts default shortcuts search shortcuts filter shortcuts bindings record customize key sequence reset"
+  },
+  {
+    "id": "coding-agents",
+    "target": "coding-agents",
+    "page": "integrations",
+    "section": "Coding Agents",
+    "title": "Integrate with available agents",
+    "detail": "Installs a Fugue skill and session hooks for supported agents, and connects to their status line to read usage limits",
+    "keywords": "claude code codex traex trae antigravity agy cursor skill hooks integrate available agents"
+  },
+  {
+    "id": "agent-commands",
+    "target": "agent-commands",
+    "page": "integrations",
+    "subpage": "agentCommands",
+    "section": "Coding Agents",
+    "title": "Agent Commands",
+    "detail": "Register your own alias or script for a coding agent, to choose it for new sessions and reopen its sessions with it.",
+    "keywords": "agent command alias script wrapper function register account config folder claude codex traex agy cursor 命令 别名 脚本 登记 账号 配置目录"
+  },
+  {
+    "id": "session-naming",
+    "target": "session-naming",
+    "page": "integrations",
+    "section": "Coding Agents",
+    "title": "Let agents name tabs",
+    "detail": "Agents label the tab after the task they're working on",
+    "keywords": "coding agents tab naming session naming label task name tabs name sessions"
+  },
+  {
+    "id": "session-clear-tab-naming",
+    "target": "session-clear-tab-naming",
+    "page": "integrations",
+    "section": "Coding Agents",
+    "title": "Reset tab name on new session",
+    "detail": "Renames the tab using the template below on /clear or /new",
+    "keywords": "clear new reset tab label session coding agent feishu group template format 换新会话 新会话 清空 重置 标签页 名称 改名 模板 格式 变量 飞书 群聊 群名",
+    "only": "terminal"
+  },
+  {
+    "id": "web-shell-permanent",
+    "target": "web-shell",
+    "page": "integrations",
+    "section": "Web Shell",
+    "title": "Permanent Web Shell URL",
+    "detail": "Open your Fugue workspace from any browser or phone with a persistent link and QR code.",
+    "keywords": "web shell permanent url link qr code browser phone pwa 网页终端 永久链接 二维码 浏览器"
+  },
+  {
+    "id": "feishu-bridge",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Feishu",
+    "detail": "Connect a Feishu or Lark bot in one scan to stream agent terminal output in thread segments and reply with prompts",
+    "keywords": "feishu lark bot bridge topic thread card streaming sync qr web terminal xterm permission collaborator grant share group chat id dm 飞书 机器人 扫码 网页终端 实时操作 权限 协作者 分享群 私聊 connect scan app secret"
+  },
+  {
+    "id": "feishu-target-chat-id",
+    "target": "feishu-target-chat-id",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Target Chat ID",
+    "detail": "Defaults to Direct Message. Override with a group Chat ID (oc_…) or Open ID (ou_…).",
+    "keywords": "feishu lark chat id open id dm direct message group target advanced 飞书 群聊 私聊 目标会话 高级"
+  },
+  {
+    "id": "feishu-permissions",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Bot Permissions",
+    "detail": "Check granted permissions or add missing ones in one scan",
+    "keywords": "feishu lark scopes permissions grant",
+    "only": "server"
+  },
+  {
+    "id": "feishu-dual-track",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Auto-sync desktop agent sessions",
+    "detail": "Publish each agent window to Feishu and stream its terminal output in segments",
+    "keywords": "feishu lark sync auto claude codex traex trae 飞书 自动同步"
+  },
+  {
+    "id": "feishu-group-flat-chat",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Flat chat in groups",
+    "detail": "Bind each group to one terminal tab: messages to the bot go to that tab and its output posts as ordinary messages. Use /bind and /unbind in the group, or the tab's menu. Direct messages keep topics.",
+    "keywords": "feishu lark flat chat group bind unbind terminal tab topic thread 飞书 平铺 群聊 绑定 解绑 终端 话题"
+  },
+  {
+    "id": "feishu-repost-finished-replies",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Repost finished replies",
+    "detail": "When a turn ends, its final card is sent again as a new message and the card that showed the turn's progress is recalled. Feishu shows no unread badge or @mention alert for a card that is only updated; the chat shows that the bot recalled a message.",
+    "keywords": "feishu lark unread notification notify mention alert repost resend recall final reply card turn 飞书 未读 提醒 通知 重发 撤回 回复 卡片 回合 完成"
+  },
+  {
+    "id": "feishu-group-mention-free",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Mention-free group messages",
+    "detail": "Replies inside a session's topic and messages in a bound flat group reach the agent without @mentioning the bot. Only you and granted collaborators count; starting a session still needs an @mention.",
+    "keywords": "feishu lark mention at free group topic thread 飞书 免 @ 艾特 群聊 话题"
+  },
+  {
+    "id": "feishu-show-tool-calls",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Include tool calls",
+    "detail": "Show collapsible tool call panels (shell commands, file reads, and edits) in Feishu cards",
+    "keywords": "feishu lark tool calls bash read edit panel output 飞书 工具调用 折叠面板 输出"
+  },
+  {
+    "id": "feishu-show-thinking",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Include thinking process",
+    "detail": "Show agent reasoning and thinking summaries in Feishu cards",
+    "keywords": "feishu lark thinking reasoning thought chain cot output 飞书 思考过程 推理 思考摘要 输出"
+  },
+  {
+    "id": "feishu-card-footer-extension",
+    "target": "feishu-card-footer-extension",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Custom card footer script",
+    "detail": "Run a local shell script periodically in the background and append its output segments to Feishu card footers",
+    "keywords": "feishu lark footer script extension custom command quota botmux refresh interval advanced 飞书 卡片底部 自定义脚本 扩展 配额 刷新 高级"
+  },
+  {
+    "id": "feishu-user-oauth",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "User OAuth for Agents",
+    "detail": "Host your Feishu user token in Fugue so agents create docs and call user-scoped APIs as you, with automatic keepalive refresh.",
+    "keywords": "feishu lark oauth user token auth login scope keepalive refresh agent docx 飞书 用户授权 托管 保活 令牌 文档权限"
+  },
+  {
+    "id": "feishu-grants",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Collaborator Grants",
+    "detail": "People allowed to drive your terminals from Feishu.",
+    "keywords": "collaborator grant share revoke",
+    "only": "server"
+  },
+  {
+    "id": "feishu-server-only",
+    "target": "feishu-bridge",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Default agent",
+    "detail": "The agent the launcher card picks first when you start a session from Feishu (/new).",
+    "keywords": "launcher agent default owner allow control inbound",
+    "only": "server"
+  },
+  {
+    "id": "feishu-topic-routing",
+    "target": "feishu-topic-routing",
+    "page": "integrations",
+    "section": "Feishu",
+    "title": "Topic Routing",
+    "detail": "Set default Feishu groups for new tabs per session, or route open tabs to Feishu topic groups.",
+    "keywords": "feishu lark topic routing route group default tab session no-feishu-route 飞书 话题去向 路由 默认群 会话 标签页 群聊",
+    "only": "terminal"
+  },
+  {
+    "id": "feishu-scheduled-tasks",
+    "target": "feishu-scheduled-tasks",
+    "page": "schedules",
+    "title": "Scheduled Tasks",
+    "detail": "Run recurring cron, interval, or one-shot Feishu agent tasks with optional China statutory workday calendar filtering",
+    "keywords": "feishu lark schedule scheduled tasks cron timer recurring interval workday holiday calendar china cn 飞书 定时任务 计划任务 定时 任务 调度 日历 法定 工作日 节假日"
+  },
+  {
+    "id": "feishu-schedule-defaults",
+    "target": "feishu-schedule-defaults",
+    "page": "schedules",
+    "title": "Schedule Defaults",
+    "detail": "Configure default target, title template, time zone, idle tab close, max run timeout, failure alert threshold, dedicated workspace, and China work calendar auto-updates",
+    "keywords": "feishu lark schedule scheduled tasks cron defaults target title template timezone time zone idle close max run timeout failure alert dedicated workspace calendar 飞书 定时任务 计划任务 全局默认 默认目标 标题模板 时区 空闲关闭 超时 失败告警 独立工作区 工作日历"
+  },
+  {
+    "id": "remote-hosts",
+    "target": "remote-hosts",
+    "page": "remoteHosts",
+    "section": "Remote Hosts",
+    "title": "Remote Hosts",
+    "detail": "Add a Fugue HTTP, HTTPS, or SSH address to use its sessions in every window.",
+    "keywords": "remote host server ssh http https websocket tunnel connect devbox linux windows 远程 主机 服务器 连接 configured hosts add machine"
+  },
+  {
+    "id": "remote-hosts-relay",
+    "target": "remote-hosts-relay",
+    "page": "remoteHosts",
+    "section": "Relay Server",
+    "title": "Relay Server",
+    "detail": "Register this Mac's Fugue Server with one relay: address, access token and the name other machines see. Feishu web terminal links use it too.",
+    "keywords": "relay forward proxy tunnel token address node name feishu lark web terminal 转发 中转 隧道 令牌 地址 节点 名称 飞书 网页终端"
+  },
+  {
+    "id": "remote-hosts-discovery",
+    "target": "remote-hosts-discovery",
+    "page": "remoteHosts",
+    "section": "Machines on the Relay",
+    "title": "Machines on the Relay",
+    "detail": "See the other Fugue Servers on your relay and connect to one with its token.",
+    "keywords": "relay discover discovery nodes machines online list 转发 发现 在线 机器 节点 列表"
+  },
+  {
+    "id": "remote-hosts-this-mac",
+    "target": "remote-hosts-this-mac",
+    "page": "remoteHosts",
+    "section": "Connect to This Mac",
+    "title": "Connect to This Mac",
+    "detail": "Show this Mac's pairing link and QR code, and copy its token, so another machine can connect.",
+    "keywords": "pair pairing qr code link token share this mac 配对 二维码 链接 令牌 本机"
+  },
+  {
+    "id": "notification-position",
+    "target": "notification-position",
+    "page": "notifications",
+    "section": "In-App Notifications",
+    "title": "Notification position",
+    "detail": "Choose where in-app notifications appear.",
+    "keywords": "in app top bottom left center right"
+  },
+  {
+    "id": "program-activity",
+    "target": "program-activity",
+    "page": "notifications",
+    "section": "Program Activity",
+    "title": "Program activity",
+    "detail": "Choose how status from processes and agents shows in tabs, notifications, the Dock badge and sounds.",
+    "keywords": "working blocked error done tabs system notifications dock badge sound idle processes"
+  },
+  {
+    "id": "terminal-notifications",
+    "target": "terminal-notifications",
+    "page": "notifications",
+    "section": "System Notifications",
+    "title": "Terminal notifications",
+    "detail": "Programs can send notifications with OSC 9 or OSC 777",
+    "keywords": "osc 9 777 permission macos alerts"
+  },
+  {
+    "id": "developer-mode",
+    "target": "developer-mode",
+    "page": "developer",
+    "section": "Developer",
+    "title": "Developer Mode",
+    "detail": "Reveal settings for development and debugging.",
+    "keywords": "debug development diagnostics"
+  },
+  {
+    "id": "developer-local-api",
+    "target": "developer-local-api",
+    "page": "developer",
+    "section": "Local API",
+    "title": "Local API URL",
+    "detail": "Inspect the local API endpoint when Developer Mode is enabled.",
+    "keywords": "unix endpoint socket copy developer"
+  },
+  {
+    "id": "developer-installation",
+    "target": "developer-installation",
+    "page": "developer",
+    "section": "Fugue Installation",
+    "title": "Installation status",
+    "detail": "Check whether the included Fugue tools are ready to run.",
+    "keywords": "version app cli launcher details developer"
+  },
+  {
+    "id": "developer-experimental",
+    "target": "developer-experimental",
+    "page": "developer",
+    "section": "Experimental",
+    "title": "Metal terminal renderer",
+    "detail": "Accelerate terminal grid and glyph rendering on GPU using a Metal glyph atlas.",
+    "keywords": "metal gpu terminal renderer glyph atlas experimental"
+  }
+]

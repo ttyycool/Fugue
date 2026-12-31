@@ -130,7 +130,7 @@ final class PaneDragTests: XCTestCase {
                 root.layoutSubtreeIfNeeded()
                 let bitmap = try XCTUnwrap(root.bitmapImageRepForCachingDisplay(in: root.bounds))
                 root.cacheDisplay(in: root.bounds, to: bitmap)
-                let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                let repo = Checkout.root
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
                     .write(to: repo.appendingPathComponent(".build/reference-drop-preview-\(placement.rawValue).png"))
                 if placement == .swap {

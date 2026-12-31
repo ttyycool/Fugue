@@ -18,9 +18,7 @@ final class BackgroundBadgeParityTests: XCTestCase {
     }
 
     static func cases() throws -> [Case] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/background-badge-cases.json")
-        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: SharedFiles.fixture("background-badge-cases.json")) as? [String: Any])
         return try XCTUnwrap(root["cases"] as? [[String: Any]]).map {
             Case(name: $0["name"] as? String ?? "", records: $0["records"] as? [String: [String: Any]] ?? [:],
                  phase: $0["phase"] as? String, dots: $0["dots"] as? Bool)

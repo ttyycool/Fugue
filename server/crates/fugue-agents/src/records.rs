@@ -59,7 +59,7 @@ pub fn task_kind(id: &str, app: &str) -> BgTaskKind {
 
 /// What runs apart from the agent's own turn, None when nothing does. Same rules as Swift's
 /// `BackgroundWorkClassifier.classify`, so both apps and the server read records the same way
-/// (checked against `Tests/FugueTests/Fixtures/background-badge-cases.json`).
+/// (checked against `shared/fixtures/background-badge-cases.json`).
 ///
 /// Once the user has sent Claude Code a prompt while its shells run, its turns end with a main
 /// record that says done (idle after `/clear`) beside theirs, no more with "1 shell still

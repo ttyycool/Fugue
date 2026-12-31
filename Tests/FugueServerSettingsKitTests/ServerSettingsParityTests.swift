@@ -255,10 +255,6 @@ final class ServerSettingsParityTests: XCTestCase {
         XCTAssertEqual(SL("Enable precondition script"), "启用前置条件脚本")
         XCTAssertEqual(SL("Pair Mobile Device"), "配对移动端")
         XCTAssertEqual(SL("Settings…"), "设置…")
-        // The two tables never word the same key differently.
-        for (key, value) in ServerSettingsStrings.zhHansParity {
-            if let earlier = ServerSettingsStrings.zhHans[key] { XCTAssertEqual(earlier, value, key) }
-        }
     }
 
     // MARK: A real fugue-server

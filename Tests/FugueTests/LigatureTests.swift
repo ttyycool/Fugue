@@ -1,13 +1,14 @@
 import AppKit
 import CoreText
 import CTerminal
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
 final class LigatureTests: XCTestCase {
     override func setUp() { super.setUp(); _ = NSApplication.shared; _ = NSApp.setActivationPolicy(.prohibited) }
     private func codeFont() throws -> NSFont {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let file = root.appendingPathComponent(".cache/ghostty/pkg/freetype/res/FiraCode-Regular.ttf")
         guard FileManager.default.fileExists(atPath: file.path) else { throw XCTSkip("Pinned Ghostty Fira Code test font absent") }
         var error: Unmanaged<CFError>?
@@ -96,7 +97,7 @@ final class LigatureTests: XCTestCase {
             sum += abs(a.redComponent-b.redComponent) + abs(a.greenComponent-b.greenComponent) + abs(a.blueComponent-b.blueComponent)
         } }
         XCTAssertLessThan(sum / CGFloat(off.pixelsWide * off.pixelsHigh * 3), 0.005, "Shaping must not move ordinary glyphs away from their original cells")
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".cache/ligature-rendering-check")
+        let root = Checkout.root.appendingPathComponent(".cache/ligature-rendering-check")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try XCTUnwrap(off.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("menlo-off.png"))
         try XCTUnwrap(on.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("menlo-on.png"))
@@ -170,7 +171,7 @@ final class LigatureTests: XCTestCase {
         let bytes = Array("\u{1b}[?25l\u{1b}[2J\u{1b}[H!= -> === <= >=\r\nX   X   X   X".utf8)
         tc_terminal_write(pane.engine, bytes, bytes.count)
         let original = pane.capture()
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".cache/ligature-rendering-check")
+        let root = Checkout.root.appendingPathComponent(".cache/ligature-rendering-check")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         var images: [NSBitmapImageRep] = [], cells: [NSRect] = []
         for enabled in [false, true] {

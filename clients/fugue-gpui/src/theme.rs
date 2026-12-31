@@ -9,7 +9,7 @@ pub(crate) use import::hex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const BUNDLED_CATALOG: &[u8] = include_bytes!("../../../Sources/Fugue/Themes/catalog.json.lzfse");
+const BUNDLED_CATALOG: &[u8] = include_bytes!("../../../shared/resources/Themes/catalog.json.lzfse");
 
 #[derive(Debug, Clone, Deserialize)]
 struct RawCatalog {

@@ -2,7 +2,7 @@
 //! (Nerd Font private-use glyphs: folders, branches, powerline marks) as the app does.
 //!
 //! The app draws a private-use glyph from the user's font, else the user's fallback fonts, else
-//! the font it bundles (`Sources/Fugue/SymbolFonts/SymbolsNerdFont-Regular.ttf.lzfse`,
+//! the font it bundles (`shared/resources/SymbolFonts/SymbolsNerdFont-Regular.ttf.lzfse`,
 //! `TerminalCustomGlyphs.resolve` and `bundledSymbolsFont`). The server runs
 //! without the app (on Linux too), so it embeds the same font: `assets/symbols-nerd-font.ttf.gz` is
 //! that TTF, decompressed and gzipped (WebShellServerAssetsTests checks it is the app's, and

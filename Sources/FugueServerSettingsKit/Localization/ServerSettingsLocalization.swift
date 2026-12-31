@@ -1,9 +1,9 @@
 import Foundation
+import FugueSettingsUI
 import SwiftUI
 
 /// The language the server settings are shown in. English strings in the source are the keys;
-/// Simplified Chinese comes from `ServerSettingsStrings.zhHans`, worded as the Terminal app's
-/// Settings word the same items.
+/// Simplified Chinese comes from the table every client reads (`SharedResources.chinese`).
 public enum ServerSettingsLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case simplifiedChinese = "zh-Hans"
@@ -66,10 +66,7 @@ public enum SystemTextLanguage {
 /// `english` in the settings language.
 public func SL(_ english: String) -> String {
     guard ServerSettingsLocalization.language == .simplifiedChinese else { return english }
-    return ServerSettingsStrings.zhHans[english] ?? ServerSettingsStrings.zhHansParity[english]
-        ?? ServerSettingsStrings.zhHansPermissions[english] ?? ServerSettingsStrings.zhHansLook[english]
-        ?? ServerSettingsStrings.zhHansTerminal[english] ?? ServerSettingsStrings.zhHansInstall[english]
-        ?? ServerSettingsStrings.zhHansAgentCommands[english] ?? english
+    return SharedResources.chinese[english] ?? english
 }
 
 /// `format` in the settings language, filled in with `arguments`.

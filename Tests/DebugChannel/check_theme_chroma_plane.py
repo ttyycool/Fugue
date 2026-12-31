@@ -26,7 +26,7 @@ def sample(image,rect,point):
     return [int(statistics.median(pixel[k]for pixel in pixels))for k in range(3)]
 
 def check(reference_report,candidate):
-    fixture=json.loads((ROOT/'Tests/FugueTests/Fixtures/reference-theme-chroma-picker-1696.json').read_text())
+    fixture=json.loads((ROOT/'shared/fixtures/reference-theme-chroma-picker-1696.json').read_text())
     path=Path(reference_report);digest=hashlib.sha256(path.read_bytes()).hexdigest();source=json.loads(path.read_text())
     settled=digest==fixture.get('settledPlaneReference',{}).get('sourceReportSHA256')
     if settled:

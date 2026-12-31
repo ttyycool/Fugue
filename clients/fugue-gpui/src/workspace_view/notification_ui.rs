@@ -32,7 +32,7 @@ pub(super) fn sized_icon(tab: SettingsTab, dark: bool, size: f32) -> gpui::AnyEl
         SettingsTab::Notifications => art!("Notifications", dark),
         SettingsTab::Developer => art!("Developer", dark),
         SettingsTab::RemoteHosts => art!(
-            "../../../../Sources/Fugue/SettingsArt/SettingsIconRemote",
+            "../../../../shared/resources/SettingsArt/SettingsIconRemote",
             dark
         ),
         SettingsTab::Activity(Status::Working) => art!("NotiProgress", dark),

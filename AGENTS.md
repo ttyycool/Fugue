@@ -14,6 +14,8 @@ and Claude Code reads it through `CLAUDE.md`.
 ## Where things are described
 
 - `README.md`: what is in the repository, how to build and run each part.
+- `shared/README.md`: files more than one client reads. Put text, tables and pictures that several
+  platforms show there, not in one of them.
 - `docs/rust-server-architecture.md`: `fugue-server`, its protocol and the files it keeps.
 - `docs/fugue-deck-install.md`: how Fugue, Fugue Agents and the server install, update and restart.
 - `relay/README.md` (Chinese): deploying the relay.

@@ -319,12 +319,12 @@ mod tests {
             feishu::switch_patch(bot, "allow_inbound_control", true),
             (true, json!({"bridge":{"allow_inbound_control":false}}))
         );
-        let mac = include_str!("../../../../../Sources/FugueServerSettingsKit/UI/FeishuPage.swift");
-        let mut remaining = mac.split_once("static let launcherAgents:").unwrap().1;
-        for agent in LauncherAgent::ALL {
-            let item = format!(r#"("{}", "{}")"#, agent.raw(), agent.display_name());
-            remaining = remaining.split_once(item.as_str()).unwrap().1;
-        }
+        // Every client offers these agents in this order.
+        let agents: Value =
+            serde_json::from_str(include_str!("../../../../../shared/contracts/agents.json")).unwrap();
+        let ours: Vec<_> = LauncherAgent::ALL.iter()
+            .map(|a| json!({"id":a.raw(),"name":a.display_name()})).collect();
+        assert_eq!(agents["launcher"], json!(ours));
         assert_eq!(
             s.launcher_patch(Some("demo"), "claude"),
             Some(json!({"bridge":{"default_launcher_agent":"claude"}}))

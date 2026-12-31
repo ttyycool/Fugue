@@ -162,8 +162,7 @@ final class RemoteHostReconnectTests: XCTestCase {
     // MARK: - Helpers
 
     private func startRelay(port: UInt16, token: String, state: URL) throws -> Process {
-        let repoRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let repoRoot = Checkout.root
         guard let python = ["/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
             .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
             throw XCTSkip("no python3")

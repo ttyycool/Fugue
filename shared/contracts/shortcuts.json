@@ -1,0 +1,135 @@
+[
+  {
+    "section": "Global",
+    "actions": [
+      "toggleVisibility"
+    ]
+  },
+  {
+    "section": "Window",
+    "actions": [
+      "newWindow",
+      "closeWindow",
+      "toggleFullScreen",
+      "closePane"
+    ]
+  },
+  {
+    "section": "App",
+    "actions": [
+      "palette",
+      "settings",
+      "diagnostics",
+      "openOnboarding",
+      "grantPermissions",
+      "copyVersionInfo",
+      "copyDebugInfo",
+      "installUpdate",
+      "relaunchUpdateWhenIdle",
+      "dismissNotice",
+      "changeShortcut",
+      "installAgents"
+    ]
+  },
+  {
+    "section": "Session",
+    "actions": [
+      "newSession",
+      "changeSession",
+      "nextSession",
+      "previousSession",
+      "renameWorkspace",
+      "closeSession",
+      "refreshSessions",
+      "collapseSession",
+      "expandSession",
+      "collapseOtherSessions"
+    ]
+  },
+  {
+    "section": "Tab",
+    "actions": [
+      "newTab",
+      "closeTab",
+      "renameTab",
+      "nextTab",
+      "previousTab",
+      "chooseTab.0",
+      "chooseTab.1",
+      "chooseTab.2",
+      "chooseTab.3",
+      "chooseTab.4",
+      "chooseTab.5",
+      "chooseTab.6",
+      "chooseTab.7",
+      "chooseTab.-1",
+      "moveTabLeft",
+      "moveTabRight",
+      "moveTabToWindow"
+    ]
+  },
+  {
+    "section": "Pane",
+    "actions": [
+      "splitLeft",
+      "splitColumns",
+      "splitUp",
+      "splitRows",
+      "splitBestFit",
+      "focusPaneDirection.0",
+      "focusPaneDirection.1",
+      "focusPaneDirection.2",
+      "focusPaneDirection.3",
+      "nextPane",
+      "previousPane",
+      "movePaneDirection.0",
+      "movePaneDirection.1",
+      "movePaneDirection.2",
+      "movePaneDirection.3",
+      "floatPane",
+      "minimizeFloating",
+      "minimizeAllFloating",
+      "zoomPane",
+      "closePaneOnly",
+      "balanceSplits",
+      "movePaneToNewTab",
+      "movePaneToTab",
+      "goToDirectory",
+      "insertPath",
+      "copyPaneID",
+      "jumpToPreviousPrompt",
+      "jumpToNextPrompt",
+      "clearTerminal",
+      "resetTerminal"
+    ]
+  },
+  {
+    "section": "Keys",
+    "actions": []
+  },
+  {
+    "section": "Find",
+    "actions": [
+      "find",
+      "findOlder",
+      "findNewer"
+    ]
+  },
+  {
+    "section": "View",
+    "actions": [
+      "largerFont",
+      "smallerFont",
+      "resetFont",
+      "toggleSidebar",
+      "activity",
+      "showActivityBySession",
+      "showActivityByPriority",
+      "focusTabFilter",
+      "toggleTabStyle",
+      "changeTheme",
+      "copyConfigurationPath",
+      "reloadConfiguration"
+    ]
+  }
+]

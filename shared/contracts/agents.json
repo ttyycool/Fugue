@@ -1,0 +1,31 @@
+{
+  "launcher": [
+    {
+      "id": "codex",
+      "name": "Codex"
+    },
+    {
+      "id": "traex",
+      "name": "TRAE"
+    },
+    {
+      "id": "claude",
+      "name": "Claude Code"
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor"
+    }
+  ],
+  "logos": [
+    "claude",
+    "codex",
+    "trae",
+    "antigravity",
+    "cursor"
+  ]
+}

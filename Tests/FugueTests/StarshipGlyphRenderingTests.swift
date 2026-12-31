@@ -71,10 +71,7 @@ final class StarshipGlyphRenderingTests: XCTestCase {
         tc_terminal_write(pane.engine, bytes, bytes.count)
 
         let rep = try renderRetinaBitmap(view: view)
-        let previewURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let previewURL = Checkout.root
             .appendingPathComponent(".cache/starship-rendered-preview.png")
         if let png = rep.representation(using: .png, properties: [:]) {
             try? FileManager.default.createDirectory(at: previewURL.deletingLastPathComponent(), withIntermediateDirectories: true)

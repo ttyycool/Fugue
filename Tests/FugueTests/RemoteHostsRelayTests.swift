@@ -45,7 +45,7 @@ final class RemoteHostsRelayEndToEndTests: XCTestCase {
     }
 
     private var repoRoot: URL {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        Checkout.root
     }
 
     private func startRelay(token: String) throws -> UInt16 {

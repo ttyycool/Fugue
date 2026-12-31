@@ -110,8 +110,8 @@ public enum FeishuScopes {
         }
     }
 
-    /// The tenant scopes Fugue's bot needs (`FeishuSetupPlan.requiredScopes` in the Terminal;
-    /// `ServerSettingsDriftTests` keeps the two lists equal).
+    /// The tenant scopes Fugue's bot needs. Every client asks for these
+    /// (`shared/contracts/feishu-scopes.json`; `SharedContractsTests`).
     public static let required: [String] = [
         "application:application:self_manage",
         "im:message",

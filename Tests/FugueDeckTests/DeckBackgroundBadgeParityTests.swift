@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import FugueTestDefaults
 import XCTest
 import FugueStatusGlyphs
 @testable import FugueDeck
@@ -11,9 +12,7 @@ import FugueStatusGlyphs
 @MainActor
 final class DeckBackgroundBadgeParityTests: XCTestCase {
     private func cases() throws -> [[String: Any]] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("FugueTests/Fixtures/background-badge-cases.json")
-        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: SharedFiles.fixture("background-badge-cases.json")) as? [String: Any])
         return try XCTUnwrap(root["cases"] as? [[String: Any]])
     }
 

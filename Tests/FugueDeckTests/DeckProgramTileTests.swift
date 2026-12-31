@@ -4,16 +4,6 @@ import XCTest
 
 /// Deck draws tab icons with the terminal's artwork and rules.
 final class DeckProgramTileTests: XCTestCase {
-    /// Deck's copy of the terminal's program glyphs must stay byte-identical: update both together.
-    func testTheArtworkIsTheTerminals() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        for file in ["catalog.json.lzfse", "fugue-catalog.json.lzfse", "glyphs.pack.lzfse"] {
-            let terminal = try Data(contentsOf: root.appendingPathComponent("Sources/Fugue/ProgramGlyphs/" + file))
-            let deck = try Data(contentsOf: root.appendingPathComponent("Sources/FugueDeck/Resources/ProgramGlyphs/" + file))
-            XCTAssertEqual(deck, terminal, "\(file) differs from Sources/Fugue/ProgramGlyphs: copy it again")
-        }
-    }
-
     /// The terminal's rule, cut out of the string: no working-directory lookup, so an empty
     /// name stays empty.
     func testProgramNamesAreCutFromTheString() {

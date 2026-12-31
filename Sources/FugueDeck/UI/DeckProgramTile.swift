@@ -3,7 +3,7 @@ import Compression
 import SwiftUI
 
 /// The Fugue terminal's tab icon tile, drawn the same way here: the same catalog and glyphs
-/// (`Resources/ProgramGlyphs`, kept byte-identical to `Sources/Fugue/ProgramGlyphs` by a test)
+/// (`shared/resources/ProgramGlyphs`)
 /// and the same tile drawing as `ProgramIconCatalog.tile` (Build 1853's program tiles), with the
 /// standard shell colours.
 enum DeckProgramTile {

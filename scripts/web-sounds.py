@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Web Shell's activity sounds: the app's seven (Sources/Fugue/ActivitySounds/*.caf, AAC at
-32 kHz) in one asset a browser can play, Sources/Fugue/WebTerminalAssets/fugue-sounds.bin.gz.
+"""The Web Shell's activity sounds: the app's seven (shared/resources/ActivitySounds/*.caf, AAC at
+32 kHz) in one asset a browser can play, shared/resources/WebTerminalAssets/fugue-sounds.bin.gz.
 
 The AAC inside each CAF is copied, not encoded again, into an MP4 (m4a) file with ffmpeg, so the
 browser plays the app's bytes. The asset is `FGSN`, a 4-byte little-endian header length, a JSON
@@ -15,8 +15,8 @@ import gzip, io, json, struct, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = ROOT / 'Sources/Fugue/ActivitySounds'
-ASSET = ROOT / 'Sources/Fugue/WebTerminalAssets/fugue-sounds.bin.gz'
+SOURCES = ROOT / 'shared/resources/ActivitySounds'
+ASSET = ROOT / 'shared/resources/WebTerminalAssets/fugue-sounds.bin.gz'
 # ProgramActivitySound, in the app's order.
 NAMES = ['attention', 'warning', 'error', 'success', 'ready', 'loading', 'tap']
 

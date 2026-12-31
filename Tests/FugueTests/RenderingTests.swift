@@ -14,8 +14,7 @@ final class RenderingTests: XCTestCase {
             let inactivePaneSurface: String?
         }
         struct Reference: Decodable { let themes: [String: Colors] }
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
+        let repo = Checkout.root
         let reference = try JSONDecoder().decode(Reference.self, from: Data(contentsOf:
             repo.appendingPathComponent("scripts/data/reference-native-chrome-colors.json")))
         let expected = try XCTUnwrap(reference.themes["lavender-postcard"])
@@ -375,8 +374,7 @@ final class RenderingTests: XCTestCase {
             try sample(NSPoint(x: view.bounds.maxX - 1, y: first.midY), expected: theme.selection)
             try sample(NSPoint(x: view.bounds.maxX - 1, y: second.midY), expected: theme.background)
             XCTAssertEqual(view.selectionText(), "AB中🙂e\u{301}\nNEXT")
-            let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent()
+            let repo = Checkout.root
             try XCTUnwrap(image.representation(using: .png, properties: [:]))
                 .write(to: repo.appendingPathComponent(".build/terminal-selection-\(dark ? "dark" : "light").png"))
         }

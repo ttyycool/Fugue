@@ -29,7 +29,7 @@ fn kind(v: Option<&Value>) -> i32 {
 #[test]
 fn background_badge_cases_match_both_apps() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../Tests/FugueTests/Fixtures/background-badge-cases.json");
+        .join("../../../shared/fixtures/background-badge-cases.json");
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let file: Value = serde_json::from_str(&raw).unwrap();
     let cases = file["cases"].as_array().unwrap();

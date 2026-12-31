@@ -95,7 +95,7 @@ final class ResizeTests: XCTestCase {
         let suite = TestDefaults.name("fugue-native-split-" + UUID().uuidString)
         let defaults = try XCTUnwrap(TestDefaults.suite(suite))
         defer { UserDefaults.standard.removeTestSuite(named: suite) }
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+        let repo = Checkout.root.path
         let model = WorkspaceModel(cwd: repo, defaults: defaults, startShell: false)
         model.fontSize = 12
         model.newTab()

@@ -549,7 +549,7 @@ rm -f "$app_dir/Contents/Resources/showcase.sh" \
 # Localization.swift reads the same main-bundle zh-Hans.lproj in packaged apps, so the duplicate
 # Localization copy inside Fugue_Fugue.bundle is stripped below.
 rm -rf "$app_dir/Contents/Resources/zh-Hans.lproj" "$app_dir/Contents/Resources/en.lproj"
-cp -R Sources/Fugue/Localization/zh-Hans.lproj "$app_dir/Contents/Resources/zh-Hans.lproj"
+cp -R shared/resources/Localization/zh-Hans.lproj "$app_dir/Contents/Resources/zh-Hans.lproj"
 mkdir -p "$app_dir/Contents/Resources/en.lproj"
 printf '/* English is the source language. */\n' > "$app_dir/Contents/Resources/en.lproj/Localizable.strings"
 # Replace the generated resource bundle as a unit: merging directories retains
@@ -566,8 +566,8 @@ rm -rf "$app_dir/Contents/Resources/Fugue_Fugue.bundle"
 mv "$resource_stage/Fugue_Fugue.bundle" "$app_dir/Contents/Resources/Fugue_Fugue.bundle"
 rmdir "$resource_stage"
 fast_cp .cache/ghostty/LICENSE "$app_dir/Contents/Resources/Ghostty-LICENSE"
-fast_cp Sources/Fugue/SymbolFonts/SymbolsNerdFont-LICENSE "$app_dir/Contents/Resources/SymbolsNerdFont-LICENSE"
-fast_cp Sources/CLua/LICENSE "$app_dir/Contents/Resources/Lua-LICENSE"
+fast_cp shared/resources/SymbolFonts/SymbolsNerdFont-LICENSE "$app_dir/Contents/Resources/SymbolsNerdFont-LICENSE"
+fast_cp shared/lua/LICENSE "$app_dir/Contents/Resources/Lua-LICENSE"
 # Resolve parent bundle id once before launching parallel sub-bundle staging/signing jobs.
 parent_id=$(plutil -extract CFBundleIdentifier raw "$app_dir/Contents/Info.plist")
 
@@ -623,8 +623,8 @@ if [ -x "$binary_dir/FugueServerHelper" ]; then
             fast_cp "$binary_dir/FugueServerHelper" "$server_helper_app/Contents/MacOS/FugueServerHelper"
             chmod 755 "$server_helper_app/Contents/MacOS/FugueServerHelper"
         fi
-        # Fugue's arrow without the Terminal's `_` prompt cursor (Resources/FugueServerHelper/
-        # AppIconSource, built by `scripts/build-app-icon.sh --server-helper`): System Settings and
+        # Fugue's arrow without the Terminal's `_` prompt cursor (shared/icons/
+        # server, built by `scripts/build-app-icon.sh --server-helper`): System Settings and
         # Finder show it beside "Fugue Server". As Fugue's own icon, it comes from the Icon Composer
         # document compiled into Assets.car: macOS 26 shrinks a plain .icns of another shape into a
         # grey frame. The .icns (actool's rendering, in the system's shape) is the fallback without
@@ -751,6 +751,8 @@ if [ -x "$binary_dir/FugueDeck" ] && [ -d "$binary_dir/Fugue_FugueDeck.bundle" ]
             strip "$deck_stage/Fugue Agents.app/Contents/MacOS/FugueDeck"
         fi
         fast_cp_r "$binary_dir/Fugue_FugueDeck.bundle" "$deck_stage/Fugue Agents.app/Contents/Resources/"
+        # The build machine's record of the glyphs' sources, as left out of Fugue's own bundle above.
+        rm -f "$deck_stage/Fugue Agents.app/Contents/Resources/Fugue_FugueDeck.bundle/ProgramGlyphs/provenance.json"
         fast_cp Resources/FugueDeck/AppIcon.icns "$deck_stage/Fugue Agents.app/Contents/Resources/AppIcon.icns"
         deck_plist="$deck_stage/Fugue Agents.app/Contents/Info.plist"
         cp Resources/FugueDeck/Info.plist "$deck_plist"

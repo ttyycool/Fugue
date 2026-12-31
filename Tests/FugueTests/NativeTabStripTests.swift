@@ -305,8 +305,7 @@ final class NativeTabStripTests: XCTestCase {
             if width == 760 {
                 let image = try XCTUnwrap(root.bitmapImageRepForCachingDisplay(in: root.bounds))
                 root.cacheDisplay(in: root.bounds, to: image)
-                let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-                    .deletingLastPathComponent().deletingLastPathComponent()
+                let repo = Checkout.root
                 try XCTUnwrap(image.representation(using: .png, properties: [:]))
                     .write(to: repo.appendingPathComponent(".build/workspace-name-minimum.png"))
             }

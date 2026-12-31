@@ -81,7 +81,7 @@ def package(folder, gui, agents, server, cli, dll, host):
     files = {
         "Fugue.exe": gui,
         "Fugue Agents.exe": agents,
-        "SymbolsNerdFont-LICENSE": ROOT / "Sources/Fugue/SymbolFonts/SymbolsNerdFont-LICENSE",
+        "SymbolsNerdFont-LICENSE": ROOT / "shared/resources/SymbolFonts/SymbolsNerdFont-LICENSE",
         "server/fugue.exe": cli,
         "server/ghostty-vt.dll": dll,
         "server/Fugue Host.exe": host,

@@ -1,8 +1,8 @@
 #!/bin/sh
 # The Web Shell page: clients/fugue-web/index.html is its source; fugue-server and the Mac app
-# serve Sources/Fugue/WebTerminalAssets/index.html.gz, made from it here. The page's command
+# serve shared/resources/WebTerminalAssets/index.html.gz, made from it here. The page's command
 # palette, clients/fugue-web/palette.js, is loaded by the page on first use; it is served from
-# Sources/Fugue/WebTerminalAssets/fugue-palette.js.gz, also made here.
+# shared/resources/WebTerminalAssets/fugue-palette.js.gz, also made here.
 #
 #   sh scripts/build-web-shell.sh           # regenerate both .gz files after editing a source
 #   sh scripts/build-web-shell.sh --check   # exit 1 when either disagrees with its source
@@ -23,9 +23,9 @@
 set -eu
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 source_file="$repo_dir/clients/fugue-web/index.html"
-gz_file="$repo_dir/Sources/Fugue/WebTerminalAssets/index.html.gz"
+gz_file="$repo_dir/shared/resources/WebTerminalAssets/index.html.gz"
 palette_source="$repo_dir/clients/fugue-web/palette.js"
-palette_gz="$repo_dir/Sources/Fugue/WebTerminalAssets/fugue-palette.js.gz"
+palette_gz="$repo_dir/shared/resources/WebTerminalAssets/fugue-palette.js.gz"
 
 served() {
     python3 - "$source_file" <<'PY'

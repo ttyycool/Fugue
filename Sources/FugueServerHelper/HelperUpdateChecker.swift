@@ -70,8 +70,8 @@ final class HelperUpdateChecker: NSObject {
 
     private enum Text { case available, install, installing }
 
-    /// This file's three strings, in the settings language (the helper's other strings are in
-    /// `ServerSettingsStrings`).
+    /// This file's three strings, in the settings language (the helper's other strings are in the
+    /// shared table, `SL()`).
     private static func text(_ text: Text) -> String {
         let chinese = ServerSettingsLocalization.language == .simplifiedChinese
         switch text {

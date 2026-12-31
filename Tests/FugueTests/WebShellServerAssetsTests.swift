@@ -2,6 +2,7 @@ import AppKit
 import CoreText
 import Foundation
 import ImageIO
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -14,8 +15,7 @@ import XCTest
 /// the page draws the terminal's icons with, as the app's font cascade does.
 /// Run with FUGUE_WRITE_SERVER_WEB_ASSETS=1 to write them again after the catalogs change.
 final class WebShellServerAssetsTests: XCTestCase {
-    private static let assets: URL = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    private static let assets: URL = Checkout.root
         .appendingPathComponent("server/crates/fugue-feishu/assets")
     private var writing: Bool { ProcessInfo.processInfo.environment["FUGUE_WRITE_SERVER_WEB_ASSETS"] == "1" }
 

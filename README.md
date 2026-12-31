@@ -25,6 +25,7 @@ side, in sessions that survive app restarts and can be picked up from any browse
 | `Sources/Fugue` | The macOS terminal app (Swift, AppKit) |
 | `Sources/FugueDeck` | Fugue Agents, the conversation window, bundled inside Fugue.app |
 | `server/` | `fugue-server`, which runs the terminals, and the `fugue` command-line tool (Rust; macOS, Linux and Windows) |
+| `shared` | What every client reads: translations, tables, themes, icons, sounds, help ([shared/README.md](shared/README.md)) |
 | `clients/fugue-web` | The Web Shell page that `fugue-server` serves |
 | `clients/fugue-gpui` | The Windows desktop client (Rust, GPUI), in development |
 | `clients/fugue-flutter` | A mobile client for iOS and Android, in development |
@@ -125,7 +126,7 @@ that establishes the controlling terminal and becomes the shell under the same
 PID. UI pane creation schedules PTY launch off the main thread, preserving early
 input and the latest grid size. Closing a starting pane cancels its launch or
 reaps the late child; application exit waits for that ownership handoff too.
-Theme data is checked in (`Sources/CTerminal/theme_data.h` and `Sources/Fugue/Themes`), so ordinary
+Theme data is checked in (`Sources/CTerminal/theme_data.h` and `shared/resources/Themes`), so ordinary
 builds generate nothing.
 
 The theme catalog and the persisted
@@ -269,7 +270,7 @@ the same mode. Every smoke run closes its owned windows, PTYs and recorder.
 ### Web Shell against the desktop
 
 The Web Shell page's source is `clients/fugue-web/index.html`; fugue-server and the Mac app
-serve `Sources/Fugue/WebTerminalAssets/index.html.gz`, regenerated from it with
+serve `shared/resources/WebTerminalAssets/index.html.gz`, regenerated from it with
 `sh scripts/build-web-shell.sh` (`--check` compares them; the fugue-feishu test
 `page_gz_matches_its_source` fails when they disagree).
 
@@ -714,7 +715,7 @@ Tabs, pane headers and drag captions share the bundled program catalog in
 `scripts/data/reference-program-glyphs.json`. Shells use the terminal glyph; program
 names use exact aliases with an unknown fallback. Titles do not select icons.
 Ordinary builds and runtime use only the bundled resources, whose origin is recorded in
-`Sources/Fugue/ProgramGlyphs/NOTICE.md`. By default, multi-pane tabs show
+`shared/resources/ProgramGlyphs/NOTICE.md`. By default, multi-pane tabs show
 the current pane and up to two recently focused panes as real program tiles;
 Settings can hide them or raise the limit to five.
 The same stack is used by Above/Sidebar tabs and drag previews, with Compact and
@@ -825,5 +826,5 @@ options.
 
 Fugue is licensed under the [Apache License 2.0](LICENSE). Bundled third-party code, fonts and artwork
 keep their own terms, which the license does not change: see the `NOTICE.md` and license files next to
-them, for example in `Sources/CLua`, `Sources/Fugue/SymbolFonts`, `Sources/Fugue/ProgramGlyphs`,
-`Sources/Fugue/ActivitySounds` and `Sources/Fugue/SettingsArt`.
+them, for example in `shared/lua`, `shared/resources/SymbolFonts`, `shared/resources/ProgramGlyphs`,
+`shared/resources/ActivitySounds` and `shared/resources/SettingsArt`.

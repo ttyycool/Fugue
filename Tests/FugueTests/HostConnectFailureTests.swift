@@ -1,5 +1,6 @@
 import Darwin
 import FugueServerSettingsKit
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -7,7 +8,7 @@ import XCTest
 /// fugue-server" whatever went wrong. Fugue Agents' client has the same checks in
 /// `DeckHostConnectFailureTests`, the server's in `remote_web.rs`.
 final class HostConnectFailureTests: XCTestCase {
-    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    private static let root = Checkout.root
 
     private var language = Localization.shared.language
 

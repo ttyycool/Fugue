@@ -223,7 +223,7 @@ async fn a_task_starts_its_agent_with_the_users_alias_function_or_script() {
     // The user looks after one that never started and opens an editor in its terminal: that is
     // no agent, and the run still fails for want of one. In Fugue's own zsh and bash integration,
     // in a zsh that only marks its prompts and in a bash that marks nothing.
-    let integration = std::fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Sources/Fugue/ShellIntegration")).unwrap();
+    let integration = std::fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../shared/resources/ShellIntegration")).unwrap();
     let integrated = home.join("integrated");
     std::fs::create_dir_all(&integrated).unwrap();
     std::fs::write(integrated.join(".zshrc"), format!("path=($HOME/bin $path)\nsource '{}/startup.zsh'\n", integration.display())).unwrap();

@@ -37,7 +37,7 @@ try:
   assert 'support is missing'in run(copied,'missing-packaged-support',['--check-config',ROOT/'docs/examples/keymap-module.lua'],1,False)
  resources=app/'Contents/Resources/Fugue_Fugue.bundle'
  for directory in ['ShellIntegration','ProgramGlyphs','Themes','InterfaceMaterials','SettingsArt','LuaConfig']:assert(resources/directory).is_dir(),directory
- assert(app/'Contents/Resources/Lua-LICENSE').read_bytes()==(ROOT/'Sources/CLua/LICENSE').read_bytes()
+ assert(app/'Contents/Resources/Lua-LICENSE').read_bytes()==(ROOT/'shared/lua/LICENSE').read_bytes()
  dependencies=subprocess.check_output(['otool','-L',str(binary)],text=True).splitlines()[1:]
  assert not any(re.search(r'/(liblua|libluajit)[^/]*\.dylib',line)for line in dependencies),dependencies
  subprocess.run(['codesign','--verify','--strict',str(app)],check=True,capture_output=True)

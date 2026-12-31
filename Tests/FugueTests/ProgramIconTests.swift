@@ -1,6 +1,7 @@
 import AppKit
 import CTerminal
 import CryptoKit
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -63,8 +64,8 @@ final class ProgramIconTests: XCTestCase {
     }
     func testEveryBundledGlyphLoadsAndMatchesExportProvenance() throws {
         let catalog = try XCTUnwrap(ProgramIconCatalog.shared)
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let resources = root.appendingPathComponent("Sources/Fugue/ProgramGlyphs")
+        let root = Checkout.root
+        let resources = root.appendingPathComponent("shared/resources/ProgramGlyphs")
         let provenance = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: resources.appendingPathComponent("provenance.json"))) as? [String: Any])
         let entries = try XCTUnwrap(provenance["glyphs"] as? [[String: Any]])
         XCTAssertEqual(catalog.glyphs.count, 153, "The base catalog contains 153 program glyphs")
@@ -115,7 +116,7 @@ final class ProgramIconTests: XCTestCase {
         }
     }
     func testTilesRenderAtBothDensitiesAndAppearances() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let output = root.appendingPathComponent(".cache/program-icon-render-check")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for dark in [false, true] { for side: CGFloat in [18, 22] { for program in programs {

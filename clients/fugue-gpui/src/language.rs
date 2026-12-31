@@ -1,4 +1,4 @@
-//! Share the English source keys and Simplified Chinese catalog with AppKit.
+//! The English source keys and the Simplified Chinese table every client shares.
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::HashMap, sync::LazyLock};
 
@@ -21,8 +21,8 @@ fn catalog_text(text: &'static str) -> Cow<'static, str> {
 }
 
 static CHINESE: LazyLock<HashMap<Cow<'static, str>, Cow<'static, str>>> = LazyLock::new(|| {
-    // Each UI label in the shared catalog is a single quoted key/value pair.
-    include_str!("../../../Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings")
+    // One table for every client; each label is a single quoted key/value pair.
+    include_str!("../../../shared/resources/Localization/zh-Hans.lproj/Localizable.strings")
         .lines()
         .filter_map(|line| {
             line.trim()
@@ -30,105 +30,7 @@ static CHINESE: LazyLock<HashMap<Cow<'static, str>, Cow<'static, str>>> = LazyLo
                 .strip_suffix("\";")?
                 .split_once("\" = \"")
         })
-        .chain(include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+AgentCommands.swift")
-            .lines().filter_map(|line|line.trim().trim_end_matches(',').strip_prefix('"')?.strip_suffix('"')?.split_once("\": \"")))
-        .chain(include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Permissions.swift")
-            .lines().filter_map(|line|line.trim().trim_end_matches(',').strip_prefix('"')?.strip_suffix('"')?.split_once("\": \"")))
-        .chain([
-            include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Install.swift"),
-            include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Look.swift"),
-            include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Terminal.swift"),
-            include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings+Parity.swift"),
-            include_str!("../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings.swift"),
-        ].into_iter().flat_map(str::lines).filter_map(|line| {
-            let pair = line.trim().trim_end_matches(',').strip_prefix('"')?.strip_suffix('"')?.split_once("\": \"")?;
-            matches!(pair.0, "Update the Fugue Server?"
-                | "The server restarts to finish the update. The terminal sessions hosted on it will be closed."
-                | "Registration failed." | "Feishu request failed" | "Default agent" | "Allow control from Feishu" | "Owner" | "Not paired yet" | "Forget"
-                | "The agent the launcher card picks first when you start a session from Feishu (/new)."
-                | "Messages from you and granted collaborators start agents and type into terminals."
-                | "Set when you first message the bot. Only the owner and granted collaborators can control agents from Feishu."
-                | "Server" | "Network" | "Web port" | "Listening on" | "Access token"
-                | "Fugue Server Settings" | "Allow LAN access" | "Status" | "Running"
-                | "Terminals" | "Log" | "Settings file" | "Copy Token" | "Apply" | "Revert" | "Copied"
-                | "How other machines and the relay list this server."
-                | "Fugue Server listens on every network interface, so phones and other machines on this network can connect. Its token still guards it."
-                | "The server's state, version, uptime, terminals, log and settings file."
-                | "The port browsers, phones and other Fugue apps connect to."
-                | "Let devices on this network reach the server."
-                | "The name other machines see for this server."
-                | "The token other machines need to control this server."
-                | "Edit Scheduled Task" | "New Scheduled Task" | "Task & Execution"
-                | "Task name" | "Delivery Mode" | "Launch Agent Session" | "Reminder Card Only"
-                | "Schedule" | "Delivery Target & Title" | "Prompt or reminder message" | "Precondition"
-                | "Enable precondition script" | "Runs only when script output is exactly 1; any other output skips silently."
-                | "Runtime Options" | "Send a Feishu alert card when a recurring trigger misses its catch-up window."
-                | "Silent execution" | "Do not post startup cards; only post when the agent calls fugue feishu send."
-                | "Idle Tab Close (h)" | "Leave blank for default; 0 disables auto-close" | "Create Task"
-                | "Optional" | "Prompt" | "Name" | "Model" | "Working Directory" | "Effort" | "Time Zone"
-                | "Title Template" | "Trigger" | "Target" | "Inherit Default" | "Direct Message" | "Dedicated Group"
-                | "One-shot" | "Interval" | "Work Calendar" | "No calendar" | "China" | "Workday" | "Rest day" | "Schedule Run History"
-                | "Started" | "Completed" | "Run Failed" | "Timed Out" | "Interrupted" | "Skipped (Calendar)"
-                | "Skipped (Overlap)" | "Skipped (Precondition)" | "Missed" | "Manual" | "Scheduled"
-                | "Completed at %@" | "Calendar Expired" | "Silent" | "None" | "Never" | "Inherit Default (%@)"
-                | "Consecutive failures: %d" | "Runs %d · Done %d · Skipped %d · Failed %d · Missed %d"
-                | "China Statutory Work Calendar" | "%@: Workday (%@)" | "%@: Rest day (%@)"
-                | "%@: Calendar error (%@)" | "%@: Manual run (calendar bypassed)" | "Untitled Task"
-                | "No scheduled task runs recorded yet." | "Enabled" | "Paused" | "Every %d min"
-                | "Next title preview: %@"
-                | "Leave blank to use default (%@)"
-                | "Default (%@h)"
-                | "Schedule name cannot be empty."
-                | "Schedule prompt cannot be empty."
-                | "Interval must be a positive integer number of minutes."
-                | "One-shot time must be a valid date and time (for example 2026-12-15 09:00 or ISO 8601)."
-                | "Invalid time zone '%@'. Use a valid IANA time zone (e.g. Asia/Singapore)."
-                | "Group target chat ID must start with oc_: %@"
-                | "Precondition script cannot be empty."
-                | "Tab idle close hours must be a non-negative number (0 disables auto-close)."
-                | "Schedule Defaults"
-                | "Used by every task that does not set its own."
-                | "Default Target"
-                | "Default Title Template"
-                | "Default Time Zone"
-                | "Max Run (h)"
-                | "Failure Alert"
-                | "Dedicated Workspace"
-                | "Workspace Name"
-                | "Scheduled Tasks"
-                | "Auto-update China Work Calendar"
-                | "Check Now"
-                | "Coverage through %@ · Last check: %@ (%@)"
-                | "Reading Fugue Server's settings…" | "Cannot reach Fugue Server"
-                | "Fugue Server closed the connection"
-                | "Remove %@?"
-                | "Saved; type to replace"
-                | "This Fugue Server does not install agent integrations. Update it to manage them here."
-                | "This Fugue Server does not run scheduled tasks. Update it to manage them here."
-                | "This Fugue Server does not keep a remote host list. Update it to share hosts between Fugue and Fugue Agents."
-                | "Fugue and Fugue Agents stop showing its sessions. The sessions keep running on that host."
-                | "Up to date"
-                | "Updated"
-                | "Not published yet"
-                | "Check failed"
-                | "Validation failed"
-                | "Disabled"
-                | "Never checked"
-                | "Refresh Groups"
-                | "No available groups"
-                | "Not found in discovered groups" | "Group: %@"
-                | "Workspace name cannot contain control characters."
-                | "Workspace name must be at most %d characters."
-                | "System (%@)"
-                | "Preview: %@"
-                | "Morning Brief"
-                | "Default IANA time zone for new cron tasks and interval/one-shot runtime (leave blank for system time zone)."
-                | "Hours to keep a completed scheduler tab open while idle (0 disables auto-close)."
-                | "Maximum runtime in hours before a scheduled run is marked timed out."
-                | "Consecutive failures before sending an alert to the task's target chat (>= 1)."
-                | "Run scheduled agent tabs inside a dedicated Fugue workspace session without stealing focus."
-                | "Session name for the dedicated scheduler workspace (leave blank for default, up to 60 characters).").then_some(pair)
-        }))
+        // Words of this client only. Text another client shows too belongs in the shared table.
         .chain([
             ("General", "通用"),
             ("Composer", "输入框"),

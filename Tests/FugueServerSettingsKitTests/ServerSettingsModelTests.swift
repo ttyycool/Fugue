@@ -123,7 +123,7 @@ final class ServerSettingsModelTests: XCTestCase {
         ServerSettingsLocalization.language = .simplifiedChinese
         XCTAssertEqual(SL("Remote Hosts"), "远程主机")
         XCTAssertEqual(SL("Scheduled Tasks"), "定时任务")
-        XCTAssertEqual(SL("Connect to a relay"), ServerSettingsStrings.zhHans["Connect to a relay"])
+        XCTAssertEqual(SL("Connect to a relay"), "连接到转发服务器")
         XCTAssertEqual(SL(format: "%d terminals", 3), "3 个终端")
         XCTAssertEqual(SL("Skill: Current"), "技能：已安装")
         ServerSettingsLocalization.language = .english

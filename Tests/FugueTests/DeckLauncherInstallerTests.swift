@@ -286,7 +286,7 @@ final class DeckLauncherInstallerTests: XCTestCase {
     /// Its revision moved past 1 so installed launchers from before that change are replaced, and
     /// past 2 with the rename to Fugue Agents.
     func testTheLauncherBundleStaysOutOfTheDock() throws {
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let repo = Checkout.root
         let data = try Data(contentsOf: repo.appendingPathComponent("Resources/FugueDeckLauncher/Info.plist"))
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         XCTAssertEqual(plist["LSUIElement"] as? Bool, true)

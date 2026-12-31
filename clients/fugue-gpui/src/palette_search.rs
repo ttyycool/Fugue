@@ -210,18 +210,15 @@ pub(crate) fn aliases(
 pub fn keywords(command: crate::chrome::AppCommand) -> &'static str {
     use crate::chrome::AppCommand::*;
     use std::{collections::HashMap, sync::LazyLock};
-    // Use the same pin-keyed catalog as the AppKit client.
-    static TABLE: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
-        include_str!("../../../Sources/Fugue/PaletteKeywords.swift")
-            .lines()
-            .filter_map(|line| {
-                line.trim()
-                    .trim_end_matches(',')
-                    .strip_prefix('"')?
-                    .strip_suffix('"')?
-                    .split_once("\": \"")
-            })
-            .collect()
+    // The pin-keyed table every client searches with, grouped by section.
+    static TABLE: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+        serde_json::from_str::<HashMap<String, HashMap<String, String>>>(include_str!(
+            "../../../shared/resources/Tables/palette-keywords.json"
+        ))
+        .expect("palette-keywords.json")
+        .into_values()
+        .flatten()
+        .collect()
     });
     if matches!(
         command,
@@ -229,7 +226,7 @@ pub fn keywords(command: crate::chrome::AppCommand) -> &'static str {
     ) {
         return "show app icon dock menu bar status item hide taskbar tray 任务栏 托盘";
     }
-    TABLE.get(pin_key(command)).copied().unwrap_or("")
+    TABLE.get(pin_key(command)).map(String::as_str).unwrap_or("")
 }
 
 pub fn pin_key(command: crate::chrome::AppCommand) -> &'static str {

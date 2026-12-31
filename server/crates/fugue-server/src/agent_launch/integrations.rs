@@ -33,9 +33,9 @@ pub const AGY_TURN_GROUP: &str = "fugue-turn-hooks";
 /// The status line's `Item` and `Step` kind.
 pub const STATUS_LINE: &str = "status_line";
 
-/// The skill the Terminal packages (`Sources/Fugue/AgentIntegration/SKILL.md`): one template, so
+/// The skill the Terminal packages (`shared/resources/AgentIntegration/SKILL.md`): one template, so
 /// the server's install and the Terminal's are the same bytes.
-pub const SKILL_TEMPLATE: &str = include_str!("../../../../../Sources/Fugue/AgentIntegration/SKILL.md");
+pub const SKILL_TEMPLATE: &str = include_str!("../../../../../shared/resources/AgentIntegration/SKILL.md");
 
 /// Which `fugue` command the skill and hooks run.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1089,7 +1089,7 @@ pub(super) async fn verify(
         fs::write(cwd.join("broken.png"), b"not an image").unwrap();
         fs::copy(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../Sources/Fugue/SettingsArt/InterfaceChoice-dark.heic"),
+                .join("../../shared/resources/SettingsArt/InterfaceChoice-dark.heic"),
             cwd.join("Appearance.heic"),
         )
         .unwrap();

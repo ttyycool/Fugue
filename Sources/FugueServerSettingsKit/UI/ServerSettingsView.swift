@@ -70,7 +70,7 @@ public enum ServerSettingsPage: String, CaseIterable, Identifiable, Sendable {
     public var sidebarItem: SettingsSidebarItem {
         SettingsSidebarItem(
             id: id, title: title, symbol: symbol, gradient: gradient,
-            art: art.map { name in { dark in SettingsArtwork.image(name, dark: dark, in: SettingsArtwork.fugueResources) } })
+            art: art.map { name in { dark in SettingsArtwork.image(name, dark: dark, in: SharedResources.bundle) } })
     }
 }
 

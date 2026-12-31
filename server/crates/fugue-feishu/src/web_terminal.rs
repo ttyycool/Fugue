@@ -4,7 +4,7 @@
 //!
 //! Every route is mounted at `/` and under `/t/<tunnel>` (behind `fugue_relay.py`); cookies are
 //! scoped to that mount prefix. The page and its xterm.js assets are the Mac app's
-//! (`Sources/Fugue/WebTerminalAssets`), embedded in the binary: nothing comes from a CDN.
+//! (`shared/resources/WebTerminalAssets`), embedded in the binary: nothing comes from a CDN.
 //!
 //! Routes:
 //! - `GET /w?token=<permanent>[&pane=<id>]`: the permanent link. Issues (or keeps) a session in
@@ -1653,12 +1653,12 @@ macro_rules! web_asset {
             content_type: $ty,
             integrity: $sri,
             etag: $etag,
-            gz: include_bytes!(concat!("../../../../Sources/Fugue/WebTerminalAssets/", $name, ".gz")),
+            gz: include_bytes!(concat!("../../../../shared/resources/WebTerminalAssets/", $name, ".gz")),
         }
     };
 }
 
-/// The Mac app's bundled page assets (`Sources/Fugue/WebTerminalAssets`, see its
+/// The Mac app's bundled page assets (`shared/resources/WebTerminalAssets`, see its
 /// `FeishuWebTerminalAssets`): the same files and integrity hashes.
 static ASSETS: &[Asset] = &[
     web_asset!("xterm.min.css", "text/css; charset=utf-8", "sha384-tStR1zLfWgsiXCF3IgfB3lBa8KmBe/lG287CL9WCeKgQYcp1bjb4/+mwN6oti4Co", "\"xterm-css-5.5.0\""),
@@ -1671,13 +1671,13 @@ static ASSETS: &[Asset] = &[
     web_asset!("addon-search.min.js", "application/javascript; charset=utf-8", "sha384-86LmRYuuZvNbzjJ7gcFKXZcXi8YHqiuLVAz9ichptrEx0IfWHcH7XRjQWA7K1Q5c", "\"xterm-search-0.15.0\""),
 ];
 
-static TEMPLATE_GZ: &[u8] = include_bytes!("../../../../Sources/Fugue/WebTerminalAssets/index.html.gz");
+static TEMPLATE_GZ: &[u8] = include_bytes!("../../../../shared/resources/WebTerminalAssets/index.html.gz");
 
 /// The command palette the page loads on first use (`clients/fugue-web/palette.js`, built by
 /// `scripts/build-web-shell.sh`). It changes with every edit, so its SRI and ETag are computed
 /// from its bytes rather than written down.
 const PALETTE_NAME: &str = "fugue-palette.js";
-static PALETTE_GZ: &[u8] = include_bytes!("../../../../Sources/Fugue/WebTerminalAssets/fugue-palette.js.gz");
+static PALETTE_GZ: &[u8] = include_bytes!("../../../../shared/resources/WebTerminalAssets/fugue-palette.js.gz");
 
 /// An asset whose SRI and ETag are computed from its bytes: the palette, the sounds and the page's
 /// parts.
@@ -1705,7 +1705,7 @@ fn builtin_palette() -> &'static HashedAsset {
 /// The activity sounds the page plays (the app's, `scripts/web-sounds.py`), fetched with their
 /// SRI the first time a sound plays. Changes only when the sounds do; hashed like the palette.
 const SOUNDS_NAME: &str = "fugue-sounds.bin";
-static SOUNDS_GZ: &[u8] = include_bytes!("../../../../Sources/Fugue/WebTerminalAssets/fugue-sounds.bin.gz");
+static SOUNDS_GZ: &[u8] = include_bytes!("../../../../shared/resources/WebTerminalAssets/fugue-sounds.bin.gz");
 
 fn builtin_sounds() -> &'static HashedAsset {
     static SOUNDS: OnceLock<HashedAsset> = OnceLock::new();
@@ -2040,7 +2040,7 @@ async fn serve_asset(Path(params): Path<HashMap<String, String>>, RawQuery(query
     // phone's switch shows them 28 px wide on 3x screens.
     // The page's own icon: the Fugue app icon, Bright or Twilight as the system's appearance is
     // (favicon.svg holds both, 64 px, cropped to the shape), and the home screen's full-bleed
-    // square (touch-icon.png, 180 px), both from Resources/AppIconSource.
+    // square (touch-icon.png, 180 px), both from shared/icons/terminal.
     let app_icon: Option<(&'static [u8], &'static str)> = match name {
         "app-terminal.png" => Some((include_bytes!("../assets/app-terminal.png"), "image/png")),
         "app-deck.png" => Some((include_bytes!("../assets/app-deck.png"), "image/png")),
@@ -3827,7 +3827,7 @@ mod tests {
         let page = String::from_utf8(gunzip(TEMPLATE_GZ).expect("index.html.gz unzips")).expect("utf-8 page");
         assert!(
             page == source,
-            "Sources/Fugue/WebTerminalAssets/index.html.gz differs from clients/fugue-web/index.html: run `sh scripts/build-web-shell.sh`"
+            "shared/resources/WebTerminalAssets/index.html.gz differs from clients/fugue-web/index.html: run `sh scripts/build-web-shell.sh`"
         );
     }
 
@@ -3850,7 +3850,7 @@ mod tests {
         let served = String::from_utf8(gunzip(PALETTE_GZ).expect("fugue-palette.js.gz unzips")).expect("utf-8 palette");
         assert!(
             served == source,
-            "Sources/Fugue/WebTerminalAssets/fugue-palette.js.gz differs from clients/fugue-web/palette.js: run `sh scripts/build-web-shell.sh`"
+            "shared/resources/WebTerminalAssets/fugue-palette.js.gz differs from clients/fugue-web/palette.js: run `sh scripts/build-web-shell.sh`"
         );
     }
 

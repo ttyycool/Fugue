@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The coding agents' logos, as the Terminal's Settings show them above "Integrate with
 /// available agents". They are read from the Terminal app's glyph pack
-/// (`Fugue_Fugue.bundle/ProgramGlyphs`, see `SettingsArtwork.fugueResources`), so Deck's Settings
+/// (`Fugue_Fugue.bundle/ProgramGlyphs`, see `SharedResources.bundle`), so Deck's Settings
 /// and the menu bar helper draw the same artwork without a copy of their own; where the Terminal's
 /// resources are not found there are no logos and the strip draws nothing.
 public enum SettingsAgentLogos {
@@ -19,7 +19,7 @@ public enum SettingsAgentLogos {
     }
 
     private static let byID: [String: NSImage] = {
-        guard let folder = SettingsArtwork.fugueResources?.url(forResource: "ProgramGlyphs", withExtension: nil),
+        guard let folder = SharedResources.bundle?.url(forResource: "ProgramGlyphs", withExtension: nil),
               let pack = entries(resource("glyphs.pack", in: folder)) else { return [:] }
         var files: [String: String] = [:]
         for name in ["catalog.json", "fugue-catalog.json"] {

@@ -70,9 +70,9 @@ impl Vm {
     }
     pub(super) fn load(file: &Path) -> Result<(Self, Value), String> {
         const PRELUDE: &str = concat!(
-            include_str!("../../../../Sources/Fugue/LuaConfig/common.lua"),
+            include_str!("../../../../shared/resources/LuaConfig/common.lua"),
             "\n",
-            include_str!("../../../../Sources/Fugue/LuaConfig/keymap.lua"),
+            include_str!("../../../../shared/resources/LuaConfig/keymap.lua"),
             "\0"
         );
         let path = |p: &Path| {

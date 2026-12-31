@@ -6,7 +6,7 @@ use std::{borrow::Cow, cell::RefCell};
 
 const FAMILY: &str = "Symbols Nerd Font";
 const DATA: &[u8] =
-    include_bytes!("../../../../Sources/Fugue/SymbolFonts/SymbolsNerdFont-Regular.ttf.lzfse");
+    include_bytes!("../../../../shared/resources/SymbolFonts/SymbolsNerdFont-Regular.ttf.lzfse");
 
 pub(super) fn private(ch: char) -> bool {
     matches!(ch as u32, 0xe000..=0xf8ff | 0xf0000..=0xffffd | 0x100000..=0x10fffd)

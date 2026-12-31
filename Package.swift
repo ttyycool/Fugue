@@ -5,6 +5,12 @@ import Foundation
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let ghostty = root + "/.cache/ghostty-vt"
 
+// Files every client reads live in shared/, outside the targets: each target that uses them has a
+// link there (Sources/Fugue/Shared, Sources/FugueDeck/Shared, Sources/CLua). The resource bundles
+// keep the folders under these names.
+let sharedResources = ["ShellIntegration", "Localization", "ProgramGlyphs", "SymbolFonts", "Themes", "InterfaceMaterials",
+                       "SettingsArt", "ActivitySounds", "AgentIntegration", "LuaConfig", "Help", "Tables", "WebTerminalAssets"]
+
 let package = Package(
     name: "Fugue",
     platforms: [.macOS(.v14)],
@@ -56,7 +62,7 @@ let package = Package(
         .executableTarget(name: "FugueCLI", dependencies: ["FugueControlProtocol"], path: "Sources/FugueCLI",
                           swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-Osize"], .when(configuration: .release))]),
         .executableTarget(name: "Fugue", dependencies: ["FugueConfigurationValue", "FugueFoundation", "FugueControlProtocol", "FugueCodingAgents", "FugueStatusGlyphs", "FugueRPCWire", "FugueSettingsUI", "FugueServerSettingsKit", "FugueUpdateKit", "CTerminal", "CDebugSupport", "CLua", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/Fugue",
-                          resources: [.copy("ShellIntegration"), .copy("Localization"), .copy("ProgramGlyphs"), .copy("SymbolFonts"), .copy("Themes"), .copy("InterfaceMaterials"), .copy("SettingsArt"), .copy("ActivitySounds"), .copy("AgentIntegration"), .copy("LuaConfig"), .copy("Help"), .copy("AppIcons"), .copy("WebTerminalAssets")],
+                          resources: sharedResources.map { .copy("Shared/" + $0) } + [.copy("AppIcons")],
                           swiftSettings: [.swiftLanguageMode(.v5)],
                           linkerSettings: [.linkedLibrary("sqlite3")]),
         // The look and navigation of every Fugue Settings window (the Terminal's Settings, Deck's
@@ -89,7 +95,8 @@ let package = Package(
         .testTarget(name: "FugueServerSettingsKitTests", dependencies: ["FugueServerSettingsKit", "FugueSettingsUI", "FugueUpdateKit", "FugueTestDefaults"], path: "Tests/FugueServerSettingsKitTests",
                     swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "FugueDeck", dependencies: ["FugueStatusGlyphs", "FugueSettingsUI", "FugueServerSettingsKit", "FugueRPCWire"], path: "Sources/FugueDeck",
-                          resources: [.copy("Resources/AgentGlyphs"), .copy("Resources/ProgramGlyphs")],
+                          exclude: sharedResources.filter { $0 != "ProgramGlyphs" }.map { "Shared/" + $0 },
+                          resources: [.copy("Resources/AgentGlyphs"), .copy("Shared/ProgramGlyphs")],
                           swiftSettings: [.swiftLanguageMode(.v5)],
                           linkerSettings: [.linkedLibrary("sqlite3")]),
         .testTarget(name: "FugueDeckTests", dependencies: ["FugueDeck", "FugueStatusGlyphs", "FugueRPCWire", "FugueSettingsUI", "FugueServerSettingsKit", "FugueTestDefaults"], path: "Tests/FugueDeckTests",

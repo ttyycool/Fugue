@@ -136,7 +136,6 @@ struct Composition {
     caret: Range<usize>,
     // A single workspace line can be reused by several different overlays.
     // Keep the identity only while this particular preedit is alive.
-    #[cfg(windows)]
     id: Uuid,
 }
 
@@ -446,7 +445,6 @@ impl Line {
             self.commit(s, None, &mark.text, false);
         }
     }
-    #[cfg(windows)]
     pub(super) fn composition_id(&self) -> Option<Uuid> {
         self.composition.as_ref().map(|mark| mark.id)
     }
@@ -472,7 +470,6 @@ impl Line {
         self.composition = Some(Composition {
             text: text.to_string(),
             caret: sel.map(|r| bytes(text, r)).unwrap_or(text.len()..text.len()),
-            #[cfg(windows)]
             id: self.composition_id().unwrap_or_else(Uuid::new_v4),
         });
     }
@@ -1289,7 +1286,6 @@ mod tests {
         assert_eq!(s, "xa设置");
         assert!(edit.marked(&s).is_none());
     }
-    #[cfg(windows)]
     #[test]
     fn composition_identity_survives_updates_but_not_editor_reuse() {
         let mut edit = Line::default();

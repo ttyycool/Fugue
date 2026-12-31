@@ -36,8 +36,8 @@ static INDEX: LazyLock<Index> = LazyLock::new(|| {
     let mut names = HashMap::new();
     let mut links = HashMap::new();
     for bytes in [
-        include_bytes!("../../../Sources/Fugue/ProgramGlyphs/catalog.json.lzfse").as_slice(),
-        include_bytes!("../../../Sources/Fugue/ProgramGlyphs/fugue-catalog.json.lzfse").as_slice(),
+        include_bytes!("../../../shared/resources/ProgramGlyphs/catalog.json.lzfse").as_slice(),
+        include_bytes!("../../../shared/resources/ProgramGlyphs/fugue-catalog.json.lzfse").as_slice(),
     ] {
         let mut data = Vec::new();
         lzfse_rust::decode_bytes(bytes, &mut data).expect("bundled program catalog");
@@ -289,9 +289,9 @@ mod tests {
     #[test]
     fn settings_logos_follow_the_shared_agent_catalog() {
         let ids = agent_logos().iter().map(|&id| INDEX.glyphs[id].id.as_str()).collect::<Vec<_>>();
-        assert_eq!(ids, ["claude", "codex", "trae", "antigravity", "cursor"]);
-        let shared = include_str!("../../../Sources/FugueSettingsUI/SettingsAgentLogos.swift");
-        assert!(shared.contains(&format!("let ids = {ids:?}")));
+        let agents: serde_json::Value =
+            serde_json::from_str(include_str!("../../../shared/contracts/agents.json")).unwrap();
+        assert_eq!(agents["logos"], serde_json::json!(ids));
     }
 
     #[test]

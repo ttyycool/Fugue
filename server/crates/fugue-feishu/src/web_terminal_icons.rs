@@ -4,7 +4,7 @@
 //! program's normalised name looked up among the glyphs' aliases, else the terminal tile. The
 //! catalog (`assets/program-icons.json`: aliases, each glyph's tile colours and glyph rect) and the
 //! glyphs as the app paints them (`assets/program-icons.pack`) are written from the app by
-//! WebShellServerAssetsTests; the artwork is the app's own (Sources/Fugue/ProgramGlyphs, NOTICE.md
+//! WebShellServerAssetsTests; the artwork is the app's own (shared/resources/ProgramGlyphs, NOTICE.md
 //! there). `/_assets/icon-<id>-<l|d>.png` is the tile drawn around the glyph as `drawTile` draws it,
 //! as an SVG. The catalog's `names` are the names the app shows for the programs it renames
 //! (`ProgramIconCatalog.displayName`: "Claude Code" for `claude`).

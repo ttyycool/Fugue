@@ -1,13 +1,13 @@
 import Foundation
 import FugueCodingAgents
 import FugueServerSettingsKit
+import FugueSettingsUI
 import os
 import SwiftUI
 
 /// The language Fugue's interface uses: the system's, or one chosen in Settings ›
 /// Interface › Language. English strings in the source are the keys; Simplified
-/// Chinese comes from `Localization/zh-Hans.lproj/Localizable.strings` (or main
-/// bundle `zh-Hans.lproj/Localizable.strings` in packaged `.app` builds).
+/// Chinese comes from the table every client reads (`SharedResources.chinese`).
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, english = "en", simplifiedChinese = "zh-Hans"
     var id: String { rawValue }
@@ -58,8 +58,6 @@ final class Localization: @unchecked Sendable {
 
     private struct State {
         var language: AppLanguage = .system
-        var table: [String: String] = [:]
-        var loaded = false
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -96,37 +94,8 @@ final class Localization: @unchecked Sendable {
         return chinese[english] ?? english
     }
 
-    static func localizedStringsURL() -> URL? {
-        if Bundle.main.bundleURL.pathExtension == "app",
-           let url = Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: "zh-Hans.lproj") {
-            return url
-        }
-        if let url = FugueResources.bundle?.url(forResource: "Localizable", withExtension: "strings", subdirectory: "Localization/zh-Hans.lproj") {
-            return url
-        }
-        return Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: "zh-Hans.lproj")
-    }
-
     /// The Simplified Chinese table, keyed by the English source string.
-    var chinese: [String: String] {
-        if let existing = state.withLock({ $0.loaded ? $0.table : nil }) {
-            return existing
-        }
-        let diskTable: [String: String]
-        if let url = Self.localizedStringsURL(),
-           let dictionary = NSDictionary(contentsOf: url) as? [String: String] {
-            diskTable = dictionary
-        } else {
-            diskTable = [:]
-        }
-        return state.withLock { s in
-            if !s.loaded {
-                s.table = diskTable
-                s.loaded = true
-            }
-            return s.table
-        }
-    }
+    var chinese: [String: String] { SharedResources.chinese }
 
     /// Text to search for a string: the interface text, plus the English source when
     /// the interface is translated, so either language finds it.

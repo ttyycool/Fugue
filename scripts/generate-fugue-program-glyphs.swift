@@ -40,7 +40,7 @@ func path(_ data: String) -> CGPath {
 
 let trae = "M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z"
 
-let output = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Sources/Fugue/ProgramGlyphs")
+let output = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "shared/resources/ProgramGlyphs")
 let shape = path(trae)
 let bounds = shape.boundingBoxOfPath
 let scale: CGFloat = 20

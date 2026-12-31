@@ -1,4 +1,5 @@
 import Foundation
+import FugueTestDefaults
 import XCTest
 @testable import FugueServerSettingsKit
 
@@ -368,7 +369,7 @@ final class ServerSettingsTerminalBehaviourTests: XCTestCase {
 
     /// Every search result lands on an id its page's source gives a view, so choosing it scrolls.
     func testEverySearchTargetIsAnIdOfItsPage() throws {
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let folder = Checkout.root
             .appendingPathComponent("Sources/FugueServerSettingsKit/UI")
         var ids = Set<String>()
         // `.id("web-shell")`, or `.id(Self.targetChatRowID)` with `static let targetChatRowID = "…"`

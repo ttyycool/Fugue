@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds an app icon from the 1024 px sources Bright.png (light) and Twilight.png (dark).
 #
-#   sh scripts/build-app-icon.sh                  Fugue (Resources/AppIconSource)
-#   sh scripts/build-app-icon.sh --server-helper  Fugue Server (Resources/FugueServerHelper/AppIconSource)
+#   sh scripts/build-app-icon.sh                  Fugue (shared/icons/terminal)
+#   sh scripts/build-app-icon.sh --server-helper  Fugue Server (shared/icons/server)
 #
 # The sources become:
 #   - AppIcon.icon: an Icon Composer document whose layer shows Bright, or Twilight in dark
@@ -18,11 +18,10 @@
 set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 case "${1:-}" in
-    --server-helper) base="$repo_dir/Resources/FugueServerHelper"; heic=false ;;
-    "") base="$repo_dir/Resources"; heic=true ;;
+    --server-helper) base="$repo_dir/Resources/FugueServerHelper"; source_dir="$repo_dir/shared/icons/server"; heic=false ;;
+    "") base="$repo_dir/Resources"; source_dir="$repo_dir/shared/icons/terminal"; heic=true ;;
     *) echo "usage: $0 [--server-helper]" >&2; exit 2 ;;
 esac
-source_dir="$base/AppIconSource"
 icon="$base/AppIcon.icon"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

@@ -211,23 +211,16 @@ mod tests {
         assert!(question("codex", "/btw ask").is_none());
     }
 
+    fn screens() -> serde_json::Value {
+        serde_json::from_str(include_str!(
+            "../../../../../shared/fixtures/side-question-screens.json"
+        ))
+        .unwrap()
+    }
     fn replay(name: &str, cols: u16, rows: u16) -> Panel {
-        // The Swift screen dumps store line starts as LF. Feed CRLF to
+        // The screen dumps store line starts as LF. Feed CRLF to
         // the Windows PTY parser, as a terminal transcript would.
-        let fixture =
-            include_str!("../../../../../Tests/FugueDeckTests/DeckSideQuestionScreens.swift");
-        let prefix = format!("static let {name} = \"");
-        let raw = fixture
-            .lines()
-            .find_map(|l| l.trim().strip_prefix(&prefix))
-            .unwrap()
-            .strip_suffix('"')
-            .unwrap();
-        let vt = raw
-            .replace(r"\u{1B}", "\x1b")
-            .replace(r"\u{A}", "\r\n")
-            .replace("\\\"", "\"")
-            .replace("\\\\", "\\");
+        let vt = screens()[name]["vt"].as_str().unwrap().replace('\n', "\r\n");
         let (pane, _) = TerminalPane::fixture_focus();
         pane.fixture_peer_size(cols, rows);
         pane.fixture_output(vt.as_bytes());
@@ -235,7 +228,7 @@ mod tests {
         Panel::parse(&frame).unwrap_or_else(|| panic!("could not read {name}: {}", frame.text))
     }
     #[test]
-    fn swift_panel_fixtures_keep_scroll_marks_and_wrapped_footer_out_of_answer() {
+    fn shared_panel_screens_keep_scroll_marks_and_wrapped_footer_out_of_answer() {
         let p = replay("panelAnsweringBusy", 80, 24);
         assert_eq!(p.selected, "what is 17 times 23?");
         assert_eq!(p.width, 74);
@@ -253,7 +246,7 @@ mod tests {
         );
     }
     #[test]
-    fn swift_chinese_question_and_answer_replay_on_the_windows_grid() {
+    fn shared_chinese_question_and_answer_replay_on_the_windows_grid() {
         let pending = replay("panelLongQuestionAnswering", 141, 52);
         assert!(pending.rows.is_empty());
         assert!(pending.selected.ends_with('…'));
@@ -262,11 +255,7 @@ mod tests {
         let p = replay("panelLongQuestion", 141, 52);
         let result = unwrap(&p.rows, p.width);
         assert!(!result.contains('\n'), "{result}");
-        let tests = include_str!("../../../../../Tests/FugueDeckTests/DeckSideQuestionTests.swift");
-        assert!(
-            tests.contains(&format!("XCTAssertEqual(item.answer, \"{result}\")")),
-            "{result}"
-        );
+        assert_eq!(result, screens()["panelLongQuestion"]["answer"].as_str().unwrap());
     }
     #[test]
     fn stale_panel_and_ordinary_prompts_receive_no_navigation() {

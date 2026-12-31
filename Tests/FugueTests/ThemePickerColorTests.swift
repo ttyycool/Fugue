@@ -1,3 +1,4 @@
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -25,8 +26,7 @@ final class ThemePickerColorTests: XCTestCase {
         func check(_ actual: UInt32,_ expected: UInt32,file:StaticString=#filePath,line:UInt=#line) {
             for shift in [0,8,16] { XCTAssertLessThanOrEqual(abs(Int((actual>>shift)&255)-Int((expected>>shift)&255)),1,file:file,line:line) }
         }
-        let url=try XCTUnwrap(Bundle.module.url(forResource:"reference-theme-chroma-picker-1696",withExtension:"json",subdirectory:"Fixtures"))
-        let reference=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:url))as?[String:Any])
+        let reference=try XCTUnwrap(JSONSerialization.jsonObject(with:SharedFiles.fixture("reference-theme-chroma-picker-1696.json"))as?[String:Any])
         XCTAssertEqual(reference["maximumChroma"]as?Double,ThemePickerColor.maximumChroma)
         for sample in try XCTUnwrap(reference["samples"]as?[[String:Any]]) {
             switch sample["control"]as?String {

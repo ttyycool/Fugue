@@ -54,7 +54,7 @@ class WindowsDevPackage(unittest.TestCase):
         self.assertEqual((self.dest / "server/ghostty-vt.dll").read_bytes(), b"dll")
         self.assertEqual((self.dest / "server/Fugue Host.exe").read_bytes(), b"host")
         license_file = "SymbolsNerdFont-LICENSE"
-        original = windows_dev.ROOT / "Sources/Fugue/SymbolFonts" / license_file
+        original = windows_dev.ROOT / "shared/resources/SymbolFonts" / license_file
         self.assertEqual((self.dest / license_file).read_bytes(), original.read_bytes())
         run.assert_called_once()
         args = run.call_args.args[0]

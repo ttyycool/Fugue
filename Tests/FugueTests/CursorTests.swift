@@ -1,5 +1,6 @@
 import AppKit
 import CTerminal
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -220,7 +221,7 @@ final class CursorTests: XCTestCase {
                 let lead = try bitmap(view)
                 feed(pane, "\u{1b}[1;2H")
                 let tail = try bitmap(view)
-                let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                let root = Checkout.root
                 let name = ".build/cursor-wide-\(dark ? "dusk" : "pearl")-\(shape).png"
                 try XCTUnwrap(tail.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent(name))
                 for column in 0...1 {

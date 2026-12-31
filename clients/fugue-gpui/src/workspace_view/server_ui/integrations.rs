@@ -1,24 +1,11 @@
 use super::*;
 
-// Match FeishuScopes.permissionImportJSON. This is a static console
-// template and contains no configuration or credentials from the bot.
+// The same payload as FeishuScopes.permissionImportJSON on the Mac, from the shared list. This is
+// a static console template and contains no configuration or credentials from the bot.
 pub(super) fn permission_json() -> String {
-    let required = [
-        "application:application:self_manage",
-        "im:message",
-        "im:message:send_as_bot",
-        "im:message:readonly",
-        "im:message.p2p_msg:readonly",
-        "im:message.group_at_msg:readonly",
-        "im:message.group_msg",
-        "im:message.reactions:write_only",
-        "im:message.urgent",
-        "im:resource",
-        "im:chat:read",
-        "im:chat:create",
-        "im:chat:update",
-        "im:chat:operate_as_owner",
-    ];
+    let required: Vec<String> =
+        serde_json::from_str(include_str!("../../../../../shared/contracts/feishu-scopes.json"))
+            .expect("feishu-scopes.json");
     serde_json::to_string_pretty(&json!({"scopes":{"tenant":required,"user":[]}})).unwrap()
 }
 
@@ -589,28 +576,11 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn permissions_match_the_shared_mac_catalog_and_console_uses_one_path_segment() {
-        let swift = include_str!(
-            "../../../../../Sources/FugueServerSettingsKit/Model/ServerSettingsStore+Feishu.swift"
-        );
-        let list = swift
-            .split_once("public static let required: [String] = [")
-            .unwrap()
-            .1
-            .split(']')
-            .next()
-            .unwrap();
-        let required: Vec<_> = list
-            .lines()
-            .filter_map(|line| {
-                line.trim()
-                    .strip_suffix(',')?
-                    .strip_prefix('"')?
-                    .strip_suffix('"')
-            })
-            .collect();
+    fn permissions_are_the_shared_list_and_console_uses_one_path_segment() {
         let object: Value = serde_json::from_str(&permission_json()).unwrap();
-        assert_eq!(object, json!({"scopes":{"tenant":required,"user":[]}}));
+        let tenant = object["scopes"]["tenant"].as_array().unwrap();
+        assert!(tenant.contains(&json!("im:message.group_msg")));
+        assert_eq!(object, json!({"scopes":{"tenant":tenant,"user":[]}}));
         assert_eq!(console_url("feishu", "  "), "https://open.feishu.cn/app");
         assert_eq!(
             console_url("lark", " cli_id/2? "),

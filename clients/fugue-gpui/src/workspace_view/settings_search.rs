@@ -1,5 +1,5 @@
-//! Keep the Windows search order, localization keys and destinations in sync
-//! with the Swift settings catalog. Shortcuts come from the native key bindings.
+//! The settings every client's search finds (`shared/resources/Tables/settings-search.json`), with
+//! this client's pages and wording. Shortcuts come from the native key bindings.
 use super::*;
 use crate::shortcuts::{Bindings, Recording};
 use std::{cell::Cell, rc::Rc, sync::LazyLock};
@@ -38,35 +38,44 @@ const SEND_SHORTCUT: Entry = Entry {
     shortcut: None,
 };
 
-const CATALOG: &str = include_str!("../../../../Sources/Fugue/SettingsNavigation.swift");
-static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| catalog(CATALOG));
-static SERVER_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| catalog(
-    include_str!("../../../../Sources/FugueServerSettingsKit/UI/ServerSettingsSearch.swift")
-));
-fn catalog(source: &'static str) -> Vec<Entry> {
-    source
-        .split_once("static let all: [")
-        .and_then(|(_, entries)| entries.split_once("= ["))
-        .and_then(|(_, entries)| entries.split_once("\n    ]"))
-        .map_or("", |v| v.0)
-        .split(".init(")
-        .skip(1)
-        .filter_map(|body| {
-            // The shared initializer uses string literals, a page enum and optional flags.
-            let field = |key: &str| {
-                body.split_once(key)?
-                    .1
-                    .trim_start()
-                    .strip_prefix('"')?
-                    .split_once('"')
-                    .map(|p| p.0)
-            };
-            let page = match body.split_once("page: .")?.1.split_once(',')?.0 {
+#[derive(serde::Deserialize)]
+struct Record {
+    id: String,
+    target: Option<String>,
+    page: String,
+    subpage: Option<String>,
+    section: Option<String>,
+    title: String,
+    detail: String,
+    keywords: String,
+    /// `terminal` or `server`: only that window's search lists it.
+    only: Option<String>,
+}
+
+static RECORDS: LazyLock<Vec<Record>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../shared/resources/Tables/settings-search.json"))
+        .expect("settings-search.json")
+});
+static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
+    catalog(|r| r.page != "server" && r.only.as_deref() != Some("server"))
+});
+static SERVER_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
+    catalog(|r| {
+        matches!(r.page.as_str(), "server" | "integrations" | "schedules" | "remoteHosts")
+            && r.only.as_deref() != Some("terminal")
+    })
+});
+fn catalog(listed: impl Fn(&Record) -> bool) -> Vec<Entry> {
+    RECORDS
+        .iter()
+        .filter(|r| listed(r))
+        .filter_map(|r| {
+            let page = match r.page.as_str() {
                 "server" => SettingsTab::Server,
                 "interface" => SettingsTab::Interface,
                 "themes" => SettingsTab::Themes,
                 "terminal" => SettingsTab::Terminal,
-                "integrations" | "agentCommands" => SettingsTab::Integrations,
+                "integrations" => SettingsTab::Integrations,
                 "shortcuts" => SettingsTab::Shortcuts,
                 "schedules" => SettingsTab::Schedules,
                 "remoteHosts" => SettingsTab::RemoteHosts,
@@ -74,37 +83,36 @@ fn catalog(source: &'static str) -> Vec<Entry> {
                 "developer" => SettingsTab::Developer,
                 _ => return None,
             };
-            let destination = if body.contains("agentCommands: true") || body.contains("page: .agentCommands,") {
-                SettingsTab::AgentCommands
-            } else if body.contains("paneBehavior: true") {
-                SettingsTab::PaneBehavior
-            } else if body.contains("advancedFont: true") {
-                SettingsTab::AdvancedFont
-            } else {
-                page
+            let destination = match r.subpage.as_deref() {
+                Some("agentCommands") => SettingsTab::AgentCommands,
+                Some("paneBehavior") => SettingsTab::PaneBehavior,
+                Some("advancedFont") => SettingsTab::AdvancedFont,
+                _ => page,
             };
-            let id=field("id:")?;
-            let (title,detail,keywords)=match id {
-                "remote-hosts-relay" => (field("title:")?,
+            let (title, detail, keywords): (&'static str, &'static str, &'static str) =
+                (&r.title, &r.detail, &r.keywords);
+            let (title, detail, keywords) = match r.id.as_str() {
+                "remote-hosts-relay" => (title,
                     "Register this PC with a relay so other devices can connect. Feishu terminal links use the same relay.",
-                    field("keywords:")?),
+                    keywords),
                 "remote-hosts-this-mac" => ("Connect to This PC",
                     "Show this PC's pairing link and QR code, and copy its token, so another machine can connect.",
                     "pair pairing qr code link token share this pc"),
-                "path-browser" => (field("title:")?,"List the paths you chose most recently first, shared by every window on this PC.","insert path file folder recent ctrl alt i"),
+                "path-browser" => (title,"List the paths you chose most recently first, shared by every window on this PC.","insert path file folder recent ctrl alt i"),
                 "developer-experimental" => ("Cached terminal renderer",
                     "Reuse shaped glyphs when redrawing the terminal grid.",
                     "directx gpu terminal renderer glyph cache experimental"),
-                "developer-local-api" => (field("title:")?,field("detail:")?,
+                "developer-local-api" => (title,detail,
                     "named pipe endpoint socket copy developer 本地 命名管道"),
-                "app-icon-visibility" => (field("title:")?,
+                "app-icon-visibility" => (title,
                     "Show Fugue’s icon in the taskbar, system tray, or both when all windows are closed.",
                     "app icon visibility taskbar tray status item dock menu bar show hide 任务栏 托盘"),
-                _ => (field("title:")?,field("detail:")?,field("keywords:")?),
+                _ => (title,detail,keywords),
             };
             Some(Entry {
-                id, title, page, section:field("section:").map(|s| if s=="Connect to This Mac" { "Connect to This PC" } else {s}),detail,keywords,
-                target: field("target:").unwrap_or(id),destination,shortcut: None,
+                id: &r.id, title, page, detail, keywords,
+                section: r.section.as_deref().map(|s| if s=="Connect to This Mac" { "Connect to This PC" } else {s}),
+                target: r.target.as_deref().unwrap_or(&r.id),destination,shortcut: None,
             })
         })
         .collect()

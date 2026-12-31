@@ -1,7 +1,8 @@
 import CryptoKit
+import FugueTestDefaults
 import XCTest
 
-/// `Sources/CLua/provenance.json` is the only record of how the vendored Lua differs
+/// `shared/lua/provenance.json` is the only record of how the vendored Lua differs
 /// from upstream. These changes remove process, native-code and hook access from
 /// configuration scripts, so a re-vendor that drops them must not pass unnoticed.
 final class CLuaProvenanceTests: XCTestCase {
@@ -11,8 +12,8 @@ final class CLuaProvenanceTests: XCTestCase {
         let modifiedFiles: [Modified]
     }
     private var cLua: URL {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/CLua")
+        Checkout.root
+            .appendingPathComponent("shared/lua")
     }
     private func provenance() throws -> Provenance {
         try JSONDecoder().decode(Provenance.self, from: Data(contentsOf: cLua.appendingPathComponent("provenance.json")))

@@ -2,6 +2,7 @@ import AppKit
 import Darwin
 import FugueServerSettingsKit
 import SwiftUI
+import FugueTestDefaults
 import XCTest
 @testable import FugueDeck
 
@@ -634,14 +635,14 @@ final class DeckInstallWatchTests: XCTestCase {
 
     /// The Terminal's app menu and Fugue Agents' both have the item, under the same name.
     func testBothAppMenusHaveTheServersUpdate() throws {
-        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let sources = Checkout.root
             .appendingPathComponent("Sources")
         func source(_ path: String) throws -> String { try String(contentsOf: sources.appendingPathComponent(path), encoding: .utf8) }
         let english = "Update Fugue Server…"
         XCTAssertTrue(try source("Fugue/AppMenuController.swift").contains("item(\"\(english)\", #selector(AppDelegate.updateFugueServer(_:)))"))
         let deck = try source("FugueDeck/FugueDeckApp.swift").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         XCTAssertTrue(deck.contains("CommandGroup(after: .appInfo) { DeckServerUpdateMenuItem(watch: controller.installWatch)"))
-        let strings = try XCTUnwrap(NSDictionary(contentsOf: sources.appendingPathComponent("Fugue/Localization/zh-Hans.lproj/Localizable.strings")))
+        let strings = try XCTUnwrap(NSDictionary(contentsOf: Checkout.root.appendingPathComponent("shared/resources/Localization/zh-Hans.lproj/Localizable.strings")))
         XCTAssertEqual(strings[english] as? String, DeckServerUpdateMenuItem.title)
     }
 

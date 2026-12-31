@@ -140,7 +140,7 @@ func run() throws {
                 report["popoverFrame"]=["x":w.frame.minX,"y":w.frame.minY,"width":w.frame.width,"height":w.frame.height]
             }
         }
-        let referenceURL=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("Tests/FugueTests/Fixtures/reference-theme-chroma-picker-1696.json")
+        let referenceURL=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("shared/fixtures/reference-theme-chroma-picker-1696.json")
         guard let reference=try JSONSerialization.jsonObject(with:Data(contentsOf:referenceURL))as?[String:Any],let sourceSamples=reference["samples"]as?[[String:Any]]else{throw Failure(reason:"Installed picker fixture unavailable")}
         let probes:[(String,CGPoint,UInt32)]=try sourceSamples.map{sample in
             guard let name=sample["name"]as?String,let control=sample["control"]as?String,let hex=sample["expectedHex"]as?String,let expected=UInt32(hex.replacingOccurrences(of:"#",with:""),radix:16)else{throw Failure(reason:"Invalid source picker sample")}

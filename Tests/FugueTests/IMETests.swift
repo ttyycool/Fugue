@@ -1,5 +1,6 @@
 import AppKit
 import CTerminal
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -223,8 +224,7 @@ final class IMETests: XCTestCase {
                     abs(color.blueComponent - 79.0 / 255) < 0.02 { markedPixels += 1 }
             }
         }
-        let artifact = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent(".build/ime-preedit-wrap.png")
+        let artifact = Checkout.root.appendingPathComponent(".build/ime-preedit-wrap.png")
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: artifact)
         XCTAssertGreaterThan(markedPixels, 20, "The wrapped preedit must be painted where its candidate geometry points")
     }
@@ -251,8 +251,7 @@ final class IMETests: XCTestCase {
                     abs(color.blueComponent - 191.0 / 255) < 0.02 { caretPixels += 1 }
             }
         }
-        let artifact = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent(".build/ime-preedit-caret.png")
+        let artifact = Checkout.root.appendingPathComponent(".build/ime-preedit-caret.png")
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: artifact)
         XCTAssertGreaterThan(caretPixels, 10, "A composition must show its own caret, not only hide the terminal cursor")
     }

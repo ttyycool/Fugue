@@ -15,11 +15,6 @@ public enum TestServerBinary {
         case debug, release
     }
 
-    /// This checkout: the folder `Package.swift` is in.
-    public static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .standardizedFileURL
-
     /// The staged copy of `build`: staged on first use in this process, then the same file. A
     /// build that is not there (or fails to stage) gives a path where nothing is, so the
     /// callers' "is it built" checks skip as before.
@@ -29,7 +24,7 @@ public enum TestServerBinary {
         if let staged = cache[build] { return staged }
         let destination = directory.appendingPathComponent(build.rawValue).appendingPathComponent("bin/fugue-server")
         var result = directory.appendingPathComponent("\(build.rawValue)-not-built/fugue-server")
-        let source = repositoryRoot.appendingPathComponent("server/target/\(build.rawValue)/fugue-server")
+        let source = Checkout.root.appendingPathComponent("server/target/\(build.rawValue)/fugue-server")
         if FileManager.default.isExecutableFile(atPath: source.path) {
             do {
                 result = try IsolatedTestServer.stage(from: source, to: destination, within: directory)
@@ -51,7 +46,7 @@ public enum TestServerBinary {
     /// Stages `build` of this checkout at `destination` (an app bundle's `Contents/MacOS/...`,
     /// say), for a test that needs the server under a layout of its own. Nil when not built.
     public static func stage(_ build: Build = .debug, to destination: URL, within scratchRoot: URL) throws -> URL? {
-        let source = repositoryRoot.appendingPathComponent("server/target/\(build.rawValue)/fugue-server")
+        let source = Checkout.root.appendingPathComponent("server/target/\(build.rawValue)/fugue-server")
         guard FileManager.default.isExecutableFile(atPath: source.path) else { return nil }
         precondition(!isInsideRepository(destination.path), "stage the test server outside the checkout: \(destination.path)")
         return try IsolatedTestServer.stage(from: source, to: destination, within: scratchRoot)
@@ -59,7 +54,7 @@ public enum TestServerBinary {
 
     /// Whether `path` is in this checkout (also through symlinks): what a test must never run.
     public static func isInsideRepository(_ path: String) -> Bool {
-        let root = resolved(repositoryRoot.path)
+        let root = resolved(Checkout.root.path)
         let target = resolved(path)
         return target == root || target.hasPrefix(root + "/")
     }

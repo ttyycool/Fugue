@@ -3,7 +3,7 @@ import XCTest
 
 /// Tests keep their UserDefaults suites out of ~/Library/Preferences (see `TestDefaults`).
 final class TestDefaultsGuardTests: XCTestCase {
-    private static let testsRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    private static let testsRoot = Checkout.root.appendingPathComponent("Tests")
 
     /// A suite opened by a bare name would leave a file in ~/Library/Preferences on every run again.
     func testNoTestOpensASuiteOutsideTestDefaults() throws {

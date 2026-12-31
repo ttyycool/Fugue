@@ -197,7 +197,7 @@ fn status_channels_are_independent_and_persist() {
 fn audio(tone: Tone) -> Option<Vec<u8>> {
     use std::io::Read;
     // The Web Shell already packages all seven Mac sounds as AAC in MP4.
-    let archive = include_bytes!("../../../Sources/Fugue/WebTerminalAssets/fugue-sounds.bin.gz");
+    let archive = include_bytes!("../../../shared/resources/WebTerminalAssets/fugue-sounds.bin.gz");
     let mut bytes = Vec::new();
     flate2::read::GzDecoder::new(&archive[..])
         .read_to_end(&mut bytes)

@@ -2,6 +2,7 @@ import AppKit
 import Compression
 import CoreImage
 import Foundation
+import FugueServerSettingsKit
 import FugueFoundation
 import os
 
@@ -215,22 +216,7 @@ enum FeishuSetupPlan {
     static let messageResourceScope = "im:resource"
 
     /// Required tenant scopes for Fugue's bidirectional Feishu/Lark integration.
-    static let requiredScopes: [String] = [
-        selfManageScope,
-        "im:message",
-        "im:message:send_as_bot",
-        "im:message:readonly",
-        "im:message.p2p_msg:readonly",
-        "im:message.group_at_msg:readonly",
-        groupAllMessageScope,
-        "im:message.reactions:write_only",
-        "im:message.urgent",
-        messageResourceScope,
-        "im:chat:read",
-        "im:chat:create",
-        "im:chat:update",
-        "im:chat:operate_as_owner"
-    ]
+    static let requiredScopes: [String] = FeishuScopes.required
 
     static let requiredTenantEventIDs: [String] = ["im.message.receive_v1"]
     static let requiredCallbackIDs: [String] = ["card.action.trigger"]

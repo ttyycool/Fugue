@@ -1,3 +1,4 @@
+import FugueTestDefaults
 import XCTest
 import FugueCodingAgents
 import FugueControlProtocol
@@ -7,21 +8,19 @@ import FugueSettingsUI
 
 /// Ties the shared server settings pages (FugueServerSettingsKit, shown by the Terminal's Settings,
 /// Fugue Agents and the menu bar helper) to the Terminal code they still stand next to: the kit
-/// cannot link the Terminal's code, so its wording, validators and parsers are copies.
+/// cannot link the Terminal's code, so its validators and parsers are copies.
 ///
-/// - a string both translate reads the same in Simplified Chinese (the Terminal's table still
-///   holds the pages' strings: its search, the Feishu commands and the title previews use them);
 /// - the pages are in the same order under the same names, with the same art;
 /// - what the kit's editor and dialog take and refuse is what the Terminal's engine, title
 ///   template, work calendar and `RemoteHostManager` take and refuse, in the same words;
-/// - a result of the Terminal's Settings search on one of these pages names a section or row
-///   the shared page has, so choosing it still lands there.
+/// - the Terminal's Settings search and the shared pages' own (two views of one table,
+///   `shared/resources/Tables/settings-search.json`) find the same results on these pages.
 final class ServerSettingsDriftTests: XCTestCase {
-    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    private static let root = Checkout.root
 
     /// The Terminal's Simplified Chinese table, read from the source tree.
     private func terminalTable() throws -> [String: String] {
-        let url = Self.root.appendingPathComponent("Sources/Fugue/Localization/zh-Hans.lproj/Localizable.strings")
+        let url = Self.root.appendingPathComponent("shared/resources/Localization/zh-Hans.lproj/Localizable.strings")
         return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
     }
 
@@ -53,28 +52,16 @@ final class ServerSettingsDriftTests: XCTestCase {
         return out
     }
 
-    func testSharedStringsReadTheSameInChinese() throws {
+    /// Both read one table (`SharedResources.chinese`): every string the kit's sources hold that is
+    /// in the table shows in Chinese on its pages.
+    func testTheKitReadsTheSharedChinese() throws {
         let table = try terminalTable()
-        let tables = [ServerSettingsStrings.zhHans, ServerSettingsStrings.zhHansParity, ServerSettingsStrings.zhHansPermissions,
-                      ServerSettingsStrings.zhHansLook, ServerSettingsStrings.zhHansTerminal]
-        var shared = 0
-        for kit in tables {
-            for (english, chinese) in kit {
-                guard let terminal = table[english] else { continue }
-                shared += 1
-                XCTAssertEqual(chinese, terminal, "“\(english)” is worded differently in the Terminal's Settings")
-            }
-        }
-        XCTAssertGreaterThan(shared, 300, "the two tables share most of their strings")
-
-        // Every string of the kit's sources that the Terminal translates is translated by the kit.
+        XCTAssertEqual(SharedResources.chinese, table)
         ServerSettingsLocalization.language = .simplifiedChinese
         defer { ServerSettingsLocalization.language = .english }
-        let untranslated = try kitLiterals().filter { english in
-            guard let terminal = table[english], terminal != english else { return false }
-            return SL(english) != terminal
-        }
-        XCTAssertEqual(untranslated.sorted(), [], "add these to ServerSettingsStrings+Terminal.swift with the Terminal's wording")
+        let translated = try kitLiterals().filter { table[$0] != nil && table[$0] != $0 }
+        XCTAssertGreaterThan(translated.count, 400)
+        XCTAssertEqual(translated.filter { SL($0) != table[$0] }.sorted(), [])
     }
 
     func testThePagesTheTwoShareHaveTheSameNamesArtAndOrder() {

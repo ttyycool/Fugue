@@ -1,6 +1,7 @@
 import AppKit
 import CTerminal
 import SwiftUI
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -160,7 +161,7 @@ final class ScrollTests: XCTestCase {
         tc_terminal_selection_clear(pane.engine)
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent(".build/terminal-history-scroller.png"))
         view.dark = true
         view.refreshHistoryScroller()

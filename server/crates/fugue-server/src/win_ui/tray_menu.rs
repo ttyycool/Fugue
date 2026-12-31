@@ -565,7 +565,7 @@ mod tests {
     use serde_json::json;
     #[test]
     fn tray_status_matches_the_helper_in_both_languages() {
-        let catalog = include_str!("../../../../../Sources/FugueServerSettingsKit/Localization/ServerSettingsStrings.swift");
+        let catalog = include_str!("../../../../../shared/resources/Localization/zh-Hans.lproj/Localizable.strings");
         for running in [true, false] {
             let en = status(false, running);
             let zh = status(true, running);
@@ -577,7 +577,7 @@ mod tests {
                     "Fugue Server is stopped"
                 }
             );
-            assert!(catalog.contains(&format!(r#""{en}": "{zh}""#)));
+            assert!(catalog.contains(&format!(r#""{en}" = "{zh}";"#)));
         }
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import FugueTestDefaults
 import XCTest
 @testable import FugueServerSettingsKit
 
@@ -341,7 +342,7 @@ final class FeishuAdvancedTests: XCTestCase {
     /// No source of the kit names a setting that is fixed now, so no page, model or store path
     /// can read or write one; nor does the user OAuth's state carry the keepalive switch.
     func testNoSourceOfTheKitNamesASettingThatIsFixedNow() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let folder = root.appendingPathComponent("Sources/FugueServerSettingsKit")
         let files = try XCTUnwrap(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
         var read = 0

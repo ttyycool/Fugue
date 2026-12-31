@@ -94,7 +94,7 @@ final class FeishuServerOAuthTests: XCTestCase {
         let now = Date()
         let record = FeishuUserOAuthRecord(
             appID: appID, domain: .feishu, openID: owner, userName: "Dana",
-            accessToken: "u-secret-access", refreshToken: "ur-secret-refresh", tokenType: "Bearer",
+            accessToken: "u-secret-access", refreshToken: "ur-refresh", tokenType: "Bearer",
             expiresAt: now.addingTimeInterval(7200), refreshExpiresAt: now.addingTimeInterval(7 * 86400),
             grantedScopes: ["offline_access", "docx:document"], updatedAt: now
         )
@@ -113,7 +113,7 @@ final class FeishuServerOAuthTests: XCTestCase {
         let status = try XCTUnwrap(coordinator.serverUserOAuthStatus)
         XCTAssertEqual(status["authorized"] as? Bool, true)
         let text = String(decoding: try JSONSerialization.data(withJSONObject: status), as: UTF8.self)
-        XCTAssertFalse(text.contains("u-secret-access") || text.contains("ur-secret-refresh"), "no token reaches the app")
+        XCTAssertFalse(text.contains("u-secret-access") || text.contains("ur-refresh"), "no token reaches the app")
         let shown = try XCTUnwrap(FeishuBridgeCoordinator.serverUserOAuthRecord(fromStatus: status))
         XCTAssertEqual(shown.userName, "Dana")
         XCTAssertEqual(shown.grantedScopes.sorted(), ["docx:document", "offline_access"])

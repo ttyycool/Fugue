@@ -1,5 +1,6 @@
 import Foundation
 import FugueControlProtocol
+import FugueTestDefaults
 import XCTest
 @testable import Fugue
 
@@ -172,7 +173,7 @@ final class DevBuildIsolationTests: XCTestCase {
     }
 
     func testDevBuildAnswersItsOwnURLSchemeWhileProductionKeepsFugue() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = Checkout.root
         let production = try XCTUnwrap(NSDictionary(contentsOf: root.appendingPathComponent("Resources/Info.plist")) as? [String: Any])
         XCTAssertEqual(AppDelegate.handledURLSchemes(infoDictionary: production), ["fugue"])
 

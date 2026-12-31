@@ -238,10 +238,7 @@ final class FeishuWebTerminalRelayTests: XCTestCase {
         XCTAssertEqual(coord2.webTerminalRelayClient.authToken, "coord_relay_token_v1")
 
         // 3. Updating relay auth token & tunnel ID at runtime updates client and connects to authenticated relay
-        let relayScriptURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let relayScriptURL = Checkout.root
             .appendingPathComponent("relay/fugue_relay.py")
         let tokenV2 = "coord_relay_token_v2"
         let relayPort = try startRelayProcess(scriptPath: relayScriptURL.path, extraArgs: ["--auth-token", tokenV2])
@@ -365,10 +362,7 @@ final class FeishuWebTerminalRelayTests: XCTestCase {
     // MARK: - End-to-End Integration Test with Real relay/fugue_relay.py
 
     func testEndToEndRelayForwardsHTTPNavigationCookiesAndWebSocketTerminal() throws {
-        let relayScriptURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent() // FugueTests
-            .deletingLastPathComponent() // Tests
-            .deletingLastPathComponent() // repo root
+        let relayScriptURL = Checkout.root
             .appendingPathComponent("relay/fugue_relay.py")
         XCTAssertTrue(FileManager.default.fileExists(atPath: relayScriptURL.path), "Missing \(relayScriptURL.path)")
 
@@ -483,10 +477,7 @@ final class FeishuWebTerminalRelayTests: XCTestCase {
     }
 
     func testEndToEndRelayAuthTokenEnforcedAndConnectsWithValidToken() throws {
-        let relayScriptURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let relayScriptURL = Checkout.root
             .appendingPathComponent("relay/fugue_relay.py")
         let secretToken = "relay_auth_token_e2e_test_99"
         let relayPort = try startRelayProcess(scriptPath: relayScriptURL.path, extraArgs: ["--auth-token", secretToken])
@@ -552,10 +543,7 @@ final class FeishuWebTerminalRelayTests: XCTestCase {
     }
 
     func testRelayClientDoesNotLeakLoopbackFileDescriptorsAcrossRepeatedStreams() throws {
-        let relayScriptURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let relayScriptURL = Checkout.root
             .appendingPathComponent("relay/fugue_relay.py")
         let relayPort = try startRelayProcess(scriptPath: relayScriptURL.path)
 
@@ -802,10 +790,7 @@ final class FeishuWebTerminalRelayTests: XCTestCase {
     /// server hosts, typed input reaches that pane and its output comes back, and the app opens
     /// no relay connection of its own. Turning Web Shell off makes the server refuse the link.
     func testServerModeServesThePermanentWebShellThroughTheServersTunnel() throws {
-        let relayScriptURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let relayScriptURL = Checkout.root
             .appendingPathComponent("relay/fugue_relay.py")
         let relayToken = "server_mode_relay_token"
         let relayPort = try startRelayProcess(scriptPath: relayScriptURL.path, extraArgs: ["--auth-token", relayToken])

@@ -58,7 +58,9 @@ pub(super) struct TriggerTurn {
     pub delivery_pending: bool,
     pub working_notice_sent: bool,
     pub blocked_notice_sent: bool,
-    pub in_thread: bool,
+    // Preserve the existing ledger key for the incoming message's scope.
+    #[serde(rename = "in_thread")]
+    pub source_in_thread: bool,
     #[serde(skip)]
     pub delivery: Arc<tokio::sync::Mutex<()>>,
     #[serde(skip)]
@@ -88,7 +90,7 @@ impl TriggerTurn {
             working_notice_sent: false,
             blocked_notice_sent: false,
             // A top-level quote can have a parent and name itself as its thread.
-            in_thread: msg["scope"] == "topic"
+            source_in_thread: msg["scope"] == "topic"
                 || !field(msg, "root_id").is_empty()
                 || (!thread_id.is_empty() && thread_id != msg_id),
             delivery: Arc::default(),
@@ -206,7 +208,9 @@ impl Ledger {
             .filter_map(|(index, r)| {
                 let rank = if !root.is_empty() && root == r.anchor_root_id {
                     3
-                } else if !thread.is_empty() && thread == r.thread_id {
+                } else if !thread.is_empty()
+                    && (thread == r.thread_id || (root.is_empty() && thread == r.anchor_root_id))
+                {
                     2
                 } else if r.contains(parent) {
                     1

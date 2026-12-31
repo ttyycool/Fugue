@@ -107,8 +107,13 @@ fn rate_and_expiry_apply_across_reloads_and_chat_boundaries() {
     let mut book = Ledger::load(&fx.dir);
     assert!(book.rate_limited("200001", now));
     assert!(!book.rate_limited("200002", now));
-    for (key, id) in [("root_id", "300001"), ("parent_id", "300005"), ("thread_id", "400001"), ("parent_id", "500001")]
-    {
+    for (key, id) in [
+        ("root_id", "300001"),
+        ("parent_id", "300005"),
+        ("thread_id", "400001"),
+        ("thread_id", "300001"),
+        ("parent_id", "500001"),
+    ] {
         let mut p = event("300009", "", true);
         p["message"][key] = id.into();
         assert_eq!(book.locate("", &p), Some(0));
@@ -193,7 +198,7 @@ for line in sys.stdin:
         assert p["provider_reply_ref"]["kind"]=="reply" and p["expected_account_id"]=="100001"
         assert p["payload"]["text"].endswith("Test suffix")
         n+=1
-        result={"status":"sent","message_id":str(n),"used_thread":p["reply_in_thread"]}
+        result={"status":"sent","message_id":str(n),"used_thread":p["reply_in_thread"] and not scenario.get("force_quote",False)}
     if m=="test.emit": send(p)
     if m=="test.release": send({"id":delayed,"result":p})
     send({"id":q["id"],"result":result})
@@ -244,6 +249,7 @@ async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
     let mut top = event("300001", "", false);
     top["message"]["scope"] = "chat".into();
     top["message"]["thread_id"] = "300001".into();
+    top["message"]["parent_id"] = "300099".into();
     top["provider_reply_ref"]["thread_id"] = "300001".into();
     emit(top, false).await.unwrap();
     until(|| {
@@ -349,8 +355,7 @@ async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
         && r[2]["quoted_only"] == true));
     assert_eq!(replies.len(), 4);
     assert_eq!(replies[3]["provider_reply_ref"]["message_id"], "300005");
-    assert_eq!(replies[0]["reply_in_thread"], false);
-    assert_eq!(replies[1]["reply_in_thread"], true);
+    assert!(replies.iter().all(|r| r["reply_in_thread"] == true));
     assert_eq!(replies[2]["provider_reply_ref"]["message_id"], "300003");
     assert!(records.iter().any(|r| r[2]["reaction"] == "DONE"));
     host.shutdown().await;
@@ -374,6 +379,7 @@ async fn context_refusals_never_launch_an_agent_or_post_raw_errors() {
         let replies: Vec<_> = records.iter().filter(|r| r[1] == "personal_trigger.reply").collect();
         if code == "context_too_large" {
             assert_eq!(replies.len(), 1);
+            assert_eq!(replies[0][2]["reply_in_thread"], true);
             assert_eq!(
                 replies[0][2]["payload"]["text"],
                 "The conversation is too long. Shorten the request or quote a shorter message.\n\nTest suffix"
@@ -457,6 +463,107 @@ async fn missing_device_and_app_key_are_both_degraded_at_start() {
         let status = svc.personal_trigger_status();
         assert_eq!(status["state"], "degraded");
         assert_eq!(status["error_code"], code);
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn group_progress_and_split_final_share_the_trigger_topic_and_follow_up_tab() {
+    let fx = provider_fixture(json!({}));
+    let svc = &fx.svc;
+    let mut cfg = svc.get_config();
+    cfg.bridge.as_mut().unwrap()["personal_trigger_prefixes"] = json!(["/fugue", "/ai", "/example"]);
+    svc.replace_config_quietly(cfg);
+    listen(svc).await;
+
+    let mut top = event("310001", "", false);
+    top["message"]["matched_prefix"] = "/fugue".into();
+    top["message"]["scope"] = "chat".into();
+    top["message"]["thread_id"] = "310001".into();
+    top["provider_reply_ref"]["thread_id"] = "310001".into();
+    svc.inbound_trigger(&top, false);
+    until(|| svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status == Status::Running).await;
+    let first = svc.personal_trigger.ledger.lock().runs[0].clone();
+    let token = fx.bridge.launches.lock()[0]["env"]["FUGUE_TRIGGER_SESSION_TOKEN"].clone();
+    let pane = Some(first.block_id.as_str());
+    svc.trigger_reply(&json!({"session_token":token,"progress":true,"text":"Working"}), pane).await.unwrap();
+    svc.trigger_reply(&json!({"session_token":token,"mode":"post","text":"a".repeat(8001)}), pane).await.unwrap();
+    let dir = fx.dir.join("state/plugins/example");
+    let requests = calls(&dir);
+    let replies: Vec<_> = requests.iter().filter(|r| r[1] == "personal_trigger.reply").map(|r| &r[2]).collect();
+    assert_eq!(replies.len(), 3);
+    for reply in replies {
+        assert_eq!(reply["reply_in_thread"], true);
+        assert_eq!(reply["provider_reply_ref"], top["provider_reply_ref"]);
+        assert_eq!(reply["trigger_id"], first.current().unwrap().trigger_id);
+    }
+
+    // The new topic can get a distinct thread ID after its first reply.
+    fx.bridge.sessions.lock().last_mut().unwrap().windows.last_mut().unwrap().blocks[0].agent = Some("agy".into());
+    let mut next = event("310002", "310001", false);
+    next["message"]["matched_prefix"] = "/example".into();
+    next["message"]["scope"] = "topic".into();
+    next["message"]["thread_id"] = "410001".into();
+    next["provider_reply_ref"]["thread_id"] = "410001".into();
+    next["message"]["parent_id"] = "".into();
+    svc.inbound_trigger(&next, false);
+    until(|| fx.bridge.writes.lock().iter().any(|(b, s)| b == &first.block_id && s.contains("Follow-up"))).await;
+    svc.trigger_reply(&json!({"session_token":token,"text":"Follow-up answer"}), pane).await.unwrap();
+
+    assert_eq!(fx.bridge.launches.lock().len(), 1);
+    let disk = Ledger::load(&svc.state_dir);
+    assert_eq!(disk.runs.len(), 1);
+    let run = &disk.runs[0];
+    assert_eq!(run.run_id, first.run_id);
+    assert_eq!(run.block_id, first.block_id);
+    assert_eq!(run.turns.len(), 2);
+    assert_eq!(run.anchor_root_id, "310001");
+    assert_eq!(run.thread_id, "410001");
+    assert_eq!(run.current().unwrap().status, Status::Completed);
+    let mut thread_only = event("310003", "", false);
+    thread_only["message"]["thread_id"] = "410001".into();
+    assert_eq!(disk.locate(&run.provider_id, &thread_only), Some(0));
+    let requests = calls(&dir);
+    let last = requests.iter().rev().find(|r| r[1] == "personal_trigger.reply").unwrap();
+    assert_eq!(last[2]["provider_reply_ref"], next["provider_reply_ref"]);
+    assert_eq!(last[2]["reply_in_thread"], true);
+    svc.shutdown();
+    svc.wait_for_trigger_shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_quoted_receipt_completes_once_for_direct_messages_and_group_fallbacks() {
+    for (chat_type, threaded, notices) in [("group", true, false), ("group", true, true), ("p2p", false, true)] {
+        let fx = provider_fixture(json!({"force_quote":true}));
+        let svc = &fx.svc;
+        listen(svc).await;
+        let mut top = event("320001", "", false);
+        top["message"]["chat_type"] = chat_type.into();
+        svc.inbound_trigger(&top, false);
+        until(|| svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status == Status::Running).await;
+        let run = svc.personal_trigger.ledger.lock().runs[0].clone();
+        let id = &run.current().unwrap().trigger_id;
+        let mut sent = Vec::new();
+        if notices {
+            for kind in [reply::Kind::Blocked, reply::Kind::Working] {
+                sent.push(svc.deliver(id, kind, "Notice", "", false, None).await.unwrap());
+            }
+        }
+        sent.push(svc.deliver(id, reply::Kind::Fallback, "Answer", "", false, None).await.unwrap());
+        assert!(svc.deliver(id, reply::Kind::Fallback, "Duplicate", "", false, None).await.is_err());
+        let disk = Ledger::load(&svc.state_dir);
+        let turn = disk.runs[0].current().unwrap();
+        assert_eq!(turn.status, Status::Completed);
+        assert!(turn.final_reply_sent && !turn.delivery_pending);
+        assert!(sent.iter().all(|id| disk.sent_reply_ids.contains_key(id)));
+        assert_eq!(disk.runs[0].sent_reply_ids, sent);
+        let records = calls(&fx.dir.join("state/plugins/example"));
+        let replies: Vec<_> = records.iter().filter(|r| r[1] == "personal_trigger.reply").collect();
+        assert_eq!(replies.len(), sent.len());
+        assert!(replies.iter().all(|r| r[2]["reply_in_thread"] == threaded));
         svc.shutdown();
         svc.wait_for_trigger_shutdown().await;
     }

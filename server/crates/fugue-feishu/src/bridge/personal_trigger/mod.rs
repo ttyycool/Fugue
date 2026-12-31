@@ -282,8 +282,14 @@ impl FeishuService {
         let fetch = !follow_up
             || !parent.is_empty() && !run.contains(parent)
             || run.open_chat_id.is_empty() && s.personal_trigger_blocked_chats.iter().any(|id| id.starts_with("oc_"));
-        if run.thread_id.is_empty() {
-            run.thread_id = field(m, "thread_id").into();
+        // A top-level message can initially name itself as its thread. Learn
+        // the assigned ID when the first follow-up confirms the same root.
+        let thread = field(m, "thread_id");
+        if turn.source_in_thread
+            && !thread.is_empty()
+            && (run.thread_id.is_empty() || (root == run.anchor_root_id && run.thread_id == run.anchor_root_id))
+        {
+            run.thread_id = thread.into();
         }
         // Only the latest instruction may deliver an answer for this terminal.
         if let Some(old) = run.turns.last_mut().filter(|t| t.active()) {

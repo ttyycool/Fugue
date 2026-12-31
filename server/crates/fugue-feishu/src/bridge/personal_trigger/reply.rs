@@ -58,8 +58,10 @@ impl Kind {
     }
 }
 
-fn in_thread(run: &TriggerRun, turn: &TriggerTurn, kind: Kind) -> bool {
-    run.chat_type != "p2p" && (run.is_thread_chat || turn.in_thread || turn.reply_count > 0 || kind == Kind::Working)
+// The first group reply opens the trigger's topic. Every chunk and notice
+// requests that same delivery mode, including after a provider falls back to a quote.
+fn in_thread(run: &TriggerRun) -> bool {
+    run.chat_type != "p2p"
 }
 
 fn turn_failed(book: &mut Ledger, id: &str) {
@@ -144,6 +146,7 @@ impl FeishuService {
             return Err(refused());
         }
         let mut last = String::new();
+        let thread = in_thread(&run);
         let count = pieces.len();
         for (index, body) in pieces.into_iter().enumerate() {
             let request = {
@@ -170,7 +173,6 @@ impl FeishuService {
                     turn.working_notice_sent |= kind == Kind::Working;
                 }
                 let target = receipt.as_ref().unwrap_or(turn);
-                let thread = in_thread(&run, target, kind);
                 let params = json!({"trigger_id":target.trigger_id,"idempotency_key":format!("{}-{}",target.trigger_id,turn.reply_count),
                     "provider_reply_ref":target.provider_reply_ref,"reply_in_thread":thread,
                     "payload":{"msg_type":if post{"post"}else{"text"},"title":title,"text":body}});
@@ -189,6 +191,7 @@ impl FeishuService {
                 params
             };
             let result = self.trigger_call(&run, "reply", request, 15).await.ok();
+            // A confirmed quote (used_thread=false) is also a successful delivery.
             let sent = result
                 .as_ref()
                 .filter(|r| r["status"] == "sent")
@@ -283,38 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn top_level_thread_ids_and_quotes_stay_on_the_group_timeline_for_the_first_reply() {
-        let run = TriggerRun { chat_type: "group".into(), ..Default::default() };
-        for (thread, parent) in [("300001", ""), ("", "300002"), ("300001", "300002")] {
-            let msg = json!({"scope":"chat","message_id":"300001","root_id":"","thread_id":thread,"parent_id":parent});
-            let mut t = TriggerTurn::new(&msg, Value::Null, 0);
-            assert!(!in_thread(&run, &t, Kind::Fallback), "{msg}");
-            assert!(!in_thread(&run, &t, Kind::Progress), "{msg}");
-            t.reply_count = 1;
-            assert!(in_thread(&run, &t, Kind::Final), "{msg}");
+    fn only_direct_messages_use_quotes() {
+        for (chat_type, is_thread_chat, expected) in
+            [("group", false, true), ("group", true, true), ("p2p", false, false)]
+        {
+            let run = TriggerRun { chat_type: chat_type.into(), is_thread_chat, ..Default::default() };
+            assert_eq!(in_thread(&run), expected);
         }
-        for msg in [
-            json!({"scope":"topic","message_id":"300001","thread_id":"300001"}),
-            json!({"scope":"chat","message_id":"300001","root_id":"300002"}),
-            json!({"scope":"chat","message_id":"300001","thread_id":"300003"}),
-        ] {
-            let t = TriggerTurn::new(&msg, Value::Null, 0);
-            assert!(in_thread(&run, &t, Kind::Final), "{msg}");
-        }
-    }
-
-    #[test]
-    fn first_quote_then_thread_except_private_chats() {
-        let mut run = TriggerRun::default();
-        let mut t = TriggerTurn::new(&json!({}), Value::Null, 0);
-        assert!(!in_thread(&run, &t, Kind::Progress));
-        assert!(in_thread(&run, &t, Kind::Working));
-        t.reply_count = 1;
-        assert!(in_thread(&run, &t, Kind::Final));
-        t.reply_count = 0;
-        run.is_thread_chat = true;
-        assert!(in_thread(&run, &t, Kind::Final));
-        run.chat_type = "p2p".into();
-        assert!(!in_thread(&run, &t, Kind::Final));
     }
 }

@@ -24,7 +24,7 @@ impl FeishuService {
     /// Sets the topic's custom title and patches every root card of it; the primary root's
     /// failure fails the call, other roots are skipped with a warning.
     pub async fn update_topic_title(&self, block_id: &str, raw_title: &str) -> Result<Value> {
-        let title = card20::truncated_topic_title(raw_title, crate::schedule::title::MAX_RENDERED_LENGTH);
+        let title = card20::truncated_topic_title(raw_title, fugue_schedules::title::MAX_RENDERED_LENGTH);
         if title.is_empty() {
             return Ok(refusal("bad_request", l("Topic title cannot be empty.")));
         }

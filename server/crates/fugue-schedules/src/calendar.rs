@@ -749,11 +749,11 @@ pub(crate) mod tests {
         assert_eq!(out.status, CalendarStatus::Error);
         assert_eq!(out.reason, CalendarReason::CalendarOutOfCoverage);
 
-        let trigger = crate::schedule::types::ScheduleTrigger::Cron {
+        let trigger = crate::types::ScheduleTrigger::Cron {
             expression: "0 9 * * *".into(),
             time_zone_id: Some("Asia/Shanghai".into()),
         };
-        let system = crate::schedule::timezone::NamedTimeZone::utc();
+        let system = crate::timezone::NamedTimeZone::utc();
         let (next, _) = trigger.next_eligible_run(
             shanghai_date(2027, 2, 4, 10, 0),
             Some("cn"),

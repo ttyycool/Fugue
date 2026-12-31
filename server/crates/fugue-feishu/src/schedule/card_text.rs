@@ -3,17 +3,17 @@
 //! `buildScheduledMissedAlertCardContent`, `sendScheduledCalendarAlertCard`). Each returns
 //! `(title, tag text, tag color, body markdown)` for a launcher status card.
 
-use super::calendar::CHINA_CALENDAR_ID;
-use super::cron::format_local_timestamp;
-use super::model::{
-    CalendarAlertKind, ScheduleBlockedReminderContext, ScheduleCalendarAlertContext, ScheduleFailureAlertContext,
-    ScheduleMissedAlertContext,
-};
-use super::timezone::NamedTimeZone;
-use super::types::CalendarSourceKind;
 use crate::card20::escape_markdown_inline;
 use fugue_conversations::i18n::l;
 use fugue_conversations::lf;
+use fugue_schedules::calendar::CHINA_CALENDAR_ID;
+use fugue_schedules::cron::format_local_timestamp;
+use fugue_schedules::model::{
+    CalendarAlertKind, ScheduleBlockedReminderContext, ScheduleCalendarAlertContext, ScheduleFailureAlertContext,
+    ScheduleMissedAlertContext,
+};
+use fugue_schedules::timezone::NamedTimeZone;
+use fugue_schedules::types::CalendarSourceKind;
 
 pub type CardText = (String, String, &'static str, String);
 

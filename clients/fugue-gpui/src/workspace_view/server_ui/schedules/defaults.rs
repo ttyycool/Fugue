@@ -1,6 +1,6 @@
 //! Scheduled task defaults, edited as a draft. Calendar updates are independent.
 use super::*;
-use fugue_feishu::schedule::{timezone, title};
+use fugue_schedules::{timezone, title};
 
 fn preview(d: &Defaults, language: Language, local: &str) -> Result<String, String> {
     use fugue_conversations::i18n::Language as BridgeLanguage;

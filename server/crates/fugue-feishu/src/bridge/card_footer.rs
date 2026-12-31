@@ -7,9 +7,9 @@
 //! first `sh.exe` on the server's `PATH` (Git for Windows ships one); without one the runner
 //! reports [`FooterCommandError::NotAvailable`] and the footer simply has no extension segments.
 
-use crate::schedule::precondition::{augmented_path, default_home_directory};
 use chrono::{DateTime, Utc};
 use fugue_conversations::usage::{QuotaWindow, UsageSnapshot};
+use fugue_schedules::precondition::{augmented_path, default_home_directory};
 use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
 use std::collections::HashMap;

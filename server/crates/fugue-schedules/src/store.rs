@@ -311,8 +311,8 @@ fn set_aside(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schedule::model::{RunOutcome, TriggerKind};
-    use crate::schedule::types::{ScheduleTrigger, utc_from_unix};
+    use crate::model::{RunOutcome, TriggerKind};
+    use crate::types::{ScheduleTrigger, utc_from_unix};
     use chrono::{DateTime, TimeZone, Utc};
     use serde_json::json;
 
@@ -525,7 +525,7 @@ mod tests {
             (outcome.tasks, outcome.runs, outcome.active_runs, outcome.settled_tabs, outcome.calendar_state, outcome.dropped_unmapped),
             (1, 2, 2, 1, true, 2)
         );
-        assert_eq!(store.tasks()[0].target, crate::schedule::types::ScheduleTarget::Group("oc_group_1".into()));
+        assert_eq!(store.tasks()[0].target, crate::types::ScheduleTarget::Group("oc_group_1".into()));
         assert_eq!(store.runs()[0].pane_id.as_deref(), Some("block:AAAA"));
         assert_eq!(store.runs()[1].pane_id.as_deref(), Some("block:BBBB"));
         let active: Vec<_> = store.active_runs().iter().map(|r| (r.run_id.as_str(), r.pane_id.as_deref())).collect();

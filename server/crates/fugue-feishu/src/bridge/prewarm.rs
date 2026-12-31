@@ -7,8 +7,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::schedule::types::LauncherAgent;
 use crate::FeishuService;
+use fugue_schedules::types::LauncherAgent;
 
 /// `startupPrewarmDelayNs`.
 pub const STARTUP_DELAY: Duration = Duration::from_secs(5);

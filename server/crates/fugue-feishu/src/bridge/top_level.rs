@@ -258,7 +258,7 @@ impl FeishuService {
             }
             TopLevelRequest::Command(cmd) => self.handle_slash_command(&cfg, &msg, cmd).await,
             TopLevelRequest::DedicatedGroupNotice => {
-                let body = card20::escape_markdown_inline(&crate::schedule::routing::dedicated_schedule_group_rejection_message());
+                let body = card20::escape_markdown_inline(&fugue_schedules::routing::dedicated_schedule_group_rejection_message());
                 self.reply_status_card(&msg, &format!("⏰ {}", l("Scheduled Task Group")), &l("Dedicated"), "orange", &body).await;
             }
         }
@@ -269,7 +269,7 @@ impl FeishuService {
     /// card of a running agent opens a relay launcher for that agent instead.
     pub(crate) async fn handle_quoted_message(self: &Arc<Self>, msg: &FeishuInboundMessage) {
         if msg.chat_type != "p2p" && self.is_schedule_dedicated_group(&msg.chat_id) {
-            let body = card20::escape_markdown_inline(&crate::schedule::routing::dedicated_schedule_group_rejection_message());
+            let body = card20::escape_markdown_inline(&fugue_schedules::routing::dedicated_schedule_group_rejection_message());
             self.reply_status_card(msg, &format!("⏰ {}", l("Scheduled Task Group")), &l("Dedicated"), "orange", &body).await;
             return;
         }

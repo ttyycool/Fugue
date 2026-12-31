@@ -267,7 +267,7 @@ pub fn dedicated_schedule_group_rejection_message() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schedule::types::ScheduleTrigger;
+    use crate::types::ScheduleTrigger;
     use fugue_conversations::i18n::{l_in, Language};
 
     fn task(id: &str, target: ScheduleTarget) -> ScheduledTask {

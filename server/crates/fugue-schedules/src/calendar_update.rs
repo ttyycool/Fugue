@@ -715,9 +715,9 @@ pub fn write_auto_file(file: &WorkCalendarAutoFile, path: &Path) -> std::io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schedule::calendar::tests::{shanghai_date, TempDir};
-    use crate::schedule::calendar::{check, resolve_detailed};
-    use crate::schedule::types::{CalendarReason, CalendarSourceKind, CalendarStatus};
+    use crate::calendar::tests::{shanghai_date, TempDir};
+    use crate::calendar::{check, resolve_detailed};
+    use crate::types::{CalendarReason, CalendarSourceKind, CalendarStatus};
     use parking_lot::Mutex;
 
     fn fetcher<F>(f: F) -> CalendarFetcher

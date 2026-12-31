@@ -495,7 +495,7 @@ pub fn format_local_timestamp(date: DateTime<Utc>, tz: Tz) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schedule::calendar::tests::shanghai_date;
+    use crate::calendar::tests::shanghai_date;
 
     fn tz(name: &str) -> Tz {
         name.parse().unwrap()

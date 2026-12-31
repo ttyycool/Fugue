@@ -57,7 +57,8 @@ server/
     fugue-pty/        # Cross-platform PTY & process/agent metadata boundary (macOS impl first; Linux/Win ready)
     fugue-conversations/ # Coding agents' conversations: read from their logs and screens, prompts typed, queues, side questions
     fugue-web/        # The Web Shell pages (terminals and coding agents in a browser) + the relay tunnel to them
-    fugue-feishu/     # Server-hosted Feishu Bot (Long-Conn WS + IM REST + Cards) + Schedules
+    fugue-schedules/  # Scheduled tasks: triggers, work calendars, the engine that runs them
+    fugue-feishu/     # Server-hosted Feishu Bot (Long-Conn WS + IM REST + Cards), `/schedule` and its cards
     fugue-server/     # Main daemon binary (UDS + HTTP/WS + Authoritative State + Legacy Control Compat + Feishu Host)
 ```
 
@@ -143,12 +144,12 @@ A block's `agent` (and with it the conversation list of Fugue Agents, the Web Sh
 
 ## 7. Feishu Scheduled Tasks (`feishu_schedules.v1`)
 
-The scheduler runs in the server (`server/crates/fugue-feishu/src/schedule/`), so scheduled tasks fire with the Terminal app closed and on Linux and Windows servers. It is a port of the Mac app's `FeishuSchedule*`, `FeishuCronSchedule`, `FeishuWorkCalendar*` and `ScheduleKeepAlive`:
+The scheduler runs in the server (`server/crates/fugue-schedules`; its Feishu side, `service`, `commands` and `card_text`, is `server/crates/fugue-feishu/src/schedule/`), so scheduled tasks fire with the Terminal app closed and on Linux and Windows servers. It is a port of the Mac app's `FeishuSchedule*`, `FeishuCronSchedule`, `FeishuWorkCalendar*` and `ScheduleKeepAlive`:
 
 - `types`, `model`, `store`: the tasks, runs, runs in flight and finished tabs, in the files the app used (same JSON), in the persistent directory. Pane ids are server block ids.
 - `cron`, `timezone`, `calendar`, `calendar_update`, `title`: triggers (cron with IANA zones via chrono-tz, once, interval), the China statutory work calendar with custom and auto-updated (holiday-cn) calendars, topic title templates.
 - `engine`: due runs, catch-up grace, missed/overlap/calendar/precondition skips, run settling, blocked reminders, failure, missed and calendar alerts, idle tab cleanup. `host` is what it needs from the server; `service` implements it: a run starts its agent with `agent.launch` (the task's time zone as `TZ`, in a new tab of the first session or of the dedicated "Scheduled Tasks" session), posts the topic root card to the task's target and the streaming card inside it, and binds the topic so the card pump streams it and replies reach the agent. Silent runs post nothing; the block is still the server's.
-- `agent_command`: a task's own command for its agent (`agentCommand`; `--agent-command`), checked when it is set and passed to `agent.launch`. A change of the task's agent clears it.
+- `agent_command` (in `fugue-conversations`: the settings' own command per agent is checked with it too): a task's own command for its agent (`agentCommand`; `--agent-command`), checked when it is set and passed to `agent.launch`. A change of the task's agent clears it.
 - `precondition`: the task's bash script before a run (Unix `/bin/bash`; Windows `bash.exe` on PATH, else the run fails with a reason).
 - `commands`: `/schedule` in Feishu, answered by the server whether or not the app runs.
 - RPCs: `feishu.schedule.state` (tasks and runs in the app's `Codable` JSON, `revision`), `.add`, `.update {id, patch}`, `.pause`, `.resume`, `.delete`, `.run`, `.calendars.refresh`, `.cli {subcommand, args}` (what `fugue feishu schedule.*` answers), `.import` (the app's own files, once, into a server with none). `feishu.status` carries `schedule_revision` and `server_owned_blocks` (blocks the app must not open a topic for). The settings (`ScheduleSettings`) come with `feishu.set_config`'s `schedule`; the bridge language with its `language`.

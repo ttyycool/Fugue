@@ -1,13 +1,13 @@
 //! Shared local-server settings read through the same RPCs as FugueServerSettingsKit.
 use crate::{language::Language, remote::FugueClient};
 use anyhow::{ensure, Context, Result};
-use serde::Deserialize;
-use serde_json::{json, Value};
-use fugue_feishu::schedule::{
+use fugue_schedules::{
     cron::{self, CronExpression, CronParseError},
     timezone::{self, NamedTimeZone},
     types::{iso8601, ScheduleTrigger},
 };
+use serde::Deserialize;
+use serde_json::{json, Value};
 
 #[derive(Deserialize)]
 pub struct IntegrationItem {
@@ -542,7 +542,7 @@ impl TaskDraft {
             }
         };
         if !self.title.trim().is_empty() {
-            fugue_feishu::schedule::title::validate(self.title.trim())
+            fugue_schedules::title::validate(self.title.trim())
                 .map_err(|err|anyhow::anyhow!("{}",schedule_title_error(err,language)))?;
         }
         let mut fields = json!({"name":self.name.trim(),"agent":self.agent,"workingDirectory":self.cwd.trim(),"prompt":self.prompt,"trigger":trigger,
@@ -625,7 +625,7 @@ impl Defaults {
     }
 
     pub fn patch(&self, language: crate::language::Language) -> Result<Value> {
-        use fugue_feishu::schedule::{title,timezone};
+        use fugue_schedules::{title,timezone};
         use unicode_segmentation::UnicodeSegmentation;
         let target = if self.group {self.target.trim()} else {"direct"};
         ensure!(!self.group || valid_chat_id(target), "{}", language.text("Group target chat ID must start with oc_: %@").replace("%@",target));
@@ -652,8 +652,8 @@ impl Defaults {
     }
 }
 
-pub fn schedule_title_error(error: fugue_feishu::schedule::title::TitleValidationError, language: crate::language::Language) -> String {
-    use fugue_feishu::schedule::title::TitleValidationError::*;
+pub fn schedule_title_error(error: fugue_schedules::title::TitleValidationError, language: crate::language::Language) -> String {
+    use fugue_schedules::title::TitleValidationError::*;
     let (key, slot) = match error {
         UnmatchedOpenBrace(s) => ("Title template has an unclosed placeholder: %@", s),
         UnmatchedCloseBrace(s) => ("Title template has an unmatched closing delimiter: %@", s),

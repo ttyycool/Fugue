@@ -6,6 +6,7 @@
 use crate::redact::redact_secrets;
 use fugue_conversations::i18n::l;
 use fugue_conversations::text::truncate_inline;
+use fugue_schedules::model::AgentActivityState;
 use regex::Regex;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -334,64 +335,7 @@ impl FeishuCard20 {
     }
 }
 
-// MARK: - Activity state and layout
-
-/// The state an agent's topic shows (`FeishuAgentActivityState`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AgentActivityState {
-    Idle,
-    Working,
-    Blocked,
-    Done,
-    Error,
-    Exited,
-}
-
-impl AgentActivityState {
-    pub fn raw(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Working => "working",
-            Self::Blocked => "blocked",
-            Self::Done => "done",
-            Self::Error => "error",
-            Self::Exited => "exited",
-        }
-    }
-
-    pub fn text_tag_color(self) -> &'static str {
-        match self {
-            Self::Working => "blue",
-            Self::Blocked => "orange",
-            Self::Done => "green",
-            Self::Error => "red",
-            Self::Idle | Self::Exited => "neutral",
-        }
-    }
-
-    pub fn badge_emoji(self) -> &'static str {
-        match self {
-            Self::Working => "⚡",
-            Self::Blocked => "⏳",
-            Self::Done => "✅",
-            Self::Error => "⚠️",
-            Self::Idle => "💤",
-            Self::Exited => "⏹",
-        }
-    }
-
-    pub fn label(self) -> String {
-        l(match self {
-            Self::Working => "Working",
-            Self::Blocked => "Waiting for you",
-            Self::Done => "Done",
-            Self::Error => "Failed",
-            Self::Idle => "Idle",
-            Self::Exited => "Exited",
-        })
-    }
-}
+// MARK: - Layout
 
 /// How a session is shown in a conversation (`FeishuSessionLayout`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, serde::Deserialize)]

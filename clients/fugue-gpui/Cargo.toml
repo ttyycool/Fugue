@@ -33,6 +33,7 @@ fugue-conversations = { path = "../../server/crates/fugue-conversations" }
 fugue-feishu = { path = "../../server/crates/fugue-feishu" }
 fugue-protocol = { path = "../../server/crates/fugue-protocol" }
 fugue-pty = { path = "../../server/crates/fugue-pty" }
+fugue-schedules = { path = "../../server/crates/fugue-schedules" }
 fugue-web = { path = "../../server/crates/fugue-web" }
 portable-pty = "0.9"
 

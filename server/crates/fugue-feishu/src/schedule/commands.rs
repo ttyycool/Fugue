@@ -4,24 +4,24 @@
 //! `FeishuScheduleDisplayHelpers` its cards use. Each reply is a launcher status card, as the
 //! app's `postStatusReply` posted it; `service.rs` sends them.
 
-use super::calendar;
-use super::calendar_update::AutoUpdateOutcome;
-use super::control::resolve_launcher_agent;
-use super::cron::{format_local_timestamp, parse_once_date, CronExpression};
-use super::engine::{format_hours, NewTaskInput, ScheduleEngine, ScheduleError};
-use super::host::ScheduleHost;
-use super::model::{
-    DeliveryMode, OptionalDoublePatch, PreconditionPatch, RunOutcome, ScheduleRunRecord, ScheduleStats,
-    ScheduleTaskCalendarStatus, SchedulePrecondition, ScheduledTask, ScheduledTaskPatch, TaskState, TriggerKind,
-};
 use super::service::{CommandContext, CommandReply};
-use super::timezone::{self, NamedTimeZone};
-use super::title::{self, TitleTask};
-use super::types::{CalendarCheck, CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
 use crate::card20::escape_markdown_inline as esc;
 use chrono::{DateTime, Utc};
 use fugue_conversations::i18n::l;
 use fugue_conversations::lf;
+use fugue_schedules::calendar;
+use fugue_schedules::calendar_update::AutoUpdateOutcome;
+use fugue_schedules::control::resolve_launcher_agent;
+use fugue_schedules::cron::{format_local_timestamp, parse_once_date, CronExpression};
+use fugue_schedules::engine::{format_hours, NewTaskInput, ScheduleEngine, ScheduleError};
+use fugue_schedules::host::ScheduleHost;
+use fugue_schedules::model::{
+    DeliveryMode, OptionalDoublePatch, PreconditionPatch, RunOutcome, ScheduleRunRecord, ScheduleStats,
+    ScheduleTaskCalendarStatus, SchedulePrecondition, ScheduledTask, ScheduledTaskPatch, TaskState, TriggerKind,
+};
+use fugue_schedules::timezone::{self, NamedTimeZone};
+use fugue_schedules::title::{self, TitleTask};
+use fugue_schedules::types::{CalendarCheck, CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
 
 /// `ParsedScheduleAdd`.
 #[derive(Debug, Clone, PartialEq)]
@@ -1423,13 +1423,13 @@ mod tests {
     //! `FeishuScheduleRoutingTests`, `FeishuScheduleTimeZoneTests`, `FeishuScheduleMissedAlertTests`
     //! and `FeishuSchedulePreconditionSilentCleanupTests`, against the engine with a fake host.
     use super::*;
-    use crate::schedule::engine_tests::FakeHost;
-    use crate::schedule::host::DispatchResult;
-    use crate::schedule::model::{PaneActivityProbeResult, ScheduleStats};
-    use crate::schedule::precondition::PreconditionResult;
-    use crate::schedule::store::ScheduleStore;
     use chrono::TimeZone;
     use fugue_conversations::i18n::{l_in, Language};
+    use fugue_schedules::fake_host::FakeHost;
+    use fugue_schedules::host::DispatchResult;
+    use fugue_schedules::model::{PaneActivityProbeResult, ScheduleStats};
+    use fugue_schedules::precondition::PreconditionResult;
+    use fugue_schedules::store::ScheduleStore;
     use std::sync::Arc;
 
     fn toks(raw: &str) -> Vec<String> {
@@ -1762,7 +1762,7 @@ mod tests {
         let host = FakeHost::new(shanghai(2026, 12, 1, 8, 0));
         let dispatched = Arc::new(parking_lot::Mutex::new(Vec::new()));
         let seen = Arc::clone(&dispatched);
-        *host.dispatch.lock() = Box::new(move |req: crate::schedule::host::DispatchRequest| {
+        *host.dispatch.lock() = Box::new(move |req: fugue_schedules::host::DispatchRequest| {
             seen.lock().push(req.task.prompt.clone());
             DispatchResult { outcome: RunOutcome::Completed, message_id: Some("om_card".into()), pane_id: None, detail: "sent".into() }
         });
@@ -1877,7 +1877,7 @@ mod tests {
     async fn slash_schedule_add_in_group_defaults_to_inherit_and_allows_explicit_target() {
         let host = FakeHost::new(shanghai(2026, 12, 1, 8, 0));
         *host.group_validator.lock() = Box::new(|chat: String| {
-            (chat == "oc_session_group").then(|| crate::schedule::routing::session_bound_group_rejection_message(&chat))
+            (chat == "oc_session_group").then(|| fugue_schedules::routing::session_bound_group_rejection_message(&chat))
         });
         let engine = engine(host);
         let ctx = CommandContext { chat_id: "oc_session_group".into(), chat_type: "group".into(), ..owner_ctx() };

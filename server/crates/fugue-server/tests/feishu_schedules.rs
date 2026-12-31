@@ -382,12 +382,12 @@ async fn settled_tab_with_busy_foreground_command_is_kept_while_idle_shell_close
         ("run-cat", "task-cat", &cat_block),
         ("run-shell", "task-shell", &shell_block),
     ] {
-        rt.engine.track_settled_tab(fugue_feishu::schedule::model::ScheduleSettledTab::new(
+        rt.engine.track_settled_tab(fugue_schedules::model::ScheduleSettledTab::new(
             run_id,
             task_id,
             None,
             block_id,
-            fugue_feishu::schedule::model::RunOutcome::Completed,
+            fugue_schedules::model::RunOutcome::Completed,
             t0,
             Some(t0),
             None,

@@ -80,7 +80,7 @@ pub struct FeishuConfigDto {
     /// interface. Absent: unchanged (a new server starts in Chinese).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
-    /// The scheduler's settings (`fugue_feishu::schedule::types::ScheduleSettings`, the app's
+    /// The scheduler's settings (`fugue_schedules::types::ScheduleSettings`, the app's
     /// `schedule*` preferences). Absent in a `feishu.set_config` from an older app: the server
     /// keeps the ones it has.
     #[serde(default, skip_serializing_if = "Option::is_none")]

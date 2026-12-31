@@ -62,12 +62,13 @@ use super::topics::{
     parse_segment_payload_signature, segment_payload_signature, GroupBinding, LastCard, PaneRoute, ParsedSegmentSignature, ResumeTarget,
     SegmentSignatureInput, SessionKeySources, SessionLayout, ShownRecord, TopicActivityState, TopicBinding, SHA256_PREFIX,
 };
-use crate::card20::{self, AgentActivityState as CardState, TopicRootCardInput};
+use crate::card20::{self, TopicRootCardInput};
 use crate::FeishuService;
 use fugue_conversations::{dual_track, statusline};
 use fugue_conversations::text::{trim_hws, trim_ws_nl};
 use fugue_conversations::track_a::{self, render_virtual_screen, AgentFilesTrackA, TrackAReading, TrackASource};
 use fugue_conversations::usage::UsageSnapshot;
+use fugue_schedules::model::AgentActivityState as CardState;
 
 /// The feature fugue-server lists in `server.version` once it streams every topic itself.
 pub const FEATURE: &str = "feishu_sync.v1";

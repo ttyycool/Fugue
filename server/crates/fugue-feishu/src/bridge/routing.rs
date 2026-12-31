@@ -29,9 +29,9 @@ use super::sync::share::binding_streams_into;
 use super::sync::block_runs_agent;
 use super::topics::{PaneRoute, SessionLayout};
 use crate::im::{FeishuChatInfo, FeishuDiscoveredChat};
-use crate::schedule::types::ScheduleTarget;
 use crate::FeishuService;
 use fugue_conversations::i18n::l;
+use fugue_schedules::types::ScheduleTarget;
 
 /// The feature string: topic routes and session defaults are the server's (`feishu.route.*`,
 /// `feishu.session_route.*`, `feishu.routes.*`, `fugue feishu route`, the `new` request's

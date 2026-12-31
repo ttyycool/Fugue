@@ -1,6 +1,6 @@
 //! Additional rows shown only by the standalone server settings window.
 use super::*;
-use fugue_feishu::schedule::types::LauncherAgent;
+use fugue_schedules::types::LauncherAgent;
 
 const LAUNCHER_HINT: &str =
     "The agent the launcher card picks first when you start a session from Feishu (/new).";

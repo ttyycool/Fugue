@@ -10,11 +10,10 @@ base64.workspace = true
 bytes.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
-iana-time-zone.workspace = true
 fugue-agents = { path = "../fugue-agents" }
 fugue-conversations = { path = "../fugue-conversations" }
 fugue-protocol = { path = "../fugue-protocol" }
-fugue-pty = { path = "../fugue-pty" }
+fugue-schedules = { path = "../fugue-schedules" }
 fugue-web = { path = "../fugue-web" }
 futures-util.workspace = true
 parking_lot.workspace = true
@@ -30,10 +29,8 @@ tokio-tungstenite.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-
 [dev-dependencies]
 fugue-conversations = { path = "../fugue-conversations", features = ["test-support"] }
+fugue-schedules = { path = "../fugue-schedules", features = ["test-support"] }
 fugue-web = { path = "../fugue-web", features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }

@@ -8,6 +8,7 @@ members = [
     "crates/fugue-pty",
     "crates/fugue-conversations",
     "crates/fugue-web",
+    "crates/fugue-schedules",
     "crates/fugue-feishu",
     "crates/fugue-server",
     "crates/fugue-cli",

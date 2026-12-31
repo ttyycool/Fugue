@@ -2,7 +2,7 @@
 //! Keep calendar I/O and cron searches off the terminal's paint thread.
 use super::*;
 use fugue_conversations::i18n::Language as BridgeLanguage;
-use fugue_feishu::schedule::{
+use fugue_schedules::{
     calendar,
     cron::DEFAULT_MAX_CANDIDATES,
     timezone::NamedTimeZone,
@@ -221,7 +221,7 @@ impl FugueWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fugue_feishu::schedule::types::iso8601;
+    use fugue_schedules::types::iso8601;
     const EN: Language = Language::English;
     fn draft() -> TaskDraft {
         TaskDraft::read(

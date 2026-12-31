@@ -1021,8 +1021,62 @@ pub struct ScheduleLiveBoundPane {
 
 // MARK: - Probe & Alerts
 
-/// `FeishuAgentActivityState`: what a topic's agent is doing (shared with the cards).
-pub use crate::card20::AgentActivityState;
+/// `FeishuAgentActivityState`: what a topic's agent is doing, as its cards show it too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentActivityState {
+    Idle,
+    Working,
+    Blocked,
+    Done,
+    Error,
+    Exited,
+}
+
+impl AgentActivityState {
+    pub fn raw(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Working => "working",
+            Self::Blocked => "blocked",
+            Self::Done => "done",
+            Self::Error => "error",
+            Self::Exited => "exited",
+        }
+    }
+
+    pub fn text_tag_color(self) -> &'static str {
+        match self {
+            Self::Working => "blue",
+            Self::Blocked => "orange",
+            Self::Done => "green",
+            Self::Error => "red",
+            Self::Idle | Self::Exited => "neutral",
+        }
+    }
+
+    pub fn badge_emoji(self) -> &'static str {
+        match self {
+            Self::Working => "⚡",
+            Self::Blocked => "⏳",
+            Self::Done => "✅",
+            Self::Error => "⚠️",
+            Self::Idle => "💤",
+            Self::Exited => "⏹",
+        }
+    }
+
+    pub fn label(self) -> String {
+        fugue_conversations::i18n::l(match self {
+            Self::Working => "Working",
+            Self::Blocked => "Waiting for you",
+            Self::Done => "Done",
+            Self::Error => "Failed",
+            Self::Idle => "Idle",
+            Self::Exited => "Exited",
+        })
+    }
+}
 
 /// `FeishuSchedulePaneActivityProbeResult`: what the engine sees of a run's block.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1129,7 +1183,7 @@ pub struct ScheduleTaskCalendarStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schedule::types::{CalendarReason, CalendarStatus};
+    use crate::types::{CalendarReason, CalendarStatus};
     use chrono::TimeZone;
 
     fn shanghai(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> DateTime<Utc> {

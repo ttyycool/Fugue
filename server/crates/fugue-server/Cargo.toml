@@ -49,5 +49,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+fugue-schedules = { path = "../fugue-schedules" }
 reqwest.workspace = true
 tokio-tungstenite.workspace = true

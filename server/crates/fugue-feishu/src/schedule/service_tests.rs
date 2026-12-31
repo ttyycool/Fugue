@@ -2,8 +2,6 @@
 //! what a run launches, what it posts, the blocks it owns, the probe, tab cleanup, alerts and
 //! the app's one-time hand-over. Nothing here reaches Feishu.
 
-use super::host::ScheduleHost;
-use super::model::{AgentActivityState, PaneActivityProbeResult, RunOutcome};
 use super::service::{abbreviate_home, expand_user_path, is_group_chat_unavailable, ScheduleMessenger};
 use crate::FeishuService;
 use anyhow::{anyhow, Result};
@@ -11,6 +9,8 @@ use fugue_conversations::ServerBridge;
 use fugue_protocol::{
     BlockActivity, BlockSnapshot, FeishuConfigDto, LayoutNode, Phase, SessionSnapshot, WindowSnapshot,
 };
+use fugue_schedules::host::ScheduleHost;
+use fugue_schedules::model::{AgentActivityState, PaneActivityProbeResult, RunOutcome};
 use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -825,7 +825,7 @@ async fn restored_settled_tab_and_dedicated_workspace_follow_new_ids_after_resta
     // Seed a pre-reboot settled tab (with a root_message_id whose topic is no longer linked to the task)
     // and a pre-reboot dedicated workspace id that is no longer open.
     let t0 = chrono::Utc::now() - chrono::Duration::hours(2);
-    rt.engine.track_settled_tab(super::model::ScheduleSettledTab::new(
+    rt.engine.track_settled_tab(fugue_schedules::model::ScheduleSettledTab::new(
         "run-pre-reboot",
         "task-pre-reboot",
         Some("om_old_root".into()),
@@ -926,7 +926,7 @@ async fn idle_cleanup_keeps_busy_foreground_processes_and_unreported_agents_but_
     let make_tab = |sid: &str, run_id: &str, setup: &dyn Fn(&mut BlockSnapshot)| -> String {
         let block_id = fx.server.add_session(sid, sid);
         fx.server.update_block(&block_id, setup);
-        rt.engine.track_settled_tab(super::model::ScheduleSettledTab::new(
+        rt.engine.track_settled_tab(fugue_schedules::model::ScheduleSettledTab::new(
             run_id,
             "task-fg",
             None,

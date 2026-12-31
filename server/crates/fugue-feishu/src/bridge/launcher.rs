@@ -25,13 +25,14 @@ use super::launcher_card::{
 };
 use super::settings::BridgeSettings;
 use super::topics::SessionLayout as TopicLayout;
-use crate::card20::{self, AgentActivityState as CardState, LauncherOption, SessionLayout, TopicRootCardInput};
+use crate::card20::{self, LauncherOption, SessionLayout, TopicRootCardInput};
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::schedule::types::LauncherAgent;
 use crate::FeishuService;
 use fugue_conversations::i18n::l;
 use fugue_conversations::lf;
 use fugue_conversations::named_images::home_dir;
+use fugue_schedules::model::AgentActivityState as CardState;
+use fugue_schedules::types::LauncherAgent;
 
 /// The feature string `server.version` lists: the server answers the owner's new messages with
 /// its launcher (contract for the app: it is not offered them any more).
@@ -778,7 +779,7 @@ impl FeishuService {
         if op != "launcher_cancel" && draft.chat_type != "p2p" && self.is_schedule_dedicated_group(&draft_chat) {
             return inline_response(
                 "error",
-                &crate::schedule::routing::dedicated_schedule_group_rejection_message(),
+                &fugue_schedules::routing::dedicated_schedule_group_rejection_message(),
                 None,
             );
         }
@@ -1094,12 +1095,12 @@ impl FeishuService {
     /// Whether `chat_id` is a group the scheduler posts its runs to and nothing else
     /// (`isScheduleDedicatedGroup`): not when a session's topic or a tab is bound there.
     pub(crate) fn is_schedule_dedicated_group(&self, chat_id: &str) -> bool {
-        use crate::schedule::host::ScheduleHost;
+        use fugue_schedules::host::ScheduleHost;
         let Some(rt) = self.schedule_runtime() else { return false };
         if chat_id.trim().is_empty() || rt.host.is_session_bound_group(chat_id) || self.app_flat_groups.read().contains(chat_id) {
             return false;
         }
-        crate::schedule::routing::is_schedule_dedicated_group(chat_id, &rt.host.settings().default_target, &rt.engine.tasks())
+        fugue_schedules::routing::is_schedule_dedicated_group(chat_id, &rt.host.settings().default_target, &rt.engine.tasks())
     }
 }
 

@@ -33,14 +33,15 @@ use super::slash::{self, PrimaryBotCommand};
 use super::sync::share::binding_streams_into;
 use super::sync::{block_runs_agent, NewTopic};
 use super::topics::{GroupBinding, SessionLayout, TopicBinding};
-use crate::card20::{self, AgentActivityState as CardState, LauncherOption, TopicRootCardInput};
+use crate::card20::{self, LauncherOption, TopicRootCardInput};
 use crate::im::FeishuDiscoveredChat;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::schedule::types::LauncherAgent;
 use crate::FeishuService;
 use fugue_conversations::i18n::l;
 use fugue_conversations::lf;
 use fugue_conversations::own_command::OwnCommandError;
+use fugue_schedules::model::AgentActivityState as CardState;
+use fugue_schedules::types::LauncherAgent;
 
 #[path = "group_follow.rs"]
 mod follow;
@@ -1427,7 +1428,7 @@ impl FeishuService {
     /// otherwise posts the picker.
     async fn handle_bind_command(self: &Arc<Self>, query: &str, msg: &FeishuInboundMessage) {
         if self.is_schedule_dedicated_group(&msg.chat_id) {
-            let body = card20::escape_markdown_inline(&crate::schedule::routing::dedicated_schedule_group_rejection_message());
+            let body = card20::escape_markdown_inline(&fugue_schedules::routing::dedicated_schedule_group_rejection_message());
             self.reply_status_card(msg, &format!("⏰ {}", l("Scheduled Task Group")), &l("Dedicated"), "orange", &body).await;
             return;
         }
@@ -1500,7 +1501,7 @@ impl FeishuService {
             .trim()
             .to_string();
         if self.is_schedule_dedicated_group(&chat_id) {
-            return inline_response("error", &crate::schedule::routing::dedicated_schedule_group_rejection_message(), None);
+            return inline_response("error", &fugue_schedules::routing::dedicated_schedule_group_rejection_message(), None);
         }
         let target = action.form_value.get("target_pane").cloned().unwrap_or_default();
         let block_id = self.block_for_card_value(&target);
@@ -1655,7 +1656,7 @@ impl FeishuService {
                     return Err(anyhow!("chat_id and block_id are required"));
                 }
                 if self.is_schedule_dedicated_group(&chat_id) {
-                    return Err(anyhow!(crate::schedule::routing::dedicated_schedule_group_rejection_message()));
+                    return Err(anyhow!(fugue_schedules::routing::dedicated_schedule_group_rejection_message()));
                 }
                 let owner = self.auth_settings().trimmed_owner_open_id().to_string();
                 if !self.bind_group(&chat_id, &text("chat_name"), &block_id, &owner).await {

@@ -259,7 +259,7 @@ impl State {
                 usize::from(d.notify),
             ),
             Picker::Agent => {
-                use fugue_feishu::schedule::types::LauncherAgent;
+                use fugue_schedules::types::LauncherAgent;
                 let mut choices: Vec<_> = LauncherAgent::ALL
                     .into_iter()
                     .map(|agent| (agent.raw().to_owned(), agent.display_name().to_owned()))
@@ -322,7 +322,7 @@ impl State {
             Picker::BotLauncher => {
                 let Some(bot) = self.enabled_bot() else { return };
                 bot_id = Some(bot.app_id.clone());
-                let items: Vec<_> = fugue_feishu::schedule::types::LauncherAgent::ALL.into_iter()
+                let items: Vec<_> = fugue_schedules::types::LauncherAgent::ALL.into_iter()
                     .map(|agent| (agent.raw().to_owned(), agent.display_name().to_owned()))
                     .collect();
                 let current = items.iter().position(|(id, _)| id == server_bot::launcher_id(bot))

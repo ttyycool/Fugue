@@ -8,27 +8,28 @@
 //! (`feishu-schedules.json` and the others the app used); the app hands its own over once
 //! (`feishu.schedule.import`).
 
-use super::calendar;
 use super::card_text;
-use super::engine::{NewTaskInput, ScheduleEngine};
-use super::host::{DispatchRequest, DispatchResult, ScheduleHost};
-use super::model::{
-    AgentActivityState, DeliveryMode, OptionalDoublePatch, PaneActivityProbeResult, PreconditionPatch, RunOutcome,
-    ScheduleBlockedReminderContext, ScheduleCalendarAlertContext, ScheduleFailureAlertContext, ScheduleLiveBoundPane,
-    ScheduleMissedAlertContext, SchedulePrecondition, ScheduledTask, ScheduledTaskPatch, TriggerKind,
-};
-use super::routing::{self, ResolvedScheduleDestination, SessionBoundTopic, SessionTopicRoot};
-use super::store::{AppScheduleFiles, ScheduleStore};
-use super::tab_cleanup::TabCleanupSnapshot;
-use super::title;
-use super::types::{CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
-use crate::card20::{self, AgentActivityState as CardState, SessionLayout, TopicRootCardInput};
+use crate::card20::{self, SessionLayout, TopicRootCardInput};
 use crate::FeishuService;
 use anyhow::{anyhow, bail, Result};
 use chrono::{DateTime, TimeZone, Utc};
 use fugue_conversations::i18n::l;
 use fugue_conversations::{lf, private_file};
 use fugue_protocol::{FeishuConfigDto, Phase};
+use fugue_schedules::calendar;
+use fugue_schedules::engine::{NewTaskInput, ScheduleEngine};
+use fugue_schedules::host::{DispatchRequest, DispatchResult, ScheduleHost};
+use fugue_schedules::model::{
+    AgentActivityState, DeliveryMode, OptionalDoublePatch, PaneActivityProbeResult, PreconditionPatch, RunOutcome,
+    ScheduleBlockedReminderContext, ScheduleCalendarAlertContext, ScheduleFailureAlertContext, ScheduleLiveBoundPane,
+    ScheduleMissedAlertContext, SchedulePrecondition, ScheduledTask, ScheduledTaskPatch, TriggerKind,
+};
+use fugue_schedules::model::AgentActivityState as CardState;
+use fugue_schedules::routing::{self, ResolvedScheduleDestination, SessionBoundTopic, SessionTopicRoot};
+use fugue_schedules::store::{AppScheduleFiles, ScheduleStore};
+use fugue_schedules::tab_cleanup::TabCleanupSnapshot;
+use fugue_schedules::title;
+use fugue_schedules::types::{CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
 use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -558,7 +559,7 @@ impl FeishuScheduleHost {
             return DispatchResult::failed(lf!("Directory does not exist: %@", task.working_directory.clone()));
         }
         let tab_label = format!("⏰ {}", task.name);
-        let prompt = super::engine::effective_launch_prompt(task);
+        let prompt = fugue_schedules::engine::effective_launch_prompt(task);
         let mut params = json!({
             "agent": task.agent.launch_id(),
             "cwd": expanded_dir,
@@ -1114,9 +1115,9 @@ impl ScheduleHost for FeishuScheduleHost {
         self.bump();
     }
 
-    fn dedicated_workspace_status(&self) -> super::host::DedicatedWorkspaceStatus {
+    fn dedicated_workspace_status(&self) -> fugue_schedules::host::DedicatedWorkspaceStatus {
         let Some(service) = self.service() else {
-            return super::host::DedicatedWorkspaceStatus {
+            return fugue_schedules::host::DedicatedWorkspaceStatus {
                 session_id: self.dedicated_session_id(),
                 is_open: false,
             };
@@ -1124,9 +1125,9 @@ impl ScheduleHost for FeishuScheduleHost {
         let sessions = service.bridge.list_sessions();
         let settings = self.settings();
         if let Some((session_id, _)) = self.resolve_live_dedicated_session(&sessions, &settings) {
-            return super::host::DedicatedWorkspaceStatus { session_id: Some(session_id), is_open: true };
+            return fugue_schedules::host::DedicatedWorkspaceStatus { session_id: Some(session_id), is_open: true };
         }
-        super::host::DedicatedWorkspaceStatus {
+        fugue_schedules::host::DedicatedWorkspaceStatus {
             session_id: self.dedicated_session_id(),
             is_open: false,
         }
@@ -1403,7 +1404,7 @@ impl FeishuService {
                     .ok_or_else(|| anyhow!("subcommand required"))?;
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
                 // `schedule.defaults` hands its new settings to the host (`apply_settings`).
-                super::control::dispatch(engine, subcommand, &args)
+                fugue_schedules::control::dispatch(engine, subcommand, &args)
                     .await
                     .map_err(|e| anyhow!("{}", e.message))
             }

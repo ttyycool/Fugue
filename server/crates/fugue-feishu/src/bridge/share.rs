@@ -180,7 +180,7 @@ impl FeishuService {
             return;
         };
         if self.is_schedule_dedicated_group(&target.chat_id) {
-            let body = card20::escape_markdown_inline(&crate::schedule::routing::dedicated_schedule_group_rejection_message());
+            let body = card20::escape_markdown_inline(&fugue_schedules::routing::dedicated_schedule_group_rejection_message());
             let card = self.notice_card(&format!("⏰ {}", l("Scheduled Task Group")), &l("Dedicated"), "orange", &body, Some(&msg.sender_open_id), true);
             self.reply_notice_card(msg, binding.as_ref(), binding.as_ref().map(|b| b.root_message_id.as_str()).unwrap_or(""), &card).await;
             return;
@@ -281,7 +281,7 @@ impl FeishuService {
             }
         } else {
             if self.is_schedule_dedicated_group(&target) {
-                return inline_response("error", &crate::schedule::routing::dedicated_schedule_group_rejection_message(), None);
+                return inline_response("error", &fugue_schedules::routing::dedicated_schedule_group_rejection_message(), None);
             }
             let chats = self.resolve_available_group_chats().await;
             chats.into_iter().find(|c| c.chat_id == target).map(|c| c.name).unwrap_or_else(|| target.clone())

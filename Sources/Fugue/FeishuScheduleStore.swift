@@ -1165,7 +1165,7 @@ final class FeishuScheduleEngine {
     static let calendarExpiryEvaluationInterval: TimeInterval = 60 * 60
     /// What a silent run's prompt starts with. English whatever the UI language (user decision
     /// 2026-12-19; it was Chinese, 本次为静默执行：…), the same words as the server's
-    /// `SILENT_PROMPT_PREFIX` (fugue-feishu schedule/engine.rs). Nothing reads it back.
+    /// `SILENT_PROMPT_PREFIX` (fugue-schedules engine.rs). Nothing reads it back.
     nonisolated static let silentPromptPrefix = "This is a silent run: do not send progress messages. Use `fugue feishu send` to send a message only when the notification condition stated in the task is met."
 
     nonisolated static func effectiveLaunchPrompt(for task: FeishuScheduledTask) -> String {

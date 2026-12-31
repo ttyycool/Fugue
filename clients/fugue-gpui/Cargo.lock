@@ -2037,11 +2037,9 @@ dependencies = [
  "fugue-agents",
  "fugue-conversations",
  "fugue-protocol",
- "fugue-pty",
+ "fugue-schedules",
  "fugue-web",
  "futures-util",
- "iana-time-zone",
- "libc",
  "parking_lot",
  "rand 0.9.5",
  "regex",
@@ -2074,6 +2072,7 @@ dependencies = [
  "fugue-feishu",
  "fugue-protocol",
  "fugue-pty",
+ "fugue-schedules",
  "fugue-web",
  "futures-util",
  "gpui",
@@ -2134,6 +2133,24 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "fugue-schedules"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "fugue-conversations",
+ "iana-time-zone",
+ "libc",
+ "parking_lot",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

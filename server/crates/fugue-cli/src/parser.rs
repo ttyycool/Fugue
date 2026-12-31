@@ -1245,6 +1245,8 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
     }
     let (mut personal, mut post, mut thread, mut dry, mut wait, mut force) = (false,false,false,false,false,false);
     let mut timeout = None;
+    let (mut dm, mut import) = (false, false);
+    let (mut query, mut limit) = (None, None);
     let mut target_flags = 0;
     let mut card = false;
     let mut socket = raw_socket;
@@ -1280,6 +1282,13 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         };
         if matches!(flag.as_str(), "--chat" | "--open-id" | "--reply-to") { target_flags += 1; }
         match flag.as_str() {
+            "--query" => query = Some(value(inline)?),
+            "--limit" => limit = Some(value(inline)?.parse::<u64>().ok().filter(|n| (1..=100).contains(n))
+                .ok_or_else(|| bad("--limit needs a number from 1 to 100"))?),
+            "--dm" | "--import-stdin" => {
+                no_value(&inline, &flag)?;
+                if flag == "--dm" { dm = true; } else { import = true; }
+            }
             "--as-user" | "--post" | "--reply-in-thread" | "--dry-run" | "--wait" | "--force" => {
                 no_value(&inline, &flag)?;
                 match flag.as_str() {
@@ -1371,6 +1380,12 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
     if !personal && arguments.iter().take_while(|s| s.as_str() != "--").any(|s| s == "--as-user") {
         return Err(bad("--as-user cannot be an option value. Use -- before literal message text."));
     }
+    if (dm || import) && (sub != "user-send" || rest != ["auth","login"] || dm && import) {
+        return Err(bad("Use --dm or --import-stdin only with user-send auth login."));
+    }
+    if (query.is_some() || limit.is_some()) && (sub != "user-send" || rest != ["targets"]) {
+        return Err(bad("Use --query and --limit only with user-send targets."));
+    }
     if (!personal && (post || thread || dry))
         || (personal && sub != "send")
         || (dry && wait)
@@ -1387,17 +1402,38 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         if has_send_only {
             return Err(bad("Send options require feishu send --as-user."));
         }
-        let action = match rest.as_slice() {
+        let mut action = match rest.as_slice() {
+            [op] if op == "targets" => {
+                if let Some(text) = query { payload.insert("query".into(), text.into()); }
+                if let Some(n) = limit { payload.insert("limit".into(), n.into()); }
+                op.clone()
+            }
             [op] if op == "ls" => op.clone(),
             [op, id] if matches!(op.as_str(), "status" | "cancel") && !id.trim().is_empty() => {
                 payload.insert("ticket_id".into(), id.clone().into());
                 op.clone()
             }
             [op, verb] if op == "auth" && matches!(verb.as_str(), "status" | "login" | "refresh" | "revoke") => format!("auth_{verb}"),
-            _ => return Err(bad("Use user-send status ID|ls|cancel ID|auth status|login|refresh|revoke.")),
+            _ => return Err(bad("Use user-send status ID|ls|targets|cancel ID|auth status|login|refresh|revoke.")),
         };
         if wait && action != "status" || force && action != "auth_login" {
             return Err(bad("Only status takes --wait and only auth login takes --force."));
+        }
+        if action == "auth_login" {
+            if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
+                payload.insert("origin_block".into(), origin.clone().into());
+            }
+            if dm { payload.insert("deliver_dm".into(), true.into()); }
+            if import {
+                let data = stdin.read_if_piped().and_then(|b| String::from_utf8(b).ok())
+                    .ok_or_else(|| bad("Pipe a UTF-8 credential to --import-stdin."))?;
+                let credential = data.trim_end_matches(['\r','\n']);
+                if credential.trim().is_empty() || credential.len() > 65536 || credential.chars().any(char::is_control) {
+                    return Err(bad("Provide a single credential on standard input."));
+                }
+                action = "auth_import".into();
+                payload.insert("credential".into(), credential.into());
+            }
         }
         if force { payload.insert("force".into(), true.into()); }
         payload.insert("action".into(), action.into());
@@ -1406,7 +1442,8 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         if personal {
             let valid = |id: &Option<String>, prefix: &str| {
                 id.as_deref().is_some_and(|s| {
-                    s.starts_with(prefix) && s.len() > prefix.len() && s.len() <= 128
+                    (6..=25).contains(&s.len()) && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
+                        || s.starts_with(prefix) && s.len() > prefix.len() && s.len() <= 128
                         && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
                 })
             };
@@ -1414,7 +1451,7 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
                 || !(valid(&chat_id, "oc_") || valid(&open_id, "ou_") || valid(&reply_to, "om_"))
                 || (thread && reply_to.is_none())
             {
-                return Err(bad("Specify exactly one --chat oc_…, --open-id ou_… or --reply-to om_… [--reply-in-thread]."));
+                return Err(bad("Use exactly one matching OpenAPI ID or numeric provider ID with --chat, --open-id or --reply-to."));
             }
             if card || top_level || no_quote || !images.is_empty() || !files.is_empty() || !mentions.is_empty()
                 || post && mode.as_deref() == Some("text") {
@@ -2422,6 +2459,32 @@ mod tests {
             refusal(&["window", "new", "a", "b", "--feishu-chat", "oc_dispatch"]),
             "Use fugue window new [LABEL] [--feishu-chat CHAT_ID | --no-feishu-route] [-- COMMAND...]"
         );
+    }
+
+    #[test]
+    fn personal_provider_login_and_targets() {
+        for flag in ["--chat", "--open-id", "--reply-to"] {
+            for id in ["100000", "1234567890123456789012345"] {
+                assert!(parse_with(&["feishu","send","--as-user",flag,id,"Body"], &[]).is_ok());
+            }
+            for id in ["012345","12345","12345678901234567890123456","Example","123/456"," 123456"] {
+                assert!(parse_with(&["feishu","send","--as-user",flag,id,"Body"], &[]).is_err());
+            }
+        }
+        let cmd = ["feishu","user-send","auth","login","--import-stdin"];
+        let data = || b"example\n".to_vec();
+        let req = parse(&a(&cmd), &Env::new(), &Stdin{data:Some(&data)}).unwrap().request.args.unwrap();
+        assert_eq!(req["action"],"auth_import");
+        assert_eq!(req["credential"],"example");
+        assert!(parse_with(&cmd,&[]).is_err());
+        let login = parse_with(&["feishu","user-send","auth","login","--force","--dm","-b","other"], &[PANE]).unwrap();
+        let args = login.request.args.unwrap();
+        assert_eq!(args["deliver_dm"],true);
+        assert_eq!(args["origin_block"],PANE.1);
+        let list = parse_with(&["feishu","user-send","targets","--query","Team","--limit=3","--json"], &[]).unwrap();
+        assert_eq!(list.request.args.unwrap()["limit"],3);
+        assert!(parse_with(&["feishu","user-send","targets","--limit=0"],&[]).is_err());
+        assert!(parse_with(&["feishu","user-send","status","x","--dm"],&[]).is_err());
     }
 
     #[test]

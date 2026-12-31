@@ -48,8 +48,11 @@ pub(super) fn target(cfg: &FeishuConfigDto, target: &resolve::Target) -> Result<
         return Err(denied("external_chat_blocked", "Personal sending to external chats is disabled."));
     }
     let allowed = settings.send_as_user_allowed_targets;
-    if !allowed.is_empty() && !allowed.iter().any(|s| Some(s.as_str()) == target.recipient()) {
-        return Err(denied("target_not_allowlisted", "The recipient could not be verified against the allowed targets."));
+    if !allowed.is_empty() && !target.allowlist_candidates().any(|id| allowed.iter().any(|s| s == id)) {
+        return Err(denied(
+            "target_not_allowlisted",
+            "The recipient could not be verified against the allowed targets.",
+        ));
     }
     Ok(())
 }
@@ -57,6 +60,8 @@ pub(super) fn target(cfg: &FeishuConfigDto, target: &resolve::Target) -> Result<
 #[derive(Clone)]
 pub(super) struct Payload {
     pub msg_type: &'static str,
+    pub title: String,
+    pub body: String,
     pub preview: String,
     pub frozen_content_json: String,
     pub payload_sha256: String,
@@ -124,5 +129,5 @@ pub(super) fn freeze(args: &Value) -> Result<Payload, CliFailure> {
     let preview = if title.is_empty() { body.into() } else { format!("{title}\n{body}") };
     let frozen_content_json = content.to_string();
     let payload_sha256 = format!("{:x}", Sha256::digest(frozen_content_json.as_bytes()));
-    Ok(Payload { msg_type, preview, frozen_content_json, payload_sha256 })
+    Ok(Payload { msg_type, title: title.into(), body: body.into(), preview, frozen_content_json, payload_sha256 })
 }

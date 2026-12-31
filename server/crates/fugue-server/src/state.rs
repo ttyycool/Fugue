@@ -168,6 +168,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     // scheduled runs' topics included (`feishu_cli`, `fugue_feishu::bridge::proactive`).
     fugue_feishu::bridge::proactive::FEATURE,
     fugue_feishu::bridge::send_as_user::FEATURE,
+    "feishu_send_as_user_plugins.v1",
     // The user OAuth hosted by the server: `/auth`, `fugue feishu auth` (`feishu.cli`), the
     // keepalive, the loopback callback and `feishu.oauth.import` (`fugue_feishu::bridge::user_oauth`).
     fugue_feishu::bridge::user_oauth::FEATURE,
@@ -2011,6 +2012,7 @@ impl ServerState {
         let _ = state.feishu.set(FeishuService::with_bridges(
             state_dir,
             runtime_dir.join("feishu-media"),
+            layout.plugins_dir(crate::state_dirs::Platform::current()),
             bridge,
             web_bridge,
         ));

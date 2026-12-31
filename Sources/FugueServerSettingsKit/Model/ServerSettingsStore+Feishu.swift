@@ -167,7 +167,58 @@ public enum FeishuScopes {
     }
 }
 
+struct FeishuSendAsUserProviderDTO: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let version: String?
+    let description: String?
+    let warning: String?
+    let auth_methods: [String]?
+    let supports_idempotency: Bool?
+    let valid: Bool
+    let error: String?
+}
+
+struct PersonalSendLogin: Identifiable, Sendable {
+    let loginID: String
+    let qrContent: String
+    let expiresAt: String
+    let pollIntervalMs: Int
+    let hint: String?
+    let dmCardSent: Bool
+    var id: String { loginID }
+
+    init?(_ reply: [String: Any]) {
+        guard reply["status"] as? String == "qr_required",
+              let id = reply["login_id"] as? String, !id.isEmpty,
+              let content = reply["qr_content"] as? String, (1...2048).contains(content.utf8.count),
+              let expires = reply["expires_at"] as? String else { return nil }
+        loginID = id
+        qrContent = content
+        expiresAt = expires
+        pollIntervalMs = min(10_000, max(250, reply["poll_interval_ms"] as? Int ?? 2000))
+        hint = reply["hint"] as? String
+        dmCardSent = reply["dm_card_sent"] as? Bool == true
+    }
+}
+
 extension ServerSettingsStore {
+    func loadSendAsUserProviders() async throws -> [FeishuSendAsUserProviderDTO] {
+        guard supports(ServerSettingsFeature.feishuSendAsUserPlugins) else { return [] }
+        struct ListReply: Decodable { let providers: [FeishuSendAsUserProviderDTO] }
+        let data = try await call("feishu.send_as_user.providers")
+        return try JSONDecoder().decode(ListReply.self, from: data).providers
+    }
+
+    func pollPersonalSendLogin(_ loginID: String) async throws -> String {
+        let reply = try await feishuAuthCLI(["action": "auth_poll", "login_id": loginID], subcommand: "user_send")
+        return reply["status"] as? String ?? "failed"
+    }
+
+    func cancelPersonalSendLogin(_ loginID: String) async throws {
+        _ = try await feishuAuthCLI(["action": "auth_cancel", "login_id": loginID], subcommand: "user_send")
+    }
+
     // MARK: User OAuth
 
     /// `feishu.cli {subcommand: auth, args}` → its reply; a `failure` becomes the error.
@@ -180,13 +231,19 @@ extension ServerSettingsStore {
         return object["reply"] as? [String: Any] ?? [:]
     }
 
-    /// Personal sending has a separate grant. Only expose its summary and consent URL.
-    func personalSendAuthorization(_ action: String, force: Bool = false) async throws
-        -> (account: FeishuUserOAuthStatus, audit: FeishuPermissionAudit?, consent: URL?) {
-        let reply = try await feishuAuthCLI(["action": "auth_" + action, "force": force], subcommand: "user_send")
+    func personalSendAuthorization(_ action: String, force: Bool = false, deliverDM: Bool = false) async throws
+        -> (account: FeishuUserOAuthStatus, audit: FeishuPermissionAudit?, consent: URL?, login: PersonalSendLogin?) {
+        var args: [String: Any] = ["action": "auth_" + action, "force": force]
+        if deliverDM { args["deliver_dm"] = true }
+        let reply = try await feishuAuthCLI(args, subcommand: "user_send")
         let audit = (reply["user_scopes"] as? [String: Any]).map(FeishuPermissionAudit.init(reply:))
         let consent = (reply["auth_url"] as? String).flatMap(URL.init(string:))
-        return (FeishuUserOAuthStatus(reply: reply), audit, consent)
+        var summary = FeishuUserOAuthStatus(reply: reply)
+        if let account = reply["account"] as? [String: Any], let id = account["account_id"] as? String {
+            summary.user = [account["display_name"] as? String, account["company"] as? String, id]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        return (summary, audit, consent, PersonalSendLogin(reply))
     }
 
     /// Reads the user OAuth the server hosts (only with a bot).

@@ -203,7 +203,7 @@ impl FeishuService {
     }
 
     pub(in crate::bridge) async fn keep_user_send_alive(&self, cfg: &FeishuConfigDto) -> bool {
-        if policy::owner(cfg).is_err() {
+        if provider::active_provider_id(cfg) != provider::BUILTIN || policy::owner(cfg).is_err() {
             return false;
         }
         let needed =
@@ -211,48 +211,50 @@ impl FeishuService {
         needed && self.send_credential(cfg, true).await.is_ok()
     }
 
-    pub(super) async fn user_send_auth(self: &Arc<Self>, action: &str, args: &Value) -> Result<Value, CliFailure> {
+    pub(super) async fn builtin_auth(
+        self: &Arc<Self>,
+        action: &str,
+        force: bool,
+        generation: u64,
+        cfg: &FeishuConfigDto,
+    ) -> Result<Value, CliFailure> {
         let state = &self.send_as_user;
-        let (generation, cfg) = {
-            let _change = self.config_update.lock();
-            (state.generation(), self.get_config())
-        };
         let now = self.user_oauth.now();
         if action == "auth_revoke" {
             let _change = self.config_update.lock();
-            if generation != state.generation() || effective_owner_open_id(&cfg).is_empty() {
+            if generation != state.generation() || effective_owner_open_id(cfg).is_empty() {
                 return Err(unauthorized());
             }
-            self.invalidate_user_sends(&cfg);
+            self.invalidate_user_sends(cfg);
             let mut vault = state.vault.lock();
-            let entry = vault.entry(&cfg)?;
-            vault.write(&cfg, entry.epoch, None)?;
+            let entry = vault.entry(cfg)?;
+            vault.write(cfg, entry.epoch, None)?;
             self.user_oauth.bump();
             return Ok(json!({"status":"revoked","revoked":entry.sealed.is_some()}));
         }
         if action == "auth_status" {
-            let enabled = BridgeSettings::from_config(&cfg).allow_send_as_user;
-            let account = state.vault.lock().read(&cfg).ok();
+            let enabled = BridgeSettings::from_config(cfg).allow_send_as_user;
+            let account = state.vault.lock().read(cfg).ok();
             let authorized =
                 account.as_ref().is_some_and(|r| r.is_access_token_valid(now, 300) || r.is_refreshable(now, 60));
             let audit =
-                if enabled && policy::owner(&cfg).is_ok() { self.audit_send_scopes(&cfg).await } else { Value::Null };
+                if enabled && policy::owner(cfg).is_ok() { self.audit_send_scopes(cfg).await } else { Value::Null };
             return Ok(json!({"status":"auth_status","enabled":enabled,"authorized":authorized,
                 "pending":state.tickets.lock().pending_count(), "user_scopes":audit,
                 "account":account.map(|r| r.redacted_summary(now))}));
         }
-        let owner = policy::owner(&cfg)?;
+        let owner = policy::owner(cfg)?;
         match action {
             "auth_login" => {
-                let epoch = state.vault.lock().entry(&cfg)?.epoch;
-                if args["force"] != true {
-                    if let Ok(rec) = self.send_credential(&cfg, false).await {
+                let epoch = state.vault.lock().entry(cfg)?.epoch;
+                if !force {
+                    if let Ok(rec) = self.send_credential(cfg, false).await {
                         return Ok(json!({"status":"reused","authorized":true,"account":rec.redacted_summary(now)}));
                     }
                 }
                 let scopes = SCOPES.iter().copied().map(String::from).collect::<Vec<_>>();
                 let start = self
-                    .begin_oauth(&cfg, owner, scopes.clone(), scopes, epoch, Some(generation))
+                    .begin_oauth(cfg, owner, scopes.clone(), scopes, epoch, Some(generation))
                     .await
                     .map_err(|_| unauthorized())?;
                 let EnsureResult::AuthorizationRequired { auth_url, redirect_uri, expires_at, .. } = start else {
@@ -263,7 +265,7 @@ impl FeishuService {
                 )
             }
             "auth_refresh" => {
-                let rec = self.send_credential(&cfg, true).await?;
+                let rec = self.send_credential(cfg, true).await?;
                 Ok(json!({"status":"refreshed","authorized":true,"account":rec.redacted_summary(now)}))
             }
             _ => Err(bad("Use user-send auth login|status|refresh|revoke.")),

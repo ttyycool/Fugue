@@ -334,6 +334,13 @@ async fn no_implicit_delivery_or_unreviewable_body_and_no_scheduled_or_tainted_s
         "scheduled_task_blocked"
     );
     fx.svc.mark_block_collaborator_tainted("block:w1");
+    for action in ["auth_login", "auth_import"] {
+        let request = json!({"action":action, "origin_block":"block:w1"});
+        let err = fx.svc.user_send_cli(&request, Some("block:other")).await.unwrap_err();
+        assert_eq!(err.reply()["reason"], "collaborator_session_blocked");
+        let err = fx.svc.user_send_cli(&json!({"action":action}), Some("block:job")).await.unwrap_err();
+        assert_eq!(err.reply()["reason"], "scheduled_task_blocked");
+    }
     let mut overridden = send();
     overridden["origin_block"] = "  block:w1  ".into();
     assert_eq!(
@@ -459,4 +466,34 @@ async fn restart_keeps_only_the_grant_and_new_input_blocks_a_pending_send() {
     fx.svc.handle_user_send_action(&a);
     assert_eq!(fx.svc.send_as_user.tickets.lock().rows[&t.id].phase, Phase::Cancelled);
     assert!(fx.feishu.personal_posts.lock().is_empty());
+}
+
+#[tokio::test]
+async fn builtin_targets_use_known_bot_groups_and_only_accept_openapi_ids() {
+    let fx = authorized().await;
+    fx.svc.set_discovered_chats(vec![crate::im::FeishuDiscoveredChat {
+        chat_id: "oc_sample".into(), name: "Sample team".into(), chat_mode: "group".into(),
+    }]);
+    let rows = fx.svc.user_send_cli(&json!({"action":"targets","query":"TEAM","limit":1}), None).await.unwrap();
+    assert_eq!(rows["targets"][0]["id"], "oc_sample");
+    for key in ["open_id", "chat_id", "reply_to"] {
+        let args = json!({"as_user":true, key:"123456","text":"Example","dry_run":true});
+        assert!(fx.svc.request_user_send(&args, None).await.is_err());
+    }
+    assert!(fx.feishu.personal_posts.lock().is_empty());
+}
+
+#[tokio::test]
+async fn non_idempotent_unknown_is_retained_until_garbage_collection() {
+    let fx = authorized().await;
+    let t = request(&fx).await;
+    let mut book = fx.svc.send_as_user.tickets.lock();
+    let row = book.rows.get_mut(&t.id).unwrap();
+    row.supports_idempotency = false;
+    row.transition(Phase::Unknown, t.created);
+    book.sweep(t.retry_until());
+    assert_eq!(book.rows[&t.id].phase, Phase::Unknown);
+    assert!(book.rows[&t.id].report().get("retry_deadline").is_none());
+    book.sweep(t.created + Time::hours(1));
+    assert!(book.rows.is_empty());
 }

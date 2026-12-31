@@ -162,6 +162,30 @@ impl StateLayout {
         !same_dir(&self.runtime_dir, &self.persistent_dir)
     }
 
+    pub fn plugins_dir(&self, platform: Platform) -> PathBuf {
+        let mut env = PlatformEnv::current();
+        env.platform = platform;
+        self.plugins_dir_for(&env)
+    }
+
+    fn plugins_dir_for(&self, env: &PlatformEnv) -> PathBuf {
+        let isolated = self.persistent_dir.join("plugins");
+        if !self.is_split() {
+            return isolated;
+        }
+        if let Some(path) = env.var("FUGUE_PLUGINS_DIR").map(PathBuf::from).filter(|p| p.is_absolute()) {
+            return path;
+        }
+        match env.platform {
+            Platform::Windows => env.var("APPDATA").map(PathBuf::from)
+                .or_else(|| env.var("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming")))
+                .map(|p| p.join("Fugue").join("plugins")),
+            platform => (platform == Platform::Linux).then(|| env.unix_dir("XDG_CONFIG_HOME")).flatten()
+                .or_else(|| env.unix_dir("HOME").map(|p| p.join(".config")))
+                .map(|p| p.join("fugue").join("plugins")),
+        }.unwrap_or(isolated)
+    }
+
     /// Where the agents' status line reports are kept (`fugue __internal statusline` writes
     /// them, the Feishu card footer reads them). The server names it to its terminals as
     /// `FUGUE_STATUSLINE_DIR`. It is also where the CLI writes without that variable when the
@@ -290,6 +314,23 @@ mod tests {
             uid: 501,
             vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
             temp_dir: PathBuf::from("/var/tmp"),
+        }
+    }
+
+    #[test]
+    fn plugins_follow_config_unless_isolated() {
+        for (platform, expected) in [
+            (Platform::MacOS, "/home/sample/.config/fugue/plugins"),
+            (Platform::Linux, "/config/fugue/plugins"),
+            (Platform::Windows, "/roaming/Fugue/plugins"),
+        ] {
+            let mut e = env(platform, &[("HOME", "/home/sample"), ("XDG_CONFIG_HOME", "/config"),
+                ("APPDATA", "/roaming"), ("LOCALAPPDATA", "/local"), ("FUGUE_PLUGINS_DIR", "relative")]);
+            let layout = StateLayout::resolve(None, &e);
+            assert_eq!(layout.plugins_dir_for(&e), PathBuf::from(expected));
+            e.vars.insert("FUGUE_PLUGINS_DIR".into(), std::env::temp_dir().to_string_lossy().into());
+            assert_eq!(layout.plugins_dir_for(&e), std::env::temp_dir());
+            assert_eq!(StateLayout::single("test".into()).plugins_dir_for(&e), Path::new("test/plugins"));
         }
     }
 

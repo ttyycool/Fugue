@@ -9,6 +9,12 @@ pub(super) struct Target {
     pub reply_to: Option<String>,
     pub reply_in_thread: bool,
     pub chat_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_chat_id: Option<String>,
+    #[serde(skip)]
+    pub provider_target_ref: Option<Value>,
+    #[serde(skip)]
+    pub create_time_ms: Option<i64>,
     pub display_name: Option<String>,
     pub external: Option<bool>,
     pub member_count: Option<u64>,
@@ -20,9 +26,16 @@ impl Target {
         self.chat_id.as_deref().or(self.receive_id.as_deref())
     }
 
+    pub fn allowlist_candidates(&self) -> impl Iterator<Item = &str> {
+        [&self.chat_id, &self.open_chat_id, &self.receive_id].into_iter().filter_map(|id| id.as_deref())
+    }
+
     pub fn warnings(&self) -> Vec<&'static str> {
         let mut warnings = Vec::new();
         if self.kind == "person" {
+            if self.external == Some(true) {
+                warnings.push("external_chat");
+            }
             if self.display_name.is_none() {
                 warnings.push("unknown_recipient");
             }
@@ -47,6 +60,10 @@ pub(super) fn valid_id(s: &str, prefix: &str) -> bool {
         && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
+pub(super) fn valid_numeric_id(s: &str) -> bool {
+    (6..=25).contains(&s.len()) && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
+}
+
 fn summary(item: &Value) -> Option<String> {
     let details = crate::bridge::quoted::extract_content_details(
         item.pointer("/body/content")?.as_str()?,
@@ -57,11 +74,20 @@ fn summary(item: &Value) -> Option<String> {
 }
 
 pub(super) async fn resolve(svc: &FeishuService, cfg: &FeishuConfigDto, args: &Value) -> Result<Target, CliFailure> {
+    hints(svc, cfg, args, false).await
+}
+
+pub(super) async fn hints(
+    svc: &FeishuService,
+    cfg: &FeishuConfigDto,
+    args: &Value,
+    native: bool,
+) -> Result<Target, CliFailure> {
     let ids = [("chat_id", "oc_"), ("open_id", "ou_"), ("reply_to", "om_")];
     let mut present = ids.iter().filter(|(k, _)| args.get(*k).is_some());
     let error = || bad("Specify exactly one --chat oc_…, --open-id ou_… or --reply-to om_….");
     let &(key, prefix) = present.next().ok_or_else(error)?;
-    let id = args[key].as_str().filter(|s| valid_id(s, prefix)).ok_or_else(error)?;
+    let id = args[key].as_str().filter(|s| valid_id(s, prefix) || native && valid_numeric_id(s)).ok_or_else(error)?;
     let reply = key == "reply_to";
     let person = key == "open_id";
     if present.next().is_some() || (!reply && args["reply_in_thread"] == true) {
@@ -80,11 +106,17 @@ pub(super) async fn resolve(svc: &FeishuService, cfg: &FeishuConfigDto, args: &V
         reply_to: reply.then(|| id.into()),
         reply_in_thread: args["reply_in_thread"] == true,
         chat_id: (key == "chat_id").then(|| id.into()),
+        open_chat_id: None,
+        provider_target_ref: None,
+        create_time_ms: None,
         display_name: None,
         external: None,
         member_count: None,
         reply_preview: None,
     };
+    if valid_numeric_id(id) {
+        return Ok(target);
+    }
     // Best-effort metadata must fit alongside the DM post within the CLI's 30-second budget.
     let timeout = Duration::from_secs(4);
     let messenger = svc.messenger();
@@ -99,6 +131,8 @@ pub(super) async fn resolve(svc: &FeishuService, cfg: &FeishuConfigDto, args: &V
         if let Ok(Ok(items)) = tokio::time::timeout(timeout, messenger.fetch_message_items(cfg, id, false)).await {
             if let Some(item) = items.first().filter(|i| i["message_id"].as_str().is_none_or(|v| v == id)) {
                 target.chat_id = item["chat_id"].as_str().filter(|s| valid_id(s, "oc_")).map(String::from);
+                target.create_time_ms =
+                    item["create_time"].as_str().and_then(|v| v.parse().ok()).or_else(|| item["create_time"].as_i64());
                 target.reply_preview = summary(item);
             }
         }

@@ -541,7 +541,8 @@ impl FeishuService {
         bridge: Arc<dyn ServerBridge>,
     ) -> Arc<Self> {
         let web_bridge = Arc::clone(&bridge);
-        Self::with_bridges(state_dir, media_dir, bridge, web_bridge)
+        let plugins_dir = state_dir.join("plugins");
+        Self::with_bridges(state_dir, media_dir, plugins_dir, bridge, web_bridge)
     }
 
     /// As `with_media_dir`, with the web terminal on a bridge of its own: fugue-server gives the
@@ -550,6 +551,7 @@ impl FeishuService {
     pub fn with_bridges(
         state_dir: PathBuf,
         media_dir: PathBuf,
+        plugins_dir: PathBuf,
         bridge: Arc<dyn ServerBridge>,
         web_bridge: Arc<dyn ServerBridge>,
     ) -> Arc<Self> {
@@ -621,7 +623,7 @@ impl FeishuService {
             card_pump_task: Mutex::new(None),
             group_renames: bridge::group_rename::GroupRenameState::default(),
             media: bridge::media::MediaState::default(),
-            send_as_user: bridge::send_as_user::SendAsUserState::new(&oauth_state_dir),
+            send_as_user: bridge::send_as_user::SendAsUserState::new(&oauth_state_dir, plugins_dir),
             user_oauth: bridge::user_oauth::UserOAuthState::new(&oauth_state_dir, oauth_http),
             exit_cache: Arc::new(bridge::exit_cache::ExitCacheStore::new(Some(&oauth_state_dir))),
             registration: bridge::registration::RegistrationState::new(registration_http),

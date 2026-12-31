@@ -390,6 +390,12 @@ impl RecordingMessenger {
 }
 
 impl FeishuMessenger for RecordingMessenger {
+    fn upload_image<'a>(&'a self, _: &'a FeishuConfigDto, _: &'a str, data: Vec<u8>) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            anyhow::ensure!(data.starts_with(b"\x89PNG\r\n\x1a\n"), "expected PNG");
+            Ok("img_sample".into())
+        })
+    }
     fn post_as_user<'a>(&'a self, _: &'a FeishuConfigDto, token: &'a str, path: &'a str, body: Value)
         -> BoxFuture<'a, Result<(u16, Value)>> {
         assert!(!token.is_empty());

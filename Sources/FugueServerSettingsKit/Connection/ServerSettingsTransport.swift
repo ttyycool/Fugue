@@ -56,6 +56,7 @@ public enum ServerSettingsFeature {
     /// The Feishu user OAuth hosted by the server (`feishu.cli` `auth`).
     public static let feishuOAuth = "feishu_oauth.v1"
     public static let feishuSendAsUser = "feishu_send_as_user.v1"
+    public static let feishuSendAsUserPlugins = "feishu_send_as_user_plugins.v1"
     /// `feishu.permissions.audit` and the one-scan permission top-up.
     public static let feishuPermissions = "feishu_permissions.v1"
     /// `feishu.card_footer.test`: the card footer script run once on the server's machine.

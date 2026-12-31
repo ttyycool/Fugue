@@ -1,3 +1,4 @@
+import CoreImage
 import Darwin
 import Foundation
 import FugueConfigurationValue
@@ -459,6 +460,9 @@ public enum ControlCLIRunner: Sendable {
                 }
             }
             if invocation.request.op == "feishu", invocation.request.action == "user_send" {
+                if !invocation.json, isatty(STDOUT_FILENO) != 0, value["status"] as? String == "qr_required" {
+                    value = try interactiveLogin(value, path: targetPath)
+                }
                 if invocation.request.args?["wait"] == .bool(true) {
                     guard let id = value["ticket_id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                         throw LocalControlFailure("Missing confirmation ID", code: .protocolError)
@@ -538,6 +542,62 @@ public enum ControlCLIRunner: Sendable {
     }
 
     /// Prints a command's reply the way the local command does (shared with `--host`).
+    private static func interactiveLogin(_ login: [String: Any], path: String) throws -> [String: Any] {
+        guard let id = login["login_id"] as? String else {
+            throw LocalControlFailure("Missing sign-in ID", code: .protocolError)
+        }
+        let interrupted = DispatchSemaphore(value: 0)
+        let previous = signal(SIGINT, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
+        source.setEventHandler { interrupted.signal() }
+        source.resume()
+        defer {
+            source.cancel()
+            signal(SIGINT, previous)
+        }
+        if login["dm_card_sent"] as? Bool == true {
+            print("Scan the QR code in your bot DM. Press Ctrl-C to cancel.")
+        } else {
+            guard let text = login["qr_content"] as? String, let code = terminalQR(text) else {
+                throw LocalControlFailure("Invalid sign-in QR code", code: .protocolError)
+            }
+            print("Scan with your phone. Press Ctrl-C to cancel.")
+            print(code)
+        }
+        let interval = min(10_000, max(250, login["poll_interval_ms"] as? Int ?? 2000))
+        while true {
+            let cancel = interrupted.wait(timeout: .now() + .milliseconds(interval)) == .success
+            let request = LocalControlRequest(op: "feishu", action: "user_send",
+                args: ["action": .string(cancel ? "auth_cancel" : "auth_poll"), "login_id": .string(id)])
+            let reply = try UnixLineControlClient.exchange(request, path: path)
+            if cancel || !["pending", "scanned"].contains(reply["status"] as? String ?? "") { return reply }
+        }
+    }
+
+    static func terminalQR(_ text: String) -> String? {
+        let filter = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data(text.utf8),
+                                                                      "inputCorrectionLevel": "L"])
+        guard let image = filter?.outputImage else { return nil }
+        let side = Int(image.extent.width)
+        var bitmap = [UInt8](repeating: 255, count: side * side)
+        bitmap.withUnsafeMutableBytes { buffer in
+            CIContext().render(image, toBitmap: buffer.baseAddress!, rowBytes: side, bounds: image.extent,
+                               format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+        }
+        func dark(_ x: Int, _ y: Int) -> Bool {
+            (0..<side).contains(x) && (0..<side).contains(y) && bitmap[y * side + x] < 128
+        }
+        var lines: [String] = []
+        for y in stride(from: -4, to: side + 4, by: 2) {
+            let row = (-4..<(side + 4)).map { x -> String in
+                if dark(x, y) { return dark(x, y + 1) ? "█" : "▀" }
+                return dark(x, y + 1) ? "▄" : " "
+            }
+            lines.append("\u{1b}[30;47m" + row.joined() + "\u{1b}[0m")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     static func emit(_ reply: [String: Any], for invocation: ControlCLIInvocation) throws {
         var value = reply
         if invocation.listing != "sessions", let sessions = value["sessions"] as? [[String: Any]] {

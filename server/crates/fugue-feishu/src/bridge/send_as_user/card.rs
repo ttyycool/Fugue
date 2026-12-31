@@ -55,7 +55,10 @@ pub(super) fn render(t: &Ticket) -> Value {
     let when = if t.phase == Phase::Pending { l("Confirm within 5 minutes, by") } else { title.clone() };
     elements.push(text(&format!("{when} {stamp}")));
     let name = t.name.as_deref().unwrap_or_default();
-    let suffix = &t.actor[t.actor.len().saturating_sub(8)..];
+    let account = t.provider_account_id.as_deref().unwrap_or(&t.actor);
+    let suffix = &account[account.len().saturating_sub(8)..];
+    let name =
+        if t.provider_id == provider::BUILTIN { name.to_owned() } else { format!("{name} · {}", t.provider_name) };
     elements.push(text(&format!("{}  {name} (…{suffix})", l("From"))));
     let mut destination = format!(
         "{}  {} ({})",
@@ -92,6 +95,10 @@ pub(super) fn render(t: &Ticket) -> Value {
             elements.push(button(t, "Send as me", "primary_filled", "approve"));
             elements.push(button(t, "Reject message", "danger", "reject"));
         }
+        Phase::Unknown if !t.supports_idempotency => {
+            elements.push(text(&l("Delivery is unconfirmed. This provider cannot safely retry. Check the destination before sending again.")));
+            elements.push(button(t, "Dismiss", "default", "abandon"));
+        }
         Phase::Unknown => {
             let deadline = t.retry_until().with_timezone(&Local).format("%H:%M:%S %Z");
             elements.push(text(&format!(
@@ -107,5 +114,38 @@ pub(super) fn render(t: &Ticket) -> Value {
     config["enable_forward"] = false.into();
     json!({"schema":"2.0","config":config,
         "header":{"title":{"tag":"plain_text","content":title},"template":color},
+        "body":{"elements":elements}})
+}
+
+pub(super) fn render_qr_login_card(
+    id: &str,
+    source: &str,
+    expires: &str,
+    image: Option<&str>,
+    result: &Value,
+) -> Value {
+    let title = l("Personal sending sign-in");
+    let mut config = json!(Config::new(&title));
+    config["enable_forward"] = false.into();
+    let mut elements = vec![text(&format!("{}  {source}", l("Source")))];
+    if let Some(key) = image {
+        elements.push(text(&format!("{}  {expires}", l("Expires"))));
+        elements.push(json!({"tag":"img","img_key":key,"alt":{"tag":"plain_text","content":title}}));
+        let value = [("op".into(), "send_as_user_login_cancel".into()), ("login_id".into(), id.into())].into();
+        elements.push(json!(make_button_element(&l("Cancel"), "default", value, None, None, "fill", "medium", "0px")));
+    } else {
+        let status = match result["status"].as_str() {
+            Some("completed") => l("Signed in"),
+            Some("expired") => l("Sign-in expired"),
+            Some("cancelled") => l("Sign-in cancelled"),
+            _ => l("Sign-in failed"),
+        };
+        let account = &result["account"];
+        let name = account["display_name"].as_str().unwrap_or_default();
+        let account_id = account["account_id"].as_str().unwrap_or_default();
+        elements.push(text(&format!("{status}  {name}  {account_id}")));
+    }
+    json!({"schema":"2.0","config":config,
+        "header":{"title":{"tag":"plain_text","content":title},"template":"blue"},
         "body":{"elements":elements}})
 }

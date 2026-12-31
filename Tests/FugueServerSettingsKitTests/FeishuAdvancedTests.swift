@@ -359,6 +359,62 @@ final class FeishuAdvancedTests: XCTestCase {
         XCTAssertEqual(status, FeishuUserOAuthStatus(authorized: true, redirectURI: "http://127.0.0.1:1/cb"))
     }
 
+    func testPersonalFeishuDeliveryProvider() async throws {
+        let features = SettingsFixtures.allFeatures + ["feishu_send_as_user.v1", "feishu_send_as_user_plugins.v1"]
+        let (store, transport) = SettingsFixtures.store(features: features)
+        var cfg = try XCTUnwrap(transport.replies["feishu.get_config"] as? [String: Any])
+        cfg["bridge"] = ["allow_send_as_user": true, "send_as_user_provider": "plugin:example"]
+        transport.replies["feishu.get_config"] = cfg
+        transport.replies["feishu.send_as_user.providers"] = ["providers": [
+            ["id": "plugin:example", "name": "Example Provider", "valid": true,
+             "auth_methods": ["qr"], "warning": "This provider is maintained separately."]
+        ]]
+        transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": true,
+            "account": ["account_id": "123456", "display_name": "Example User"]]]
+        await store.start()
+        defer { store.stop() }
+        for dark in [false, true] {
+            ServerSettingsLocalization.language = dark ? .simplifiedChinese : .english
+            let view = FeishuSendAsUserSection(store: store)
+                .frame(width: 450, alignment: .leading)
+                .background(Color(nsColor: .windowBackgroundColor))
+            let (window, host) = await offscreen(view, size: NSSize(width: 450, height: 320))
+            defer { window.orderOut(nil) }
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            XCTAssertNotNil(element("fugue-feishu-user-send-provider", in: host))
+            XCTAssertNil(element("fugue-feishu-user-send-authorize", in: host))
+            let signIn = try XCTUnwrap(element("fugue-feishu-user-send-sign-in", in: host))
+            let summary = transport.replies["feishu.cli/user_send"]
+            transport.replies["feishu.cli/user_send"] = ["reply": ["status": "qr_required", "login_id": "example",
+                "qr_content": "example", "expires_at": "2030-01-01T00:00:00Z", "poll_interval_ms": 3000]]
+            XCTAssertTrue(press(signIn))
+            await settle(host)
+            let args = transport.lastParams("feishu.cli", subcommand: "user_send")?["args"] as? [String: Any]
+            XCTAssertEqual(args?["action"] as? String, "auth_login")
+            XCTAssertNotNil(element("fugue-feishu-user-send-qr", in: host))
+            if let dir = ProcessInfo.processInfo.environment["SS_RENDER_DIR"] {
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let image = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                try image.write(to: URL(fileURLWithPath: dir).appendingPathComponent(dark ? "provider-dark.png" : "provider-light.png"))
+            }
+            XCTAssertTrue(press(try XCTUnwrap(element("fugue-feishu-user-send-cancel", in: host))))
+            await settle(host)
+            let cancel = transport.lastParams("feishu.cli", subcommand: "user_send")?["args"] as? [String: Any]
+            XCTAssertEqual(cancel?["action"] as? String, "auth_cancel")
+            XCTAssertNil(element("fugue-feishu-user-send-qr", in: host))
+            transport.replies["feishu.cli/user_send"] = summary
+        }
+        transport.replies["feishu.send_as_user.providers"] = ["providers": []]
+        cfg["bridge"] = ["allow_send_as_user": true]
+        transport.replies["feishu.get_config"] = cfg
+        await store.reload(.feishu)
+        let (window, host) = await offscreen(FeishuSendAsUserSection(store: store), size: NSSize(width: 450, height: 320))
+        defer { window.orderOut(nil) }
+        XCTAssertNil(element("fugue-feishu-user-send-provider", in: host))
+        XCTAssertNotNil(element("fugue-feishu-user-send-authorize", in: host))
+    }
+
     // MARK: Hosting and accessibility
 
     private func setTarget(_ target: String, _ transport: MockSettingsTransport) throws {

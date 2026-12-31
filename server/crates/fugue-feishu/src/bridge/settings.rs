@@ -40,6 +40,7 @@ pub const RETIRED_KEYS: &[&str] = &[
 #[serde(default)]
 pub struct BridgeSettings {
     pub allow_send_as_user: bool,
+    pub send_as_user_provider: String,
     pub send_as_user_allow_external: bool,
     pub send_as_user_allowed_targets: Vec<String>,
     pub auto_bind_agent_panes: bool,
@@ -60,6 +61,7 @@ impl Default for BridgeSettings {
     fn default() -> Self {
         Self {
             allow_send_as_user: false,
+            send_as_user_provider: String::new(),
             send_as_user_allow_external: false,
             send_as_user_allowed_targets: Vec::new(),
             auto_bind_agent_panes: true,
@@ -76,7 +78,24 @@ impl Default for BridgeSettings {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum ProviderSelection {
+    BuiltInOpenApi,
+    ExternalPlugin(String),
+    Invalid,
+}
+
 impl BridgeSettings {
+    pub fn normalized_send_as_user_provider(&self) -> ProviderSelection {
+        match self.send_as_user_provider.as_str() {
+            "" | "builtin:openapi" => ProviderSelection::BuiltInOpenApi,
+            raw => match raw.strip_prefix("plugin:").filter(|id| fugue_plugins::validate_plugin_id(id)) {
+                Some(id) => ProviderSelection::ExternalPlugin(id.into()),
+                None => ProviderSelection::Invalid,
+            },
+        }
+    }
+
     /// The settings in `cfg.bridge`, the defaults for what it lacks.
     pub fn from_config(cfg: &FeishuConfigDto) -> Self {
         cfg.bridge
@@ -102,6 +121,20 @@ pub fn effective_owner_open_id(cfg: &FeishuConfigDto) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn send_as_user_selection_fails_closed_for_unknown_providers() {
+        for (raw, expected) in [
+            ("", ProviderSelection::BuiltInOpenApi),
+            ("builtin:openapi", ProviderSelection::BuiltInOpenApi),
+            ("plugin:sample", ProviderSelection::ExternalPlugin("sample".into())),
+            ("plugin:../sample", ProviderSelection::Invalid),
+            ("sample", ProviderSelection::Invalid),
+        ] {
+            let settings: BridgeSettings = serde_json::from_value(json!({"send_as_user_provider":raw})).unwrap();
+            assert_eq!(settings.normalized_send_as_user_provider(), expected);
+        }
+    }
 
     #[test]
     fn missing_settings_are_the_apps_defaults_and_sent_ones_are_read() {

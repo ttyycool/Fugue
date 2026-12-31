@@ -275,6 +275,18 @@ public enum ControlCLIFormatter: Sendable {
 
     public static func formatFeishu(_ value: [String: Any], subcommand: String) -> String {
         if subcommand == "user_send" {
+            if let rows = value["targets"] as? [[String: Any]] {
+                return rows.map { row in
+                    ["kind", "id", "display_name"].map { row[$0] as? String ?? "" }.joined(separator: "\t")
+                }.joined(separator: "\n")
+            }
+            if value["status"] as? String == "unknown", value["retryable"] as? Bool == false {
+                return "Check the destination. This provider cannot safely retry. " + (value["ticket_id"] as? String ?? "")
+            }
+            if value["status"] as? String == "qr_required" {
+                return value["dm_card_sent"] as? Bool == true ? "Scan the QR code in your bot DM."
+                    : "Run in a terminal or use --dm to scan the sign-in QR code."
+            }
             if let url = value["auth_url"] as? String { return "Authorize personal sending in your browser:\n" + url }
             if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
                 return String(decoding: data, as: UTF8.self)

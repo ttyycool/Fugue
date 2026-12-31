@@ -13,6 +13,7 @@ chrono-tz.workspace = true
 iana-time-zone.workspace = true
 fugue-agents = { path = "../fugue-agents" }
 fugue-protocol = { path = "../fugue-protocol" }
+fugue-plugins = { path = "../fugue-plugins" }
 fugue-pty = { path = "../fugue-pty" }
 futures-util.workspace = true
 md5.workspace = true

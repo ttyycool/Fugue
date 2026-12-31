@@ -222,11 +222,12 @@ public enum ControlCLIParser: Sendable {
                            Print, show QR for, inspect, rotate, turn on or off the permanent Web Shell URL
     feishu status|chats|send [TEXT | --content-file PATH] [--title TITLE] [--card|--text] [--chat CHAT_ID|--open-id OPEN_ID] [--reply-to MSG_ID] [--top-level] [--no-quote] [--mention OPEN_ID]... [--image PATH]... [--file PATH]... [-b BLOCK] [--json]
                            Inspect Feishu bridge, list group chats, or proactively send messages and attachments
-    feishu send --as-user [TEXT | --content-file PATH] (--chat oc_… | --open-id ou_… | --reply-to om_… [--reply-in-thread])
+    feishu send --as-user [TEXT | --content-file PATH] (--chat ID | --open-id ID | --reply-to ID [--reply-in-thread])
                            [--text | --post] [--title TITLE] [--dry-run | --wait [--timeout SEC]] [-b BLOCK] [--json]
                            Request personal delivery after confirmation in the paired owner’s bot DM
     feishu user-send status ID [--wait [--timeout SEC]] | ls | cancel ID [--json]
-    feishu user-send auth status | login [--force] | refresh | revoke [--json]
+    feishu user-send auth status | login [--force] [--dm | --import-stdin] | refresh | revoke [--json]
+    feishu user-send targets [--query TEXT] [--limit N] [--json]
     feishu title TEXT [-b BLOCK] [--json]
                            Update the Feishu topic root card title for the current or specified terminal
     feishu route [--chat CHAT_ID | --clear] [-b BLOCK] [--json]
@@ -1287,6 +1288,9 @@ public enum ControlCLIParser: Sendable {
         var chatID: String?
         var openID: String?
         var replyTo: String?
+        var dm = false, importStdin = false
+        var query: String?
+        var limit: Int?
         var topLevel = false
         var noQuote = false
         var clearRoute = false
@@ -1324,6 +1328,15 @@ public enum ControlCLIParser: Sendable {
             }
             if ["--chat", "--open-id", "--reply-to"].contains(flagName) { targetCount += 1 }
             switch flagName {
+            case "--query": query = try value(inline: inlineVal)
+            case "--limit":
+                guard let n = Int(try value(inline: inlineVal)), (1...100).contains(n) else {
+                    throw invalid("--limit needs a number from 1 to 100")
+                }
+                limit = n
+            case "--dm", "--import-stdin":
+                guard inlineVal == nil else { throw invalid(flagName + " does not take a value") }
+                if flagName == "--dm" { dm = true } else { importStdin = true }
             case "--as-user", "--post", "--reply-in-thread", "--dry-run", "--wait", "--force":
                 guard inlineVal == nil else { throw invalid(flagName + " does not take a value") }
                 switch flagName {
@@ -1429,6 +1442,12 @@ public enum ControlCLIParser: Sendable {
         if !personal && arguments.prefix(while: { $0 != "--" }).contains("--as-user") {
             throw invalid("--as-user cannot be an option value. Use -- before literal message text.")
         }
+        if (dm || importStdin) && (sub != "user-send" || rest != ["auth", "login"] || dm && importStdin) {
+            throw invalid("Use --dm or --import-stdin only with user-send auth login.")
+        }
+        if (query != nil || limit != nil) && (sub != "user-send" || rest != ["targets"]) {
+            throw invalid("Use --query and --limit only with user-send targets.")
+        }
         guard personal || !(post || thread || dryRun), !personal || sub == "send", !(dryRun && wait),
               timeout == nil || wait, sub == "user-send" || (!force && (!wait || personal)) else {
             throw invalid("Use --as-user with send, --wait with send or status, and --timeout only with --wait.")
@@ -1439,8 +1458,12 @@ public enum ControlCLIParser: Sendable {
         }
         if sub == "user-send" {
             guard !hasSendOnlyOptions else { throw invalid("Send options require feishu send --as-user.") }
-            let action: String
-            if rest == ["ls"] {
+            var action: String
+            if rest == ["targets"] {
+                action = "targets"
+                if let query { payloadArgs["query"] = .string(query) }
+                if let limit { payloadArgs["limit"] = .number(Double(limit)) }
+            } else if rest == ["ls"] {
                 action = "ls"
             } else if rest.count == 2, ["status", "cancel"].contains(rest[0]), !rest[1].isEmpty {
                 action = rest[0]
@@ -1448,10 +1471,32 @@ public enum ControlCLIParser: Sendable {
             } else if rest.count == 2, rest[0] == "auth", ["status", "login", "refresh", "revoke"].contains(rest[1]) {
                 action = "auth_" + rest[1]
             } else {
-                throw invalid("Use user-send status ID|ls|cancel ID|auth status|login|refresh|revoke.")
+                throw invalid("Use user-send status ID|ls|targets|cancel ID|auth status|login|refresh|revoke.")
             }
             guard !wait || action == "status", !force || action == "auth_login" else {
                 throw invalid("Only status takes --wait and only auth login takes --force.")
+            }
+            if action == "auth_login" {
+                if let origin = environment[ControlProtocolConstants.paneEnvKey], !origin.isEmpty, origin != block {
+                    payloadArgs["origin_block"] = .string(origin)
+                }
+                if dm { payloadArgs["deliver_dm"] = .bool(true) }
+                if importStdin {
+                    guard stdinData != nil || isatty(STDIN_FILENO) == 0 else {
+                        throw invalid("Pipe a UTF-8 credential to --import-stdin.")
+                    }
+                    let data = stdinData?() ?? FileHandle.standardInput.readDataToEndOfFile()
+                    guard var credential = String(data: data, encoding: .utf8) else {
+                        throw invalid("Pipe a UTF-8 credential to --import-stdin.")
+                    }
+                    while let last = credential.last, last.isNewline { credential.removeLast() }
+                    guard !credential.trimmingCharacters(in: .whitespaces).isEmpty, credential.utf8.count <= 65536,
+                          credential.rangeOfCharacter(from: .controlCharacters) == nil else {
+                        throw invalid("Provide a single credential on standard input.")
+                    }
+                    action = "auth_import"
+                    payloadArgs["credential"] = .string(credential)
+                }
             }
             if force { payloadArgs["force"] = .bool(true) }
             payloadArgs["action"] = .string(action)
@@ -1459,12 +1504,14 @@ public enum ControlCLIParser: Sendable {
         } else if sub == "send" {
             if personal {
                 func valid(_ id: String?, _ prefix: String) -> Bool {
-                    guard let id, id.hasPrefix(prefix), id.count > prefix.count, id.utf8.count <= 128 else { return false }
+                    guard let id else { return false }
+                    if (6...25).contains(id.utf8.count), id.first != "0", id.utf8.allSatisfy({ (48...57).contains($0) }) { return true }
+                    guard id.hasPrefix(prefix), id.count > prefix.count, id.utf8.count <= 128 else { return false }
                     return id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
                 }
                 guard targetCount == 1, valid(chatID, "oc_") || valid(openID, "ou_") || valid(replyTo, "om_"),
                       !thread || replyTo != nil else {
-                    throw invalid("Specify exactly one --chat oc_…, --open-id ou_… or --reply-to om_… [--reply-in-thread].")
+                    throw invalid("Use exactly one matching OpenAPI ID or numeric provider ID with --chat, --open-id or --reply-to.")
                 }
                 guard !card, !topLevel, !noQuote, images.isEmpty, files.isEmpty, mentions.isEmpty, !(post && mode == "text") else {
                     throw invalid("--as-user supports only --text or --post with one explicit target.")

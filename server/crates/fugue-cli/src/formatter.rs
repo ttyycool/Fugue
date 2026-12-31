@@ -353,6 +353,10 @@ pub fn format_feishu(value: &Value, subcommand: &str) -> String {
         if let Some(url) = non_empty(value, "auth_url") {
             return format!("Authorize personal sending in your browser:\n{url}");
         }
+        if let Some(rows) = value["targets"].as_array() {
+            return rows.iter().map(|row| format!("{}\t{}\t{}", s(row,"kind"),s(row,"id"),s(row,"display_name")))
+                .collect::<Vec<_>>().join("\n");
+        }
         if let Some(rows) = value["tickets"].as_array() {
             return if rows.is_empty() {
                 "No personal send requests.".into()
@@ -363,6 +367,10 @@ pub fn format_feishu(value: &Value, subcommand: &str) -> String {
         let status = s(value, "status");
         let hint = match status {
             "pending_confirmation" => "Confirm in your Feishu bot DM.",
+            "unknown" if value["retryable"] == false => "Check the destination. This provider cannot safely retry.",
+            "qr_required" if value["dm_card_sent"] == true => "Scan the QR code in your bot DM.",
+            "qr_required" => "Run in a terminal or use --dm to scan the sign-in QR code.",
+            "completed" => s(&value["account"], "display_name"),
             "unknown" => "Check the destination. Only retry on the original card.",
             "timeout" => "Still pending. Check status before sending again.",
             "dry_run" | "auth_status" => return serde_json::to_string_pretty(value).unwrap_or_default(),

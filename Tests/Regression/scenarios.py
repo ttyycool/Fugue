@@ -9075,6 +9075,8 @@ def settings_page(page, dark=False):
         if page == 'integrations':
             server_window = d.window()['settingsWindow']['id']
             d.expect(lambda w: w['serverSettings']['personalSendingAvailable']
+                     and w['serverSettings']['personalSendingPluginsAvailable']
+                     and w['serverSettings']['personalSendingBuiltIn']
                      and not w['serverSettings']['personalSendingEnabled'],
                      'a fresh server offers personal Feishu sending with consent disabled by default')
             # The shared template glyphs are decorative. Windows checks

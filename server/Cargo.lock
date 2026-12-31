@@ -401,6 +401,7 @@ dependencies = [
  "chrono-tz",
  "futures-util",
  "libc",
+ "qrcode",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.26.2",
@@ -418,6 +419,7 @@ dependencies = [
  "chrono-tz",
  "flate2",
  "fugue-agents",
+ "fugue-plugins",
  "fugue-protocol",
  "fugue-pty",
  "futures-util",
@@ -437,6 +439,20 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite 0.26.2",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "fugue-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
  "tracing",
  "uuid",
 ]

@@ -296,6 +296,15 @@ struct FeishuUserOAuthSection: View {
     }
 }
 
+private extension PersonalSendLogin {
+    var expiryLabel: String {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = iso.date(from: expiresAt) ?? ISO8601DateFormatter().date(from: expiresAt) else { return expiresAt }
+        return DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .medium)
+    }
+}
+
 /// Visible only after the owner opts in. Never reuse the agent OAuth status or grant.
 struct FeishuSendAsUserSection: View {
     @ObservedObject var store: ServerSettingsStore
@@ -304,48 +313,169 @@ struct FeishuSendAsUserSection: View {
     @State private var feedback: String?
     @State private var working = false
 
+    @State private var providers: [FeishuSendAsUserProviderDTO] = []
+    @State private var login: PersonalSendLogin?
+
+    private var supportsPlugins: Bool { store.supports(ServerSettingsFeature.feishuSendAsUserPlugins) }
+    private var selected: String {
+        let raw = store.feishuConfig?.bridge["send_as_user_provider"] as? String ?? ""
+        return raw.isEmpty || !supportsPlugins ? "builtin:openapi" : raw
+    }
+    private var plugins: [FeishuSendAsUserProviderDTO] { providers.filter { $0.valid && $0.id.hasPrefix("plugin:") } }
+    private var plugin: FeishuSendAsUserProviderDTO? { plugins.first { $0.id == selected } }
+    private var external: Bool { selected != "builtin:openapi" }
+
     var body: some View {
-        let active = account?.authorized == true
         VStack(alignment: .leading, spacing: 8) {
-            Text(SL("Grant both user permissions, enable offline_access and token refresh, then authorize separately. On Lark, check availability first."))
-                .ssDetail().fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                ForEach(["im:message", "im:message.send_as_user"], id: \.self) { scope in
-                    if let config = store.feishuConfig,
-                       let url = FeishuScopes.consoleURL(domain: config.domain, appID: config.appID, scope: scope, user: true) {
-                        Link(scope, destination: url)
-                            .font(.system(size: 11, design: .monospaced))
+            if supportsPlugins && (external || !plugins.isEmpty) {
+                Picker(SL("Delivery Provider"), selection: Binding(get: { selected }, set: select)) {
+                    Text(SL("Feishu OpenAPI (Built-in)")).tag("builtin:openapi")
+                    ForEach(plugins) { provider in Text(verbatim: provider.name).tag(provider.id) }
+                    if external && plugin == nil {
+                        Text(verbatim: selected + " · " + SL("Unavailable")).tag(selected)
                     }
                 }
+                .controlSize(.small)
+                .disabled(working || store.busy.contains(.feishu))
+                .accessibilityIdentifier("fugue-feishu-user-send-provider")
             }
-            Text(auditText).ssDetail().fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("fugue-feishu-user-send-scopes")
-            if let account, account.user != nil {
-                Text(SL(format: "%@ · %d scopes · Token expires %@ · Refresh expires %@",
-                        account.user ?? "", account.scopeCount, FeishuUserOAuthSection.format(account.expiresAt),
-                        FeishuUserOAuthSection.format(account.refreshExpiresAt)))
-                    .ssDetail().fixedSize(horizontal: false, vertical: true)
+            if external {
+                pluginControls
             } else {
-                Text(SL("Not Authorized")).ssDetail()
+                openAPIControls
             }
-            HStack(spacing: 8) {
-                Button(active ? SL("Re-authorize") : SL("Authorize Send-as-Me")) { run("login", force: active) }
-                    .accessibilityIdentifier("fugue-feishu-user-send-authorize")
-                Button(SL("Refresh")) { run("status") }
-                if account?.user != nil {
-                    Button(SL("Revoke")) { run("revoke") }
-                        .accessibilityIdentifier("fugue-feishu-user-send-revoke")
-                }
-            }
-            .controlSize(.small)
-            .disabled(working || store.busy.contains(.feishu))
             if let feedback { Text(feedback).ssDetail().fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
-        .task(id: store.feishuStatus?.user_oauth_revision) { await update("status") }
+        .task(id: supportsPlugins) { providers = (try? await store.loadSendAsUserProviders()) ?? [] }
+        .task(id: selected) {
+            account = nil
+            audit = nil
+            login = nil
+            await update("status")
+        }
+        .task(id: login?.id) { if let login { await poll(login) } }
+        .onChange(of: store.feishuStatus?.user_oauth_revision) { _, _ in if login == nil { run("status") } }
+        .onDisappear { cancelLogin() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             run("status")
+        }
+    }
+
+    @ViewBuilder private var openAPIControls: some View {
+        let active = account?.authorized == true
+        Text(SL("Grant both user permissions, enable offline_access and token refresh, then authorize separately. On Lark, check availability first."))
+            .ssDetail().fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+            ForEach(["im:message", "im:message.send_as_user"], id: \.self) { scope in
+                if let config = store.feishuConfig,
+                   let url = FeishuScopes.consoleURL(domain: config.domain, appID: config.appID, scope: scope, user: true) {
+                    Link(scope, destination: url)
+                        .font(.system(size: 11, design: .monospaced))
+                }
+            }
+        }
+        Text(auditText).ssDetail().fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("fugue-feishu-user-send-scopes")
+        if let account, account.user != nil {
+            Text(SL(format: "%@ · %d scopes · Token expires %@ · Refresh expires %@",
+                    account.user ?? "", account.scopeCount, FeishuUserOAuthSection.format(account.expiresAt),
+                    FeishuUserOAuthSection.format(account.refreshExpiresAt)))
+                .ssDetail().fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(SL("Not Authorized")).ssDetail()
+        }
+        HStack(spacing: 8) {
+            Button(active ? SL("Re-authorize") : SL("Authorize Send-as-Me")) { run("login", force: active) }
+                .accessibilityIdentifier("fugue-feishu-user-send-authorize")
+            Button(SL("Refresh")) { run("status") }
+            if account?.user != nil {
+                Button(SL("Revoke")) { run("revoke") }
+                    .accessibilityIdentifier("fugue-feishu-user-send-revoke")
+            }
+        }
+        .controlSize(.small)
+        .disabled(working || store.busy.contains(.feishu))
+    }
+
+    @ViewBuilder private var pluginControls: some View {
+        if let warning = plugin?.warning, !warning.isEmpty {
+            Label(warning, systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
+        Text(verbatim: account?.user ?? SL("Not Authorized")).ssDetail().textSelection(.enabled)
+        if let login {
+            HStack(alignment: .top, spacing: 12) {
+                if let image = ServerSettingsQRCode.image(for: login.qrContent, dimension: 144) {
+                    SettingsQRTile(image: image, side: 144)
+                        .accessibilityIdentifier("fugue-feishu-user-send-qr")
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    if let hint = login.hint { Text(verbatim: hint).ssDetail() }
+                    Text(SL("Expires") + " · " + login.expiryLabel).ssDetail()
+                    if login.dmCardSent { Text(SL("QR sent to your bot DM.")).ssDetail() }
+                    Button(SL("Cancel")) { cancelLogin() }
+                        .accessibilityIdentifier("fugue-feishu-user-send-cancel")
+                }
+            }
+        }
+        HStack(spacing: 8) {
+            if plugin?.auth_methods?.contains("qr") == true {
+                if login == nil {
+                    Button(SL("Sign In")) { run("login", force: account?.authorized == true) }
+                        .accessibilityIdentifier("fugue-feishu-user-send-sign-in")
+                }
+                if login?.dmCardSent != true {
+                    Button(SL("Send QR to Bot DM")) {
+                        Task {
+                            if let login {
+                                self.login = nil
+                                try? await store.cancelPersonalSendLogin(login.id)
+                            }
+                            await update("login", force: true, deliverDM: true)
+                        }
+                    }
+                }
+            }
+            if login == nil {
+                Button(SL("Refresh")) { run("status") }
+                if account?.authorized == true { Button(SL("Revoke")) { run("revoke") } }
+            }
+        }
+        .controlSize(.small)
+        .disabled(working || store.busy.contains(.feishu))
+    }
+
+    private func select(_ id: String) {
+        guard id != selected else { return }
+        cancelLogin()
+        Task { await store.setFeishuBridge("send_as_user_provider", id) }
+    }
+
+    private func cancelLogin() {
+        guard let login else { return }
+        self.login = nil
+        Task { try? await store.cancelPersonalSendLogin(login.id) }
+    }
+
+    private func poll(_ current: PersonalSendLogin) async {
+        do {
+            while !Task.isCancelled {
+                try await Task.sleep(for: .milliseconds(current.pollIntervalMs))
+                let status = try await store.pollPersonalSendLogin(current.id)
+                guard !Task.isCancelled, login?.id == current.id else { return }
+                if status == "pending" || status == "scanned" { continue }
+                login = nil
+                await update("status")
+                if status == "expired" { feedback = SL("Sign-in expired") }
+                if status == "failed" { feedback = SL("Sign-in failed") }
+                return
+            }
+        } catch {
+            guard !Task.isCancelled, login?.id == current.id else { return }
+            login = nil
+            feedback = error.localizedDescription
         }
     }
 
@@ -361,13 +491,19 @@ struct FeishuSendAsUserSection: View {
         Task { await update(action, force: force) }
     }
 
-    private func update(_ action: String, force: Bool = false) async {
-        guard !working else { return }
+    private func update(_ action: String, force: Bool = false, deliverDM: Bool = false) async {
+        guard !working, login == nil else { return }
+        let provider = selected
         working = true
         defer { working = false }
         feedback = nil
         do {
-            let result = try await store.personalSendAuthorization(action, force: force)
+            let result = try await store.personalSendAuthorization(action, force: force, deliverDM: deliverDM)
+            guard provider == selected else { return }
+            if let next = result.login {
+                login = next
+                return
+            }
             if let url = result.consent, url.scheme == "https" {
                 NSWorkspace.shared.open(url)
                 feedback = SL("Opened Feishu authorization in your browser. Complete consent to finish.")

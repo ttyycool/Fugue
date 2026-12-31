@@ -41,6 +41,10 @@ pub(super) struct Ticket {
     pub app_id: String,
     pub domain: FeishuDomain,
     pub actor: String,
+    pub provider_id: String,
+    pub provider_name: String,
+    pub provider_account_id: Option<String>,
+    pub supports_idempotency: bool,
     pub name: Option<String>,
     pub block: Option<String>,
     pub origin: Option<String>,
@@ -70,6 +74,10 @@ impl Ticket {
             generation: 0,
             app_id: cfg.app_id.trim().into(),
             domain: cfg.domain.clone(),
+            provider_id: provider::active_provider_id(cfg),
+            provider_name: String::new(),
+            provider_account_id: None,
+            supports_idempotency: true,
             actor,
             name: None,
             block: None,
@@ -88,7 +96,10 @@ impl Ticket {
     }
 
     pub fn matches(&self, cfg: &FeishuConfigDto) -> bool {
-        self.app_id == cfg.app_id.trim() && self.domain == cfg.domain && self.actor == effective_owner_open_id(cfg)
+        self.provider_id == provider::active_provider_id(cfg)
+            && self.app_id == cfg.app_id.trim()
+            && self.domain == cfg.domain
+            && self.actor == effective_owner_open_id(cfg)
     }
 
     pub fn expires(&self) -> DateTime<Utc> {
@@ -109,7 +120,7 @@ impl Ticket {
     fn expire(&mut self, now: DateTime<Utc>) -> bool {
         if self.phase == Phase::Pending && now >= self.expires() {
             self.transition(Phase::Expired, now);
-        } else if self.phase == Phase::Unknown && now >= self.retry_until() {
+        } else if self.phase == Phase::Unknown && self.supports_idempotency && now >= self.retry_until() {
             self.error = Some("Retry window closed. Check the chat before sending again.".into());
             self.transition(Phase::Failed, now);
         } else {
@@ -122,6 +133,7 @@ impl Ticket {
         let mut out = json!({"ticket_id": self.id, "status":self.phase.name(), "expires_at":self.expires(),
             "actor_open_id":self.actor,"actor_name":self.name,"target":self.target,"msg_type":self.payload.msg_type,
             "payload_sha256":self.payload.payload_sha256, "confirmation_channel":"feishu_dm_card",
+            "provider":self.provider_id,"retryable":self.phase == Phase::Unknown && self.supports_idempotency,
             "warnings":self.target.warnings()});
         let reason = match self.phase {
             Phase::Sent => {
@@ -130,7 +142,9 @@ impl Ticket {
                 None
             }
             Phase::Unknown => {
-                out["retry_deadline"] = json!(self.retry_until());
+                if self.supports_idempotency {
+                    out["retry_deadline"] = json!(self.retry_until());
+                }
                 Some("send_outcome_unknown")
             }
             Phase::Failed => Some("send_failed"),
@@ -171,7 +185,9 @@ impl Ticket {
                 self.attempt = 1;
                 self.transition(Phase::Sending, now);
             }
-            (Phase::Unknown, "send_as_user_retry") if field("attempt") == self.attempt.to_string() => {
+            (Phase::Unknown, "send_as_user_retry")
+                if self.supports_idempotency && field("attempt") == self.attempt.to_string() =>
+            {
                 self.attempt += 1;
                 self.transition(Phase::Sending, now);
             }

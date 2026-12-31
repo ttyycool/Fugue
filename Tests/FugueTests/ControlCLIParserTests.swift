@@ -1,8 +1,56 @@
 import FugueConfigurationValue
-import FugueControlProtocol
+@testable import FugueControlProtocol
 import XCTest
 
 final class ControlCLIParserTests: XCTestCase {
+    func testTerminalQRCodeOrientation() throws {
+        let output = try XCTUnwrap(ControlCLIRunner.terminalQR("example"))
+        let lines = output.replacingOccurrences(of: "\u{1b}[30;47m", with: "")
+            .replacingOccurrences(of: "\u{1b}[0m", with: "").components(separatedBy: "\n")
+        var pixels: [[Bool]] = []
+        for row in lines {
+            pixels.append(row.map { $0 == "█" || $0 == "▀" })
+            pixels.append(row.map { $0 == "█" || $0 == "▄" })
+        }
+        let top = try XCTUnwrap(pixels.firstIndex { $0.contains(true) })
+        let left = try XCTUnwrap(pixels[top].firstIndex(of: true))
+        let right = try XCTUnwrap(pixels[top].lastIndex(of: true)) - 6
+        let bottom = try XCTUnwrap(pixels.lastIndex { $0.contains(true) }) - 6
+        // The three finder patterns establish orientation independently of the quiet zone.
+        for (x, y) in [(left, top), (right, top), (left, bottom)] {
+            for i in 0...6 {
+                for j in 0...6 {
+                    XCTAssertEqual(pixels[y + i][x + j], max(abs(i - 3), abs(j - 3)) != 2)
+                }
+            }
+        }
+    }
+
+    func testPersonalProviderLoginAndTargets() throws {
+        for option in ["--chat", "--open-id", "--reply-to"] {
+            for id in ["100000", "1234567890123456789012345"] {
+                _ = try ControlCLIParser.parse(["feishu", "send", "--as-user", option, id, "Body"], environment: [:])
+            }
+            for id in ["012345", "12345", "12345678901234567890123456", "Example", "123/456", " 123456"] {
+                XCTAssertThrowsError(try ControlCLIParser.parse(["feishu", "send", "--as-user", option, id, "Body"], environment: [:]))
+            }
+        }
+        let login = ["feishu", "user-send", "auth", "login"]
+        let dm = try ControlCLIParser.parse(login + ["--force", "--dm", "-b", "other"], environment: ["FUGUE_PANE": "block:sample"])
+        XCTAssertEqual(dm.request.args?["deliver_dm"], .bool(true))
+        XCTAssertEqual(dm.request.args?["origin_block"], .string("block:sample"))
+        let imported = try ControlCLIParser.parse(login + ["--import-stdin"], environment: [:], stdinData: { Data("sample\n".utf8) })
+        XCTAssertEqual(imported.request.args?["action"], .string("auth_import"))
+        XCTAssertEqual(imported.request.args?["credential"], .string("sample"))
+        XCTAssertThrowsError(try ControlCLIParser.parse(login + ["--import-stdin", "sample"], environment: [:]))
+        let targets = ["feishu", "user-send", "targets"]
+        let list = try ControlCLIParser.parse(targets + ["--query", "Team", "--limit=3", "--json"], environment: [:])
+        XCTAssertEqual(list.request.args?["limit"], .number(3))
+        XCTAssertEqual(list.request.args?["query"], .string("Team"))
+        XCTAssertThrowsError(try ControlCLIParser.parse(targets + ["--limit=0"], environment: [:]))
+        XCTAssertThrowsError(try ControlCLIParser.parse(targets + ["--dm"], environment: [:]))
+    }
+
     func testPersonalFeishuSendAndStatus() throws {
         let send = try ControlCLIParser.parse(
             ["feishu", "send", "--as-user", "--reply-to", "om_sample", "--reply-in-thread", "--post", "Body", "--wait", "--json"],

@@ -394,7 +394,7 @@ impl FeishuService {
     }
 
     /// `chatsPayload`: the bot's group chats, live (the last known ones when that fails).
-    async fn cli_chats(&self) -> Result<Value, CliFailure> {
+    pub(super) async fn cli_chats(&self) -> Result<Value, CliFailure> {
         let cfg = self.get_config();
         if cfg.app_id.trim().is_empty() || cfg.app_secret.trim().is_empty() {
             return Err(CliFailure::new("Feishu bot credentials are not configured", "permission_denied"));

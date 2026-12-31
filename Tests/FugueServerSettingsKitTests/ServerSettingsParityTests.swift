@@ -57,6 +57,38 @@ final class ServerSettingsParityTests: XCTestCase {
         store.stop()
     }
 
+    func testPersonalSendProvidersAndQRSignIn() async throws {
+        let (store, transport) = SettingsFixtures.store(features: ["feishu_send_as_user.v1", "feishu_send_as_user_plugins.v1"])
+        transport.replies["feishu.send_as_user.providers"] = ["providers": [
+            ["id": "builtin:openapi", "name": "Built-in", "valid": true],
+            ["id": "plugin:sample", "name": "Example", "warning": "Test only", "auth_methods": ["qr"], "valid": true]
+        ]]
+        await store.start()
+        defer { store.stop() }
+        let providers = try await store.loadSendAsUserProviders()
+        XCTAssertEqual(providers.last?.warning, "Test only")
+        XCTAssertEqual(providers.last?.auth_methods, ["qr"])
+        transport.replies["feishu.cli"] = ["reply": ["status": "qr_required", "login_id": "example",
+            "qr_content": "sample", "dm_card_sent": true, "expires_at": "2030-01-01T00:00:00Z", "poll_interval_ms": 1500]]
+        let response = try await store.personalSendAuthorization("login", deliverDM: true)
+        let login = try XCTUnwrap(response.login)
+        XCTAssertEqual(login.pollIntervalMs, 1500)
+        XCTAssertTrue(login.dmCardSent)
+        XCTAssertNotNil(ServerSettingsQRCode.image(for: login.qrContent, dimension: 144))
+        func args() -> [String: Any] { transport.lastParams("feishu.cli")?["args"] as? [String: Any] ?? [:] }
+        XCTAssertEqual(args()["deliver_dm"] as? Bool, true)
+        transport.replies["feishu.cli"] = ["reply": ["status": "completed", "authorized": true,
+            "account": ["account_id": "123456", "display_name": "Example"]]]
+        let status = try await store.pollPersonalSendLogin(login.loginID)
+        XCTAssertEqual(status, "completed")
+        XCTAssertEqual(args()["action"] as? String, "auth_poll")
+        let summary = try await store.personalSendAuthorization("status")
+        XCTAssertEqual(summary.account.user, "Example · 123456")
+        try await store.cancelPersonalSendLogin(login.loginID)
+        XCTAssertEqual(args()["action"] as? String, "auth_cancel")
+        XCTAssertEqual(args()["login_id"] as? String, "example")
+    }
+
     func testPersonalSendingOnlyUsesItsOwnUserAuthorization() async throws {
         let (store, transport) = SettingsFixtures.store(features: ["feishu_send_as_user.v1", "feishu_config_patch.v1"])
         await store.start()
@@ -295,6 +327,9 @@ final class ServerSettingsParityTests: XCTestCase {
         }
 
         XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUser))
+        XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUserPlugins))
+        let providers = try await editor.loadSendAsUserProviders()
+        XCTAssertEqual(providers.map(\.id), ["builtin:openapi"])
         XCTAssertFalse(viewer.feishuConfig?.bridgeBool("allow_send_as_user", default: false) ?? false)
         await editor.setFeishuBridge("allow_send_as_user", true)
         try await waitUntil("the owner opt-in reaches the other settings window") {

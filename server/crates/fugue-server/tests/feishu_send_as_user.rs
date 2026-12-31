@@ -204,3 +204,295 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
     state.shutdown_all();
     let _ = std::fs::remove_dir_all(root);
 }
+
+fn install_example(root: &std::path::Path) {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = root.join("plugins/example");
+    fs::create_dir_all(&dir).unwrap();
+    let caps = json!({"auth_methods":["qr","credential_import"],"supports_idempotency":true,
+        "supports_post":true,"supports_reply_in_thread":true,"target_types":["chat","person","reply"],
+        "supports_list_targets":true,"warning":"Example provider"});
+    let manifest = json!({"manifest_version":1,"protocol_version":1,"id":"example","name":"Example Provider",
+        "version":"1.0.0","runtime":{"transport":"stdio-jsonrpc","command":"run","lifecycle":"on_demand"},
+        "contributes":{"feishu.send_as_user":caps}});
+    fs::write(dir.join("plugin.json"), manifest.to_string()).unwrap();
+    fs::write(
+        dir.join("run"),
+        r#"#!/usr/bin/python3
+import hashlib, json, os, sys
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
+data = Path(os.environ['FUGUE_PLUGIN_DATA_DIR'])
+caps = json.loads(Path('plugin.json').read_text())['contributes']
+caps['feishu.send_as_user']['supports_idempotency'] = False
+ref = {'kind':'chat', 'chat_id':'234567', 'opaque':{'sample': True}}
+for line in sys.stdin:
+    q = json.loads(line)
+    p, method = q['params'], q['method']
+    with (data / 'calls').open('a') as f: print(method, file=f)
+    answer = {'jsonrpc':'2.0', 'id':q['id']}
+    account = {'account_id':'123456' if not (data/'changed').exists() else '123457', 'display_name':'Example'}
+    if method == 'plugin.initialize':
+        assert q['id'] == 1 and p['protocol_version'] == 1 and p['domain'] == 'feishu'
+        r = {'plugin_id':'example','protocol_version':1,'plugin_version':'1.0.0','capabilities':caps}
+    elif method == 'send_as_user.auth_status':
+        assert isinstance(p['probe'],bool)
+        r = {'authorized':True, 'account':account}
+    elif method == 'send_as_user.auth_login_begin':
+        assert p['include_qr_png']
+        r = {'status':'qr_required', 'login_id':('qr_switch' if (data/'changed').exists() else 'qr_example') if p['force'] else 'qr_cancel',
+             'qr_content':'sample', 'qr_png_base64':'iVBORw0KGgo=', 'poll_interval_ms':250,
+             'expires_at':(datetime.now(timezone.utc)+timedelta(minutes=2)).isoformat()}
+    elif method == 'send_as_user.auth_login_poll':
+        assert p['login_id'] in ('qr_example','qr_switch')
+        r = {'status':'completed','account':account}
+    elif method == 'send_as_user.auth_login_cancel':
+        assert p == {'login_id':'qr_cancel'}
+        r = {'cancelled':True}
+    elif method == 'send_as_user.auth_import':
+        assert p['credential_kind'] == 'cookie_header' and p['credential'] == 'sample'
+        r = {'status':'completed','account':account}
+    elif method == 'send_as_user.auth_logout':
+        r = {'revoked':True}
+    elif method == 'send_as_user.list_targets':
+        assert p['limit'] == 2 and p['query'] == 'Team'
+        r = {'targets':[{'kind':'chat','id':'234567','display_name':'Example Team'}]}
+    elif method == 'send_as_user.resolve':
+        assert p['target']['kind'] == 'chat'
+        assert p['hints']['chat_id'] == (None if p['target']['id'].isdecimal() else p['target']['id'])
+        chat = p['target']['id']
+        if chat == '234567': chat = 'oc_team'
+        if chat == 'oc_error':
+            sys.stderr.write('synthetic-private'*20000)
+            answer['error'] = {'code':-32001,'message':'synthetic-private','data':{'error_code':'target_unresolvable'}}
+        r = {'account_id':account['account_id'],'account_display_name':'Example','target':{
+            'kind':'chat','canonical_id':'234567','open_chat_id':chat,'display_name':'Example Team',
+            'external':chat == 'oc_external','provider_target_ref':ref,'reply_in_thread':False}}
+        if chat == 'oc_bad_ref': r['target']['provider_target_ref'] = {'bad':'x'*2048}
+        if chat == 'oc_mismatch': r['target']['open_chat_id'] = 'oc_other'
+    elif method == 'send_as_user.send':
+        assert p['expected_account_id'] == account['account_id'] and p['provider_target_ref'] == ref
+        assert p['ticket_id'] and p['idempotency_key'].startswith('fsu-')
+        body = p['payload']
+        assert body['msg_type']=='post' and body['title']=='Example'
+        assert body['payload_sha256']==hashlib.sha256(body['frozen_content_json'].encode()).hexdigest()
+        if body['text'] == 'Timeout':
+            import time
+            time.sleep(60)
+        elif body['text'] == 'Bad response':
+            r = {'status':'sent','message_id':'-123456'}
+        elif body['text'] == 'Unknown':
+            r = {'status':'unknown','error_code':'send_outcome_unknown','message':'synthetic-private'}
+        else:
+            assert body['text']=='**Draft**'
+            r = {'status':'sent','message_id':'345678'}
+    else:
+        raise AssertionError(method)
+    if 'error' not in answer: answer['result'] = r
+    print(json.dumps(answer),flush=True)
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(dir.join("run"), fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+fn click(id: &str, payload: &Value) -> Vec<u8> {
+    serde_json::to_vec(&json!({
+        "schema":"2.0", "header":{"event_id":uuid::Uuid::new_v4().to_string(),"event_type":"card.action.trigger"},
+        "event":{"operator":{"open_id":OWNER},"context":{"open_message_id":id,"open_chat_id":"oc_dm"},
+            "action":{"value":payload}}
+    }))
+    .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn external_provider_is_opt_in_and_only_the_frozen_owner_card_can_deliver() {
+    let root = std::path::Path::new("/tmp").join(format!("provider-{}", uuid::Uuid::new_v4().simple()));
+    install_example(&root);
+    let state = ServerState::new(root.clone(), None);
+    let svc = state.feishu();
+    let recorder = RecordingMessenger::new();
+    svc.set_messenger(recorder.clone());
+    let data = root.join("plugin-data/example");
+    let calls = || std::fs::read_to_string(data.join("calls")).unwrap_or_default();
+    let deliveries = || calls().lines().filter(|m| *m == "send_as_user.send").count();
+    let providers = svc.handle_settings_rpc("feishu.send_as_user.providers", &json!({})).await.unwrap();
+    assert_eq!(providers["providers"][1]["id"], "plugin:example");
+    let mut cfg = FeishuConfigDto {
+        enabled: true,
+        app_id: "cli_sample".into(),
+        app_secret: "example".into(),
+        owner_open_id: OWNER.into(),
+        bridge: Some(json!({"send_as_user_provider":"plugin:example"})),
+        ..Default::default()
+    };
+    svc.replace_config_quietly(cfg.clone());
+    let call = |args: Value| async move { svc.handle_feishu_cli("user_send", &args, None).await };
+    assert!(call(json!({"action":"auth_login"})).await.is_err());
+    assert!(!data.exists());
+    let settings = cfg.bridge.as_mut().unwrap();
+    settings["allow_send_as_user"] = true.into();
+    settings["send_as_user_allowed_targets"] = json!(["oc_team"]);
+    svc.replace_config_quietly(cfg.clone());
+
+    let login = call(json!({"action":"auth_login","deliver_dm":true,"force":true})).await.unwrap();
+    assert_eq!(login["qr_content"], "sample");
+    assert_eq!(login["dm_card_sent"], true);
+    assert!(login.get("qr_png_base64").is_none());
+    let (card_id, _) = button(&recorder, "send_as_user_login_cancel").unwrap();
+    assert!(
+        matches!(&recorder.sent()[0],Sent::Post{card,..} if card["config"]["enable_forward"]==false && card.to_string().contains("img_sample"))
+    );
+    until(|| {
+        recorder.sent().iter().any(|s| {
+            matches!(s,Sent::Patch{message_id,card} if message_id==&card_id
+        && !card.to_string().contains("img_sample") && card.to_string().contains("Example"))
+        })
+    })
+    .await;
+    let done = call(json!({"action":"auth_poll","login_id":login["login_id"]})).await.unwrap();
+    assert_eq!(done["status"], "completed");
+    let qr = call(json!({"action":"auth_login"})).await.unwrap();
+    assert_eq!(call(json!({"action":"auth_cancel","login_id":qr["login_id"]})).await.unwrap()["cancelled"], true);
+    assert_eq!(call(json!({"action":"auth_import","credential":"sample"})).await.unwrap()["status"], "completed");
+    assert_eq!(call(json!({"action":"targets","query":"Team","limit":2})).await.unwrap()["targets"][0]["id"], "234567");
+    let draft = |chat: &str, text: &str| {
+        json!({"action":"send","as_user":true,"chat_id":chat,
+        "mode":"post","title":"Example","text":text})
+    };
+    let err = call(draft("oc_error", "Body")).await.unwrap_err();
+    assert_eq!(err.code, "not_found");
+    assert!(!err.message.contains("synthetic-private"));
+    for (chat, expected) in [
+        ("oc_external", "external_chat_blocked"),
+        ("oc_other", "target_not_allowlisted"),
+        ("oc_known", "external_chat_blocked"),
+    ] {
+        recorder.chats.lock().names.insert("oc_known".into(), "Other".into());
+        recorder.chats.lock().external.insert("oc_known".into(), true);
+        assert_eq!(call(draft(chat, "Body")).await.unwrap_err().reply()["reason"], expected);
+    }
+    assert_eq!(deliveries(), 0);
+    for (body, expected) in [("**Draft**", "sent"), ("Unknown", "unknown")] {
+        let ticket = call(draft("oc_team", body)).await.unwrap();
+        assert_eq!(ticket["provider"], "plugin:example");
+        assert!(!ticket.to_string().contains("opaque"));
+        let (id, mut payload) = button(&recorder, "send_as_user_approve").unwrap();
+        let ack = svc.handle_inbound_payload(&click(&id, &payload)).await.unwrap();
+        assert_eq!(ack["card"]["type"], "raw");
+        until(|| recorder.sent().iter().any(|s| matches!(s,Sent::Patch{message_id,..} if message_id==&id))).await;
+        let report = call(json!({"action":"status","ticket_id":ticket["ticket_id"]})).await.unwrap();
+        assert_eq!(report["status"], expected);
+        if expected == "sent" {
+            assert_eq!(report["message_id"], "345678");
+        } else {
+            assert_eq!(report["retryable"], false);
+            assert!(report.get("retry_deadline").is_none());
+            let Sent::Patch { card, .. } = recorder.sent().pop().unwrap() else { panic!() };
+            assert!(!card.to_string().contains("send_as_user_retry"));
+            assert!(!card.to_string().contains("synthetic-private"));
+            assert!(card.to_string().contains("send_as_user_abandon"));
+            payload["op"] = "send_as_user_retry".into();
+            payload["attempt"] = "1".into();
+            assert_eq!(svc.handle_inbound_payload(&click(&id, &payload)).await.unwrap()["toast"]["type"], "warning");
+        }
+    }
+    let pending = call(draft("oc_team", "**Draft**")).await.unwrap();
+    let (id, payload) = button(&recorder, "send_as_user_approve").unwrap();
+    std::fs::write(data.join("changed"), "").unwrap();
+    let switching = call(json!({"action":"auth_login","deliver_dm":true,"force":true})).await.unwrap();
+    let (qr_card, _) = button(&recorder, "send_as_user_login_cancel").unwrap();
+    until(|| {
+        recorder.sent().iter().any(|s| {
+            matches!(s, Sent::Patch{message_id,card}
+        if message_id == &qr_card && card.to_string().contains("123457") && !card.to_string().contains("img_sample"))
+        })
+    })
+    .await;
+    let result = call(json!({"action":"auth_poll","login_id":switching["login_id"]})).await.unwrap();
+    assert_eq!(result["status"], "completed");
+    assert_eq!(call(json!({"action":"status","ticket_id":pending["ticket_id"]})).await.unwrap()["status"], "cancelled");
+    assert_eq!(svc.handle_inbound_payload(&click(&id, &payload)).await.unwrap()["toast"]["type"], "warning");
+
+    for revoke in [true, false] {
+        call(draft("oc_team", "**Draft**")).await.unwrap();
+        let (id, payload) = button(&recorder, "send_as_user_approve").unwrap();
+        if revoke {
+            call(json!({"action":"auth_revoke"})).await.unwrap();
+        } else {
+            cfg.bridge.as_mut().unwrap()["send_as_user_provider"] = "builtin:openapi".into();
+            svc.replace_config_quietly(cfg.clone());
+        }
+        assert_eq!(svc.handle_inbound_payload(&click(&id, &payload)).await.unwrap()["toast"]["type"], "warning");
+    }
+    assert_eq!(deliveries(), 2);
+    assert!(recorder.personal_posts.lock().is_empty());
+    state.shutdown_all();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn plugin_timeout_or_invalid_receipt_never_retries_and_dm_cancel_clears_qr() {
+    let root = std::path::Path::new("/tmp").join(format!("provider-{}", uuid::Uuid::new_v4().simple()));
+    install_example(&root);
+    let state = ServerState::new(root.clone(), None);
+    let svc = state.feishu();
+    let recorder = RecordingMessenger::new();
+    svc.set_messenger(recorder.clone());
+    svc.replace_config_quietly(FeishuConfigDto {
+        enabled: true,
+        app_id: "cli_sample".into(),
+        app_secret: "example".into(),
+        owner_open_id: OWNER.into(),
+        bridge: Some(json!({"send_as_user_provider":"plugin:example","allow_send_as_user":true,
+            "send_as_user_allowed_targets":["oc_team"]})),
+        ..Default::default()
+    });
+    let call = |args: Value| async move { svc.handle_feishu_cli("user_send", &args, None).await };
+    call(json!({"action":"auth_login","deliver_dm":true})).await.unwrap();
+    let (card, payload) = button(&recorder, "send_as_user_login_cancel").unwrap();
+    let wrong = svc.handle_inbound_payload(&click("om_wrong", &payload)).await.unwrap();
+    assert_eq!(wrong["toast"]["type"], "warning");
+    svc.handle_inbound_payload(&click(&card, &payload)).await.unwrap();
+    until(|| {
+        recorder.sent().iter().any(|s| {
+            matches!(s,Sent::Patch{message_id,card:body} if message_id==&card
+        && !body.to_string().contains("img_sample"))
+        })
+    })
+    .await;
+    let cancelled = call(json!({"action":"auth_poll","login_id":payload["login_id"]})).await.unwrap();
+    assert_eq!(cancelled["status"], "cancelled");
+    for id in ["oc_bad_ref", "oc_mismatch", "ou_wrong", "example", "012345"] {
+        let result = call(json!({"action":"send","as_user":true,"chat_id":id,"text":"example","dry_run":true})).await;
+        assert!(result.is_err());
+    }
+    for text in ["Timeout", "Bad response"] {
+        let ticket = call(json!({"action":"send","as_user":true,"chat_id":"234567",
+            "mode":"post","title":"Example","text":text}))
+        .await
+        .unwrap();
+        assert_eq!(ticket["target"]["open_chat_id"], "oc_team");
+        let (id, payload) = button(&recorder, "send_as_user_approve").unwrap();
+        svc.handle_inbound_payload(&click(&id, &payload)).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(22), async {
+            loop {
+                let report = call(json!({"action":"status","ticket_id":ticket["ticket_id"]})).await.unwrap();
+                if report["status"] != "sending" {
+                    assert_eq!(report["status"], "unknown");
+                    assert_eq!(report["retryable"], false);
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+    let calls = std::fs::read_to_string(root.join("plugin-data/example/calls")).unwrap();
+    assert_eq!(calls.lines().filter(|m| *m == "send_as_user.send").count(), 2);
+    assert_eq!(calls.lines().filter(|m| *m == "plugin.initialize").count(), 2);
+    state.shutdown_all();
+    std::fs::remove_dir_all(root).unwrap();
+}

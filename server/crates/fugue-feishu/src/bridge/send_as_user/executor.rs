@@ -44,7 +44,7 @@ pub(super) fn classify(response: anyhow::Result<(u16, Value)>) -> Outcome {
 }
 
 impl FeishuService {
-    async fn deliver_personally(&self, cfg: &FeishuConfigDto, t: &Ticket) -> Outcome {
+    pub(super) async fn deliver_personally(&self, cfg: &FeishuConfigDto, t: &Ticket) -> Outcome {
         let credential = match self.send_credential(cfg, false).await {
             Ok(rec) => rec,
             Err(e) => return Outcome::Failed(redact_secrets(&e.message)),
@@ -66,8 +66,11 @@ impl FeishuService {
         classify(self.messenger().post_as_user(cfg, &credential.access_token, &path, body).await)
     }
 
-    pub(super) async fn execute_user_send(&self, cfg: FeishuConfigDto, ticket: Ticket) {
-        let outcome = self.deliver_personally(&cfg, &ticket).await;
+    pub(super) async fn execute_user_send(self: &Arc<Self>, cfg: FeishuConfigDto, ticket: Ticket) {
+        let outcome = match self.provider(&cfg, ticket.generation) {
+            Ok(provider) => provider.deliver(&ticket).await,
+            Err(e) => Outcome::Failed(e.message),
+        };
         let settled = {
             let mut book = self.send_as_user.tickets.lock();
             let Some(t) = book.rows.get_mut(&ticket.id) else { return };
@@ -84,7 +87,9 @@ impl FeishuService {
                     t.error = Some(err);
                     Phase::Failed
                 }
-                Outcome::Unknown if t.generation == self.send_as_user.generation() && now < t.retry_until() => Phase::Unknown,
+                Outcome::Unknown if t.generation == self.send_as_user.generation() && now < t.retry_until() => {
+                    Phase::Unknown
+                }
                 Outcome::Unknown => {
                     t.error = Some("Delivery unconfirmed. Check the destination before sending again.".into());
                     Phase::Failed

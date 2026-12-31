@@ -700,6 +700,10 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
         if invocation.enter {
             press_enter_after(&invocation.request, |r| client::exchange(r, &target_path).map(|_| ()))?;
         }
+        let value = if !invocation.json && stdout_is_terminal() && invocation.request.action.as_deref() == Some("user_send")
+            && value["status"] == "qr_required" {
+            interactive_login(&value, &target_path)?
+        } else { value };
         let (value, code) = finish_user_send(&invocation.request, value, Duration::from_millis(1500), |req, timeout| {
             poll_user_send(req, &target_path, timeout)
         })?;
@@ -720,6 +724,42 @@ pub fn run_with(raw: Vec<String>, env: Env, bundle: &BundleInfo) -> i32 {
             1
         }
     }
+}
+
+fn interactive_login(login: &Value, path: &str) -> Result<Value> {
+    use qrcode::{render::unicode::Dense1x2, QrCode};
+    let id = login["login_id"].as_str().ok_or_else(|| Failure::new("Missing sign-in ID"))?;
+    if login["dm_card_sent"] == true {
+        println_out("Scan the QR code in your bot DM. Press Ctrl-C to cancel.");
+    } else {
+        let content = login["qr_content"].as_str().ok_or_else(|| Failure::new("Missing sign-in QR code"))?;
+        let qr = QrCode::new(content.as_bytes()).map_err(|_| Failure::new("Invalid sign-in QR code"))?;
+        println_out("Scan with your phone. Press Ctrl-C to cancel.");
+        println_out(&format!("\x1b[30;47m{}\x1b[0m", qr.render::<Dense1x2>().build()));
+    }
+    let interval = Duration::from_millis(login["poll_interval_ms"].as_u64().unwrap_or(2000).clamp(250, 10000));
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()
+        .map_err(|_| Failure::new("Unable to wait for sign-in"))?;
+    runtime.block_on(async {
+        let signal = tokio::signal::ctrl_c();
+        tokio::pin!(signal);
+        loop {
+            let cancel = tokio::select! {
+                _ = &mut signal => true,
+                _ = tokio::time::sleep(interval) => false,
+            };
+            let action = if cancel { "auth_cancel" } else { "auth_poll" };
+            let req = Request {
+                op: "feishu".into(), action: Some("user_send".into()),
+                args: json!({"action":action,"login_id":id}).as_object().cloned(),
+                ..Default::default()
+            };
+            let reply = client::exchange(&req, path)?;
+            if cancel || !matches!(reply["status"].as_str(), Some("pending" | "scanned")) {
+                return Ok(reply);
+            }
+        }
+    })
 }
 
 /// The Windows named pipe has no socket read timeout. Bound the read-only poll there too.

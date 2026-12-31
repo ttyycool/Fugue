@@ -61,8 +61,6 @@ pub async fn serve_legacy_control(state: Arc<ServerState>, socket_path: &Path) -
 
 #[cfg(windows)]
 pub async fn serve_legacy_control(state: Arc<ServerState>, endpoint: &Path) -> anyhow::Result<()> {
-    use tokio::net::windows::named_pipe::ServerOptions;
-
     let pipe_name = endpoint.to_string_lossy().into_owned();
     let pipe_path = if pipe_name.starts_with(r"\\.\pipe\") {
         pipe_name
@@ -72,17 +70,18 @@ pub async fn serve_legacy_control(state: Arc<ServerState>, endpoint: &Path) -> a
     };
     info!(pipe = %pipe_path, "fugue-server Windows control Named Pipe listening");
 
-    let mut server = ServerOptions::new()
-        .first_pipe_instance(true)
-        .reject_remote_clients(true)
-        .create(&pipe_path)?;
-
+    let mut server = crate::transport::open_local_pipe(&pipe_path, true).await?;
     loop {
-        server.connect().await?;
+        let accepted = server.connect().await;
         let connected = server;
-        server = ServerOptions::new()
-            .reject_remote_clients(true)
-            .create(&pipe_path)?;
+        server = crate::transport::open_local_pipe(&pipe_path, false).await?;
+        if let Err(err) = accepted {
+            // A client may close its handle before ConnectNamedPipe completes.
+            if matches!(err.raw_os_error(), Some(109 | 232 | 233)) {
+                continue;
+            }
+            return Err(err.into());
+        }
         let state = Arc::clone(&state);
         tokio::spawn(async move {
             let (reader, writer) = tokio::io::split(connected);

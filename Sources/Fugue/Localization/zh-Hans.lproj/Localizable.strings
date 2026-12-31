@@ -3130,6 +3130,7 @@
 "Feishu Trigger" = "飞书触发";
 "🤖 AI reply, for reference only" = "🤖 AI 代答，仅供参考";
 "Read the full response in the Fugue terminal." = "请在 Fugue 终端查看全文。";
+"The conversation is too long. Shorten the request or quote a shorter message." = "对话内容过长，请缩短请求或引用更短的消息。";
 "Execution failed. Check the Fugue terminal for details." = "执行出错，请在 Fugue 终端查看详情";
 "Please confirm the action in the Fugue terminal (reply /stop to stop)." = "需要你在 Fugue 终端确认操作（可回复 /stop 终止）";
 "Still working. I will reply when done (reply /stop to stop)." = "正在处理中，完成后会继续回复（可回复 /stop 终止）";

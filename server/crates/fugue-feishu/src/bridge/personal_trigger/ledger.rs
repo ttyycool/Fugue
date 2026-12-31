@@ -70,9 +70,11 @@ impl TriggerTurn {
         matches!(self.status, Status::Preparing | Status::Running)
     }
     pub fn new(msg: &Value, target: Value, now: i64) -> Self {
+        let msg_id = field(msg, "message_id");
+        let thread_id = field(msg, "thread_id");
         Self {
             trigger_id: format!("trg_{}", uuid::Uuid::new_v4().simple()),
-            trigger_message_id: field(msg, "message_id").into(),
+            trigger_message_id: msg_id.into(),
             provider_reply_ref: target,
             created_at_ms: now,
             updated_at_ms: now,
@@ -85,8 +87,10 @@ impl TriggerTurn {
             delivery_pending: false,
             working_notice_sent: false,
             blocked_notice_sent: false,
+            // A top-level quote can have a parent and name itself as its thread.
             in_thread: msg["scope"] == "topic"
-                || ["root_id", "thread_id", "parent_id"].iter().any(|k| !field(msg, k).is_empty()),
+                || !field(msg, "root_id").is_empty()
+                || (!thread_id.is_empty() && thread_id != msg_id),
             delivery: Arc::default(),
             preparing: None,
         }

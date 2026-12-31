@@ -283,6 +283,27 @@ mod tests {
     }
 
     #[test]
+    fn top_level_thread_ids_and_quotes_stay_on_the_group_timeline_for_the_first_reply() {
+        let run = TriggerRun { chat_type: "group".into(), ..Default::default() };
+        for (thread, parent) in [("300001", ""), ("", "300002"), ("300001", "300002")] {
+            let msg = json!({"scope":"chat","message_id":"300001","root_id":"","thread_id":thread,"parent_id":parent});
+            let mut t = TriggerTurn::new(&msg, Value::Null, 0);
+            assert!(!in_thread(&run, &t, Kind::Fallback), "{msg}");
+            assert!(!in_thread(&run, &t, Kind::Progress), "{msg}");
+            t.reply_count = 1;
+            assert!(in_thread(&run, &t, Kind::Final), "{msg}");
+        }
+        for msg in [
+            json!({"scope":"topic","message_id":"300001","thread_id":"300001"}),
+            json!({"scope":"chat","message_id":"300001","root_id":"300002"}),
+            json!({"scope":"chat","message_id":"300001","thread_id":"300003"}),
+        ] {
+            let t = TriggerTurn::new(&msg, Value::Null, 0);
+            assert!(in_thread(&run, &t, Kind::Final), "{msg}");
+        }
+    }
+
+    #[test]
     fn first_quote_then_thread_except_private_chats() {
         let mut run = TriggerRun::default();
         let mut t = TriggerTurn::new(&json!({}), Value::Null, 0);

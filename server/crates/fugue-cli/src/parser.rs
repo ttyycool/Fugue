@@ -1418,6 +1418,12 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         payload.insert("wait".into(), true.into());
         payload.insert("timeout".into(), timeout.unwrap_or(300).into());
     }
+    // An explicit block selects the target pane, never the origin of the request.
+    if !scoped && matches!(sub.as_str(), "send" | "route" | "user-send") {
+        if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
+            payload.insert("origin_block".into(), origin.clone().into());
+        }
+    }
     if sub == "user-send" {
         if has_send_only {
             return Err(bad("Send options require feishu send --as-user."));
@@ -1440,9 +1446,6 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             return Err(bad("Only status takes --wait and only auth login takes --force."));
         }
         if action == "auth_login" {
-            if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
-                payload.insert("origin_block".into(), origin.clone().into());
-            }
             if dm { payload.insert("deliver_dm".into(), true.into()); }
             if import {
                 let data = stdin.read_if_piped().and_then(|b| String::from_utf8(b).ok())
@@ -1470,8 +1473,6 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             payload.insert("progress".into(), progress.unwrap_or(false).into());
             mode = Some(if post || title.is_some() { "post" } else { "text" }.into());
             sub = "trigger_reply".into();
-        } else if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
-            payload.insert("origin_block".into(), origin.clone().into());
         }
         if personal {
             let valid = |id: &Option<String>, prefix: &str| {
@@ -2493,6 +2494,27 @@ mod tests {
     }
 
     #[test]
+    fn feishu_block_overrides_keep_the_origin_for_all_personal_actions_and_routes() {
+        for args in [
+            &["feishu", "route", "-b", "other", "--chat", "oc_example"][..],
+            &["feishu", "user-send", "targets", "-b", "other"],
+            &["feishu", "user-send", "auth", "revoke", "-b", "other"],
+            &["feishu", "user-send", "ls", "-b", "other"],
+            &["feishu", "user-send", "status", "ticket", "-b", "other"],
+            &["feishu", "user-send", "cancel", "ticket", "-b", "other"],
+            &["feishu", "send", "-b", "other", "body"],
+        ] {
+            let request = parse_with(args, &[PANE]).unwrap().request;
+            assert_eq!(request.block.as_deref(), Some("other"));
+            assert_eq!(request.args.unwrap()["origin_block"], PANE.1, "{args:?}");
+            for env in [&[("FUGUE_PANE", "other")][..], &[("FUGUE_PANE", "")], &[]] {
+                let request = parse_with(args, env).unwrap().request;
+                assert!(request.args.unwrap_or_default().get("origin_block").is_none());
+            }
+        }
+    }
+
+    #[test]
     fn feishu_trigger_reply_is_bound_to_the_environment() {
         let env = [PANE, ("FUGUE_TRIGGER_SESSION_TOKEN", "test-only")];
         for flag in ["--chat", "--open-id", "--reply-to", "--as-user", "-b", "--block", "--image", "--socket"] {
@@ -2584,7 +2606,8 @@ mod tests {
         let route = parse_with(&["feishu", "route", "--chat", "oc_dispatch", "-b", "block:00000000-0000-0000-0000-0000000000bb", "--json"], &[PANE]).unwrap();
         assert_eq!(
             route.request.to_value(),
-            json!({"op": "feishu", "action": "route", "block": "block:00000000-0000-0000-0000-0000000000bb", "args": {"chat_id": "oc_dispatch"}})
+            json!({"op": "feishu", "action": "route", "block": "block:00000000-0000-0000-0000-0000000000bb",
+                   "args": {"chat_id": "oc_dispatch", "origin_block": PANE.1}})
         );
         assert!(route.json);
         assert!(route.request.waits_for_feishu());

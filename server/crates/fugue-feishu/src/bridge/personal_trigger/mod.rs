@@ -10,6 +10,7 @@ mod watcher;
 use super::send_as_user::resolve::valid_numeric_id as numeric;
 use super::{proactive::CliFailure, settings::BridgeSettings, sync};
 use crate::{i18n::l, private_file::write_private_file, FeishuService};
+use fugue_plugins::RpcError;
 use ledger::{Ledger, Status, TriggerRun, TriggerTurn};
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
@@ -190,7 +191,7 @@ impl FeishuService {
     }
 
     fn inbound_trigger(self: &Arc<Self>, params: &Value, stop: bool) {
-        if stop && params["message"].get("external").is_none() {
+        if stop && params["message"].get("external").is_none_or(Value::is_null) {
             tokio::spawn(self.clone().resolve_stop(params.clone()));
         } else {
             self.accept_trigger(params, stop, None);
@@ -343,6 +344,7 @@ impl FeishuService {
                 svc.react(&copy, &msg, "OnIt", "delete").await;
             }
         });
+        let mut verified = m.clone();
         let mut context = Value::Null;
         if fetch {
             let mut args =
@@ -361,37 +363,57 @@ impl FeishuService {
                     args[key] = m[key].clone();
                 }
             }
-            if let Ok(data) = self.trigger_call(&run, "fetch_context", args, 10).await {
-                if let Some(chat) = data["chat"].as_object() {
-                    let mut verified = m.clone();
-                    for (key, v) in chat {
-                        if !v.is_null() || key == "external" {
-                            verified[key] = v.clone();
-                        }
-                    }
-                    if verified["chat_id"] != run.chat_id
-                        || !permitted(&s, &verified)
-                        || !run.open_chat_id.is_empty() && field(&verified, "open_chat_id") != run.open_chat_id
-                    {
+            context = match self.trigger_call(&run, "fetch_context", args, 10).await {
+                Ok(data) if data.is_object() => data,
+                Err(RpcError::Remote { code, .. }) if code == "context_too_large" => {
+                    let text = l("The conversation is too long. Shorten the request or quote a shorter message.");
+                    if self.deliver(id, reply::Kind::Failure, &text, "", false, None).await.is_err() {
                         self.cancel_preparation(&run);
-                        return Ok(());
                     }
-                    run.external = verified["external"].as_bool();
-                    if !field(&verified, "open_chat_id").is_empty() {
-                        run.open_chat_id = field(&verified, "open_chat_id").into();
+                    return Ok(());
+                }
+                Err(RpcError::Remote { code, .. })
+                    if matches!(
+                        code.as_str(),
+                        "encrypted_chat_unsupported" | "target_unavailable" | "not_authorized"
+                    ) =>
+                {
+                    self.cancel_preparation(&run);
+                    return Ok(());
+                }
+                _ => {
+                    // Incomplete context may conceal a policy refusal. Never log the provider's message.
+                    tracing::warn!("Could not verify personal trigger context");
+                    self.cancel_preparation(&run);
+                    return Ok(());
+                }
+            };
+            if let Some(chat) = context["chat"].as_object() {
+                for (key, v) in chat {
+                    if !v.is_null() || key == "external" {
+                        verified[key] = v.clone();
                     }
                 }
-                context = data;
-            }
-            if s.personal_trigger_blocked_chats.iter().any(|id| id.starts_with("oc_"))
-                && run.open_chat_id.is_empty()
-                && field(&context["chat"], "open_chat_id").is_empty()
-            {
-                self.cancel_preparation(&run);
-                return Ok(());
+                if verified["chat_id"] != run.chat_id
+                    || !permitted(&s, &verified)
+                    || !run.open_chat_id.is_empty() && field(&verified, "open_chat_id") != run.open_chat_id
+                {
+                    self.cancel_preparation(&run);
+                    return Ok(());
+                }
+                run.external = verified["external"].as_bool();
+                if !field(&verified, "open_chat_id").is_empty() {
+                    run.open_chat_id = field(&verified, "open_chat_id").into();
+                }
             }
         }
-        if !permitted(&BridgeSettings::from_config(&self.get_config()), &m) {
+        // A chat ID or its external status may only be known after the RPC.
+        // Apply any policy changes made in the meantime to that same evidence.
+        let latest = BridgeSettings::from_config(&self.get_config());
+        if !permitted(&latest, &verified)
+            || run.open_chat_id.is_empty()
+                && latest.personal_trigger_blocked_chats.iter().any(|id| id.starts_with("oc_"))
+        {
             self.cancel_preparation(&run);
             return Ok(());
         }
@@ -455,7 +477,10 @@ impl FeishuService {
         let mut book = self.personal_trigger.ledger.lock();
         if let Some(t) = book.turn_mut(&run.current().unwrap().trigger_id).filter(|t| t.status == Status::Preparing) {
             t.status = Status::Failed;
+            t.updated_at_ms = now_ms();
+            t.preparing = None;
             let _ = book.save();
+            self.personal_trigger.bump();
             self.reactions(run.clone(), false);
         }
     }

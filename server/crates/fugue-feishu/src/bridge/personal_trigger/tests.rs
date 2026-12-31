@@ -131,8 +131,7 @@ async fn until(mut check: impl FnMut() -> bool) {
 }
 
 #[cfg(unix)]
-#[tokio::test]
-async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
+fn provider_fixture(scenario: Value) -> crate::bridge::launcher_flow_tests::Fixture {
     use std::{fs, os::unix::fs::PermissionsExt};
     let fx = fixture();
     let svc = &fx.svc;
@@ -146,6 +145,7 @@ async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
         "runtime":{"command":"run","transport":"stdio-jsonrpc","lifecycle":"resident"},
         "contributes":{"feishu.send_as_user":{"contract":"feishu.send_as_user.v1","auth_methods":["credential_import"]},
             "feishu.personal_trigger":{"contract":"feishu.personal_trigger.v1","supports_context":true,"supports_reactions":true}}});
+    fs::write(dir.join("scenario.json"), scenario.to_string()).unwrap();
     fs::write(dir.join("plugin.json"), manifest.to_string()).unwrap();
     fs::set_permissions(dir.join("plugin.json"), fs::Permissions::from_mode(0o600)).unwrap();
     fs::write(
@@ -154,6 +154,9 @@ async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
 import json, os, sys
 def send(data):
     print(json.dumps(dict(data,jsonrpc="2.0")),flush=True)
+def reject(code):
+    send({"id":q["id"],"error":{"code":-32000,"message":"internal provider detail","data":{"error_code":code}}})
+scenario=json.load(open("scenario.json"))
 cap=json.load(open("plugin.json"))["contributes"]
 n=600000
 for line in sys.stdin:
@@ -170,12 +173,18 @@ for line in sys.stdin:
         result={"authorized":True,"account":{"account_id":"100001"}}
     if m=="personal_trigger.start":
         assert not p["allow_self_mention"] and p["reply_footer"] and p["context_messages"]==20
+        if "start_error" in scenario:
+            reject(scenario["start_error"])
+            continue
         result={"started":True,"account_id":"100001","state":"connected"}
-    if m=="personal_trigger.status": result={"state":"connected","account_id":"100001","reconnect_count":0}
+    if m=="personal_trigger.status": result=scenario.get("status",{"state":"connected","account_id":"100001","reconnect_count":0})
     if m=="personal_trigger.configure": result={"updated":True}
     if m=="send_as_user.auth_import": result={"status":"completed","account":{"account_id":"100001"}}
     if m=="personal_trigger.fetch_context":
         assert p["expected_account_id"]=="100001" and p["max_chars"]==20000
+        if "context_error" in scenario:
+            reject(scenario["context_error"])
+            continue
         if p["message_id"]=="300004":
             delayed=q["id"]
             continue
@@ -186,7 +195,7 @@ for line in sys.stdin:
         n+=1
         result={"status":"sent","message_id":str(n),"used_thread":p["reply_in_thread"]}
     if m=="test.emit": send(p)
-    if m=="test.release": send({"id":delayed,"result":{"messages":[]}})
+    if m=="test.release": send({"id":delayed,"result":p})
     send({"id":q["id"],"result":result})
 "#,
     )
@@ -195,10 +204,35 @@ for line in sys.stdin:
     let mut cfg = svc.get_config();
     cfg.bridge = Some(json!({"allow_send_as_user":true,"send_as_user_provider":"plugin:example",
         "send_as_user_footer":"Test suffix","personal_trigger_enabled":true,"personal_trigger_launcher":"agy"}));
-    svc.replace_config_quietly(cfg.clone());
+    svc.replace_config_quietly(cfg);
+    fx
+}
+
+#[cfg(unix)]
+fn calls(dir: &Path) -> Vec<Value> {
+    std::fs::read_to_string(dir.join("calls"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|s| serde_json::from_str::<Value>(s).ok())
+        .collect()
+}
+
+#[cfg(unix)]
+async fn listen(svc: &Arc<FeishuService>) {
     svc.reconcile_personal_trigger();
     until(|| svc.personal_trigger_status()["state"] == "connected").await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn resident_to_terminal_scoped_reply_follow_up_stop_and_recovery() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let fx = provider_fixture(json!({}));
+    let svc = &fx.svc;
+    let mut cfg = svc.get_config();
+    listen(svc).await;
     let host = svc.plugin_host(&cfg, "example").unwrap();
+    let dir = &host.manifest().directory;
     let emit = |p: Value, stop: bool| {
         host.call(
             "test.emit",
@@ -207,7 +241,11 @@ for line in sys.stdin:
             |_| true,
         )
     };
-    emit(event("300001", "", false), false).await.unwrap();
+    let mut top = event("300001", "", false);
+    top["message"]["scope"] = "chat".into();
+    top["message"]["thread_id"] = "300001".into();
+    top["provider_reply_ref"]["thread_id"] = "300001".into();
+    emit(top, false).await.unwrap();
     until(|| {
         svc.personal_trigger
             .ledger
@@ -275,17 +313,13 @@ for line in sys.stdin:
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         assert!(!fs::read_to_string(path).unwrap().contains(token));
     }
-    let calls = || {
-        fs::read_to_string(dir.join("calls"))
-            .unwrap()
-            .lines()
-            .filter_map(|s| serde_json::from_str::<Value>(s).ok())
-            .collect::<Vec<_>>()
-    };
+    let calls = || calls(dir);
     // A second conversation is stopped while its fetch-context RPC is in flight.
     emit(event("300004", "", false), false).await.unwrap();
     until(|| calls().iter().any(|r| r[1] == "personal_trigger.fetch_context" && r[2]["message_id"] == "300004")).await;
-    emit(event("300005", "300004", true), true).await.unwrap();
+    let mut stop = event("300005", "300004", true);
+    stop["message"]["external"] = Value::Null;
+    emit(stop, true).await.unwrap();
     until(|| svc.personal_trigger.ledger.lock().sent_reply_ids.len() == 4).await;
     host.call("test.release", json!({}), Duration::from_secs(3), |_| true).await.unwrap();
     assert_eq!(fx.bridge.launches.lock().len(), 1);
@@ -310,6 +344,9 @@ for line in sys.stdin:
     let records = calls();
     assert!(records.iter().all(|r| r[0] == records[0][0]));
     let replies: Vec<_> = records.iter().filter(|r| r[1] == "personal_trigger.reply").map(|r| &r[2]).collect();
+    assert!(records.iter().any(|r| r[1] == "personal_trigger.fetch_context"
+        && r[2]["message_id"] == "300005"
+        && r[2]["quoted_only"] == true));
     assert_eq!(replies.len(), 4);
     assert_eq!(replies[3]["provider_reply_ref"]["message_id"], "300005");
     assert_eq!(replies[0]["reply_in_thread"], false);
@@ -317,4 +354,110 @@ for line in sys.stdin:
     assert_eq!(replies[2]["provider_reply_ref"]["message_id"], "300003");
     assert!(records.iter().any(|r| r[2]["reaction"] == "DONE"));
     host.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn context_refusals_never_launch_an_agent_or_post_raw_errors() {
+    for code in ["encrypted_chat_unsupported", "target_unavailable", "not_authorized", "context_too_large"] {
+        let fx = provider_fixture(json!({"context_error":code}));
+        let svc = &fx.svc;
+        listen(svc).await;
+        svc.inbound_trigger(&event("300001", "", false), false);
+        until(|| svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status != Status::Preparing).await;
+        assert!(fx.bridge.launches.lock().is_empty(), "{code}");
+        assert_eq!(svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status, Status::Failed, "{code}");
+        if code == "not_authorized" {
+            until(|| svc.personal_trigger_status()["state"] == "not_authorized").await;
+        }
+        let records = calls(&fx.dir.join("state/plugins/example"));
+        let replies: Vec<_> = records.iter().filter(|r| r[1] == "personal_trigger.reply").collect();
+        if code == "context_too_large" {
+            assert_eq!(replies.len(), 1);
+            assert_eq!(
+                replies[0][2]["payload"]["text"],
+                "The conversation is too long. Shorten the request or quote a shorter message.\n\nTest suffix"
+            );
+        } else {
+            assert!(replies.is_empty(), "{code}");
+        }
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn fetched_chat_metadata_is_checked_against_lists_changed_during_the_rpc() {
+    for (key, expected) in
+        [("personal_trigger_blocked_chats", Status::Failed), ("personal_trigger_allowed_chats", Status::Running)]
+    {
+        let fx = provider_fixture(json!({}));
+        let svc = &fx.svc;
+        listen(svc).await;
+        let mut cfg = svc.get_config();
+        let host = svc.plugin_host(&cfg, "example").unwrap();
+        let dir = &host.manifest().directory;
+        let mut event = event("300004", "", false);
+        event["message"].as_object_mut().unwrap().remove("open_chat_id");
+        svc.inbound_trigger(&event, false);
+        until(|| calls(dir).iter().any(|r| r[1] == "personal_trigger.fetch_context")).await;
+        cfg.bridge.as_mut().unwrap()[key] = json!(["oc_example"]);
+        svc.replace_config_quietly(cfg);
+        host.call(
+            "test.release",
+            json!({"chat":{"chat_id":"200001","external":false,"open_chat_id":"oc_example"},"messages":[]}),
+            Duration::from_secs(3),
+            |_| true,
+        )
+        .await
+        .unwrap();
+        until(|| svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status != Status::Preparing).await;
+        let turn = svc.personal_trigger.ledger.lock().runs[0].current().unwrap().clone();
+        assert_eq!(turn.status, expected, "{key}");
+        assert_eq!(turn.reply_count, 0, "policy refusals must happen before any delivery attempt");
+        assert_eq!(fx.bridge.launches.lock().len(), usize::from(expected == Status::Running));
+        assert!(calls(dir).iter().all(|r| r[1] != "personal_trigger.reply"));
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn status_snapshot_and_notifications_share_sanitized_codes() {
+    let fx = provider_fixture(json!({"status":{"state":"degraded","last_error_code":"device_id_missing"}}));
+    let svc = &fx.svc;
+    svc.reconcile_personal_trigger();
+    until(|| svc.personal_trigger_status()["state"] == "degraded").await;
+    assert_eq!(svc.personal_trigger_status()["error_code"], "device_id_missing");
+    let host = svc.plugin_host(&svc.get_config(), "example").unwrap();
+    for (code, last, expected) in [
+        (json!("app_key_unavailable"), "device_id_missing", "app_key_unavailable"),
+        (Value::Null, "device_id_missing", "device_id_missing"),
+        (Value::Null, "internal provider detail", "provider_error"),
+    ] {
+        host.call("test.emit",json!({"method":"inbound.status","params":{"domain":"feishu","state":"degraded","error_code":code,"last_error_code":last}}),
+            Duration::from_secs(3),|_|true).await.unwrap();
+        until(|| svc.personal_trigger_status()["error_code"] == expected).await;
+        assert_eq!(svc.personal_trigger_status()["detail"], expected);
+    }
+    svc.shutdown();
+    svc.wait_for_trigger_shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn missing_device_and_app_key_are_both_degraded_at_start() {
+    for code in ["device_id_missing", "app_key_unavailable"] {
+        let fx = provider_fixture(json!({"start_error":code}));
+        let svc = &fx.svc;
+        svc.reconcile_personal_trigger();
+        until(|| matches!(field(&svc.personal_trigger_status(), "state"), "degraded" | "reconnecting")).await;
+        let status = svc.personal_trigger_status();
+        assert_eq!(status["state"], "degraded");
+        assert_eq!(status["error_code"], code);
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
 }

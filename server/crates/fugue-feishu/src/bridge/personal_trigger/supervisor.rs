@@ -29,11 +29,30 @@ fn options(s: &BridgeSettings, domain: &fugue_protocol::FeishuDomain) -> Value {
 }
 
 async fn rpc(host: &StdioJsonRpcHost, method: &str, params: Value, seconds: u64) -> Result<Value, RpcError> {
-    host.call(&format!("personal_trigger.{method}"), params, Duration::from_secs(seconds), |init| {
-        init["capabilities"][POINT]["contract"] == CONTRACT
-    })
-    .await
-    .map(|(v, _)| v)
+    let (value, _) = host
+        .call(&format!("personal_trigger.{method}"), params, Duration::from_secs(seconds), |init| {
+            init["capabilities"][POINT]["contract"] == CONTRACT
+        })
+        .await?;
+    // Some providers report these failures in a result instead of a JSON-RPC error.
+    // Delivery receipts and status snapshots have their own error fields.
+    if matches!(method, "start" | "fetch_context") {
+        let code = field(&value, "error_code");
+        if !code.is_empty() {
+            return Err(RpcError::Remote { code: code.into(), message: String::new() });
+        }
+    }
+    Ok(value)
+}
+
+fn status_error(code: &str) -> Option<&'static str> {
+    match code {
+        "app_key_unavailable" => Some("app_key_unavailable"),
+        "device_id_missing" => Some("device_id_missing"),
+        "not_authorized" => Some("not_authorized"),
+        "" => None,
+        _ => Some("provider_error"),
+    }
 }
 
 impl FeishuService {
@@ -271,16 +290,15 @@ impl FeishuService {
         params["allow_self_mention"] = false.into();
         self.update_listener(sup, |l| l.account = account.into());
         let result = rpc(host, "start", params, 15).await;
-        if matches!(&result,Err(RpcError::Remote{code,..}) if code == "app_key_unavailable") {
-            self.update_listener(sup, |l| {
-                l.state = "degraded";
-                l.error = Some("app_key_unavailable")
-            });
+        if let Err(RpcError::Remote { code, .. }) = &result {
+            if matches!(code.as_str(), "app_key_unavailable" | "device_id_missing") {
+                self.update_listener(sup, |l| {
+                    l.state = "degraded";
+                    l.error = status_error(code);
+                });
+            }
         }
         let reply = result?;
-        if reply["error_code"] == "not_authorized" {
-            return Err(unauthorized());
-        }
         if reply["started"] != true || reply["account_id"] != account {
             return Err(RpcError::Protocol);
         }
@@ -313,13 +331,7 @@ impl FeishuService {
                 return;
             }
             l.state = state;
-            l.error = match field(p, "error_code") {
-                "app_key_unavailable" => Some("app_key_unavailable"),
-                "device_id_missing" => Some("device_id_missing"),
-                "not_authorized" => Some("not_authorized"),
-                "" => None,
-                _ => Some("provider_error"),
-            };
+            l.error = status_error(field(p, "error_code")).or_else(|| status_error(field(p, "last_error_code")));
             if state == "not_authorized" {
                 l.account.clear();
                 sup.unauthorized();
@@ -352,8 +364,8 @@ impl FeishuService {
         method: &str,
         mut params: Value,
         seconds: u64,
-    ) -> anyhow::Result<Value> {
-        let host = self.trigger_host(run).ok_or_else(|| anyhow::anyhow!("Trigger authorization changed"))?;
+    ) -> Result<Value, RpcError> {
+        let host = self.trigger_host(run).ok_or(RpcError::Unavailable)?;
         params["domain"] = json!(run.domain);
         params["expected_account_id"] = json!(run.account_id);
         if method == "reply"
@@ -363,17 +375,17 @@ impl FeishuService {
                 .iter()
                 .any(|id| id.starts_with("oc_"))
         {
-            anyhow::bail!("Chat identity could not be checked");
+            return Err(RpcError::Unavailable);
         }
         let result = rpc(&host, method, params, seconds).await;
-        if matches!(&result,Err(RpcError::Remote{code,..}) if code=="not_authorized")
-            || matches!(&result,Ok(v) if v["error_code"]=="not_authorized")
+        if matches!(&result, Err(RpcError::Remote { code, .. }) if code == "not_authorized")
+            || matches!(&result, Ok(v) if v["error_code"] == "not_authorized")
         {
             if let Some(l) = self.personal_trigger.listener.lock().as_mut().filter(|l| Arc::ptr_eq(&l.host, &host)) {
                 l.account.clear();
                 l.supervisor.unauthorized();
             }
         }
-        result.map_err(|_| anyhow::anyhow!("Trigger provider unavailable"))
+        result
     }
 }

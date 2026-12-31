@@ -4,7 +4,7 @@
 //! schedules (`fugue-schedules`) and the Windows client. Nothing here knows a page, a card or a chat.
 //!
 //! - Reading: [`dual_track`] (the conversation of a terminal), [`deck_log`] (Fugue Agents' fuller
-//!   view of it), [`track_a`], [`codex_lookup`], [`turn_images`], [`named_images`], [`usage`],
+//!   view of it), [`deck_changes`] (that view sent by what changed), [`track_a`], [`codex_lookup`], [`turn_images`], [`named_images`], [`usage`],
 //!   [`statusline`], [`agent_status`], [`codex_speed`], and [`agent_screen`] (the input box and the
 //!   dialogs on the screen).
 //! - Writing: [`agent_input`] (a prompt typed and submitted), [`agent_queue`], [`typed_queue`],
@@ -25,6 +25,7 @@ pub mod claude_side_chat;
 pub mod claude_terminal_stand_in;
 pub mod codex_lookup;
 pub mod codex_speed;
+pub mod deck_changes;
 pub mod deck_log;
 pub mod dual_track;
 pub mod folder_wait;

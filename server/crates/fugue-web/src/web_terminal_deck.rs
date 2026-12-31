@@ -27,6 +27,7 @@
 
 use super::{same_page_id, NavOutcome, WebTerminalState};
 use axum::http::StatusCode;
+use fugue_conversations::deck_changes::Readings;
 use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 use std::collections::hash_map::DefaultHasher;
@@ -323,75 +324,8 @@ fn lines_shown(turn: &Value) -> u64 {
 /// The conversation as the page gets it: whole, `{same}` when the page has it, or a patch
 /// against what the page has when that is still kept.
 pub fn answer(read: Value, have: Option<&str>) -> Value {
-    use sha2::{Digest, Sha256};
-    let text = read.to_string();
-    let hash = crate::web_shell::hex(&Sha256::digest(text.as_bytes()))[..16].to_string();
-    if have == Some(hash.as_str()) {
-        return json!({ "same": true, "hash": hash });
-    }
-    let read = Arc::new(read);
-    let old = have.and_then(|h| kept().lock().iter().find(|(k, _)| k == h).map(|(_, v)| v.clone()));
-    {
-        let mut kept = kept().lock();
-        if !kept.iter().any(|(k, _)| *k == hash) {
-            if kept.len() >= KEPT_ANSWERS {
-                kept.pop_front();
-            }
-            kept.push_back((hash.clone(), read.clone()));
-        }
-    }
-    match old {
-        Some(old) => json!({ "patch": patch(&old, &read), "base": have, "hash": hash }),
-        None => json!({ "transcript": *read, "hash": hash }),
-    }
-}
-
-fn kept() -> &'static Mutex<VecDeque<(String, Arc<Value>)>> {
-    static KEPT: OnceLock<Mutex<VecDeque<(String, Arc<Value>)>>> = OnceLock::new();
-    KEPT.get_or_init(|| Mutex::new(VecDeque::new()))
-}
-
-/// `new` against `old`: its fields, with each turn `old` has unchanged as its id, and a turn
-/// whose steps only grew as `{…, keep: n, steps: [the steps after n]}`.
-pub fn patch(old: &Value, new: &Value) -> Value {
-    let mut out = new.as_object().cloned().unwrap_or_default();
-    let before: std::collections::HashMap<&str, &Value> = old
-        .get("turns")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|t| Some((t.get("id")?.as_str()?, t)))
-        .collect();
-    let turns: Vec<Value> = new
-        .get("turns")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .map(|turn| {
-            let Some(id) = turn.get("id").and_then(Value::as_str) else { return turn.clone() };
-            let Some(was) = before.get(id) else { return turn.clone() };
-            if *was == turn {
-                return json!(id);
-            }
-            grown(was, turn).unwrap_or_else(|| turn.clone())
-        })
-        .collect();
-    out.insert("turns".into(), Value::Array(turns));
-    Value::Object(out)
-}
-
-/// The turn as its steps after the ones `was` has the same: when it has at least one in common.
-fn grown(was: &Value, turn: &Value) -> Option<Value> {
-    let old = was.get("steps")?.as_array()?;
-    let new = turn.get("steps")?.as_array()?;
-    let keep = old.iter().zip(new.iter()).take_while(|(a, b)| a == b).count();
-    if keep == 0 {
-        return None;
-    }
-    let mut out = turn.as_object()?.clone();
-    out.insert("keep".into(), json!(keep));
-    out.insert("steps".into(), Value::Array(new[keep..].to_vec()));
-    Some(Value::Object(out))
+    static READINGS: Readings = Readings::new(KEPT_ANSWERS);
+    READINGS.answer(read, have)
 }
 
 #[cfg(test)]
@@ -400,34 +334,6 @@ mod tests {
 
     fn conv(turns: Value) -> Value {
         json!({ "agent_name": "Claude Code", "activity": "working", "source": "track_a_claude", "turns": turns })
-    }
-
-    #[test]
-    fn unchanged_answers_are_skipped_and_changed_ones_patched() {
-        let first = conv(json!([
-            { "id": "u1", "kind": "user", "text": "hi", "steps": [] },
-            { "id": "a1", "kind": "assistant", "text": "", "steps": [{ "id": "s1", "kind": "tool" }, { "id": "s2", "kind": "tool", "tool": { "name": "Bash" } }] }
-        ]));
-        let whole = answer(first.clone(), None);
-        let hash = whole["hash"].as_str().unwrap().to_string();
-        assert_eq!(whole["transcript"], first);
-        assert_eq!(answer(first.clone(), Some(&hash)), json!({ "same": true, "hash": hash }));
-        // The working turn's last step got its output and a step came after it.
-        let second = conv(json!([
-            { "id": "u1", "kind": "user", "text": "hi", "steps": [] },
-            { "id": "a1", "kind": "assistant", "text": "", "steps": [{ "id": "s1", "kind": "tool" }, { "id": "s2", "kind": "tool", "tool": { "name": "Bash", "output": "ok" } }, { "id": "s3", "kind": "text", "text": "Done" }] },
-            { "id": "u2", "kind": "user", "text": "next", "steps": [] }
-        ]));
-        let patched = answer(second.clone(), Some(&hash));
-        assert_eq!(patched["base"], json!(hash));
-        let turns = patched["patch"]["turns"].as_array().unwrap();
-        assert_eq!(turns[0], json!("u1"));
-        assert_eq!(turns[1]["keep"], json!(1));
-        assert_eq!(turns[1]["steps"].as_array().unwrap().len(), 2);
-        assert_eq!(turns[2]["text"], json!("next"));
-        assert_eq!(patched["patch"]["activity"], json!("working"));
-        // An answer the server no longer has (or never had): whole.
-        assert!(answer(second, Some("0123456789abcdef")).get("transcript").is_some());
     }
 
     fn run(id: &str, output: &str) -> Value {
@@ -545,21 +451,5 @@ mod tests {
         assert!(same.extra.unwrap()["tool"]["output"] == json!(long) && asked.borrow().is_empty());
         ask("a9", "s9", Value::Null);
         assert_eq!(*asked.borrow(), vec![json!({})], "changed since: read again");
-    }
-
-    /// How long a long conversation takes to hash and compare for the page (run with `--ignored
-    /// --nocapture`, best in release); reading it is timed in fugue-conversations' `deck_log`.
-    #[test]
-    #[ignore]
-    fn time_answering_a_long_conversation() {
-        let turns = (0..80).map(|i| json!({ "id": format!("a{i}"), "kind": "assistant", "text": "x".repeat(9000), "steps": [] })).collect();
-        let view = conv(Value::Array(turns));
-        let started = std::time::Instant::now();
-        let whole = answer(view.clone(), None);
-        let first = started.elapsed();
-        let hash = whole["hash"].as_str().unwrap().to_string();
-        let started = std::time::Instant::now();
-        assert_eq!(answer(view, Some(&hash))["same"], json!(true));
-        eprintln!("first answer {first:?}, the same again {:?}", started.elapsed());
     }
 }

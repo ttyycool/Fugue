@@ -698,6 +698,7 @@ public struct DeckRootView: View {
         .background(DeckLinkContextMenu(store: store))
         // A subagent's conversation, read-only, over the window.
         .environment(\.deckOpenSubagent, { [store] path, title in store.openSubagent(logPath: path, title: title) })
+        .environment(\.deckSubagentLogs, store.activeSubagentLogs)
         .sheet(item: $store.openedSubagent) { ref in
             DeckSubagentTranscriptView(ref: ref, store: store, palette: palette, onClose: { store.openedSubagent = nil })
                 .frame(minWidth: 680, idealWidth: 820, minHeight: 480, idealHeight: 700)

@@ -902,19 +902,29 @@ public final class DeckStore {
         return block?.backgroundWork
     }
 
-    /// The log of one of the selected Claude Code tab's subagents, when it is on this Mac.
+    /// Where the logs of the selected tab's subagents are read.
+    public var activeSubagentLogs: DeckSubagentLogs {
+        guard !activeThreadIsLocal, let client = clients[selectedHostID], let block = selectedBlock else { return .thisMac }
+        return DeckSubagentLogs(client: client, blockID: block.block_id)
+    }
+
+    /// The log of one of the selected Claude Code tab's subagents, when it can be read.
     public func subagentLogPath(agentID: String) -> String? {
-        guard let transcript = activeTranscript, transcript.source == "track_a_claude",
-              let sessionLog = transcript.source_path,
+        guard let transcript = activeTranscript, transcript.source == "track_a_claude" else { return nil }
+        guard activeThreadIsLocal else {
+            return transcript.background?.tasks.first { $0.id == agentID && !agentID.isEmpty }?.log
+        }
+        guard let sessionLog = transcript.source_path,
               let path = DeckSubagentRef.logPath(sessionLogPath: sessionLog, agentID: agentID),
               FileManager.default.fileExists(atPath: path) else { return nil }
         return path
     }
 
     /// The selected tab's background work with each subagent's own subagents listed under it
-    /// (their meta files say who started whom). A Claude Code log not on this Mac, or one whose
-    /// metas name no parent, keeps the flat list.
+    /// (their meta files say who started whom; a remote host's server read them). One whose metas
+    /// name no parent keeps the flat list.
     public func nestedBackgroundWork(_ work: DeckBackgroundWork) -> DeckBackgroundWork {
+        if let served = activeTranscript?.background { return work.laidOut(as: served) }
         guard work.agentCount > 1, let transcript = activeTranscript, transcript.source == "track_a_claude",
               let sessionLog = transcript.source_path else { return work }
         let parents = subagentParents
@@ -926,13 +936,14 @@ public final class DeckStore {
     /// Shows a running subagent of the selected tab (by its task id) read-only.
     public func openSubagent(_ task: DeckBackgroundTask) {
         guard task.isOpenableAgent, let path = subagentLogPath(agentID: task.id) else { return }
-        openedSubagent = DeckSubagentRef(agentID: task.id, title: task.title, logPath: path)
+        openedSubagent = DeckSubagentRef(agentID: task.id, title: task.title, logPath: path, logs: activeSubagentLogs)
     }
 
     /// Shows a subagent's log read-only (an Agent call's row knows the log, not the task).
     public func openSubagent(logPath: String, title: String) {
-        guard FileManager.default.fileExists(atPath: logPath) else { return }
-        openedSubagent = DeckSubagentRef(agentID: DeckSubagentRef.agentID(fromLogPath: logPath), title: title, logPath: logPath)
+        let logs = activeSubagentLogs
+        guard logs.has(logPath) else { return }
+        openedSubagent = DeckSubagentRef(agentID: DeckSubagentRef.agentID(fromLogPath: logPath), title: title, logPath: logPath, logs: logs)
     }
 
     /// The selected tab's agent reports this subagent as running.
@@ -5285,13 +5296,25 @@ public final class DeckStore {
         return merged
     }
 
-    /// Whether the conversation shown has earlier turns in the agent's log on this Mac that are
-    /// not shown: "加载更早的记录" at its top. Not for a remote host's conversations, which its
-    /// server reads (`block.transcript` has no way to ask for earlier records).
+    /// Whether the conversation shown has earlier turns in the agent's log that are not shown:
+    /// "加载更早的记录" at its top. A summary from an older remote server says nothing of them.
     public var activeConversationHasEarlierTurns: Bool {
         guard activePendingTab == nil, let transcript = activeTranscript, transcript.earlier_offset != nil,
               transcript.source.hasPrefix("track_a"), !(transcript.source_path ?? "").isEmpty else { return false }
-        return activeThreadIsLocal
+        return activeThreadIsLocal || clients[selectedHostID]?.isConnected == true
+    }
+
+    /// How a page of the shown conversation's earlier records is read: from the log on this Mac,
+    /// or by the server of its host.
+    private func earlierTurnsPage(source: String, path: String) -> (@Sendable (_ before: Int) async -> DeckParsedLog?)? {
+        if activeThreadIsLocal {
+            let loader = earlierTurnsLoader
+            return { before in
+                await Task.detached(priority: .userInitiated) { loader(source, path, before) }.value
+            }
+        }
+        guard let client = clients[selectedHostID], let blockID = selectedBlock?.block_id else { return nil }
+        return { before in try? await client.fetchEarlierTurns(blockID: blockID, before: before) }
     }
 
     /// Reads the part of the agent's log before the turns shown, about as much as the reader
@@ -5303,24 +5326,27 @@ public final class DeckStore {
               let shown = activeTranscript, let before = shown.earlier_offset, let path = shown.source_path else { return }
         let threadKey = activeThreadKey
         let source = shown.source
-        let loader = earlierTurnsLoader
+        guard let read = earlierTurnsPage(source: source, path: path) else { return }
         isLoadingEarlierTurns = true
         defer { isLoadingEarlierTurns = false }
-        let page = await Task.detached(priority: .userInitiated) { () -> DeckParsedLog? in
+        let page = await { () -> DeckParsedLog? in
             var from = before
             // A part with no turns in it (a subagent's records, a log's bookkeeping): the one
             // before it, a few times, so one click shows something.
             for _ in 0..<8 {
-                guard var page = loader(source, path, from) else { return nil }
+                guard var page = await read(from) else { return nil }
                 // A read that does not go back (a single record longer than the reader reads) ends it.
                 if let next = page.earlierOffset, next >= from { page.earlierOffset = nil }
                 guard page.turns.isEmpty, let next = page.earlierOffset else { return page }
                 from = next
             }
             return DeckParsedLog(turns: [], earlierOffset: from)
-        }.value
+        }()
         guard let page, activeThreadKey == threadKey, let current = activeTranscript,
               current.source == source, current.source_path == path, current.earlier_offset == before else { return }
+        if !activeThreadIsLocal, let client = clients[selectedHostID], let blockID = selectedBlock?.block_id {
+            registerRemoteImages(of: page.turns, client: client, blockID: blockID)
+        }
         activeTranscript = Self.prependingEarlierTurns(page, to: current)
         // Turns of the past are no prompt's delivery: a prompt waiting is matched to new turns,
         // those it did not know when it was sent.
@@ -5664,12 +5690,8 @@ public final class DeckStore {
         let threadKey = activeThreadKey
         markShownRepliesSeen(blk)
         do {
-            let fetched = try await client.fetchTranscript(blockID: blk.block_id)
-            let blockID = blk.block_id
-            DeckTurnImages.shared.registerRemote(fetched.turns.flatMap(\.images)) { [weak client] hash in
-                guard let client else { throw DeckTerminalError.invalidResponse("主机已断开") }
-                return try await client.fetchTurnImage(blockID: blockID, hash: hash)
-            }
+            let fetched = try await remoteTranscript(blockID: blk.block_id, client: client)
+            registerRemoteImages(of: fetched.turns, client: client, blockID: blk.block_id)
             if selectedBlock?.block_id == blk.block_id {
                 var transcript = Self.keepingEarlierTurns(
                     screenedFreshConversation(DeckAgentInterstitial.applied(to: fetched, screen: DeckTranscriptFallback.stripANSI(fetched.viewport_tail))),
@@ -5720,6 +5742,30 @@ public final class DeckStore {
 
         if workspaceListing.entries.isEmpty && workspaceError == nil {
             await loadWorkspaceDirectory(relPath: "")
+        }
+    }
+
+    /// A remote tab's conversation: all its server reads from the agent's log, or the summary of a
+    /// server that can only send that.
+    private func remoteTranscript(blockID: String, client: DeckServerClient) async throws -> DeckStructuredTranscript {
+        let features = (serverFeaturesByBlockID[blockID] ?? nil) ?? directServerFeatures[selectedHostID]
+        guard features?.contains(DeckServerFeatureName.deckTranscriptChanges) == true else {
+            return try await client.fetchTranscript(blockID: blockID)
+        }
+        do {
+            return try await client.fetchDeckTranscript(blockID: blockID)
+        } catch {
+            // One read that failed: the last one stays, rather than a summary without its details.
+            if let last = client.servedTranscripts.reading(of: blockID)?.transcript { return last }
+            return try await client.fetchTranscript(blockID: blockID)
+        }
+    }
+
+    /// The images of a remote tab's prompts are read from its host when they are shown.
+    private func registerRemoteImages(of turns: [DeckTranscriptTurn], client: DeckServerClient, blockID: String) {
+        DeckTurnImages.shared.registerRemote(turns.flatMap(\.images)) { [weak client] hash in
+            guard let client else { throw DeckTerminalError.invalidResponse("主机已断开") }
+            return try await client.fetchTurnImage(blockID: blockID, hash: hash)
         }
     }
 

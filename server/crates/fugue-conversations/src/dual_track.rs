@@ -434,6 +434,11 @@ fn infer_activity_from_viewport(viewport: &str, exited: Option<i32>) -> AgentAct
     AgentActivityState::Idle
 }
 
+/// The end of a screen as a conversation carries it (`viewport_tail`).
+pub fn viewport_tail(screen: &str) -> String {
+    clean_viewport(screen, 80)
+}
+
 pub fn clean_viewport(raw: &str, max_lines: usize) -> String {
     let lines: Vec<&str> = raw
         .lines()
@@ -670,7 +675,7 @@ pub fn extract_structured_transcript(
     let agent_name = detect_agent_name(&block.program_name, &block.title);
     let server_activity = server_activity(block);
     let mut activity = server_activity.unwrap_or_else(|| infer_activity_from_statuses(block));
-    let cleaned_viewport = clean_viewport(viewport_plain, 80);
+    let cleaned_viewport = viewport_tail(viewport_plain);
     let approval = detect_approval_prompt(viewport_plain, &agent_name);
 
     if let Some((source, path, mut turns)) = try_extract_structured_turns(block) {

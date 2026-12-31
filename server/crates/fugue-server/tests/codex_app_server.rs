@@ -509,11 +509,26 @@ async fn a_thread_resumed_without_its_turns_still_shows_its_conversation() {
     assert_eq!(reading.turns.unwrap().iter().filter(|t| t.kind == TranscriptTurnKind::User).count(), 3);
     assert_eq!(activity(&state, &block_id)["phase"], json!("idle"), "history is not a fresh done");
 
+    // A client that follows the conversation gets it whole once, then what changed.
+    let follow = |have: String| rpc_blocking(&state, "block.deck_transcript", json!({ "block_id": block_id, "have": have, "viewport": true }));
+    let whole = follow(String::new()).await;
+    let held = whole["hash"].as_str().unwrap().to_string();
+    assert_eq!(whole["transcript"], rpc_blocking(&state, "block.deck_transcript", json!({ "block_id": block_id })).await);
+    assert!(whole["viewport_tail"].is_string(), "{whole}");
+    let same = follow(held.clone()).await;
+    assert_eq!((&same["same"], &same["hash"], same.get("transcript")), (&json!(true), &json!(held), None), "{same}");
+
     // The next turn follows them, and the CLI never saw an answer that was not its own.
     tui.send(json!({ "id": 2, "method": "turn/start", "params": { "threadId": "th-1", "input": [{ "type": "text", "text": "go on" }] } })).await;
     tui.until("turn/completed", |v| v["method"] == json!("turn/completed")).await;
     let tracker = state.app_server().tracker(&block_id).unwrap();
     assert_eq!(tracker.turns().iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["old-1", "old-2", "old-3", "tu-1"]);
+    let changed = follow(held.clone()).await;
+    assert_eq!(changed["base"], json!(held), "{changed}");
+    let turns = changed["patch"]["turns"].as_array().unwrap();
+    let known: Vec<&Value> = whole["transcript"]["turns"].as_array().unwrap().iter().map(|t| &t["id"]).collect();
+    assert_eq!(turns[..known.len()].iter().collect::<Vec<_>>(), known, "the turns it has, by their ids");
+    assert!(turns[known.len()..].iter().any(|t| t["text"] == json!("go on")), "{changed}");
     assert!(tui.seen.iter().all(|v| v.get("method").is_some() || v["id"].is_number()), "{:?}", tui.seen);
     state.shutdown_all();
 }

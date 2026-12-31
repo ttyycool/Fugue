@@ -609,13 +609,14 @@ public struct DeckTranscriptTurn: Codable, Equatable, Sendable, Identifiable {
     /// Images a user's prompt carried (pasted into the agent or Deck's composer): their hash
     /// and size, the bytes are read when shown (`DeckTurnImages`).
     public var images: [DeckTurnImage] = []
-    /// Where the turn's first record is in the agent's log, for a turn Deck read from a log on
-    /// this Mac (for Cursor's store, the turn's place in the chat): where reading earlier
-    /// records stops (`DeckStructuredTranscript.earlier_offset`). Never on the wire.
+    /// Where the turn's first record is in the agent's log (for Cursor's store, the turn's place
+    /// in the chat): where reading earlier records stops
+    /// (`DeckStructuredTranscript.earlier_offset`). `at` in a server's reading of the log; never
+    /// encoded.
     public var logOffset: Int? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, text, thinking, tools, steps, output, model, effort, images
+        case id, kind, text, thinking, tools, steps, output, model, effort, images, at
     }
 
     public init(
@@ -650,6 +651,16 @@ public struct DeckTranscriptTurn: Codable, Equatable, Sendable, Identifiable {
         model = try container.decodeIfPresent(String.self, forKey: .model)
         effort = try container.decodeIfPresent(String.self, forKey: .effort)
         images = try container.decodeIfPresent([DeckTurnImage].self, forKey: .images) ?? []
+        logOffset = try container.decodeIfPresent(Int.self, forKey: .at)
+        // A server leaves out what the steps repeat.
+        if !steps.isEmpty, !container.contains(.tools) { fillFromSteps() }
+    }
+
+    /// `tools` and `thinking` as the turn's steps have them.
+    mutating func fillFromSteps() {
+        tools = steps.filter { $0.kind == .tool }.compactMap(\.tool)
+        let thoughts = steps.filter { $0.kind == .thinking }.compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        thinking = thoughts.isEmpty ? nil : DeckLocalTrackAReader.truncate(thoughts.joined(separator: "\n\n"), maxChars: 4000)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -735,6 +746,7 @@ public struct DeckStructuredTranscript: Codable, Equatable, Sendable {
     public var conversation_id: String? = nil
     public var approval: DeckApprovalPrompt?
     public var turns: [DeckTranscriptTurn]
+    /// The end of the terminal's screen; empty when the server sent none.
     public var viewport_tail: String
     /// A question Claude Code asks in the terminal (AskUserQuestion) and nobody answered yet.
     /// Optional on the wire: a server older than the field leaves it out.
@@ -751,7 +763,8 @@ public struct DeckStructuredTranscript: Codable, Equatable, Sendable {
     /// The conversation has more before its first turn than is shown: the reader reads the end
     /// of the agent's log (a few MB, the latest turns). The value is where the first turn
     /// shown starts in the log, where "加载更早的记录" reads back from; nil when the turns
-    /// shown start at the conversation's start. Set by Deck's reader of local logs only.
+    /// shown start at the conversation's start, or the server gave only a summary
+    /// (`block.transcript`).
     public var earlier_offset: Int? = nil
     /// Earlier records were loaded at the reader's request: the turns shown are all kept
     /// through refreshes, however many (`DeckStore.keepingEarlierTurns`).
@@ -759,6 +772,9 @@ public struct DeckStructuredTranscript: Codable, Equatable, Sendable {
     /// The latest question asked in Claude Code's side chat (`/btw`) and its answer, from its log.
     /// Optional on the wire: a server older than the field leaves it out.
     public var side_chat: DeckSideChat? = nil
+    /// The agent's background work laid out by the server that read the log; nil for a log on this
+    /// Mac, whose subagents Deck looks up itself.
+    var background: DeckServedBackground? = nil
 
     public var sourceDisplayLabel: String {
         switch source {
@@ -771,6 +787,34 @@ public struct DeckStructuredTranscript: Codable, Equatable, Sendable {
         case "track_a_cursor": return "Track A · Cursor SQLite"
         default: return "Track B · Terminal"
         }
+    }
+}
+
+extension DeckStructuredTranscript {
+    public init(from decoder: Decoder) throws {
+        try self.init(from: decoder, turns: nil)
+    }
+
+    /// - Parameter given: the turns, when the decoder's are not whole turns
+    ///   (`DeckServedTranscriptPatch`).
+    init(from decoder: Decoder, turns given: [DeckTranscriptTurn]?) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        agent_name = try c.decode(String.self, forKey: .agent_name)
+        activity = try c.decode(DeckActivityState.self, forKey: .activity)
+        source = try c.decode(String.self, forKey: .source)
+        source_path = try c.decodeIfPresent(String.self, forKey: .source_path)
+        conversation_id = try c.decodeIfPresent(String.self, forKey: .conversation_id)
+        approval = try c.decodeIfPresent(DeckApprovalPrompt.self, forKey: .approval)
+        turns = try given ?? c.decode([DeckTranscriptTurn].self, forKey: .turns)
+        viewport_tail = try c.decodeIfPresent(String.self, forKey: .viewport_tail) ?? ""
+        pending_question = try c.decodeIfPresent(DeckClaudePendingQuestion.self, forKey: .pending_question)
+        own_turn_over = try c.decodeIfPresent(Bool.self, forKey: .own_turn_over)
+        interstitial = try c.decodeIfPresent(DeckAgentInterstitial.self, forKey: .interstitial)
+        goal_state = try c.decodeIfPresent(DeckGoalState.self, forKey: .goal_state)
+        earlier_offset = try c.decodeIfPresent(Int.self, forKey: .earlier_offset)
+        earlier_loaded = try c.decodeIfPresent(Bool.self, forKey: .earlier_loaded)
+        side_chat = try c.decodeIfPresent(DeckSideChat.self, forKey: .side_chat)
+        background = try c.decodeIfPresent(DeckServedBackground.self, forKey: .background)
     }
 }
 

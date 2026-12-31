@@ -286,15 +286,17 @@ public struct DeckSubagentRef: Identifiable, Equatable, Sendable {
     public var agentID: String
     /// What it was asked to do, in a few words (the Agent call's description).
     public var title: String
-    /// `<session>/subagents/agent-<id>.jsonl` on this Mac.
+    /// `<session>/subagents/agent-<id>.jsonl` on the host of `logs`.
     public var logPath: String
+    public var logs: DeckSubagentLogs
 
     public var id: String { logPath }
 
-    public init(agentID: String, title: String, logPath: String) {
+    public init(agentID: String, title: String, logPath: String, logs: DeckSubagentLogs = .thisMac) {
         self.agentID = agentID
         self.title = title
         self.logPath = logPath
+        self.logs = logs
     }
 
     /// The subagent's log for an agent id, beside the main session's log.

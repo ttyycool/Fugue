@@ -1142,6 +1142,7 @@ struct DeckConversationList: NSViewRepresentable {
                     .environment(\.deckImageContext, imageContext)
                     .environment(\.openURL, env.openURL)
                     .environment(\.deckOpenSubagent, env.deckOpenSubagent)
+                    .environment(\.deckSubagentLogs, env.deckSubagentLogs)
                     .environment(\.colorScheme, env.colorScheme)
             )
         }

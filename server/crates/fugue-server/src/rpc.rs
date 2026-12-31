@@ -831,11 +831,25 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         }
         // Fugue Agents' own reading of the conversation (`deck_transcript.v1`,
         // `fugue_conversations::deck_log::deck_view`): tool outputs, diffs, to-dos; `before` for a page
-        // of earlier records, `subagent` for a subagent's steps.
+        // of earlier records, `subagent` for a subagent's steps. With `have` (`deck_transcript.v2`,
+        // `deck_changes`) the conversation comes as what changed since that reading ("": none);
+        // `viewport` adds the end of the screen beside it, which changes far more often.
         "block.deck_transcript" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
-            deck_transcript(state, bid, params)
+            let read = deck_transcript(state, bid, params)?;
+            let Some(have) = str_arg(params, "have") else { return Ok(read) };
+            if params.get("before").is_some() || params.get("subagent").is_some() {
+                return Ok(read);
+            }
+            // Whole readings of long conversations take megabytes: the last few only.
+            static READINGS: fugue_conversations::deck_changes::Readings = fugue_conversations::deck_changes::Readings::new(6);
+            let mut reply = READINGS.answer(read, Some(have));
+            if bool_arg(params, "viewport") == Some(true) {
+                let screen = state.get_block(bid).and_then(|b| b.format_plain(false, false).ok()).unwrap_or_default();
+                reply["viewport_tail"] = json!(fugue_conversations::dual_track::viewport_tail(&screen));
+            }
+            Ok(reply)
         }
         // What the agent in a terminal runs (`agent_status.v1`): agy's model, reasoning level and
         // context from what it hands its status line command, else its transcript

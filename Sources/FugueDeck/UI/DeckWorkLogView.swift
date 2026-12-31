@@ -425,9 +425,11 @@ private struct DeckInlineToolRowView: View {
         !changes.isEmpty || !todos.isEmpty || commandIsLong || output != nil || subagentLog != nil
     }
 
-    /// The subagent's own log, when it is on this Mac.
+    @Environment(\.deckSubagentLogs) private var subagentLogs
+
+    /// The subagent's own log, when it can be read.
     private var subagentLog: String? {
-        guard let path = tool.subagentLog, FileManager.default.fileExists(atPath: path) else { return nil }
+        guard let path = tool.subagentLog, subagentLogs.has(path) else { return nil }
         return path
     }
 
@@ -1119,6 +1121,7 @@ private struct DeckSubagentStepsView: View {
     let palette: DeckPalette
 
     @Environment(\.deckOpenSubagent) private var openSubagent
+    @Environment(\.deckSubagentLogs) private var logs
 
     @State private var steps: [DeckTimelineStep] = []
     @State private var loaded = false
@@ -1197,13 +1200,8 @@ private struct DeckSubagentStepsView: View {
     }
 
     private func load() async {
-        let url = URL(fileURLWithPath: path)
-        let next = await Task.detached(priority: .utility) { () -> [DeckTimelineStep] in
-            let turns = DeckLocalTrackAReader.parseClaudeSubagentTranscript(at: url) ?? []
-            // Its task is the call's own prompt, already shown on hover; the steps are what it did.
-            return turns.filter { $0.kind == .assistant }.flatMap(\.resolvedSteps)
-        }.value
-        if next != steps { steps = next }
+        // Its task is the call's own prompt, already shown on hover; the steps are what it did.
+        if let next = await logs.steps(at: path), next != steps { steps = next }
         if !loaded { loaded = true }
     }
 }

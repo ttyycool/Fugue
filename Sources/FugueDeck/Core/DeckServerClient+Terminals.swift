@@ -9,6 +9,9 @@ public enum DeckServerFeatureName {
     /// `block.submit_prompt {block_id, text}`: the server types a prompt and presses Enter once
     /// its screen shows it (`DeckPromptDelivery.typeAndSubmit`).
     public static let submitPrompt = "block.submit_prompt"
+    /// `block.deck_transcript` with `have` and `viewport`: the whole conversation, then what
+    /// changed (`fetchDeckTranscript`).
+    public static let deckTranscriptChanges = "deck_transcript.v2"
 }
 
 /// What Deck does to the terminals of a fugue-server (this Mac's over its local socket, a remote

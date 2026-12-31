@@ -61,6 +61,8 @@ public final class DeckServerClient: @unchecked Sendable {
     /// The host's last `server.state`, kept up to date from its events (`DeckServerStateMirror`).
     private let mirrorLock = NSLock()
     private var mirror = DeckServerStateMirror()
+    /// The conversations this server sent last (`fetchDeckTranscript`).
+    let servedTranscripts = DeckServedTranscripts()
     /// A `peer.request` from the server (`DeckPeerBridge`): the request id and the op request.
     public var onPeerRequest: (@Sendable (_ id: String, _ request: [String: Any]) -> Void)?
 
@@ -643,6 +645,8 @@ public final class DeckServerClient: @unchecked Sendable {
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
+    /// The block's conversation as an older server sums it up: its latest turns, without what the
+    /// tools printed or changed. `fetchDeckTranscript` has all of it.
     public func fetchTranscript(blockID: String) async throws -> DeckStructuredTranscript {
         let data = try await rpcRaw(method: "block.transcript", params: ["block_id": blockID])
         return try JSONDecoder().decode(DeckStructuredTranscript.self, from: data)

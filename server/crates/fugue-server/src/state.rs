@@ -90,6 +90,8 @@ pub const SERVER_FEATURES: &[&str] = &[
     fugue_protocol::vt_images::FEATURE,
     // `block.deck_transcript`: Fugue Agents' own reading of a tab's conversation (Web Shell Deck mode).
     crate::remote_web::DECK_FEATURE,
+    // Its `have` and `viewport`: a client that follows a conversation gets what changed.
+    fugue_conversations::deck_changes::FEATURE,
     "agent_status.v1",
     // `block.side_question`: the `/btw` of the agents; side chats, Claude Code's too, asked on and
     // closed.

@@ -13,6 +13,16 @@ extension EnvironmentValues {
         get { self[DeckOpenSubagentKey.self] }
         set { self[DeckOpenSubagentKey.self] = newValue }
     }
+
+    /// Where the rows read the logs of the subagents their calls started.
+    var deckSubagentLogs: DeckSubagentLogs {
+        get { self[DeckSubagentLogsKey.self] }
+        set { self[DeckSubagentLogsKey.self] = newValue }
+    }
+}
+
+private struct DeckSubagentLogsKey: EnvironmentKey {
+    static let defaultValue = DeckSubagentLogs.thisMac
 }
 
 // MARK: - The conversation's strip
@@ -215,6 +225,8 @@ struct DeckSubagentTranscriptView: View {
     @State private var taskExpanded = false
     @State private var selectableRowID: String?
     @State private var lastModified: Date?
+    /// Whether it still runs, when a remote host's server tells it.
+    @State private var servedRunning: Bool?
 
     /// For a probe: the content as read, with no reading of its own.
     var preloaded: (turns: [DeckTranscriptTurn], meta: DeckSubagentMeta?)? = nil
@@ -224,6 +236,7 @@ struct DeckSubagentTranscriptView: View {
 
     private var isRunning: Bool {
         if shownMeta?.finished == true { return false }
+        if let servedRunning { return servedRunning }
         if store.isSubagentRunning(agentID: ref.agentID) { return true }
         // Not one of the tab's records (a subagent's own subagent): a log still being written.
         guard shownMeta != nil, let lastModified else { return false }
@@ -436,16 +449,13 @@ struct DeckSubagentTranscriptView: View {
     }
 
     private func load() async {
-        let path = ref.logPath
-        let read = await Task.detached(priority: .utility) { () -> ([DeckTranscriptTurn], DeckSubagentMeta?, Date?) in
-            let url = URL(fileURLWithPath: path)
-            let turns = DeckLocalTrackAReader.parseClaudeSubagentTranscript(at: url) ?? []
-            let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-            return (turns, DeckSubagentMeta.load(logPath: path), modified)
-        }.value
-        if read.0 != turns { turns = read.0 }
-        if read.1 != meta { meta = read.1 }
-        if read.2 != lastModified { lastModified = read.2 }
+        // A read that failed (a remote host out of reach) leaves what is shown.
+        if let read = await ref.logs.read(ref.logPath) {
+            if read.turns != turns { turns = read.turns }
+            if read.meta != meta { meta = read.meta }
+            if read.lastModified != lastModified { lastModified = read.lastModified }
+            if read.running != servedRunning { servedRunning = read.running }
+        }
         if !loaded { loaded = true }
     }
 }

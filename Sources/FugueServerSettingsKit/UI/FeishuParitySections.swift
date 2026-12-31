@@ -313,6 +313,7 @@ struct FeishuSendAsUserSection: View {
     @State private var feedback: String?
     @State private var working = false
 
+    @State private var footerDraft: String?
     @State private var providers: [FeishuSendAsUserProviderDTO] = []
     @State private var login: PersonalSendLogin?
     @State private var statusNote: String?
@@ -328,6 +329,9 @@ struct FeishuSendAsUserSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if store.supports(ServerSettingsFeature.feishuSendAsUserFooter) {
+                footerField
+            }
             if supportsPlugins && (external || !plugins.isEmpty) {
                 Picker(SL("Delivery Provider"), selection: Binding(get: { selected }, set: select)) {
                     Text(SL("Feishu OpenAPI (Built-in)")).tag("builtin:openapi")
@@ -362,6 +366,46 @@ struct FeishuSendAsUserSection: View {
         .onDisappear { cancelLogin() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             run("status")
+        }
+    }
+
+    private var savedFooter: String { store.feishuConfig?.bridge["send_as_user_footer"] as? String ?? "" }
+
+    private var footerField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(SL("Fixed message suffix"))
+            Text(SL("Added to every message sent as you. Leave blank to disable. Up to 200 UTF-8 bytes."))
+                .ssDetail().fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                SettingsBoxedField {
+                    TextField(SL("🤖 Sent by AI, for reference only"), text: Binding(
+                        get: { footerDraft ?? savedFooter },
+                        set: { footerDraft = $0 == savedFooter ? nil : $0 }
+                    ))
+                    .textFieldStyle(.plain)
+                    .onSubmit(applyFooter)
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .accessibilityLabel(SL("Fixed message suffix"))
+                    .accessibilityIdentifier("fugue-feishu-user-send-footer")
+                }
+                if footerDraft != nil {
+                    Button(SL("Apply"), action: applyFooter)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("fugue-feishu-user-send-footer-apply")
+                }
+            }
+            .disabled(store.busy.contains(.feishu))
+        }
+    }
+
+    private func applyFooter() {
+        guard let draft = footerDraft else { return }
+        Task {
+            if await store.setFeishuBridge("send_as_user_footer", draft.trimmingCharacters(in: .whitespacesAndNewlines)),
+               footerDraft == draft {
+                footerDraft = nil
+            }
         }
     }
 

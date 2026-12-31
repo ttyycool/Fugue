@@ -23,7 +23,7 @@ final class ServerSettingsRenderTests: XCTestCase {
     }
 
     func testPersonalFeishuConsentOnlyAppearsAfterOptIn() async throws {
-        let (store, transport) = SettingsFixtures.store(features: SettingsFixtures.allFeatures + ["feishu_send_as_user.v1"])
+        let (store, transport) = SettingsFixtures.store(features: SettingsFixtures.allFeatures + ["feishu_send_as_user.v1", "feishu_send_as_user_footer.v1"])
         transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": false, "user_scopes": ["status": "complete"]]]
         await store.start()
         defer { store.stop() }

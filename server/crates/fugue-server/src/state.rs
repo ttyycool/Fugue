@@ -169,6 +169,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     fugue_feishu::bridge::proactive::FEATURE,
     fugue_feishu::bridge::send_as_user::FEATURE,
     "feishu_send_as_user_plugins.v1",
+    "feishu_send_as_user_footer.v1",
     // The user OAuth hosted by the server: `/auth`, `fugue feishu auth` (`feishu.cli`), the
     // keepalive, the loopback callback and `feishu.oauth.import` (`fugue_feishu::bridge::user_oauth`).
     fugue_feishu::bridge::user_oauth::FEATURE,

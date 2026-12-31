@@ -248,7 +248,13 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
     let state = start(&dir).await;
     let mut rx = state.subscribe_events();
     let features = rpc(&state, "server.version", json!({}))["features"].clone();
-    for feature in ["feishu_config_patch.v1", "feishu_permissions.v1", "feishu_card_footer_test.v1", "web_terminal_agents.v1"] {
+    for feature in [
+        "feishu_config_patch.v1",
+        "feishu_permissions.v1",
+        "feishu_card_footer_test.v1",
+        "feishu_send_as_user_footer.v1",
+        "web_terminal_agents.v1",
+    ] {
         assert!(features.as_array().unwrap().contains(&json!(feature)), "{feature}");
     }
 
@@ -261,7 +267,9 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
     // Two clients, each naming only what it changed. The second is an older client: it also
     // names settings that are fixed now (`fugue_feishu::bridge::settings::RETIRED_KEYS`), which
     // the server takes without an error, keeps as sent and never acts on.
-    rpc(&state, "feishu.update_config", json!({ "patch": { "bridge": { "repost_finished_turn_cards": true } } }));
+    rpc(&state, "feishu.update_config", json!({ "patch": { "bridge": {
+        "repost_finished_turn_cards": true, "send_as_user_footer": "  🤖 AI draft  "
+    } } }));
     assert_eq!(settings_events_within(&mut rx, Duration::from_millis(300)).await, vec![("feishu".into(), 2)]);
     rpc(&state, "feishu.update_config", json!({ "patch": { "show_tools": false, "bridge": {
         "web_terminal_agents_skip_permissions": true, "user_oauth_keepalive_enabled": false, "multi_bot_policy": "actAsPrimary",
@@ -280,6 +288,7 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
     assert_eq!(cfg["bridge"]["group_mention_free"], false);
     assert_eq!(cfg["bridge"]["default_launcher_agent"], "claude");
     assert_eq!(cfg["bridge"]["repost_finished_turn_cards"], true);
+    assert_eq!(cfg["bridge"]["send_as_user_footer"], "🤖 AI draft");
     assert_eq!(cfg["bridge"]["web_terminal_agents_skip_permissions"], true, "an older client reads back what it wrote");
     assert_eq!(cfg["web_terminal_relay_enabled"], false, "the relay is server.set_config's");
     let acted_on = fugue_feishu::bridge::settings::BridgeSettings::from_config(&state.feishu().get_config());
@@ -287,6 +296,14 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
     assert_eq!(state.feishu().oauth_status(None)["keepalive_enabled"], true, "the keepalive is not a switch any more");
     let bad = handle_rpc(&state, RpcRequest { id: "t".into(), method: "feishu.update_config".into(), params: json!({}) });
     assert!(!bad.ok, "a patch is required");
+    for invalid in [json!("a\rb"), json!("a\0b"), json!("🤖".repeat(51)), json!(false)] {
+        let bad = handle_rpc(&state, RpcRequest {
+            id: "t".into(),
+            method: "feishu.update_config".into(),
+            params: json!({"patch":{"bridge":{"send_as_user_footer":invalid}}}),
+        });
+        assert!(!bad.ok);
+    }
     state.shutdown_all();
     drop(state);
 
@@ -295,6 +312,7 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
     let cfg = rpc(&again, "feishu.get_config", json!({}));
     assert_eq!(cfg["saved"], true);
     assert_eq!(cfg["bridge"]["repost_finished_turn_cards"], true);
+    assert_eq!(cfg["bridge"]["send_as_user_footer"], "🤖 AI draft");
     assert_eq!(cfg["bridge"]["group_mention_free"], false);
     // The saved file holds the retired settings: it is read without an error, and a whole copy
     // that names them (`feishu.set_config`, an older client's) is taken too.

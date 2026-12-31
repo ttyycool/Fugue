@@ -95,7 +95,7 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
         app_secret: "example".into(),
         owner_open_id: OWNER.into(),
         receive_id: "oc_unrelated".into(),
-        bridge: Some(json!({"allow_send_as_user":true})),
+        bridge: Some(json!({"allow_send_as_user":true,"send_as_user_footer":"AI draft"})),
         ..Default::default()
     });
     let control = root.join("control.sock");
@@ -125,7 +125,17 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
     settings_events::note(&state, settings_events::FEISHU, false);
     assert_eq!(state.settings_events().revision(settings_events::FEISHU), revision + 1);
     assert!(svc.handle_feishu_cli("auth", &json!({"auth_action":"token"}), None).await.is_err());
-    assert_eq!(cli(vec!["send", "--as-user", "--chat", "oc_example", "--dry-run", "Draft"]).await.unwrap(), 0);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fugue-server"))
+        .args(["ctl", "feishu", "send", "--as-user", "--chat", "oc_example", "--text", "--dry-run", "Draft", "--json"])
+        .current_dir(&root)
+        .env_clear()
+        .env("HOME", &root)
+        .env("FUGUE_SOCKET", &control)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let dry: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(dry["preview"], "Draft\n\nAI draft");
     assert!(recorder.sent().is_empty() && recorder.personal_posts.lock().is_empty());
     for (op, expected, code) in [("send_as_user_approve", "sent", 0), ("send_as_user_reject", "rejected", 1)] {
         recorder.clear();
@@ -166,6 +176,9 @@ async fn personal_delivery_needs_the_owner_card_and_cli_wait_reports_the_outcome
         assert_eq!(report["status"], expected);
         if code == 0 {
             assert_eq!(report["message_id"], "om_personal");
+            let content: Value =
+                serde_json::from_str(recorder.personal_posts.lock()[0].1["content"].as_str().unwrap()).unwrap();
+            assert_eq!(content["zh_cn"]["content"][0][0]["text"], "**Draft**\n\nAI draft");
             until(|| recorder.sent().iter().any(|s| matches!(s, Sent::Patch{message_id,card:body} if message_id == &card && body.to_string().contains("om_personal")))).await;
         }
         assert_eq!(recorder.personal_posts.lock().len(), 1);
@@ -293,16 +306,17 @@ for line in sys.stdin:
         assert p['ticket_id'] and p['idempotency_key'].startswith('fsu-')
         body = p['payload']
         assert body['msg_type']=='post' and body['title']=='Example'
+        assert json.loads(body['frozen_content_json'])['zh_cn']['content'][0][0]['text'] == body['text']
         assert body['payload_sha256']==hashlib.sha256(body['frozen_content_json'].encode()).hexdigest()
         if body['text'] == 'Timeout':
             import time
             time.sleep(60)
         elif body['text'] == 'Bad response':
             r = {'status':'sent','message_id':'-123456'}
-        elif body['text'] == 'Unknown':
+        elif body['text'] == 'Unknown\n\nAI draft':
             r = {'status':'unknown','error_code':'send_outcome_unknown','message':'synthetic-private'}
         else:
-            assert body['text']=='**Draft**'
+            assert body['text']=='**Draft**\n\nAI draft'
             r = {'status':'sent','message_id':'345678'}
     else:
         raise AssertionError(method)
@@ -350,6 +364,7 @@ async fn external_provider_is_opt_in_and_only_the_frozen_owner_card_can_deliver(
     assert!(!data.exists());
     let settings = cfg.bridge.as_mut().unwrap();
     settings["allow_send_as_user"] = true.into();
+    settings["send_as_user_footer"] = "AI draft".into();
     settings["send_as_user_allowed_targets"] = json!(["oc_team"]);
     svc.replace_config_quietly(cfg.clone());
 

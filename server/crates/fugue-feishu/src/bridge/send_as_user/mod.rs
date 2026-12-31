@@ -167,7 +167,7 @@ impl FeishuService {
             .map(super::proactive::normalize_block_id);
         self.check_source(origin.as_deref())?;
         self.check_source(block)?;
-        let payload = policy::freeze(args)?;
+        let payload = policy::freeze(args, &BridgeSettings::from_config(&cfg))?;
         let provider = self.provider(&cfg, generation)?;
         let mut identity = provider.preflight(&payload)?;
         let target = provider.resolve_target(args, &mut identity).await?;
@@ -210,7 +210,7 @@ impl FeishuService {
                 state.tickets.lock().check_limit(t.created)?;
                 return Ok(
                     json!({"status":"dry_run","provider":t.provider_id,"would_send":true,"actor_open_id":t.actor,"actor_name":t.name,
-                    "msg_type":t.payload.msg_type,"payload_bytes":t.payload.frozen_content_json.len(),
+                    "msg_type":t.payload.msg_type,"preview":t.payload.preview,"payload_bytes":t.payload.frozen_content_json.len(),
                     "payload_sha256":t.payload.payload_sha256,"target":t.target,"warnings":t.target.warnings()}));
             }
             state.tickets.lock().reserve(t.clone())?;

@@ -805,6 +805,10 @@ impl FeishuService {
             }
             current.app_id.trim() != next.app_id.trim()
         };
+        if let Some(value) = next.bridge.as_mut().and_then(|bridge| bridge.get_mut("send_as_user_footer")) {
+            let raw = value.as_str().ok_or_else(|| anyhow!("send_as_user_footer must be a string"))?;
+            *value = bridge::settings::normalize_send_as_user_footer(raw).map_err(|e| anyhow!(e))?.into();
+        }
         apply_language(&next);
         let raw = serde_json::to_vec_pretty(&next)?;
         private_file::write_private_file(&Self::config_path(&self.state_dir), &raw)?;

@@ -303,6 +303,58 @@ async fn expiry_cancel_switch_and_app_changes_invalidate_old_cards() {
     assert!(fx.feishu.personal_posts.lock().is_empty());
 }
 
+#[test]
+fn footer_is_optional_validated_and_counted_in_the_frozen_body() {
+    let mut settings = BridgeSettings::default();
+    let mut args = json!({"as_user":true,"text":"Draft  \n"});
+    for raw in ["", " \n\t "] {
+        settings.send_as_user_footer = raw.into();
+        assert_eq!(policy::freeze(&args, &settings).unwrap().body, "Draft  \n");
+    }
+    for invalid in ["a\rb", "a\0b", "a\nb", &"🤖".repeat(51)] {
+        settings.send_as_user_footer = invalid.into();
+        assert!(policy::freeze(&args, &settings).is_err());
+    }
+    settings.send_as_user_footer = "🤖".repeat(50);
+    assert!(policy::freeze(&args, &settings).is_ok());
+    settings.send_as_user_footer = "  🤖  ".into();
+    args["text"] = " \t".into();
+    assert!(policy::freeze(&args, &settings).is_err());
+    args["text"] = "Draft\n\n🤖  \n".into();
+    assert_eq!(policy::freeze(&args, &settings).unwrap().body, args["text"]);
+    args["text"] = "x".repeat(7994).into();
+    assert_eq!(policy::freeze(&args, &settings).unwrap().body.len(), 8000);
+    args["title"] = "X".into();
+    assert_eq!(policy::freeze(&args, &settings).err().unwrap().reply()["reason"], "payload_too_large");
+}
+
+#[tokio::test]
+async fn dry_run_card_and_openapi_share_the_final_text_and_post() {
+    use sha2::{Digest, Sha256};
+
+    let fx = authorized().await;
+    fx.svc.update_config(&json!({"bridge":{"send_as_user_footer":"  🤖 AI  "}})).unwrap();
+    let body = "Draft\n\n🤖 AI";
+    for (mode, title, expected) in [
+        ("text", "", json!({"text":body})),
+        ("post", "Title", json!({"zh_cn":{"title":"Title","content":[[{"tag":"md","text":body}]]}})),
+    ] {
+        let mut args = json!({"as_user":true,"chat_id":"oc_team","text":"Draft \n","mode":mode,"title":title,"dry_run":true});
+        let preview = if title.is_empty() { body.to_owned() } else { format!("{title}\n{body}") };
+        let hash = format!("{:x}", Sha256::digest(expected.to_string().as_bytes()));
+        let dry = fx.svc.request_user_send(&args, None).await.unwrap();
+        assert_eq!(dry["preview"], preview);
+        assert_eq!(dry["payload_sha256"], hash);
+        args["dry_run"] = false.into();
+        let ticket = fx.svc.request_user_send(&args, None).await.unwrap();
+        assert_eq!(ticket["payload_sha256"], hash);
+        let t = fx.svc.send_as_user.tickets.lock().rows[ticket["ticket_id"].as_str().unwrap()].clone();
+        assert_eq!(executor::request(&t).1["content"], expected.to_string());
+        let Sent::Post { card, .. } = fx.feishu.sent().pop().unwrap() else { panic!() };
+        assert!(card["body"]["elements"].as_array().unwrap().iter().any(|v| v["text"]["content"] == preview));
+    }
+}
+
 #[tokio::test]
 async fn no_implicit_delivery_or_unreviewable_body_and_no_scheduled_or_tainted_sources() {
     let off = fixture();
@@ -313,6 +365,7 @@ async fn no_implicit_delivery_or_unreviewable_body_and_no_scheduled_or_tainted_s
         json!({"as_user":true,"chat_id":"oc_t","text":"x","files":[]}),
         json!({"as_user":true,"reply_to":"om_m","chat_id":"oc_t","text":"x"}),
         json!({"as_user":true,"text":"x","chat_id":"oc_a/../b"}),
+        json!({"as_user":true,"chat_id":"oc_team","text":"x","send_as_user_footer":""}),
     ] {
         assert!(fx.svc.request_user_send(&args, None).await.is_err());
     }

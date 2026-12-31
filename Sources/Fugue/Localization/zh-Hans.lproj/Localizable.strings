@@ -3078,6 +3078,9 @@
 "Allow external group chats" = "允许向外部群聊发送消息";
 "Allow confirmation requests for groups with members outside your organization." = "允许为含有组织外成员的群聊发起发送确认。";
 "Grant both user permissions, enable offline_access and token refresh, then authorize separately. On Lark, check availability first." = "请开通下列两项用户权限，启用 offline_access 和令牌刷新，再单独授权。使用 Lark 时请先确认租户支持这两项权限。";
+"Fixed message suffix" = "固定消息后缀";
+"Added to every message sent as you. Leave blank to disable. Up to 200 UTF-8 bytes." = "自动添加到每条以你身份发送的消息末尾。留空关闭，最多 200 个 UTF-8 字节。";
+"🤖 Sent by AI, for reference only" = "🤖 AI 代发，仅供参考";
 "Delivery Provider" = "发送方式";
 "Feishu OpenAPI (Built-in)" = "飞书 OpenAPI（内置）";
 "Sign In" = "登录";

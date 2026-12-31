@@ -1234,6 +1234,8 @@ final class DebugControlServer {
             return ["runsOnServer": settings.runsOnServer, "connected": store?.isConnected ?? false,
                     "hasReadEverything": store?.hasReadEverything ?? false,
                     "rejectedHostProbe": Self.rejectedHostProbe,
+                    "personalSendingFooterAvailable": store?.supports("feishu_send_as_user_footer.v1") ?? false,
+                    "personalSendingFooterEnabled": !(store?.feishuConfig?.bridge["send_as_user_footer"] as? String ?? "").isEmpty,
                     "personalSendingPluginsAvailable": store?.supports("feishu_send_as_user_plugins.v1") ?? false,
                     "personalSendingBuiltIn": ["", "builtin:openapi"].contains(store?.feishuConfig?.bridge["send_as_user_provider"] as? String ?? ""),
                     "personalSendingAvailable": store?.supports("feishu_send_as_user.v1") ?? false,

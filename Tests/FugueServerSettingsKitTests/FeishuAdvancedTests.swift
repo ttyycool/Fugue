@@ -359,6 +359,33 @@ final class FeishuAdvancedTests: XCTestCase {
         XCTAssertEqual(status, FeishuUserOAuthStatus(authorized: true, redirectURI: "http://127.0.0.1:1/cb"))
     }
 
+    func testPersonalFeishuSuffixCanBeAppliedAndCleared() async throws {
+        let server = try ScratchFugueServer.start()
+        defer { server.stop() }
+        let store = server.store()
+        await store.start()
+        defer { store.stop() }
+        await store.setFeishuBridge("allow_send_as_user", true)
+        let (window, host) = await offscreen(FeishuSendAsUserSection(store: store), size: NSSize(width: 450, height: 320))
+        defer { window.close() }
+        let placeholder = SL("🤖 Sent by AI, for reference only")
+        for text in ["🤖 AI draft", ""] {
+            let input = try XCTUnwrap(field(placeholder, in: host))
+            XCTAssertTrue(window.makeFirstResponder(input))
+            let editor = try XCTUnwrap(input.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            if text.isEmpty { editor.deleteBackward(nil) } else { editor.insertText(text, replacementRange: editor.selectedRange()) }
+            await settle(host)
+            XCTAssertTrue(press(try XCTUnwrap(element("fugue-feishu-user-send-footer-apply", in: host))))
+            try await waitUntil("the applied message suffix is saved") {
+                store.feishuConfig?.bridge["send_as_user_footer"] as? String == text
+            }
+            await settle(host)
+            XCTAssertEqual(field(placeholder, in: host)?.stringValue, text)
+            XCTAssertNil(element("fugue-feishu-user-send-footer-apply", in: host))
+        }
+    }
+
     func testPersonalFeishuDeliveryProvider() async throws {
         let features = SettingsFixtures.allFeatures + ["feishu_send_as_user.v1", "feishu_send_as_user_plugins.v1"]
         let (store, transport) = SettingsFixtures.store(features: features)
@@ -387,6 +414,7 @@ final class FeishuAdvancedTests: XCTestCase {
             defer { window.orderOut(nil) }
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             XCTAssertNotNil(element("fugue-feishu-user-send-provider", in: host))
+            XCTAssertNil(element("fugue-feishu-user-send-footer", in: host), "older servers cannot enforce the suffix")
             XCTAssertNil(element("fugue-feishu-user-send-authorize", in: host))
             XCTAssertEqual(lastProbe(), false)
             XCTAssertNotNil(element("fugue-feishu-user-send-status-note", in: host))

@@ -75,7 +75,7 @@ pub(super) fn too_large() -> CliFailure {
     )
 }
 
-pub(super) fn freeze(args: &Value) -> Result<Payload, CliFailure> {
+pub(super) fn freeze(args: &Value, settings: &BridgeSettings) -> Result<Payload, CliFailure> {
     let allowed = [
         "as_user",
         "text",
@@ -114,6 +114,13 @@ pub(super) fn freeze(args: &Value) -> Result<Payload, CliFailure> {
     if body.trim().is_empty() {
         return Err(bad("Provide a non-empty message body."));
     }
+    let footer = crate::bridge::settings::normalize_send_as_user_footer(&settings.send_as_user_footer).map_err(bad)?;
+    let trimmed = body.trim_end();
+    let body = if footer.is_empty() || trimmed.ends_with(footer) {
+        body.to_owned()
+    } else {
+        format!("{trimmed}\n\n{footer}")
+    };
     if title.len() + body.len() > MAX_USER_SEND_BYTES {
         return Err(too_large());
     }
@@ -126,8 +133,8 @@ pub(super) fn freeze(args: &Value) -> Result<Payload, CliFailure> {
     } else {
         ("text", json!({"text":body}))
     };
-    let preview = if title.is_empty() { body.into() } else { format!("{title}\n{body}") };
+    let preview = if title.is_empty() { body.clone() } else { format!("{title}\n{body}") };
     let frozen_content_json = content.to_string();
     let payload_sha256 = format!("{:x}", Sha256::digest(frozen_content_json.as_bytes()));
-    Ok(Payload { msg_type, title: title.into(), body: body.into(), preview, frozen_content_json, payload_sha256 })
+    Ok(Payload { msg_type, title: title.into(), body, preview, frozen_content_json, payload_sha256 })
 }

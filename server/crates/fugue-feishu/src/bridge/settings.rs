@@ -41,6 +41,7 @@ pub const RETIRED_KEYS: &[&str] = &[
 pub struct BridgeSettings {
     pub allow_send_as_user: bool,
     pub send_as_user_provider: String,
+    pub send_as_user_footer: String,
     pub send_as_user_allow_external: bool,
     pub send_as_user_allowed_targets: Vec<String>,
     pub auto_bind_agent_panes: bool,
@@ -62,6 +63,7 @@ impl Default for BridgeSettings {
         Self {
             allow_send_as_user: false,
             send_as_user_provider: String::new(),
+            send_as_user_footer: String::new(),
             send_as_user_allow_external: false,
             send_as_user_allowed_targets: Vec::new(),
             auto_bind_agent_panes: true,
@@ -83,6 +85,15 @@ pub enum ProviderSelection {
     BuiltInOpenApi,
     ExternalPlugin(String),
     Invalid,
+}
+
+/// Reject an invalid suffix instead of silently sending without the owner's marker.
+pub(crate) fn normalize_send_as_user_footer(raw: &str) -> Result<&str, &'static str> {
+    let footer = raw.trim();
+    if footer.len() > 200 || footer.chars().any(char::is_control) {
+        return Err("The fixed message suffix must fit in 200 UTF-8 bytes and contain no control characters.");
+    }
+    Ok(footer)
 }
 
 impl BridgeSettings {

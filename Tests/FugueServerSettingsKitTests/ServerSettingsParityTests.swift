@@ -322,6 +322,8 @@ final class ServerSettingsParityTests: XCTestCase {
         XCTAssertEqual(SL("Bot Permissions"), "机器人权限")
         XCTAssertEqual(SL("User OAuth for Agents"), "Agent 托管飞书用户授权")
         XCTAssertEqual(SL("Custom card footer script"), "卡片底部自定义扩展脚本")
+        XCTAssertEqual(SL("Fixed message suffix"), "固定消息后缀")
+        XCTAssertEqual(SL("🤖 Sent by AI, for reference only"), "🤖 AI 代发，仅供参考")
         XCTAssertEqual(SL("Advanced"), "高级")
         XCTAssertEqual(SL("Enable precondition script"), "启用前置条件脚本")
         XCTAssertEqual(SL("Pair Mobile Device"), "配对移动端")
@@ -354,6 +356,14 @@ final class ServerSettingsParityTests: XCTestCase {
         await editor.setFeishuBridge("allow_send_as_user", true)
         try await waitUntil("the owner opt-in reaches the other settings window") {
             viewer.feishuConfig?.bridgeBool("allow_send_as_user", default: false) == true
+        }
+        XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUserFooter))
+        XCTAssertNil(viewer.feishuConfig?.bridge["send_as_user_footer"])
+        for suffix in ["🤖 AI draft", ""] {
+            await editor.setFeishuBridge("send_as_user_footer", suffix)
+            try await waitUntil("the fixed suffix reaches the other settings window") {
+                viewer.feishuConfig?.bridge["send_as_user_footer"] as? String == suffix
+            }
         }
         await editor.setFeishuBridge("allow_send_as_user", false)
 

@@ -2,6 +2,7 @@
 //! One complete snapshot per link; withdrawals are implicit. Parallel links
 //! are tracked separately so an old socket cannot remove a newer route.
 use super::*;
+use axum::http::uri::Authority;
 use std::collections::HashSet;
 
 pub(super) const OPEN: u8 = 1;
@@ -52,6 +53,7 @@ pub(super) struct Route {
 struct Neighbour {
     id: Uuid,
     url: Option<String>,
+    local_authority: Option<Authority>,
     tx: mpsc::Sender<Packet>,
     offered: BTreeMap<Uuid, Route>,
 }
@@ -74,6 +76,24 @@ impl Table {
                 .replacen("ws://", "http://", 1),
         )
     }
+    // Old peers return their entire address book, including the address
+    // they used to reach us. Scope the hint to that authenticated neighbour
+    // and the lifetime of its link. Relay paths and SSH are separate services.
+    pub fn points_back_to_us(&self, source: Uuid, address: &str) -> bool {
+        let Some(authority) = address
+            .strip_prefix("http://")
+            .or_else(|| address.strip_prefix("https://"))
+        else {
+            return false;
+        };
+        self.links.values().any(|link| {
+            link.id == source
+                && link
+                    .local_authority
+                    .as_ref()
+                    .is_some_and(|local| local.as_str().eq_ignore_ascii_case(authority))
+        })
+    }
     pub fn connected(&self, url: &str) -> bool {
         self.links.values().any(|l| l.url.as_deref() == Some(url))
     }
@@ -89,6 +109,7 @@ impl Table {
         link: Uuid,
         id: Uuid,
         url: Option<String>,
+        local_authority: Option<Authority>,
         tx: mpsc::Sender<Packet>,
     ) -> Result<()> {
         ensure!(self.links.len() < MAX_LINKS);
@@ -97,6 +118,7 @@ impl Table {
             Neighbour {
                 id,
                 url,
+                local_authority,
                 tx,
                 offered: BTreeMap::new(),
             },

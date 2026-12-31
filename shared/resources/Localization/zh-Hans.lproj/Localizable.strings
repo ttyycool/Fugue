@@ -3367,6 +3367,7 @@
 
 /* Remote server discovery */
 "Discovered Servers" = "已发现的服务器";
+"Saved on %@ · %@ · No forwarding route" = "%@ 已保存 · %@ · 暂无转发路径";
 "Automatically discover servers" = "自动发现服务器";
 "Find servers through saved hosts and relay encrypted traffic. Each destination requires its own token." = "通过已保存的主机发现其他服务器，并双向转发加密数据。访问目标服务器需使用它自己的令牌。";
 "Update the local Fugue Server to use automatic discovery." = "更新本机 Fugue Server 后即可自动发现服务器。";

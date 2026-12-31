@@ -298,7 +298,7 @@ fn invalid_routes_and_oversized_hops_are_not_forwarded() {
         name: "example".into(),
         path,
     };
-    t.add(link, peer, None, mpsc::channel(1).0).unwrap();
+    t.add(link, peer, None, None, mpsc::channel(1).0).unwrap();
     assert!(t.replace(me, link, vec![entry(vec![other])]).is_err());
     assert!(t
         .replace(
@@ -350,4 +350,56 @@ async fn link_key_rotation_and_fast_relink_leave_one_connection() {
     assert_eq!(a.list()["links"].as_array().unwrap().len(), 1);
     a.command("mesh.disable", json!({}));
     assert!(a.state.mesh.get().unwrap().dialers.lock().is_empty());
+}
+
+#[tokio::test]
+async fn authenticated_directory_suggestions_never_become_routes() {
+    let a = Node::new("a").await;
+    let b = Node::new("b").await;
+    b.link(&a);
+    let gateway = a.route(&b, 1).await;
+    let incoming = a.host.replacen("ws://", "http://", 1);
+    assert!(a
+        .state
+        .mesh
+        .get()
+        .unwrap()
+        .table
+        .lock()
+        .points_back_to_us(b.id, &incoming));
+    let save = |state: &ServerState, address: &str, token: &str| {
+        crate::remote_hosts::dispatch(
+            state,
+            "remote_hosts.add",
+            &json!({"address":address,"name":"Example","token":token}),
+            true,
+        )
+        .unwrap()
+    };
+    save(&b.state, "ssh://developer@box.example", "");
+    save(&b.state, "https://relay.example/t/example-box", "");
+    assert_eq!(a.list()["candidates"], json!([]));
+    let saved = save(&a.state, &gateway, &b.token);
+    let list = timeout(Duration::from_secs(5), async {
+        loop {
+            let list = a.list();
+            if list["candidates"].as_array().unwrap().len() == 2 {
+                break list;
+            }
+            sleep(Duration::from_millis(40)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(list["nodes"].as_array().unwrap().len(), 1);
+    assert!(!list.to_string().contains(&b.token));
+    assert_eq!(a.state.remote_hosts().list().len(), 1);
+    crate::remote_hosts::dispatch(
+        &a.state,
+        "remote_hosts.remove",
+        &json!({"id":saved["host"]["id"]}),
+        true,
+    )
+    .unwrap();
+    assert_eq!(a.list()["candidates"], json!([]));
 }

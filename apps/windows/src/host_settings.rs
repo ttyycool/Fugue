@@ -67,6 +67,15 @@ pub struct Mesh {
     pub enabled: bool,
     pub name: String,
     pub nodes: Vec<MeshNode>,
+    #[serde(default)]
+    pub candidates: Vec<MeshCandidate>,
+}
+#[derive(Deserialize)]
+pub struct MeshCandidate {
+    pub via: String,
+    pub name: String,
+    pub address: String,
+    pub kind: String,
 }
 #[derive(Deserialize)]
 pub struct MeshNode {

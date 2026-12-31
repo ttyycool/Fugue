@@ -877,7 +877,16 @@ private struct DiscoveredServersSection: View {
         let path: [String]
     }
 
+    struct Candidate: Decodable, Identifiable {
+        let via: String
+        let name: String
+        let address: String
+        let kind: String
+        var id: String { address }
+    }
+
     struct Snapshot: Decodable {
+        let candidates: [Candidate]?
         let enabled: Bool
         let name: String
         let nodes: [Node]
@@ -945,6 +954,25 @@ private struct DiscoveredServersSection: View {
                     }
                     ForEach(status.nodes.sorted { $0.hops < $1.hops }) { node in
                         row(node, in: status)
+                    }
+                    ForEach(status.candidates ?? []) { host in
+                        if let source = status.nodes.first(where: { $0.id == host.via }) {
+                            let via = store.remoteHosts.first(where: { $0.address == source.address || $0.address == source.direct_address })?.name ?? source.name
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(host.name).font(.body.weight(.medium)).lineLimit(1)
+                                    Text(SL(format: "Saved on %@ · %@ · No forwarding route", via, host.kind.uppercased()))
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 8)
+                                Button(SL("Connect…")) {
+                                    present(HostEditorModel(name: host.name, address: host.address, authRequired: host.kind != "ssh"))
+                                }
+                                .controlSize(.small)
+                                .disabled(!available || busy)
+                            }
+                            .padding(.vertical, 4)
+                        }
                     }
                 }
             } else if failure == nil {

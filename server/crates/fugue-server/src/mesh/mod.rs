@@ -1,6 +1,7 @@
 //! Automatic discovery over authenticated saved hosts. Only local IPC may configure it. Learned paths contain
 //! node names and IDs, never reusable credentials or dialable remote addresses.
 mod crypto;
+mod directory;
 mod gateway;
 pub(crate) mod link;
 mod route;
@@ -63,6 +64,7 @@ pub(crate) struct Mesh {
     changed: watch::Sender<u64>,
     topology: watch::Sender<u64>,
     table: Mutex<Table>,
+    directory: Mutex<directory::Directory>,
     sessions: Mutex<HashMap<(Uuid, Uuid), mpsc::Sender<Packet>>>,
     connecting: Arc<Semaphore>,
     gateway: Mutex<Option<tokio::task::JoinHandle<()>>>,
@@ -111,6 +113,7 @@ impl ServerState {
             changed: watch::channel(0).0,
             topology: watch::channel(0).0,
             table: Mutex::new(Table::default()),
+            directory: Mutex::default(),
             sessions: Mutex::new(HashMap::new()),
             connecting: Arc::new(Semaphore::new(32)),
             gateway: Mutex::new(None),
@@ -148,7 +151,11 @@ pub(crate) fn dispatch(
     let mut next = guard.clone();
     let mut listener = None;
     match method {
-        "mesh.list" => return Ok(mesh.describe(&next)),
+        "mesh.list" => {
+            drop(guard);
+            mesh.refresh_directory();
+            return Ok(mesh.describe(&mesh.config.lock()));
+        }
         "mesh.enable" => {
             ensure!(
                 state.auth_token().is_some(),
@@ -213,6 +220,7 @@ impl Mesh {
             return;
         };
         let mut cfg = self.config.lock();
+        self.directory.lock().clear();
         let mut links = BTreeMap::new();
         if cfg.enabled && state.auth_token().is_some() {
             for (host, _) in state.remote_hosts().list() {
@@ -248,6 +256,7 @@ impl Mesh {
     }
 
     pub(crate) fn token_changed(&self) {
+        self.directory.lock().clear();
         self.sessions.lock().clear();
         self.changed.send_modify(|v| *v += 1);
     }
@@ -292,6 +301,8 @@ impl Mesh {
                 })
             })
             .collect::<Vec<_>>();
-        json!({"enabled":cfg.enabled,"id":cfg.id,"name":cfg.name,"nodes":nodes,"links":links})
+        let candidates = self.directory.lock().visible(&nodes, &table);
+        json!({"enabled":cfg.enabled,"id":cfg.id,"name":cfg.name,"nodes":nodes,"links":links,
+            "candidates":candidates})
     }
 }

@@ -6,7 +6,7 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         State,
     },
-    http::StatusCode,
+    http::{header, uri::Authority, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use crypto::{Cipher, Wire};
@@ -54,6 +54,7 @@ impl Wire for Socket {
 
 pub(crate) async fn upgrade(
     ws: WebSocketUpgrade,
+    headers: HeaderMap,
     State(state): State<Arc<ServerState>>,
 ) -> Response {
     let Some(m) = state.mesh.get().filter(|m| m.enabled()).cloned() else {
@@ -66,10 +67,25 @@ pub(crate) async fn upgrade(
         return StatusCode::UNAUTHORIZED.into_response();
     };
     let key = crypto::key(&token, b"link");
+    // A port-forwarded listener may have a different public host and port.
+    // Never use this peer-supplied value as a dial target or an identity.
+    let local_authority = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .filter(|h| h.len() <= 320 && !h.contains('@'))
+        .and_then(|h| h.parse::<Authority>().ok());
     ws.max_message_size(65535)
         .max_frame_size(65535)
         .on_upgrade(move |socket| async move {
-            let _ = run(m, Socket::In(Box::new(socket)), None, key, Some(slot)).await;
+            let _ = run(
+                m,
+                Socket::In(Box::new(socket)),
+                None,
+                local_authority,
+                key,
+                Some(slot),
+            )
+            .await;
         })
 }
 
@@ -99,6 +115,7 @@ pub(super) fn dial(mesh: &Arc<Mesh>, url: String, key: [u8; 32]) {
                         m,
                         Socket::Out(Box::new(socket)),
                         Some(url.clone()),
+                        None,
                         key,
                         None,
                     )
@@ -158,6 +175,7 @@ async fn run(
     m: Arc<Mesh>,
     mut socket: Socket,
     url: Option<String>,
+    local_authority: Option<Authority>,
     key: [u8; 32],
     slot: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> Result<()> {
@@ -176,7 +194,9 @@ async fn run(
     ensure!(current(&m, &url, &key));
     let link = Uuid::new_v4();
     let (tx, mut outgoing) = mpsc::channel(64);
-    m.table.lock().add(link, peer, url.clone(), tx)?;
+    m.table
+        .lock()
+        .add(link, peer, url.clone(), local_authority, tx)?;
     let _registered = Registered(m.clone(), link);
     advertise(&m, &mut socket, &mut cipher).await?;
     let mut pending = Vec::<Route>::new();

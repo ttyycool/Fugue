@@ -8,6 +8,7 @@ pub(in crate::workspace_view::server_ui) enum Command {
     Enable(bool),
     Refresh,
     Access(String),
+    Candidate(String),
 }
 
 fn normalized(address: &str) -> String {
@@ -98,6 +99,11 @@ impl FugueWorkspace {
                     params["name"] = json!(name);
                 }
                 self.server_request(if on { "mesh.enable" } else { "mesh.disable" }, params, cx)
+            }
+            Command::Candidate(address) if mesh.enabled => {
+                if let Some(h) = mesh.candidates.iter().find(|h| h.address == address) {
+                    self.edit_host(None, h.name.clone(), h.address.clone(), cx);
+                }
             }
             Command::Access(id) if mesh.enabled => {
                 let Some(node) = mesh.nodes.iter().find(|n| n.id == id) else {
@@ -258,8 +264,39 @@ impl FugueWorkspace {
                 ),
             ));
         }
+        for (index, host) in mesh.candidates.iter().enumerate() {
+            let Some(source) = mesh.nodes.iter().find(|n| n.id == host.via) else { continue };
+            let via = display(source);
+            let kind = host.kind.to_ascii_uppercase();
+            let detail = if zh {
+                format!("{via} 已保存 · {kind} · 暂无转发路径")
+            } else {
+                format!("Saved on {via} · {kind} · No forwarding route")
+            };
+            panel = panel.child(self.mesh_row(
+                host.name.clone(),
+                detail,
+                self.host_button(
+                    SharedString::from(format!("mesh-candidate-{index}")),
+                    "Connect…",
+                    HostAction::Mesh(Command::Candidate(host.address.clone())),
+                    false,
+                    cx,
+                ),
+            ));
+        }
         panel
     }
+}
+
+#[test]
+fn peer_suggestions_are_optional_and_do_not_count_as_live_routes() {
+    let mut state = json!({"name":"Local","enabled":true,"nodes":[]});
+    assert!(serde_json::from_value::<Mesh>(state.clone()).unwrap().candidates.is_empty());
+    state["candidates"] = json!([{"via":"test","name":"Example","address":"https://one.example","kind":"https"}]);
+    let mesh: Mesh = serde_json::from_value(state).unwrap();
+    assert_eq!(mesh.candidates.len(), 1);
+    assert!(mesh.nodes.is_empty());
 }
 
 #[test]

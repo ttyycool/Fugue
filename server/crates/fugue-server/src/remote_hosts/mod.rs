@@ -539,7 +539,15 @@ fn str_param(params: &Value, key: &str) -> Option<String> {
 pub fn dispatch(state: &ServerState, method: &str, params: &Value, local: bool) -> anyhow::Result<Value> {
     let registry = state.remote_hosts();
     match method {
-        "remote_hosts.list" => Ok(registry.list_json(local)),
+        "remote_hosts.list" => {
+            let mut result = registry.list_json(local);
+            if params["unrouted_only"] == true {
+                if let Some(mesh) = state.mesh.get() {
+                    mesh.filter_routed(&mut result);
+                }
+            }
+            Ok(result)
+        }
         "remote_hosts.add" => {
             let input = HostInput::from_json(params);
             if input.address.is_empty() {

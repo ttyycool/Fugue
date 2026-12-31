@@ -563,9 +563,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     fileprivate var lastProcessSnapshot: (process: Int32, group: Int32, name: String, directory: String, interactiveShell: Bool)?
     private var renderHoldTimer: Timer?
     private var renderHoldActive = false
-    private var synthesizedStatusTimer: Timer?
-    private var cursorActivity = CursorActivityStateMachine()
-    private var lastSynthesizedStatusGeneration: UInt64 = .max
     private var readingOutput = false
     private var input = Data()
     private var inputOffset = 0
@@ -1313,9 +1310,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
                 scheduleSearchRefreshIfOpen()
             }
             noteCompressionActivityIfNeeded()
-            if Self.isCursorProgram(programName), !usesServerActivity {
-                scheduleSynthesizedStatusRefresh(delay: 0.05)
-            }
         }
     }
 
@@ -1337,12 +1331,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         recordAltScreenHistorySnapshot()
         scheduleSearchRefreshIfOpen()
         noteCompressionActivityIfNeeded()
-        // Cursor's CLI reports no status of its own: on a server without activity, its record
-        // comes from reading its screen after each redraw, as a local pane's `readOutput` does.
-        // A server with activity reads the screen itself.
-        if Self.isCursorProgram(programName), !usesServerActivity {
-            scheduleSynthesizedStatusRefresh(delay: 0.15)
-        }
     }
 
     static func isKnownShell(_ name: String) -> Bool {
@@ -1414,13 +1402,13 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
 
     private func clearServerOSCTitle() {
         titleCoordinator.receiveOSCTitle("", programName: programName, foregroundGroup: foregroundGroup,
-                                         targetProcess: pid, cwd: cwd, interactiveShell: Self.isKnownShell(programName))
+                                         cwd: cwd, interactiveShell: Self.isKnownShell(programName))
     }
 
     private func receiveServerOSCTitle(_ value: String) {
         let isShell = Self.isKnownShell(programName) || Self.looksLikeShellPromptTitle(value)
         titleCoordinator.receiveOSCTitle(value, programName: programName, foregroundGroup: foregroundGroup,
-                                         targetProcess: pid, cwd: cwd, interactiveShell: isShell)
+                                         cwd: cwd, interactiveShell: isShell)
         if reportedTitle != value { reportedTitle = value }
     }
 
@@ -1467,14 +1455,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         applyServerStatuses(meta.statuses)
 
         let programChanged = programName != oldProgram || foregroundGroup != oldGroup
-        if usesServerActivity {
-            // The server resolves Cursor's state from its screen; nothing to synthesize here.
-        } else if exited != nil {
-            clearSynthesizedCursorStatusIfNeeded()
-        } else if programChanged, Self.isCursorProgram(programName) || Self.isCursorProgram(oldProgram) {
-            // Cursor started (read its screen now) or left the foreground (drop its record).
-            refreshSynthesizedProgramStatus(now: Date(), force: true)
-        }
         if meta.title != oldMetaTitle {
             if Self.isPlaceholderServerTitle(meta.title, programName: programName) {
                 clearServerOSCTitle()
@@ -1537,7 +1517,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         let previous = serverActivity
         if let previous, next.rev <= previous.rev { return false }
         if previous == nil {
-            retireLegacyCursorSynthesis()
             // The legacy local dismissals no longer apply: the server owns acknowledge now.
             acknowledgedServerStatuses.removeAll()
         }
@@ -1546,19 +1525,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         serverActivity = next
         onActivityChanged?(previous, next)
         return true
-    }
-
-    /// The server took over: Fugue's own Cursor record (synthesized from the screen before the
-    /// server's activity arrived) and its timers go.
-    private func retireLegacyCursorSynthesis() {
-        synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
-        lastSynthesizedStatusGeneration = .max
-        guard cursorActivity.noteLeftCursorProgram() else { return }
-        var next = statuses
-        if next[CursorActivityStateMachine.recordID]?.ownApp == CursorActivityStateMachine.appName {
-            next.removeValue(forKey: CursorActivityStateMachine.recordID)
-            statuses = ProgramStatus.inheritingApps(next)
-        }
     }
 
     /// The one record that stands for a block's activity in Fugue's activity UI. Its app, title
@@ -1606,19 +1572,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
                 updated: preservedUpdated,
                 since: preservedSince
             )
-        }
-        // Fugue synthesizes Cursor's record from its screen; fugue-server has no such record, so
-        // its updates (every title, foreground or status change) must not drop it. A live report
-        // of the server's own for that record means the program reports natively: it takes over.
-        let synthesizedID = CursorActivityStateMachine.recordID
-        if let native = remote[synthesizedID], native.state == 1 || native.state == 3 {
-            if Self.isCursorProgram(programName) {
-                cursorActivity.noteProtocolStatusReceived(foregroundGroup: foregroundGroup)
-            }
-        } else if cursorActivity.hasPublishedRecord,
-                  let synthesized = statuses[synthesizedID],
-                  synthesized.ownApp == CursorActivityStateMachine.appName {
-            next[synthesizedID] = synthesized
         }
         let resolved = ProgramStatus.inheritingApps(next)
         // Reports another client has shown are seen here too, before the statuses go out.
@@ -2096,15 +2049,9 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
     /// record id, so subsequent `BlockMeta` updates do not resurrect them until a newer report arrives.
     private var acknowledgedServerStatuses: [String: (state: Int, updatedAtMs: Int64)] = [:]
 
-    /// Whether report `id` has been shown on some client: fugue-server's word for its own reports.
-    /// The Cursor record Fugue synthesizes on a server-hosted pane is not the server's, so for it
-    /// this says whether Fugue has had it on screen; nil when nothing is known.
-    func reportSeen(_ id: String) -> Bool? {
-        if let seen = serverSeenRecords[id] { return seen }
-        guard isServerBacked, id == CursorActivityStateMachine.recordID, cursorActivity.hasPublishedRecord,
-              let status = statuses[id], status.ownApp == CursorActivityStateMachine.appName else { return nil }
-        return seenStatusKeys.contains(Self.seenKey(status))
-    }
+    /// Whether report `id` has been shown on some client: fugue-server's word for its own reports;
+    /// nil when nothing is known.
+    func reportSeen(_ id: String) -> Bool? { serverSeenRecords[id] }
 
     /// Marks the reports seen here. `reportingToServer` also tells fugue-server, so every client
     /// (Fugue Agents, other Macs, the mobile page) clears its dot: only when the user is looking.
@@ -2157,7 +2104,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             serverClient.acknowledgeBlock(blockID: serverBlockID)
             return
         }
-        cursorActivity.noteAcknowledged()
         markStatusesSeen(reportingToServer: true)
         for (k, st) in statuses where st.state == 2 || st.state == 4 {
             acknowledgedServerStatuses[k] = (state: st.state, updatedAtMs: Int64(st.updated))
@@ -2165,12 +2111,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         statuses = statuses.filter { $0.value.state != 2 && $0.value.state != 4 }
     }
     private func clearTransientStatus() {
-        let clearedSynthesized = cursorActivity.noteLeftCursorProgram()
-        synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
-        lastSynthesizedStatusGeneration = .max
-        var next = statuses
-        if clearedSynthesized { next.removeValue(forKey: CursorActivityStateMachine.recordID) }
-        next = next.filter { $0.value.state == 2 || $0.value.state == 4 }
+        let next = statuses.filter { $0.value.state == 2 || $0.value.state == 4 }
         if next != statuses { statuses = next }
     }
 
@@ -2203,8 +2144,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         message: String,
         title: String
     ) {
-        let hadSynthesized = cursorActivity.noteProtocolStatusReceived(foregroundGroup: foregroundGroup)
-        synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
         let now = Date()
         var effectiveState = state
         var effectiveKind = kind
@@ -2226,7 +2165,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             }
         }
         var next = statuses
-        if hadSynthesized { next.removeValue(forKey: CursorActivityStateMachine.recordID) }
         if effectiveState == 5 {
             next = next.filter { !record.isEmpty && $0.key != record && !$0.key.hasPrefix(record + "/") }
         } else {
@@ -2416,9 +2354,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             recordAltScreenHistorySnapshot()
             scheduleSearchRefreshIfOpen()
             noteCompressionActivityIfNeeded()
-            if Self.isCursorProgram(programName) {
-                scheduleSynthesizedStatusRefresh(delay: 0.15)
-            }
         }
         if batch.sawEOF, checkExit, !isClosed {
             checkChildExit()
@@ -2458,9 +2393,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             // wake the view via incremental dirty-row invalidation rather than forcing full redraw.
             if !readingOutput && !isClosed {
                 view?.terminalOutputArrived()
-            }
-            if !isClosed, Self.isCursorProgram(programName) {
-                scheduleSynthesizedStatusRefresh(delay: 0.05)
             }
             return
         }
@@ -2652,13 +2584,10 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         return (text, bracketed)
     }
 
-    /// What every input does besides reaching the program: Cursor's interrupt, the observers, the
-    /// first prompt waiting to be typed, the restore marker, the last-input times.
+    /// What every input does besides reaching the program: the observers, the first prompt waiting
+    /// to be typed, the restore marker, the last-input times.
     private func noteInput(_ data: Data, userInitiated: Bool, origin: TerminalInputOrigin) {
         let now = Date()
-        if data.contains(0x03), !usesServerActivity, Self.isCursorProgram(programName) {
-            cursorActivity.noteUserInterrupt(now: now)
-        }
         if userInitiated {
             if !inputObservers.isEmpty {
                 let observers = Array(inputObservers.values)
@@ -2838,7 +2767,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         let hidden: Bool
         let commandCache: (process: Int32, group: Int32, name: String, program: String, interactiveShell: Bool)?
         let lastSnapshot: (process: Int32, group: Int32, name: String, directory: String, interactiveShell: Bool)?
-        let needsSynthesizedTitleCheck: Bool
+        let restoredTitleExpired: Bool
     }
 
     fileprivate struct ProcessPollResult {
@@ -2856,69 +2785,9 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         let changed: Bool
     }
 
-    static func needsSynthesizedTitleCheck(
-        programName: String,
-        process: Int32,
-        group: Int32,
-        oscTitleWasShell: Bool,
-        oscTitleGroup: Int32,
-        oscReportedTitle: String,
-        outputGeneration: UInt64,
-        lastOutputGeneration: UInt64,
-        lastAgentPID: Int32,
-        hasResolvedTitle: Bool = true,
-        unresolvedRetriesRemaining: Int = 0
-    ) -> Bool {
-        TerminalAgentTitleCoordinator.needsSynthesizedTitleCheck(
-            programName: programName,
-            process: process,
-            group: group,
-            oscTitleWasShell: oscTitleWasShell,
-            oscTitleGroup: oscTitleGroup,
-            oscReportedTitle: oscReportedTitle,
-            outputGeneration: outputGeneration,
-            lastOutputGeneration: lastOutputGeneration,
-            lastAgentPID: lastAgentPID,
-            hasResolvedTitle: hasResolvedTitle,
-            unresolvedRetriesRemaining: unresolvedRetriesRemaining
-        )
-    }
-
-    static func shouldQuerySynthesizedTitle(
-        process: Int32,
-        lastProcess: Int32,
-        hasTitle: Bool,
-        processPollCount: Int,
-        hidden: Bool,
-        outputGeneration: UInt64 = 1,
-        lastOutputGeneration: UInt64 = 0,
-        unresolvedRetriesRemaining: Int = 0
-    ) -> Bool {
-        TerminalAgentTitleCoordinator.shouldQuerySynthesizedTitle(
-            process: process,
-            lastProcess: lastProcess,
-            hasTitle: hasTitle,
-            processPollCount: processPollCount,
-            hidden: hidden,
-            outputGeneration: outputGeneration,
-            lastOutputGeneration: lastOutputGeneration,
-            unresolvedRetriesRemaining: unresolvedRetriesRemaining
-        )
-    }
-
     fileprivate func makeProcessPollRequest(hidden: Bool) -> ProcessPollRequest? {
         guard !isClosed, exited == nil, fd >= 0, pid > 0 else { return nil }
-        let needsTitleCheck: Bool
-        if let prev = lastProcessSnapshot {
-            needsTitleCheck = titleCoordinator.needsSynthesizedTitleCheck(
-                programName: prev.name,
-                process: prev.process,
-                group: prev.group,
-                outputGeneration: terminalGeneration
-            ) || (!hasPendingFirstPromptInput && titleCoordinator.hasExpiredRestoredTitleSeed)
-        } else {
-            needsTitleCheck = !hasPendingFirstPromptInput && titleCoordinator.hasExpiredRestoredTitleSeed
-        }
+        let restoredTitleExpired = !hasPendingFirstPromptInput && titleCoordinator.hasExpiredRestoredTitleSeed
         return ProcessPollRequest(
             pane: self,
             paneKey: ObjectIdentifier(self),
@@ -2929,7 +2798,7 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             hidden: hidden,
             commandCache: commandCache,
             lastSnapshot: lastProcessSnapshot,
-            needsSynthesizedTitleCheck: needsTitleCheck
+            restoredTitleExpired: restoredTitleExpired
         )
     }
 
@@ -2965,18 +2834,11 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             scheduleFirstPromptFallbackTimer(delay: min(firstPromptFallbackDelay, 1.0))
         }
         foregroundGroup = result.group
-        titleCoordinator.refreshSynthesizedProgramTitle(
+        titleCoordinator.reconcileRestoredTitle(
             programName: result.program,
-            group: result.group,
-            process: result.process,
-            cwd: cwd,
-            outputGeneration: terminalGeneration,
-            processPollCount: processPollCount,
-            hidden: result.hidden,
             interactiveShell: result.interactiveShell,
             hasPendingFirstPromptInput: hasPendingFirstPromptInput
         )
-        refreshSynthesizedProgramStatus(now: Date(), force: false)
         titleCoordinator.updateDisplayedTitle()
         // Keep the shell's directory while a command runs: `rm -r` walking a tree
         // stays "rm ~/repos". A new pane still starts where the command is (currentDirectory).
@@ -2998,156 +2860,19 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
             value,
             programName: programName,
             foregroundGroup: foregroundGroup,
-            targetProcess: info?.process ?? pid,
             cwd: cwd,
             interactiveShell: info?.interactiveShell ?? false
         )
         if reportedTitle != value { reportedTitle = value }
-        if Self.isCursorProgram(programName), !usesServerActivity {
-            refreshSynthesizedProgramStatus(now: Date(), force: true)
-        }
     }
 
-    private static func isCursorProgram(_ name: String) -> Bool { CodingAgent.detect(programName: name) == .cursor }
-
+    /// An agent's hook reported `event`: the server ends the turn (`block.agent_hook`), for every
+    /// client. False where the server has no part in the pane's activity.
     @discardableResult
-    func receiveAgentHook(agent: String, event: String, now: Date = Date()) -> Bool {
-        guard !isClosed else { return false }
-        if usesServerActivity {
-            // The server ends the turn (`block.agent_hook`), for every client.
-            guard let serverClient, let serverBlockID else { return false }
-            serverClient.forwardAgentHook(blockID: serverBlockID, agent: agent, event: event)
-            return true
-        }
-        guard CodingAgent.parse(agent) == .cursor else { return false }
-        let normalized = event.lowercased().replacingOccurrences(of: "_", with: "")
-        guard normalized == "stop" else { return false }
-        let action = cursorActivity.noteStopHook(now: now)
-        applySynthesizedCursorAction(action, now: now)
-        return action != .none
-    }
-
-    /// Synthesizes OSC 7501-equivalent `ProgramStatus` records for Cursor CLI, which does not emit
-    /// OSC 7501 natively, so tabs show working dots, blocked/done indicators, Activity entries and
-    /// close confirmations just like Claude Code, Codex, TRAE and Antigravity.
-    func refreshSynthesizedProgramStatus(
-        programName overrideProgram: String? = nil,
-        foregroundGroup overrideGroup: Int32? = nil,
-        now: Date = Date(),
-        force: Bool = false
-    ) {
-        guard !isClosed, !usesServerActivity else { return }
-        let effectiveProgram = overrideProgram ?? programName
-        let effectiveGroup = overrideGroup ?? foregroundGroup
-        guard Self.isCursorProgram(effectiveProgram) else {
-            clearSynthesizedCursorStatusIfNeeded()
-            return
-        }
-        guard !tc_terminal_render_held(engine) else { return }
-        let generation = terminalGeneration
-        if !force,
-           !cursorActivity.hasPendingIdleSettle,
-           cursorActivity.state != .none,
-           generation == lastSynthesizedStatusGeneration {
-            return
-        }
-        lastSynthesizedStatusGeneration = generation
-        let activeOSC = titleCoordinator.activeOSCTitle(forGroup: effectiveGroup)
-        // Cover the entire active screen height so a fresh Cursor session occupying only the top rows
-        // of a tall window (e.g. 50+ rows) is never missed by reading only the blank trailing rows.
-        let tail = captureTail(maxRows: max(24, Int(size.rows)))
-        let observation = CursorActivityProbe.observe(tailText: tail, oscTitle: activeOSC)
-        let action = cursorActivity.observe(observation, foregroundGroup: effectiveGroup, now: now)
-        applySynthesizedCursorAction(action, now: now)
-    }
-
-    private func scheduleSynthesizedStatusRefresh(delay: TimeInterval) {
-        guard !isClosed, !usesServerActivity else { return }
-        let fireDate = Date().addingTimeInterval(max(0.02, delay))
-        if let existing = synthesizedStatusTimer, existing.isValid, existing.fireDate <= fireDate {
-            return
-        }
-        synthesizedStatusTimer?.invalidate()
-        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            self.synthesizedStatusTimer = nil
-            self.refreshSynthesizedProgramStatus(now: Date(), force: false)
-        }
-        synthesizedStatusTimer = timer
-        RunLoop.main.add(timer, forMode: .common)
-    }
-
-    private func clearSynthesizedCursorStatusIfNeeded() {
-        synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
-        lastSynthesizedStatusGeneration = .max
-        guard cursorActivity.noteLeftCursorProgram() else { return }
-        var next = statuses
-        if next.removeValue(forKey: CursorActivityStateMachine.recordID) != nil {
-            statuses = ProgramStatus.inheritingApps(next)
-        }
-    }
-
-    private func applySynthesizedCursorAction(_ action: CursorActivityStateMachine.Action, now: Date = Date()) {
-        switch action {
-        case .none:
-            break
-        case .scheduleRecheck(let delay):
-            scheduleSynthesizedStatusRefresh(delay: delay)
-        case .clear:
-            synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
-            var next = statuses
-            if next.removeValue(forKey: CursorActivityStateMachine.recordID) != nil {
-                statuses = ProgramStatus.inheritingApps(next)
-            }
-        case .publish(let synthesized):
-            guard var state = synthesized.programStatusState else { return }
-            var kind = synthesized.programStatusKind
-            var message = synthesized.programStatusMessage
-            if restoredOnLaunch && state == 2 {
-                let sustainedWork = restoredWorkingSince.map {
-                    now.timeIntervalSince($0) >= restoredDoneMinimumWorkingDuration
-                } ?? false
-                if sustainedWork {
-                    clearRestoredOnLaunch()
-                } else {
-                    state = 0
-                    kind = 0
-                    message = ""
-                }
-            }
-            let record = CursorActivityStateMachine.recordID
-            var next = statuses
-            let existing = next[record]
-            if let existing,
-               existing.state == state,
-               existing.kind == kind,
-               existing.app == CursorActivityStateMachine.appName,
-               existing.message == message {
-                return
-            }
-            statusSequence &+= 1
-            let since = existing.flatMap { $0.state == state ? $0.since : nil } ?? now
-            next[record] = ProgramStatus(
-                id: record,
-                state: state,
-                kind: kind,
-                progress: -1,
-                app: CursorActivityStateMachine.appName,
-                message: message,
-                title: "",
-                ownApp: CursorActivityStateMachine.appName,
-                updated: statusSequence,
-                since: since
-            )
-            if restoredOnLaunch {
-                if next.values.contains(where: { $0.state == 1 }) {
-                    if restoredWorkingSince == nil { restoredWorkingSince = now }
-                } else {
-                    restoredWorkingSince = nil
-                }
-            }
-            statuses = ProgramStatus.inheritingApps(next)
-        }
+    func receiveAgentHook(agent: String, event: String) -> Bool {
+        guard !isClosed, usesServerActivity, let serverClient, let serverBlockID else { return false }
+        serverClient.forwardAgentHook(blockID: serverBlockID, agent: agent, event: event)
+        return true
     }
 
     func applyResolvedTitle(display: String, isReported: Bool) {
@@ -3247,7 +2972,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         startupTicket?.cancel(); startupTicket = nil; starting = false
         renderHoldActive = false
         renderHoldTimer?.invalidate(); renderHoldTimer = nil
-        synthesizedStatusTimer?.invalidate(); synthesizedStatusTimer = nil
         searchTimer?.invalidate(); searchTimer = nil
         altScreenCaptureTimer?.invalidate(); altScreenCaptureTimer = nil
         cancelCompressionTimer(clearPending: true)
@@ -3259,7 +2983,6 @@ final class TerminalPane: ObservableObject, Identifiable, TerminalWebGridHost, T
         selectedHistoryMatchIndex = nil
         altScreenHistory.reset()
         searchBar?.refresh()
-        titleCoordinator.invalidate()
         processExitSource?.cancel(); processExitSource = nil
         TerminalPaneProcessMonitor.shared.unregister(self)
         discardPendingInput()
@@ -3759,7 +3482,7 @@ private final class TerminalPaneProcessMonitor {
             } else {
                 changed = true
             }
-            if changed || clearedAwaiting || didDescribe || req.needsSynthesizedTitleCheck {
+            if changed || clearedAwaiting || didDescribe || req.restoredTitleExpired {
                 resultsToDeliver.append(TerminalPane.ProcessPollResult(
                     pane: req.pane,
                     generation: req.generation,

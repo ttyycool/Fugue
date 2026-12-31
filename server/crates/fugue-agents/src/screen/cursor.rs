@@ -1,7 +1,5 @@
-//! Cursor CLI's live activity from the bottom of its screen (port of Fugue's
-//! `CursorActivityProbe`, `Sources/FugueCodingAgents/CursorActivityMonitor.swift`, including the
-//! "Loading conversation" fix of 2e33637). Cursor's CLI (`cursor-agent` / `agent`) reports no
-//! OSC 7501 status, so its state is read from its own Ink TUI chrome:
+//! Cursor CLI's live activity from the bottom of its screen. Cursor's CLI (`cursor-agent` /
+//! `agent`) reports no OSC 7501 status, so its state is read from its own Ink TUI chrome:
 //!
 //! - **Blocked**: approval dropdown (`Run (once) (y)` + `Skip (esc or n)`), mode-switch approval,
 //!   AskQuestion, plan approval (`Ready to build?` + `Yes, build locally`), workspace trust, or the

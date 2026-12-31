@@ -1,5 +1,4 @@
-//! Cursor CLI's turn state from its screen probe (port of Fugue's `CursorActivityStateMachine`,
-//! `Sources/FugueCodingAgents/CursorActivityMonitor.swift`). Cursor reports no status, so:
+//! Cursor CLI's turn state from its screen (`screen::cursor`). Cursor reports no status, so:
 //!
 //! - working and blocked start at once;
 //! - idle after working/blocked waits [`IDLE_SETTLE_MS`] of continuous idle readings (transient

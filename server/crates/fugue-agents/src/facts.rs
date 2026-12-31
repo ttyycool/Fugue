@@ -5,7 +5,7 @@
 //!
 //! - Screen facts (S): step 3 (Claude session dialogs, interstitials, approval prompts, waiting
 //!   for background agents, compacting, API retry, agy prompt error, generic busy words).
-//! - Cursor observation: step 4 (probe + state machine ported from `CursorActivityMonitor`).
+//! - Cursor observation: step 4 (`screen::cursor` and the state machine in `cursor`).
 //! - Claude log facts (L): step 5 (turn open/closed, pending AskUserQuestion, system error, last
 //!   prompt answered).
 //! - App-server reports (A) and the Stop agent hook: step 6 / step 4.

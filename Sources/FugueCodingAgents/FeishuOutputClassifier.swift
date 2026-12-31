@@ -1247,12 +1247,12 @@ public enum FeishuOutputClassifier: Sendable {
             while prev >= 0 && (indices.contains(prev) || lines[prev].trimmingCharacters(in: .whitespaces).isEmpty) {
                 prev -= 1
             }
-            if prev >= 0, CursorActivityProbe.isSpinnerStatusLine(lines[prev].trimmingCharacters(in: .whitespaces)) {
+            if prev >= 0, CursorSpinner.isStatusLine(lines[prev].trimmingCharacters(in: .whitespaces)) {
                 indices.insert(tail)
                 tail = prev
             }
         }
-        while tail >= 0, CursorActivityProbe.isSpinnerStatusLine(lines[tail].trimmingCharacters(in: .whitespaces)) {
+        while tail >= 0, CursorSpinner.isStatusLine(lines[tail].trimmingCharacters(in: .whitespaces)) {
             indices.insert(tail)
             tail -= 1
             while tail >= 0 && (indices.contains(tail) || lines[tail].trimmingCharacters(in: .whitespaces).isEmpty) {

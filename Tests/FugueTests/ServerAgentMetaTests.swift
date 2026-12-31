@@ -7,7 +7,6 @@ import FugueTestDefaults
 
 /// Contract C1 (`agent_meta.v1`) in the Terminal app: a pane fugue-server hosts shows the server's
 /// agent (its icon and product name) and conversation title, and a tab's mute lives in the server.
-/// The Swift resolvers are not consulted for such panes.
 final class ServerAgentMetaTests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -24,49 +23,42 @@ final class ServerAgentMetaTests: XCTestCase {
         func applyResolvedTitle(display: String, isReported: Bool) { applied.append((display, isReported)) }
     }
 
-    private func serverModeCoordinator(_ host: MockTitleHost) -> TerminalAgentTitleCoordinator {
-        let coordinator = TerminalAgentTitleCoordinator(
-            resolveAntigravityTitle: { _ in XCTFail("no Antigravity lookup for a server pane"); return nil },
-            resolveCodexDisplayTitle: { _, _, _, _, _, fallback in XCTFail("no Codex lookup for a server pane"); return fallback }
-        )
+    private var now: TimeInterval = 100
+
+    private func coordinator(_ host: MockTitleHost) -> TerminalAgentTitleCoordinator {
+        let coordinator = TerminalAgentTitleCoordinator(uptime: { [unowned self] in self.now })
         coordinator.host = host
         return coordinator
     }
-
-    private func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.15)) }
 
     // MARK: - Title coordinator
 
     /// Fugue 22cc2a6's case through the server: a new Codex tab whose title shows only its own
     /// (cut) thread id shows "Codex" until the server names the thread, never a borrowed name.
-    func testCodexTabShowsTheServersThreadNameAndNeverLooksItUp() {
+    func testCodexTabShowsTheServersThreadName() {
         let host = MockTitleHost()
-        let coordinator = serverModeCoordinator(host)
+        let coordinator = coordinator(host)
         coordinator.applyServerAgentMeta(agent: "codex", title: nil, foregroundGroup: 500)
         XCTAssertTrue(coordinator.usesServerAgentMeta)
         coordinator.receiveOSCTitle("build-tools-platform | 01a25e98-f090-7c9c-bb16-d264e...", programName: "codex",
-                                    foregroundGroup: 500, targetProcess: 500, cwd: "/tmp/build-tools-platform",
+                                    foregroundGroup: 500, cwd: "/tmp/build-tools-platform",
                                     interactiveShell: false)
         XCTAssertEqual(host.applied.last?.display, "Codex")
-        XCTAssertFalse(coordinator.needsSynthesizedTitleCheck(programName: "codex", process: 500, group: 500, outputGeneration: 9))
-        coordinator.refreshSynthesizedProgramTitle(programName: "codex", group: 500, process: 500, cwd: "/tmp",
-                                                   outputGeneration: 9, processPollCount: 4, hidden: false)
         coordinator.applyServerAgentMeta(agent: "codex", title: "Fix the parser", foregroundGroup: 500)
         XCTAssertEqual(host.applied.last?.display, "Fix the parser")
         XCTAssertEqual(host.applied.last?.isReported, true)
         // TRAE's product name while unnamed.
         coordinator.applyServerAgentMeta(agent: "traex", title: nil, foregroundGroup: 500)
         XCTAssertEqual(host.applied.last?.display, "TRAE")
-        settle()
     }
 
     func testClaudeAndOtherAgentsAndShellsShowWhatTheServerSays() {
         let host = MockTitleHost()
         host.programName = "claude"
-        let coordinator = serverModeCoordinator(host)
+        let coordinator = coordinator(host)
         coordinator.applyServerAgentMeta(agent: "claude", title: "移动端首页加载优化", foregroundGroup: 500)
         coordinator.receiveOSCTitle("✳ 移动端首页加载优化", programName: "claude", foregroundGroup: 500,
-                                    targetProcess: 500, cwd: "/tmp", interactiveShell: false)
+                                    cwd: "/tmp", interactiveShell: false)
         XCTAssertEqual(host.applied.last?.display, "移动端首页加载优化")
         coordinator.applyServerAgentMeta(agent: "claude", title: nil, foregroundGroup: 500)
         XCTAssertEqual(host.applied.last?.display, "Claude Code", "only the product name, as before")
@@ -75,31 +67,86 @@ final class ServerAgentMetaTests: XCTestCase {
         host.programName = "grok"
         coordinator.applyServerAgentMeta(agent: "grok", title: nil, foregroundGroup: 500)
         coordinator.receiveOSCTitle("grok · refactor", programName: "grok", foregroundGroup: 500,
-                                    targetProcess: 500, cwd: "/tmp", interactiveShell: false)
+                                    cwd: "/tmp", interactiveShell: false)
         XCTAssertEqual(host.applied.last?.display, "grok · refactor")
 
         // Back at the shell: the shell's title, or the program name when preferring generated titles.
         host.programName = "zsh"
         coordinator.applyServerAgentMeta(agent: nil, title: nil, foregroundGroup: 500)
         coordinator.receiveOSCTitle("~/repos/x", programName: "zsh", foregroundGroup: 500,
-                                    targetProcess: 500, cwd: "/tmp", interactiveShell: true)
+                                    cwd: "/tmp", interactiveShell: true)
         XCTAssertEqual(host.applied.last?.display, "zsh")
         host.preferGeneratedTitles = false
         coordinator.updateDisplayedTitle()
         XCTAssertEqual(host.applied.last?.display, "~/repos/x")
-        settle()
     }
 
     func testARestoredTitleStaysUntilTheServerNamesTheConversation() {
         let host = MockTitleHost()
         host.programName = "codex"
-        let coordinator = serverModeCoordinator(host)
+        let coordinator = coordinator(host)
         coordinator.seedRestoredAgentTitle("Saved conversation", agent: .codex)
         coordinator.applyServerAgentMeta(agent: "codex", title: nil, foregroundGroup: 500)
         XCTAssertEqual(host.applied.last?.display, "Saved conversation")
         coordinator.applyServerAgentMeta(agent: "codex", title: "Live name", foregroundGroup: 500)
         XCTAssertEqual(host.applied.last?.display, "Live name")
         XCTAssertFalse(coordinator.hasActiveRestoredTitleSeed)
+    }
+
+    /// The restored title stands through the shell's start and the agent's own product name, and
+    /// goes once the agent has left.
+    func testARestoredTitleGoesWhenItsAgentHasLeft() {
+        let host = MockTitleHost()
+        let coordinator = coordinator(host)
+        host.programName = "zsh"
+        host.foregroundGroup = 100
+        coordinator.seedRestoredAgentTitle("Session Restore Audit", agent: .claude)
+        XCTAssertEqual(host.applied.last?.display, "Session Restore Audit")
+        XCTAssertEqual(host.applied.last?.isReported, true)
+        coordinator.receiveOSCTitle("zsh", programName: "zsh", foregroundGroup: 100, cwd: "/tmp", interactiveShell: true)
+        coordinator.reconcileRestoredTitle(programName: "zsh", interactiveShell: true, hasPendingFirstPromptInput: true)
+        XCTAssertEqual(host.applied.last?.display, "Session Restore Audit", "the shell has not typed the resume command yet")
+
+        host.programName = "claude"
+        host.foregroundGroup = 300
+        coordinator.receiveOSCTitle("✳ Claude Code", programName: "claude", foregroundGroup: 300, cwd: "/tmp", interactiveShell: false)
+        XCTAssertTrue(coordinator.hasActiveRestoredTitleSeed)
+        XCTAssertEqual(host.applied.last?.display, "Session Restore Audit")
+
+        host.programName = "zsh"
+        host.foregroundGroup = 100
+        coordinator.reconcileRestoredTitle(programName: "zsh", interactiveShell: true, hasPendingFirstPromptInput: false)
+        coordinator.updateDisplayedTitle()
+        XCTAssertFalse(coordinator.hasActiveRestoredTitleSeed)
+        XCTAssertEqual(host.applied.last?.display, "zsh")
+    }
+
+    func testARestoredTitleGoesWhenItsAgentNeverStarts() {
+        let host = MockTitleHost()
+        host.programName = "zsh"
+        let coordinator = coordinator(host)
+        coordinator.seedRestoredAgentTitle("Orphaned Title", agent: .codex)
+        XCTAssertFalse(coordinator.hasExpiredRestoredTitleSeed)
+        now += TerminalAgentTitleCoordinator.restoredTitleSeedStartupGrace + 0.5
+        XCTAssertTrue(coordinator.hasExpiredRestoredTitleSeed)
+        coordinator.reconcileRestoredTitle(programName: "zsh", interactiveShell: true, hasPendingFirstPromptInput: false)
+        coordinator.updateDisplayedTitle()
+        XCTAssertFalse(coordinator.hasActiveRestoredTitleSeed)
+        XCTAssertEqual(host.applied.last?.display, "zsh")
+    }
+
+    /// Without the server's word (an older server) a tab shows what the agent itself reports,
+    /// cleaned of its spinner, folder and thread id.
+    func testWithoutTheServersWordTheProgramsOwnTitleShows() {
+        let host = MockTitleHost()
+        let coordinator = coordinator(host)
+        coordinator.receiveOSCTitle("Idle · Fix the parser · repo · 01a18803-0986-7b6e-873d-12282a92c08d", programName: "codex",
+                                    foregroundGroup: 500, cwd: "/tmp/repo", interactiveShell: false)
+        XCTAssertFalse(coordinator.usesServerAgentMeta)
+        XCTAssertEqual(host.applied.last?.display, "Fix the parser")
+        host.programName = "claude"
+        coordinator.receiveOSCTitle("✳ Port the resolver", programName: "claude", foregroundGroup: 500, cwd: "/tmp", interactiveShell: false)
+        XCTAssertEqual(host.applied.last?.display, "Port the resolver")
     }
 
     // MARK: - Panes

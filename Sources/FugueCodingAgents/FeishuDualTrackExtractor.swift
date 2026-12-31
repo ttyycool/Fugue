@@ -1369,7 +1369,7 @@ public enum FeishuTerminalOutputSegmenter: Sendable {
     /// 8-dot `⣾⣽⣻⢿`, and Cursor CLI's 2-cell Braille spinner frames) followed by whitespace, or bare glyph.
     public static func isBrailleSpinnerStatusLine(_ trimmed: String) -> Bool {
         let filtered = trimmed.unicodeScalars.filter { !invisibleStatusScalars.contains($0) }
-        if CursorActivityProbe.isSpinnerStatusLine(String(String.UnicodeScalarView(filtered))) {
+        if CursorSpinner.isStatusLine(String(String.UnicodeScalarView(filtered))) {
             return true
         }
         guard let first = filtered.first, (0x2800...0x28FF).contains(first.value) else { return false }
@@ -2967,14 +2967,14 @@ public enum FeishuTerminalOutputSegmenter: Sendable {
         if strippedComposer || strippedCursorFooter {
             if let last = candidate.last, isCursorTipLine(last) {
                 let prevNonEmpty = candidate.dropLast().last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
-                if let prevNonEmpty, CursorActivityProbe.isSpinnerStatusLine(prevNonEmpty.trimmingCharacters(in: .whitespaces)) {
+                if let prevNonEmpty, CursorSpinner.isStatusLine(prevNonEmpty.trimmingCharacters(in: .whitespaces)) {
                     candidate.removeLast()
                     popTrailingBlanks(&candidate)
                 }
             }
         }
         while let last = candidate.last,
-              CursorActivityProbe.isSpinnerStatusLine(last.trimmingCharacters(in: .whitespaces)) {
+              CursorSpinner.isStatusLine(last.trimmingCharacters(in: .whitespaces)) {
             candidate.removeLast()
             popTrailingBlanks(&candidate)
         }

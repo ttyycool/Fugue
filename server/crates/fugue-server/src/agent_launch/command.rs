@@ -43,6 +43,11 @@ pub struct LaunchOptions {
     /// Codex/TRAE: `-c check_for_update_on_startup=false`, so no update screen sits in front of
     /// the conversation (Deck's tabs).
     pub skip_update_check: bool,
+    /// Codex: its background process has the conversation open (`titles::codex::daemon_holds_thread`),
+    /// so the TUI must attach to that process. Codex runs a server of its own instead for any
+    /// `-c key=value` it is given, and that one finds the conversation locked: none is passed, and
+    /// the conversation goes on with the settings it has there.
+    pub joins_daemon: bool,
     /// Antigravity's `--settings` JSON (Deck's orchestrator configuration).
     pub agy_settings: Option<String>,
     /// The name to type for the agent, one of its `executables()` (Cursor's `agent` where only
@@ -162,6 +167,21 @@ pub fn screen_resume_args(raw: &[String]) -> Vec<String> {
     out
 }
 
+/// `args` without Codex's configuration overrides (`-c key=value`, `--config key=value`,
+/// `--config=key=value`, `-ckey=value`).
+fn without_config_overrides(args: Vec<String>) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if arg == "-c" || arg == "--config" {
+            args.next();
+        } else if !arg.starts_with("-c") && !arg.starts_with("--config=") {
+            out.push(arg);
+        }
+    }
+    out
+}
+
 /// `own_command`: the user's own command may take models the agent does not name that way.
 fn valid_model(raw: Option<&str>, own_command: bool, ignored: &mut Vec<&'static str>) -> Option<String> {
     let trimmed = raw.unwrap_or("").trim();
@@ -204,6 +224,15 @@ fn option_words(
     let mut used_effort = false;
     let mut used_fast = false;
     match agent {
+        // `-m` is all the background process takes; the rest are `-c` overrides (`joins_daemon`).
+        Agent::Codex if opts.joins_daemon => {
+            if let Some(m) = &model {
+                words.extend([lit("-m"), Word::IfNeeded(m.clone())]);
+            }
+            if opts.speed.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+                ignored.push("speed");
+            }
+        }
         Agent::Codex | Agent::Traex => {
             if let Some(m) = &model {
                 words.extend([lit("-m"), Word::IfNeeded(m.clone())]);
@@ -357,8 +386,12 @@ pub fn build(agent: Agent, opts: &LaunchOptions) -> Result<Built> {
         if !is_resumable_session_id(session_id) {
             bail!("not a conversation id Fugue resumes: {session_id:?}");
         }
+        let joins_daemon = opts.joins_daemon && agent == Agent::Codex;
         let options = option_words(agent, opts, &mut ignored);
         let mut preserved = screen_resume_args(&opts.resume_args);
+        if joins_daemon {
+            preserved = without_config_overrides(preserved);
+        }
         if let Some(mode) = &mode {
             let wanted: Vec<String> = mode.args.iter().map(|s| s.to_string()).collect();
             let present = match mode.id {
@@ -375,7 +408,7 @@ pub fn build(agent: Agent, opts: &LaunchOptions) -> Result<Built> {
             .chain(preserved.into_iter().map(Word::Arg))
             .collect();
         let update = |words: &mut Vec<Word>| {
-            if opts.skip_update_check {
+            if opts.skip_update_check && !joins_daemon {
                 words.extend([lit("-c"), lit("check_for_update_on_startup=false")]);
             }
         };
@@ -439,6 +472,35 @@ mod tests {
 
     fn inline(prompt: &str) -> Option<Prompt> {
         Some(Prompt::Inline(prompt.into()))
+    }
+
+    #[test]
+    fn a_conversation_codex_has_open_in_the_background_is_joined() {
+        let resumed = |joins_daemon: bool| LaunchOptions {
+            resume_id: Some("t1".into()),
+            resume_args: ["-c", "check_for_update_on_startup=false", "--config", "a=1", "--config=b=2", "-cx=3", "-m", "gpt-5.4", "--yolo", "--add-dir", "/w"]
+                .map(String::from)
+                .to_vec(),
+            permission_mode: Some("bypass".into()),
+            skip_update_check: true,
+            effort: Some("high".into()),
+            speed: Some("priority".into()),
+            joins_daemon,
+            ..Default::default()
+        };
+        // Any `-c` would give this Codex a server of its own, which finds the conversation locked.
+        let built = build(Agent::Codex, &resumed(true)).unwrap();
+        assert_eq!(built.line.render(ShellKind::Posix), "codex resume -m gpt-5.4 --yolo --add-dir /w t1");
+        assert_eq!(built.ignored, ["speed", "effort"]);
+        // Nothing has it open: the options stay.
+        assert_eq!(
+            posix(Agent::Codex, resumed(false)),
+            "codex -c check_for_update_on_startup=false resume -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"priority\"' -c check_for_update_on_startup=false --config a=1 --config=b=2 -cx=3 -m gpt-5.4 --yolo --add-dir /w t1"
+        );
+        // A new conversation, and TRAE, which has no such process, are not touched by it.
+        let fresh = LaunchOptions { resume_id: None, resume_args: Vec::new(), speed: None, joins_daemon: false, ..resumed(true) };
+        assert!(posix(Agent::Codex, fresh).contains("-c check_for_update_on_startup=false"));
+        assert!(posix(Agent::Traex, LaunchOptions { permission_mode: None, ..resumed(true) }).contains("-c check_for_update_on_startup=false resume"));
     }
 
     #[test]

@@ -605,6 +605,39 @@ fn lock_directory_threads(dir: &Path) -> Vec<OpenThread> {
     out
 }
 
+/// The threads the managed app-server daemon of data directory `dir` holds open; None without a
+/// live one (`app-server-daemon/daemon.pid`), or when it is `own_pid` itself.
+fn daemon_open_threads(
+    probe: &dyn ProcessProbe,
+    dir: &Path,
+    own_pid: i32,
+) -> Option<Vec<OpenThread>> {
+    let (pid, recorded) =
+        parse_daemon_pid_file(&dir.join("app-server-daemon").join("daemon.pid"))?;
+    if pid == own_pid || !probe.is_alive(pid) {
+        return None;
+    }
+    // The pid may be another process's by now.
+    let started = probe.cwd_and_start_time(pid, 0).1;
+    if let (Some(expected), Some(actual)) = (recorded, started) {
+        if (actual - expected).abs() > 3.0 {
+            return None;
+        }
+    }
+    Some(open_threads(&probe.open_paths_of(pid), Some(dir)))
+}
+
+/// Whether Codex's own background process (the managed app-server daemon of `dir`) has thread
+/// `thread_id` open and locked. The daemon outlives the terminal its TUI ran in, so such a thread
+/// opens only in a TUI that attaches to the daemon. One that runs its own server is told "This
+/// conversation is open in another app".
+pub fn daemon_holds_thread(probe: &dyn ProcessProbe, dir: &Path, thread_id: &str) -> bool {
+    daemon_open_threads(probe, dir, 0).is_some_and(|open| {
+        open.iter()
+            .any(|t| t.has_lock && t.thread_id.eq_ignore_ascii_case(thread_id))
+    })
+}
+
 /// Finds the thread the Codex/TRAE TUI `pid` (in foreground group `group`) runs; `default_dir`
 /// is the agent's data directory when its open files name none.
 pub fn locate_thread(
@@ -662,30 +695,16 @@ pub fn locate_thread(
     };
 
     // Layer 2: a validated, live `codex app-server` daemon's open threads.
-    let mut scanned_daemon = false;
-    if let Some((daemon_pid, daemon_start)) =
-        parse_daemon_pid_file(&dir.join("app-server-daemon").join("daemon.pid"))
-    {
-        let start_ok = match daemon_start {
-            Some(expected) => probe
-                .cwd_and_start_time(daemon_pid, 0)
-                .1
-                .map(|actual| (actual - expected).abs() <= 3.0)
-                .unwrap_or(true),
-            None => true,
-        };
-        if daemon_pid != pid && probe.is_alive(daemon_pid) && start_ok {
-            scanned_daemon = true;
-            let open = open_threads(&probe.open_paths_of(daemon_pid), Some(&dir));
-            let locked: Vec<OpenThread> = open.iter().filter(|t| t.has_lock).cloned().collect();
-            let active = if locked.is_empty() { open } else { locked };
-            if !active.is_empty() {
-                let pool = candidates(&active, &dir, true);
-                if let Some(c) =
-                    select_daemon_thread(&pool, cwd.as_deref(), start, argv_id.as_deref())
-                {
-                    return Some(found(c));
-                }
+    let daemon_threads = daemon_open_threads(probe, &dir, pid);
+    let scanned_daemon = daemon_threads.is_some();
+    if let Some(open) = daemon_threads {
+        let locked: Vec<OpenThread> = open.iter().filter(|t| t.has_lock).cloned().collect();
+        let active = if locked.is_empty() { open } else { locked };
+        if !active.is_empty() {
+            let pool = candidates(&active, &dir, true);
+            if let Some(c) = select_daemon_thread(&pool, cwd.as_deref(), start, argv_id.as_deref())
+            {
+                return Some(found(c));
             }
         }
     }

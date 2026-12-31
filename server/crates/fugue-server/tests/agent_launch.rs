@@ -444,6 +444,32 @@ async fn codex_hosted_switch_toggles_remote_attachment() {
         codex_back["command_line"],
         "codex -c check_for_update_on_startup=false resume --dangerously-bypass-approvals-and-sandbox thread-9"
     );
+    // The terminal of a Codex ended, and Codex's own background process (this test's, here) still
+    // has its conversation open: the line joins that process, which any `-c` would prevent, and
+    // stays off a hosted app-server, which would find the conversation locked as well.
+    let thread = "01a25e98-f090-7c9c-bb16-d264e1234567";
+    let codex_home = root.join("codex-home");
+    std::fs::create_dir_all(codex_home.join("app-server-daemon")).unwrap();
+    std::fs::create_dir_all(codex_home.join("thread-writer-locks")).unwrap();
+    std::fs::write(codex_home.join("app-server-daemon/daemon.pid"), format!("{{\"pid\": {}}}", std::process::id())).unwrap();
+    let restored = json!({
+        "agent": "codex", "dry_run": true, "resume_id": thread, "permission_mode": "bypass", "skip_update_check": true,
+        "resume_args": ["-c", "check_for_update_on_startup=false", "--yolo"], "shell": "posix",
+        "env": { "CODEX_HOME": codex_home.to_string_lossy() }
+    });
+    let line = |state: &Arc<ServerState>| {
+        let built = rpc(state, "agent.launch", restored.clone());
+        (built["command_line"].as_str().unwrap().split_once(" codex ").unwrap().1.to_string(), built["app_server"].clone())
+    };
+    assert!(line(&state).0.starts_with("-c check_for_update_on_startup=false resume "), "{:?}", line(&state));
+    let lock = std::fs::File::create(codex_home.join(format!("thread-writer-locks/{thread}.lock"))).unwrap();
+    assert_eq!(line(&state), (format!("resume --yolo {thread}"), Value::Null));
+    rpc(&state, "server.set_config", json!({ "codex_hosted_app_server": true }));
+    assert_eq!(line(&state), (format!("resume --yolo {thread}"), Value::Null));
+    rpc(&state, "server.set_config", json!({ "codex_hosted_app_server": false }));
+    drop(lock);
+    assert!(line(&state).0.starts_with("-c check_for_update_on_startup=false resume "), "{:?}", line(&state));
+
     let traex_after = rpc(&state, "agent.launch", json!({ "agent": "traex", "dry_run": true, "resume_id": "t-1", "shell": "posix" }));
     assert!(traex_after["app_server"].as_str().is_some(), "{traex_after}");
 

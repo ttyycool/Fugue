@@ -265,6 +265,7 @@ pub fn launch_options(params: &Value) -> Result<LaunchOptions> {
         resume_args,
         prompt: None,
         skip_update_check: bool_arg(params, "skip_update_check").unwrap_or(false),
+        joins_daemon: false,
         agy_settings: str_arg(params, "agy_settings").map(String::from),
         executable: None,
         agent_command: fugue_conversations::agent_command::normalized(str_arg(params, "agent_command").unwrap_or(""))?,
@@ -359,6 +360,9 @@ pub fn launch(state: &Arc<ServerState>, params: &Value) -> Result<Value> {
             take_model(&mut opts, &model);
         }
     }
+    // A Codex that ended with its terminal (Fugue quit or crashed) leaves its conversation open in
+    // Codex's background process for a while, or for as long as a turn runs there.
+    opts.joins_daemon = agent == Agent::Codex && opts.resume_id.as_deref().is_some_and(|id| open_in_codex_daemon(id, params));
     // Cursor types `agent` where only that link of its CLI is installed.
     opts.executable = Some(agent.launch_executable_in(|name| locate::resolve(name, &env).is_some()));
     let mut built = command::build(agent, &opts)?;
@@ -380,7 +384,9 @@ pub fn launch(state: &Arc<ServerState>, params: &Value) -> Result<Value> {
     }
     // The app-server runs the agent's own CLI, not the account or gateway the user's command
     // is for.
-    let hosted_url = || if opts.agent_command.is_some() { None } else { hosted_url(state, agent, params) };
+    let hosted_url = || {
+        if opts.agent_command.is_some() || opts.joins_daemon { None } else { hosted_url(state, agent, params) }
+    };
     let Some(target) = target else {
         // The line is for this server's own shells, whose terminals carry the token: attached to
         // the hosted app-server as a real launch would be, in `cwd` when the caller names one
@@ -520,6 +526,19 @@ fn given_cwd(params: &Value) -> Option<String> {
         crate::fs_rpc::expand_path(raw, crate::fs_rpc::home_dir().as_deref())
             .map(|p| crate::fs_rpc::path_string(&p))
             .unwrap_or_else(|_| raw.to_string())
+    })
+}
+
+/// Whether Codex's background process has conversation `id` open, in the launch's `CODEX_HOME`
+/// (`env`) or the server's own. Unknown on Windows, where a process's open files are not read: no.
+fn open_in_codex_daemon(id: &str, params: &Value) -> bool {
+    let dir = params["env"]["CODEX_HOME"]
+        .as_str()
+        .filter(|home| !home.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| fugue_agents::titles::TitleDirs::from_env(|name| std::env::var_os(name)).codex);
+    dir.is_some_and(|dir| {
+        fugue_agents::titles::codex::daemon_holds_thread(&fugue_conversations::codex_lookup::PtyProbe, &dir, id.trim())
     })
 }
 

@@ -466,6 +466,42 @@ mod tests {
     }
 
     #[test]
+    fn a_thread_codex_has_open_in_its_background_process() {
+        let root = stores::tests::temp_dir("held-codex");
+        let codex = root.join(".codex");
+        std::fs::create_dir_all(codex.join("app-server-daemon")).unwrap();
+        let pid_file = codex.join("app-server-daemon/daemon.pid");
+        let locked = "01a25e98-f090-7c9c-bb16-d264e1234567";
+        let read_only = "01a25e98-f090-7c9c-bb16-d264e1234568";
+        let at = codex.to_string_lossy().into_owned();
+        let mut probe = FakeProbe::default();
+        probe.alive.push(900);
+        probe.start.insert(900, 1000.0);
+        probe.open.insert(
+            900,
+            vec![
+                format!("{at}/thread-writer-locks/{locked}.lock"),
+                format!("{at}/sessions/2026/12/10/rollout-2026-12-10T10-00-00-{read_only}.jsonl"),
+            ],
+        );
+        let holds = |probe: &FakeProbe, id: &str| codex::daemon_holds_thread(probe, &codex, id);
+
+        // No background process has ever run here.
+        assert!(!holds(&probe, locked));
+        std::fs::write(&pid_file, r#"{"pid": 900, "processIdentity": {"startSeconds": 1001}}"#).unwrap();
+        assert!(holds(&probe, locked));
+        assert!(holds(&probe, &locked.to_uppercase()));
+        // Only the lock keeps another Codex out.
+        assert!(!holds(&probe, read_only));
+        assert!(!holds(&probe, "01a25e98-f090-7c9c-bb16-d264e1234569"));
+        // Another program has its pid by now, or it is gone.
+        std::fs::write(&pid_file, r#"{"pid": 900, "processIdentity": {"startSeconds": 5000}}"#).unwrap();
+        assert!(!holds(&probe, locked));
+        std::fs::write(&pid_file, r#"{"pid": 901}"#).unwrap();
+        assert!(!holds(&probe, locked));
+    }
+
+    #[test]
     fn dirs_from_the_environment() {
         let env = |vars: &'static [(&'static str, &'static str)]| {
             move |k: &str| {

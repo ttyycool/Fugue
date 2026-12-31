@@ -40,6 +40,21 @@ fn difference(at: String, ours: &Value, deck: &Value) -> Option<String> {
     }
 }
 
+/// Puts `dir` where the fixture says `$DIR/…`, as a path of this system: it goes in after the JSON was
+/// read, because a Windows path is full of backslashes, and it is joined part by part.
+fn place(value: &mut Value, dir: &Path) {
+    match value {
+        Value::String(text) => {
+            if let Some(rest) = text.strip_prefix("$DIR/") {
+                *text = rest.split('/').fold(dir.to_owned(), |path, part| path.join(part)).to_str().unwrap().to_owned();
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|item| place(item, dir)),
+        Value::Object(fields) => fields.values_mut().for_each(|field| place(field, dir)),
+        _ => {}
+    }
+}
+
 #[test]
 fn every_shared_conversation_reads_the_same_here() {
     let shared = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../shared/fixtures/conversations");
@@ -48,8 +63,9 @@ fn every_shared_conversation_reads_the_same_here() {
     for agent in folders(&root) {
         let name = agent.file_name().unwrap().to_str().unwrap().to_owned();
         for case in folders(&agent) {
-            let expected = std::fs::read_to_string(case.join("deck.json")).unwrap();
-            let expected: Value = serde_json::from_str(&expected.replace("$DIR", case.to_str().unwrap())).unwrap();
+            let expected = std::fs::read(case.join("deck.json")).unwrap();
+            let mut expected: Value = serde_json::from_slice(&expected).unwrap();
+            place(&mut expected, &case);
             let log = std::fs::read_dir(&case)
                 .unwrap()
                 .map(|e| e.unwrap().path())

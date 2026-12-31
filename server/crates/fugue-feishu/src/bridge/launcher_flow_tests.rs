@@ -21,6 +21,7 @@ pub(super) const BOT: &str = "ou_bot_fugue";
 pub(super) struct Bridge {
     pub(super) writes: Mutex<Vec<(String, String)>>,
     pub(super) sessions: Mutex<Vec<SessionSnapshot>>,
+    pub(super) last_input: Mutex<std::collections::HashMap<String, i64>>,
     pub(super) launches: Mutex<Vec<Value>>,
     catalog_calls: Mutex<usize>,
 }
@@ -101,6 +102,19 @@ impl ServerBridge for Bridge {
     fn subscribe_raw_output(&self, _: &str) -> Result<broadcast::Receiver<Vec<u8>>> {
         Err(anyhow!("not in these tests"))
     }
+    fn block_last_user_input_ms(&self, block_id: &str) -> Option<i64> {
+        self.last_input.lock().get(block_id).copied()
+    }
+    fn close_idle_trigger_block(&self, block: &BlockSnapshot, input: Option<i64>) -> Result<bool> {
+        if self.trigger_tab_viewed(block) || self.block_last_user_input_ms(&block.block_id) != input {
+            return Ok(false);
+        }
+        let mut sessions = self.sessions.lock();
+        let session = sessions.iter_mut().find(|s| s.session_id == block.session_id).unwrap();
+        let before = session.windows.len();
+        session.windows.retain(|w| w.blocks.as_slice() != std::slice::from_ref(block));
+        Ok(session.windows.len() != before)
+    }
     fn launch_agent(&self, params: &Value) -> Result<Value> {
         self.launches.lock().push(params.clone());
         let session_id = match params["target"].get("session_id").and_then(Value::as_str) {
@@ -112,11 +126,13 @@ impl ServerBridge for Bridge {
                 id
             }
         };
-        let new_block = block("block:launched", &session_id, params["cwd"].as_str().unwrap_or("/"));
+        let n = self.launches.lock().len();
+        let id = if n == 1 { "block:launched".to_string() } else { format!("block:launched-{n}") };
+        let new_block = block(&id, &session_id, params["cwd"].as_str().unwrap_or("/"));
         let mut sessions = self.sessions.lock();
         let target = sessions.iter_mut().find(|s| s.session_id == session_id).unwrap();
         target.windows.push(session(&session_id, "", vec![new_block]).windows.remove(0));
-        Ok(json!({ "session_id": session_id, "window_id": "window:block:launched", "block_id": "block:launched" }))
+        Ok(json!({ "session_id": session_id, "window_id": format!("window:{id}"), "block_id": id }))
     }
     fn agent_catalog(&self, params: &Value) -> Result<Value> {
         *self.catalog_calls.lock() += 1;
@@ -158,6 +174,7 @@ pub(super) fn fixture() -> Fixture {
             "Work",
             vec![block("block:w1", "session:work", &repo.to_string_lossy())],
         )]),
+        last_input: Default::default(),
         launches: Mutex::new(Vec::new()),
         catalog_calls: Mutex::new(0),
     });

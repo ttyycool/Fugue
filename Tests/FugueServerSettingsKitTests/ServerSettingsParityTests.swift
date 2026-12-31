@@ -366,6 +366,12 @@ final class ServerSettingsParityTests: XCTestCase {
         let trigger = try await editor.personalTriggerStatus()
         XCTAssertEqual(trigger?.enabled, false)
         XCTAssertEqual(trigger?.supported, false)
+        await editor.setFeishuBridge("personal_trigger_idle_close_minutes", 5000)
+        await editor.setFeishuBridge("personal_trigger_max_idle_tabs", 0)
+        try await waitUntil("trigger tab limits reach the other store") {
+            viewer.feishuConfig?.bridge["personal_trigger_idle_close_minutes"] as? Int == 4320
+                && viewer.feishuConfig?.bridge["personal_trigger_max_idle_tabs"] as? Int == 0
+        }
         await editor.setFeishuBridge("personal_trigger_context_messages", 62)
         try await waitUntil("trigger context clamped by the server") {
             viewer.feishuConfig?.bridge["personal_trigger_context_messages"] as? Int == 50

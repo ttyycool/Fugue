@@ -847,7 +847,10 @@ final class WorkspaceModel: ObservableObject {
     /// Opens a mirror window showing this window's sessions, the tab selected; returns that window.
     var onMirrorTab: ((UUID, TabPresentationPlacement?) -> WorkspaceWindow?)?
     weak var window: NSWindow? {
-        didSet { updateWindowMinimum() }
+        didSet {
+            updateWindowMinimum()
+            reportServerView(window == nil ? nil : selectedTab)
+        }
     }
 
     // MARK: - Initialization
@@ -920,6 +923,7 @@ final class WorkspaceModel: ObservableObject {
             },
             onSelectedTabDidChange: { [weak self] oldValue, newValue in
                 guard let self else { return }
+                if self.window != nil { self.reportServerView(newValue) }
                 self.unzoomOnServerWhenSelected(newValue)
                 if self.window != nil {
                     self.markStatusesSeen(in: oldValue)
@@ -2644,6 +2648,7 @@ final class WorkspaceModel: ObservableObject {
     /// Deferred UI actions may outlive the window; close is terminal for PTY ownership in local
     /// mode, while detach preserves live PTYs and Feishu sessions inside `fugue-server`.
     private func teardownWorkspace(destroyServerSession: Bool) {
+        reportServerView(nil)
         cancelAllPendingStatusAlerts()
         localTabClearMonitor.cancelAll()
         sessionStore.unregister(controlID)

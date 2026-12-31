@@ -5,6 +5,8 @@ import Foundation
 /// shows and changes them too), so a change made here is sent, and one made elsewhere arrives
 /// with the session's next snapshot (`reconcileServerSession`).
 struct ServerLayoutSyncState {
+    /// Two mirrors of the same session may select different tabs on one connection.
+    let viewID = UUID()
     /// Divider ratios as the server has them, by split id: from its snapshots and from what this
     /// app sent.
     var serverRatios: [UUID: Double] = [:]
@@ -90,6 +92,20 @@ struct ServerLayoutSyncState {
 extension WorkspaceModel {
     /// One queue for zoom and ratio sends, so they reach the server in the order they were made.
     static let serverLayoutQueue = DispatchQueue(label: "fugue.server-layout-sync", qos: .userInitiated)
+
+    /// A selected tab belongs to this desktop view. Do not change the server's
+    /// selection for other clients, or report hidden sessions as visible.
+    func reportServerView(_ tab: UUID?) {
+        guard let client = serverClient, client.isConnected else { return }
+        let viewID = serverLayoutSync.viewID.uuidString
+        Self.serverLayoutQueue.async {
+            // Initial selection can precede the asynchronous capability handshake.
+            guard (client.features ?? client.refreshFeatures())?.contains("window_view.v1") == true else { return }
+            var params = ["view_id": viewID]
+            if let tab { params["window_id"] = "window:" + tab.uuidString }
+            _ = try? client.callRaw(method: "window.note_view", params: params)
+        }
+    }
 
     /// A local zoom change (Zoom Pane, a tab switch, a focus elsewhere) for the server, so the
     /// Web Shell shows it. Changes that came from the server are not sent back.

@@ -83,11 +83,23 @@ impl FeishuService {
             return;
         }
         let weak = Arc::downgrade(self);
+        let reclaim = self.personal_trigger.reclaim.clone();
         *task = Some(tokio::spawn(async move {
             let mut observations = HashMap::<String, Observation>::new();
+            let mut next_sweep = Instant::now() + Duration::from_secs(15);
             loop {
-                tokio::time::sleep(Duration::from_secs(1)).await;
+                let requested = tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(1)) => false,
+                    _ = reclaim.notified() => true,
+                };
                 let Some(svc) = weak.upgrade() else { return };
+                if requested || Instant::now() >= next_sweep {
+                    let worker = svc.clone();
+                    if tokio::task::spawn_blocking(move || worker.reclaim_trigger_tabs(now_ms())).await.is_err() {
+                        tracing::warn!("Personal trigger tab cleanup did not finish");
+                    }
+                    next_sweep = Instant::now() + Duration::from_secs(15);
+                }
                 let runs: Vec<_> = svc
                     .personal_trigger
                     .ledger

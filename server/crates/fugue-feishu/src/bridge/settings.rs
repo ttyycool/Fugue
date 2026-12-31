@@ -57,6 +57,8 @@ pub struct BridgeSettings {
     pub personal_trigger_allowed_chats: Vec<String>,
     pub personal_trigger_blocked_chats: Vec<String>,
     pub personal_trigger_context_messages: u32,
+    pub personal_trigger_idle_close_minutes: u32,
+    pub personal_trigger_max_idle_tabs: u32,
     pub auto_bind_agent_panes: bool,
     pub allow_inbound_control: bool,
     /// The launcher's preselected agent (`FeishuLauncherAgent` raw value).
@@ -92,6 +94,8 @@ impl Default for BridgeSettings {
             personal_trigger_allowed_chats: Vec::new(),
             personal_trigger_blocked_chats: Vec::new(),
             personal_trigger_context_messages: 20,
+            personal_trigger_idle_close_minutes: 60,
+            personal_trigger_max_idle_tabs: 5,
             auto_bind_agent_panes: true,
             allow_inbound_control: true,
             default_launcher_agent: "codex".into(),
@@ -127,8 +131,14 @@ pub(crate) fn validate_personal_trigger(raw: &mut serde_json::Value) -> anyhow::
     if !raw.as_object().is_some_and(|m| m.keys().any(|k| k.starts_with("personal_trigger_"))) {
         return Ok(());
     }
-    if let Some(v) = raw.get_mut("personal_trigger_context_messages") {
-        *v = v.as_i64().ok_or_else(|| anyhow::anyhow!("Expected a message count"))?.clamp(0, 50).into();
+    for (key, max) in [
+        ("personal_trigger_context_messages", 50),
+        ("personal_trigger_idle_close_minutes", 4320),
+        ("personal_trigger_max_idle_tabs", 50),
+    ] {
+        if let Some(v) = raw.get_mut(key) {
+            *v = v.as_i64().ok_or_else(|| anyhow::anyhow!("Expected an integer for {key}"))?.clamp(0, max).into();
+        }
     }
     let settings: BridgeSettings = serde_json::from_value(raw.clone())?;
     let s = &settings;

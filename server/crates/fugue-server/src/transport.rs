@@ -46,6 +46,16 @@ impl ClientSession {
         match frame.kind {
             FrameKind::RpcRequest => {
                 let resp = match serde_json::from_slice::<RpcRequest>(&frame.payload) {
+                    Ok(req) if req.method == "window.note_view" => {
+                        let view = req.params["view_id"].as_str().and_then(|id| uuid::Uuid::parse_str(id).ok());
+                        let window = req.params["window_id"].as_str();
+                        let result = view.ok_or_else(|| anyhow::anyhow!("view_id required"))
+                            .and_then(|view| state.note_window_view(self.sub_id, view, window));
+                        match result {
+                            Ok(()) => fugue_protocol::RpcResponse::ok(req.id, json!({})),
+                            Err(err) => fugue_protocol::RpcResponse::err(req.id, err.to_string()),
+                        }
+                    }
                     Ok(req) if req.method.starts_with("peer.") && req.method != "peer.list" => {
                         match self.handle_peer_rpc(state, req, frame.stream_id) {
                             Some(resp) => resp,
@@ -439,6 +449,7 @@ impl ClientSession {
     }
 
     fn cleanup(self, state: &ServerState) {
+        state.forget_window_views(self.sub_id);
         state.peers().unregister_connection(self.sub_id);
         state.feishu().app_inbound().unsubscribe_connection(self.sub_id);
         for block_id in self.streams.into_values() {
@@ -781,6 +792,53 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::time::Duration;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn trigger_reclaim_rechecks_live_views_and_input_before_closing_the_terminal() {
+        use crate::state::StateBridge;
+        use fugue_feishu::ServerBridge;
+        let dir = std::env::temp_dir().join(format!("fg-view-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = ServerState::new(dir.clone(), None);
+        let bridge = StateBridge(state.clone());
+        let command = Some(vec!["/bin/cat".to_string()]);
+        let s = state.create_session(None, None, command.clone(), 80, 24).unwrap();
+        let other = &s.windows[0].blocks[0];
+        let tab = state.new_window(Some(&s.session_id), None, None, command, false, 80, 24).unwrap();
+        state.feishu().register_trigger_pane(&tab.block_id);
+        let (tx, _rx) = mpsc::channel(8);
+        let mut client = ClientSession::new(&state, tx, true);
+        let report = |client: &mut ClientSession, view: u128, window: &str| {
+            let request = json!({"id":"v", "method":"window.note_view",
+                "params":{"view_id":uuid::Uuid::from_u128(view), "window_id":window}});
+            client.handle_incoming(&state, Frame::json(FrameKind::RpcRequest, 0, &request).unwrap());
+        };
+        report(&mut client, 1, &tab.window_id);
+        report(&mut client, 2, &tab.window_id);
+        report(&mut client, 1, &other.window_id);
+        assert!(bridge.trigger_tab_viewed(&tab));
+        assert!(!bridge.close_idle_trigger_block(&tab, None).unwrap());
+        client.cleanup(&state);
+        assert!(!bridge.trigger_tab_viewed(&tab));
+        state.focus_block(&tab.block_id).unwrap();
+        assert!(bridge.trigger_tab_viewed(&tab));
+        state.focus_window(&other.window_id).unwrap();
+        let before = bridge.get_block(&tab.block_id).unwrap();
+        bridge.write_block(&tab.block_id, b"hello").unwrap();
+        assert!(!bridge.close_idle_trigger_block(&before, None).unwrap());
+        let input = bridge.block_last_user_input_ms(&tab.block_id);
+        assert!(input.is_some());
+        let actor = state.get_block(&tab.block_id).unwrap();
+        let current = actor.snapshot();
+        assert!(bridge.close_idle_trigger_block(&current, input).unwrap());
+        assert!(actor.is_closed() && state.get_block(&tab.block_id).is_none());
+        let remaining = state.session_snapshot(&s.session_id).unwrap();
+        assert_eq!(remaining.windows.len(), 1);
+        assert_eq!(remaining.windows[0].window_id, other.window_id);
+        state.shutdown_all();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// A reply to a client whose queue is full (a burst of events it has not read yet) reaches
     /// it once it reads again, as does a pong.

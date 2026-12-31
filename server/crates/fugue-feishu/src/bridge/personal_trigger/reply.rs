@@ -65,9 +65,12 @@ fn in_thread(run: &TriggerRun) -> bool {
 }
 
 fn turn_failed(book: &mut Ledger, id: &str) {
-    if let Some(t) = book.turn_mut(id).filter(|t| t.status != Status::Stopped) {
+    if let Some(t) = book.turn_mut(id) {
         t.delivery_pending = false;
-        t.status = Status::Failed;
+        if t.status != Status::Stopped {
+            t.status = Status::Failed;
+            t.updated_at_ms = now_ms();
+        }
     }
 }
 
@@ -178,7 +181,9 @@ impl FeishuService {
                     "payload":{"msg_type":if post{"post"}else{"text"},"title":title,"text":body}});
                 // Reserve before I/O. Never replay an ambiguous delivery after restart.
                 turn.reply_count += 1;
-                turn.updated_at_ms = now_ms();
+                if kind != Kind::Stop {
+                    turn.updated_at_ms = now_ms();
+                }
                 if kind.ends() {
                     turn.delivery_pending = true;
                 }
@@ -201,6 +206,7 @@ impl FeishuService {
             let Some(msg) = sent else {
                 if kind.ends() {
                     turn_failed(&mut book, id);
+                    state.reclaim.notify_one();
                     self.reactions(run.clone(), false);
                 }
                 let _ = book.save();
@@ -217,8 +223,14 @@ impl FeishuService {
                         t.final_reply_sent = true;
                         if t.status != Status::Stopped {
                             t.status = if kind == Kind::Failure { Status::Failed } else { Status::Completed };
+                            t.updated_at_ms = now_ms();
                         }
                     }
+                }
+            }
+            if kind.ends() && index + 1 == count {
+                if let Some(r) = book.find_mut(id) {
+                    self.finish_trigger_tab(r);
                 }
             }
             book.prune(now_ms());
@@ -230,6 +242,10 @@ impl FeishuService {
             self.reactions(run, kind != Kind::Failure);
         }
         state.bump();
+        drop(_guard);
+        if kind.ends() {
+            state.reclaim.notify_one();
+        }
         Ok(last)
     }
 
@@ -268,6 +284,11 @@ impl FeishuService {
         }
         let text = if active { l("Stopped.") } else { l("Already finished.") };
         let _ = self.deliver(&turn.trigger_id, Kind::Stop, &text, "", false, Some(receipt)).await;
+        let mut book = self.personal_trigger.ledger.lock();
+        if let Some(r) = book.runs.iter_mut().find(|r| r.run_id == run.run_id) {
+            r.stopping = r.stopping.saturating_sub(1);
+        }
+        self.personal_trigger.reclaim.notify_one();
     }
 }
 

@@ -145,6 +145,8 @@ impl FeishuService {
             self.stop_personal_trigger(false);
             return;
         }
+        // Reclaim terminals even while the provider is unavailable after a restart.
+        self.start_trigger_watcher();
         let ProviderSelection::ExternalPlugin(id) = s.normalized_send_as_user_provider() else { return };
         let Ok(host) = self.plugin_host(&cfg, &id) else { return };
         if !supported(host.manifest()) {
@@ -235,7 +237,6 @@ impl FeishuService {
         let mut tasks = state.supervisors.lock();
         tasks.retain(|task| !task.is_finished());
         tasks.push(worker);
-        self.start_trigger_watcher();
     }
 
     fn listener_is(&self, sup: &Arc<ResidentSupervisor>) -> bool {

@@ -38,6 +38,14 @@ pub(super) struct TriggerRun {
     pub session_token_sha256: String,
     pub sent_reply_ids: Vec<String>,
     pub turns: Vec<TriggerTurn>,
+    #[serde(default)]
+    pub idle_since_ms: Option<i64>,
+    #[serde(default)]
+    pub finished_own_turn: Option<u64>,
+    #[serde(default)]
+    pub taken_over: bool,
+    #[serde(skip)]
+    pub stopping: usize,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -143,6 +151,8 @@ impl Ledger {
                 if t.status == Status::Preparing || t.status == Status::Running && t.delivery_pending {
                     t.status = Status::Failed;
                 }
+                // The old process cannot still be delivering. Never replay an ambiguous reply.
+                t.delivery_pending = false;
             }
         }
         ledger
@@ -155,7 +165,12 @@ impl Ledger {
     }
 
     pub fn prune(&mut self, now: i64) {
-        for map in [&mut self.seen_trigger_message_ids, &mut self.sent_reply_ids, &mut self.managed_blocks] {
+        // A tab can outlive its messages (a long turn, a protected window or disabled
+        // limits). Keep ownership and the latest turn until the tab actually goes away.
+        let live: HashSet<_> =
+            self.runs.iter().filter(|r| !r.block_id.is_empty()).map(|r| r.block_id.as_str()).collect();
+        self.managed_blocks.retain(|id, at| live.contains(id.as_str()) || *at > now - TTL);
+        for map in [&mut self.seen_trigger_message_ids, &mut self.sent_reply_ids] {
             map.retain(|_, at| *at > now - TTL);
             if map.len() > LIMIT {
                 let mut times = map.values().copied().collect::<Vec<_>>();
@@ -174,8 +189,11 @@ impl Ledger {
             }
         }
         for run in &mut self.runs {
+            let current =
+                run.current().filter(|_| self.managed_blocks.contains_key(&run.block_id)).map(|t| t.trigger_id.clone());
             run.turns.retain(|t| {
-                t.created_at_ms > now - TTL && self.seen_trigger_message_ids.contains_key(&t.trigger_message_id)
+                current.as_ref() == Some(&t.trigger_id)
+                    || t.created_at_ms > now - TTL && self.seen_trigger_message_ids.contains_key(&t.trigger_message_id)
             });
             run.sent_reply_ids.retain(|id| self.sent_reply_ids.contains_key(id));
         }
@@ -196,16 +214,29 @@ impl Ledger {
         let root = field(m, "root_id");
         let thread = field(m, "thread_id");
         let parent = field(m, "parent_id");
+        let now = now_ms();
         self.runs
             .iter()
             .enumerate()
             .filter(|(_, r)| {
-                r.provider_id == provider
+                r.valid(now)
+                    && r.provider_id == provider
                     && params["domain"] == r.domain
                     && params["account_id"] == r.account_id
                     && m["chat_id"] == r.chat_id
             })
             .filter_map(|(index, r)| {
+                // A quoted parent is weaker evidence than an explicit topic.
+                // The first follow-up can assign a thread ID to a top-level root.
+                let different_thread = !thread.is_empty()
+                    && thread != field(m, "message_id")
+                    && thread != r.anchor_root_id
+                    && !r.thread_id.is_empty()
+                    && r.thread_id != r.anchor_root_id
+                    && thread != r.thread_id;
+                if (!root.is_empty() && root != r.anchor_root_id) || different_thread {
+                    return None;
+                }
                 let rank = if !root.is_empty() && root == r.anchor_root_id {
                     3
                 } else if !thread.is_empty()

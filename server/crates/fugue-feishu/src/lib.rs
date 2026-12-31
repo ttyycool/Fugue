@@ -106,6 +106,16 @@ pub trait ServerBridge: Send + Sync + 'static {
     fn block_last_user_input_ms(&self, _block_id: &str) -> Option<i64> {
         None
     }
+    /// A client is viewing the tab. A window's focused pane alone does not mean it is visible.
+    fn trigger_tab_viewed(&self, block: &BlockSnapshot) -> bool {
+        self.list_sessions().iter().any(|s| s.session_id == block.session_id
+            && s.active_window_id.as_ref() == Some(&block.window_id))
+    }
+    /// Recheck the observed activity, input and view while removing the block. Bridges
+    /// without an atomic close must leave the terminal alone.
+    fn close_idle_trigger_block(&self, _block: &BlockSnapshot, _last_input: Option<i64>) -> Result<bool> {
+        Ok(false)
+    }
     /// Unix timestamp (ms) when `block_id` was created by session restore (`restored: true`).
     fn block_restored_at_ms(&self, _block_id: &str) -> Option<i64> {
         None
@@ -817,6 +827,7 @@ impl FeishuService {
         private_file::write_private_file(&Self::config_path(&self.state_dir), &raw)?;
         let switched_off = !next.enabled;
         self.replace_user_send_config(next);
+        self.personal_trigger.reclaim.notify_one();
         if app_changed {
             self.runtime.write().bot_identity = FeishuBotIdentity::default();
             {

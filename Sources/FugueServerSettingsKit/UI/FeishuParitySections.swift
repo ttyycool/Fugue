@@ -637,7 +637,11 @@ struct FeishuPersonalTriggerSection: View {
                 if !Task.isCancelled { catalog = loaded }
             }
         field("Dedicated workspace", "workspace", "", hint: SL("Feishu Trigger"))
-        field("Context messages (0–50)", "context_messages", "20")
+        field("Context messages (0–50)", "context_messages", "20", range: 0...50)
+        field("Close idle tabs after (minutes)", "idle_close_minutes", "60", range: 0...4320)
+        field("Maximum idle tabs", "max_idle_tabs", "5", range: 0...50)
+        Text(SL("Set minutes to 0 to turn off timed closing. Set the tab limit to 0 to keep unlimited idle tabs."))
+            .ssDetail().fixedSize(horizontal: false, vertical: true)
         Toggle(SL("Allow triggers in external group chats"), isOn: flag("personal_trigger_allow_external"))
             .toggleStyle(.switch)
         Text(SL("External members may see replies sent under your name."))
@@ -697,12 +701,14 @@ struct FeishuPersonalTriggerSection: View {
         }
     }
 
-    private func field(_ title: String, _ name: String, _ fallback: String, hint: String = "") -> some View {
+    private func field(_ title: String, _ name: String, _ fallback: String, hint: String = "", range: ClosedRange<Int>? = nil) -> some View {
         let key = "personal_trigger_" + name
         let value = bridge[key]
         let saved = (value as? [String])?.joined(separator: ", ") ?? (value as? Int).map(String.init) ?? value as? String ?? fallback
         let input = Binding(get: { drafts[name] ?? saved }, set: { drafts[name] = $0 == saved ? nil : $0 })
-        let valid = name != "context_messages" || Int(input.wrappedValue).map { (0...50).contains($0) } == true
+        let valid = range.map { bounds in
+            Int(input.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)).map(bounds.contains) == true
+        } ?? true
         return HStack {
             Text(SL(title))
             TextField(hint, text: input, axis: name.hasSuffix("_chats") ? .vertical : .horizontal)
@@ -716,7 +722,7 @@ struct FeishuPersonalTriggerSection: View {
                     let parsed: Any
                     if name.hasSuffix("_chats") || name.hasSuffix("prefixes") {
                         parsed = PersonalTriggerStatus.entries(text)
-                    } else if name == "context_messages", let count = Int(text) {
+                    } else if range != nil, let count = Int(text) {
                         parsed = count
                     } else {
                         parsed = text

@@ -1,5 +1,7 @@
 use super::*;
+use crate::bridge::launcher_flow_tests::Fixture;
 use crate::bridge::{launcher_flow_tests::fixture, settings::validate_personal_trigger};
+use crate::ServerBridge;
 
 fn event(message_id: &str, root: &str, stop: bool) -> Value {
     json!({"domain":"feishu","account_id":"100001",
@@ -120,6 +122,13 @@ fn rate_and_expiry_apply_across_reloads_and_chat_boundaries() {
         p["message"]["chat_id"] = "200002".into();
         assert_eq!(book.locate("", &p), None);
     }
+    // Quoting a known reply in another topic never authorizes reuse there.
+    let mut other = event("300009", "300008", false);
+    other["message"]["parent_id"] = "500001".into();
+    assert_eq!(book.locate("", &other), None);
+    other["message"]["root_id"] = "300001".into();
+    other["message"]["thread_id"] = "400002".into();
+    assert_eq!(book.locate("", &other), None);
     book.prune(now + 72 * 3600 * 1000);
     assert!(book.runs.is_empty() && book.seen_trigger_message_ids.is_empty() && book.sent_reply_ids.is_empty());
 }
@@ -500,6 +509,7 @@ async fn group_progress_and_split_final_share_the_trigger_topic_and_follow_up_ta
         assert_eq!(reply["trigger_id"], first.current().unwrap().trigger_id);
     }
 
+    let idle = svc.personal_trigger.ledger.lock().runs[0].idle_since_ms.unwrap();
     // The new topic can get a distinct thread ID after its first reply.
     fx.bridge.sessions.lock().last_mut().unwrap().windows.last_mut().unwrap().blocks[0].agent = Some("agy".into());
     let mut next = event("310002", "310001", false);
@@ -510,7 +520,9 @@ async fn group_progress_and_split_final_share_the_trigger_topic_and_follow_up_ta
     next["message"]["parent_id"] = "".into();
     svc.inbound_trigger(&next, false);
     until(|| fx.bridge.writes.lock().iter().any(|(b, s)| b == &first.block_id && s.contains("Follow-up"))).await;
+    assert!(svc.personal_trigger.ledger.lock().runs[0].idle_since_ms.is_none());
     svc.trigger_reply(&json!({"session_token":token,"text":"Follow-up answer"}), pane).await.unwrap();
+    assert!(svc.personal_trigger.ledger.lock().runs[0].idle_since_ms.unwrap() > idle);
 
     assert_eq!(fx.bridge.launches.lock().len(), 1);
     let disk = Ledger::load(&svc.state_dir);
@@ -567,4 +579,303 @@ async fn a_quoted_receipt_completes_once_for_direct_messages_and_group_fallbacks
         svc.shutdown();
         svc.wait_for_trigger_shutdown().await;
     }
+}
+
+#[test]
+fn idle_limits_default_clamp_and_allow_independent_zeroes() {
+    for (raw, minutes, tabs) in [
+        (json!({}), 60, 5),
+        (json!({"personal_trigger_idle_close_minutes":0}), 0, 5),
+        (json!({"personal_trigger_max_idle_tabs":0}), 60, 0),
+        (json!({"personal_trigger_idle_close_minutes":5000,"personal_trigger_max_idle_tabs":51}), 4320, 50),
+        (json!({"personal_trigger_idle_close_minutes":-1,"personal_trigger_max_idle_tabs":-1}), 0, 0),
+    ] {
+        let mut raw = raw;
+        validate_personal_trigger(&mut raw).unwrap();
+        let s: BridgeSettings = serde_json::from_value(raw).unwrap();
+        assert_eq!((s.personal_trigger_idle_close_minutes, s.personal_trigger_max_idle_tabs), (minutes, tabs));
+    }
+    for key in ["personal_trigger_idle_close_minutes", "personal_trigger_max_idle_tabs"] {
+        assert!(validate_personal_trigger(&mut json!({key:"5"})).is_err());
+    }
+}
+
+fn limits(fx: &Fixture, minutes: u32, tabs: u32) {
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge = Some(json!({"personal_trigger_enabled":true,"personal_trigger_idle_close_minutes":minutes,
+                             "personal_trigger_max_idle_tabs":tabs}));
+    fx.svc.replace_config_quietly(cfg);
+}
+
+/// Each managed tab shares a workspace with the fixture's user-created shell.
+fn managed(fx: &Fixture, at: i64, status: Status) -> String {
+    let launched = fx.bridge.launch_agent(&json!({"target":{"session_id":"session:work"}})).unwrap();
+    let id = field(&launched, "block_id").to_owned();
+    fx.bridge.sessions.lock()[0].windows.last_mut().unwrap().blocks[0].agent = Some("agy".into());
+    fx.svc.register_trigger_pane(&id);
+    let mut book = fx.svc.personal_trigger.ledger.lock();
+    let msg = (300001 + book.runs.len()).to_string();
+    let mut turn = TriggerTurn::new(&event(&msg, "", false)["message"], Value::Null, at);
+    turn.status = status;
+    book.seen_trigger_message_ids.insert(msg.clone(), at);
+    book.managed_blocks.insert(id.clone(), at);
+    book.runs.push(TriggerRun {
+        run_id: msg.clone(),
+        block_id: id.clone(),
+        session_id: "session:work".into(),
+        anchor_root_id: msg,
+        turns: vec![turn],
+        ..Default::default()
+    });
+    id
+}
+
+#[test]
+fn ttl_starts_at_idle_and_protects_busy_viewed_and_taken_over_tabs() {
+    use fugue_protocol::{BlockActivity, Phase};
+    let fx = fixture();
+    let at = now_ms();
+    limits(&fx, 1, 0);
+    let idle = managed(&fx, at, Status::Completed);
+    let viewed = managed(&fx, at, Status::Completed);
+    let typed = managed(&fx, at, Status::Completed);
+    let other_turn = managed(&fx, at, Status::Completed);
+    let busy = managed(&fx, at, Status::Completed);
+    let sending = managed(&fx, at, Status::Completed);
+    let pending = managed(&fx, at, Status::Preparing);
+    let running = managed(&fx, at, Status::Running);
+    let reserved = managed(&fx, at, Status::Stopped);
+    let blocked = managed(&fx, at, Status::Completed);
+    let lock = fx.svc.personal_trigger.ledger.lock().runs[5].current().unwrap().delivery.clone();
+    let delivery = lock.try_lock().unwrap();
+    fx.svc.personal_trigger.ledger.lock().runs[8].turns[0].delivery_pending = true;
+    let activity = |id: &str, phase, own| {
+        let mut sessions = fx.bridge.sessions.lock();
+        let w = sessions[0].windows.iter_mut().find(|w| w.blocks[0].block_id == id).unwrap();
+        let mut a = BlockActivity::idle(at);
+        a.phase = phase;
+        a.own_turn = own;
+        w.blocks[0].activity = Some(a);
+    };
+    activity(&busy, Phase::Working, 1);
+    activity(&blocked, Phase::Blocked, 1);
+    fx.bridge.sessions.lock()[0].active_window_id = Some(format!("window:{viewed}"));
+    let live = |id: &str| fx.bridge.get_block(id).is_some();
+    fx.svc.reclaim_trigger_tabs(at + 59_999);
+    assert!(live(&idle));
+    fx.bridge.last_input.lock().insert(typed.clone(), at + 1);
+    activity(&other_turn, Phase::Done, 1);
+    fx.svc.reclaim_trigger_tabs(at + 60_000);
+    assert!(!live(&idle));
+    for id in [&viewed, &typed, &other_turn, &busy, &sending, &pending, &running, &reserved, &blocked] {
+        assert!(live(id), "{id}");
+    }
+    assert!(live("block:w1"));
+    drop(delivery);
+    fx.bridge.sessions.lock()[0].active_window_id = None;
+    activity(&busy, Phase::Done, 1);
+    fx.svc.reclaim_trigger_tabs(at + 61_000);
+    assert!(!live(&viewed) && !live(&sending) && live(&busy));
+    fx.svc.reclaim_trigger_tabs(at + 121_000);
+    assert!(!live(&busy));
+    let saved = Ledger::load(&fx.svc.state_dir);
+    assert!(saved.runs[2].taken_over && saved.runs[3].taken_over);
+    assert!(saved.runs[0].block_id.is_empty() && saved.seen_trigger_message_ids.contains_key("300001"));
+}
+
+#[test]
+fn zero_limits_and_lru_count_only_idle_managed_tabs_and_refresh_on_reuse() {
+    for reused in [false, true] {
+        let fx = fixture();
+        let at = now_ms();
+        limits(&fx, 0, 0);
+        let ids: Vec<_> = (0..6).map(|i| managed(&fx, at + i, Status::Completed)).collect();
+        let active = managed(&fx, at + 10, Status::Running);
+        let focused = managed(&fx, at + 20, Status::Completed);
+        fx.bridge.sessions.lock()[0].active_window_id = Some(format!("window:{focused}"));
+        fx.svc.reclaim_trigger_tabs(at + 3_600_000);
+        assert!(ids.iter().all(|id| fx.bridge.get_block(id).is_some()));
+        if reused {
+            let mut book = fx.svc.personal_trigger.ledger.lock();
+            let run = &mut book.runs[0];
+            let mut latest = TriggerTurn::new(&event("300100", "300001", false)["message"], Value::Null, at + 30);
+            latest.status = Status::Completed;
+            run.turns.push(latest);
+            run.idle_since_ms = None;
+            run.finished_own_turn = None;
+            book.seen_trigger_message_ids.insert("300100".into(), at + 30);
+        }
+        limits(&fx, 0, 5);
+        fx.svc.reclaim_trigger_tabs(at + 3_600_000);
+        for (i, id) in ids.iter().enumerate() {
+            assert_eq!(fx.bridge.get_block(id).is_none(), i == usize::from(reused));
+        }
+        assert!(fx.bridge.get_block(&active).is_some() && fx.bridge.get_block(&focused).is_some());
+        assert!(fx.bridge.get_block("block:w1").is_some());
+    }
+}
+
+#[test]
+fn old_ledger_uses_last_update_and_live_ownership_survives_message_expiry() {
+    let fx = fixture();
+    let now = now_ms();
+    let id = managed(&fx, now - 60_000, Status::Completed);
+    let mut raw = serde_json::to_value(&*fx.svc.personal_trigger.ledger.lock()).unwrap();
+    for key in ["idle_since_ms", "finished_own_turn", "taken_over"] {
+        raw["runs"][0].as_object_mut().unwrap().remove(key);
+    }
+    let file = fx.svc.state_dir.join("feishu-personal-trigger-ledger.json");
+    write_private_file(&file, &serde_json::to_vec(&raw).unwrap()).unwrap();
+    *fx.svc.personal_trigger.ledger.lock() = Ledger::load(&fx.svc.state_dir);
+    limits(&fx, 4320, 0);
+    fx.svc.reclaim_trigger_tabs(now);
+    assert_eq!(fx.svc.personal_trigger.ledger.lock().runs[0].idle_since_ms, Some(now - 60_000));
+    let end = now - 60_000 + 72 * 3600_000;
+    fx.svc.personal_trigger.ledger.lock().prune(end);
+    assert!(fx.svc.personal_trigger.ledger.lock().seen_trigger_message_ids.is_empty());
+    fx.svc.reclaim_trigger_tabs(end);
+    assert!(fx.bridge.get_block(&id).is_none());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_smaller_limit_wakes_the_watcher_and_never_evicts_a_running_turn() {
+    let fx = fixture();
+    limits(&fx, 0, 0);
+    let at = now_ms() - 120_000;
+    let oldest = managed(&fx, at, Status::Completed);
+    let latest = managed(&fx, at + 1, Status::Completed);
+    let active = managed(&fx, at, Status::Running);
+    fx.svc.start_trigger_watcher();
+    fx.svc.update_config(&json!({"bridge":{"personal_trigger_max_idle_tabs":1}})).unwrap();
+    until(|| fx.bridge.get_block(&oldest).is_none()).await;
+    assert!(fx.bridge.get_block(&latest).is_some());
+    fx.svc.update_config(&json!({"bridge":{"personal_trigger_idle_close_minutes":1}})).unwrap();
+    until(|| fx.bridge.get_block(&latest).is_none()).await;
+    assert!(fx.bridge.get_block(&active).is_some());
+    fx.svc.shutdown();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_closed_trigger_reopens_cleanly_and_fetches_the_original_topic_without_replaying_messages() {
+    for manual in [false, true] {
+        let fx = provider_fixture(json!({}));
+        let svc = &fx.svc;
+        listen(svc).await;
+        let mut first = event("320001", "310001", false);
+        first["message"]["thread_id"] = "420001".into();
+        first["provider_reply_ref"]["thread_id"] = "420001".into();
+        svc.inbound_trigger(&first, false);
+        until(|| svc.personal_trigger.ledger.lock().runs[0].current().unwrap().status == Status::Running).await;
+        let run = svc.personal_trigger.ledger.lock().runs[0].clone();
+        let token = fx.bridge.launches.lock()[0]["env"]["FUGUE_TRIGGER_SESSION_TOKEN"].clone();
+        let answer = json!({"session_token":token, "text":"First reply"});
+        svc.trigger_reply(&answer, Some(&run.block_id)).await.unwrap();
+        if manual {
+            fx.bridge.sessions.lock().last_mut().unwrap().windows.clear();
+        } else {
+            svc.reclaim_trigger_tabs(now_ms() + 3_600_000);
+            assert!(fx.bridge.get_block(&run.block_id).is_none());
+            let saved = Ledger::load(&svc.state_dir);
+            assert!(saved.runs[0].block_id.is_empty());
+            assert_eq!(saved.runs[0].anchor_root_id, "310001");
+            assert!(saved.sent_reply_ids.contains_key("600001"));
+        }
+        svc.inbound_trigger(&first, false);
+        let mut next = event("320002", if manual { "310001" } else { "" }, false);
+        next["message"]["thread_id"] = "420001".into();
+        next["provider_reply_ref"]["thread_id"] = "420001".into();
+        svc.inbound_trigger(&next, false);
+        until(|| svc.personal_trigger.ledger.lock().runs.last().unwrap().current().unwrap().status == Status::Running)
+            .await;
+        let latest = svc.personal_trigger.ledger.lock().runs.last().unwrap().clone();
+        assert_ne!(latest.block_id, run.block_id);
+        assert_eq!(latest.anchor_root_id, "310001");
+        assert_eq!(latest.thread_id, "420001");
+        assert_eq!(fx.bridge.launches.lock().len(), 2);
+        let launch = fx.bridge.launches.lock()[1].clone();
+        assert!(field(&launch, "prompt").contains("previous"));
+        assert!(svc.trigger_reply(&answer, Some(&latest.block_id)).await.is_err());
+        let fresh = json!({"session_token":launch["env"]["FUGUE_TRIGGER_SESSION_TOKEN"], "text":"Second reply"});
+        svc.trigger_reply(&fresh, Some(&latest.block_id)).await.unwrap();
+        let requests = calls(&fx.dir.join("state/plugins/example"));
+        let fetches: Vec<_> = requests.iter().filter(|r| r[1] == "personal_trigger.fetch_context").collect();
+        assert_eq!(fetches.len(), 2);
+        assert_eq!(fetches[1][2]["quoted_only"], false);
+        assert_eq!(fetches[1][2]["root_id"], next["message"]["root_id"]);
+        assert_eq!(fetches[1][2]["thread_id"], "420001");
+        let replies: Vec<_> = requests.iter().filter(|r| r[1] == "personal_trigger.reply").collect();
+        assert_eq!(replies.len(), 2);
+        assert_eq!(replies[1][2]["provider_reply_ref"], next["provider_reply_ref"]);
+        assert_eq!(replies[1][2]["reply_in_thread"], true);
+        svc.shutdown();
+        svc.wait_for_trigger_shutdown().await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn finishing_the_sixth_trigger_wakes_cleanup_without_waiting_for_a_tick() {
+    let fx = provider_fixture(json!({}));
+    let at = now_ms() - 60_000;
+    let ids: Vec<_> = (0..5).map(|i| managed(&fx, at + i, Status::Completed)).collect();
+    let svc = &fx.svc;
+    listen(svc).await;
+    svc.inbound_trigger(&event("320001", "", false), false);
+    until(|| svc.personal_trigger.ledger.lock().runs.last().unwrap().current().unwrap().status == Status::Running)
+        .await;
+    let run = svc.personal_trigger.ledger.lock().runs.last().unwrap().clone();
+    let token = fx.bridge.launches.lock()[5]["env"]["FUGUE_TRIGGER_SESSION_TOKEN"].clone();
+    assert!(fx.bridge.get_block(&ids[0]).is_some());
+    svc.trigger_reply(&json!({"session_token":token,"text":"Answer"}), Some(&run.block_id)).await.unwrap();
+    until(|| fx.bridge.get_block(&ids[0]).is_none()).await;
+    assert!(ids[1..].iter().all(|id| fx.bridge.get_block(id).is_some()));
+    assert!(fx.bridge.get_block(&run.block_id).is_some());
+    svc.shutdown();
+    svc.wait_for_trigger_shutdown().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_periodic_sweep_revisits_an_expired_tab_after_focus_moves_away() {
+    let fx = fixture();
+    limits(&fx, 1, 0);
+    let id = managed(&fx, now_ms() - 61_000, Status::Completed);
+    fx.bridge.sessions.lock()[0].active_window_id = Some(format!("window:{id}"));
+    fx.svc.start_trigger_watcher();
+    tokio::time::sleep(Duration::from_secs(16)).await;
+    assert!(fx.bridge.get_block(&id).is_some());
+    fx.bridge.sessions.lock()[0].active_window_id = None;
+    tokio::time::sleep(Duration::from_secs(16)).await;
+    assert!(fx.bridge.get_block(&id).is_none());
+    fx.svc.shutdown();
+}
+
+#[test]
+fn the_last_trigger_turn_is_the_baseline_and_background_work_delays_the_idle_clock() {
+    use fugue_protocol::BlockActivity;
+    let fx = fixture();
+    limits(&fx, 1, 0);
+    let at = now_ms();
+    let id = managed(&fx, at, Status::Completed);
+    let mut activity = BlockActivity::idle(at);
+    activity.own_turn = 4;
+    activity.background = Some(
+        serde_json::from_value(json!({
+            "phase":"turn_ended", "own_turn_over":true, "agents":0, "shells":1, "other":0, "tasks":[]
+        }))
+        .unwrap(),
+    );
+    fx.bridge.sessions.lock()[0].windows[1].blocks[0].activity = Some(activity.clone());
+    fx.svc.finish_trigger_tab(&mut fx.svc.personal_trigger.ledger.lock().runs[0]);
+    fx.svc.reclaim_trigger_tabs(at + 90_000);
+    assert!(fx.bridge.get_block(&id).is_some());
+    activity.background = None;
+    fx.bridge.sessions.lock()[0].windows[1].blocks[0].activity = Some(activity);
+    fx.svc.reclaim_trigger_tabs(at + 120_000);
+    let run = fx.svc.personal_trigger.ledger.lock().runs[0].clone();
+    assert_eq!(run.idle_since_ms, Some(at + 120_000));
+    assert!(!run.taken_over);
+    fx.svc.reclaim_trigger_tabs(at + 180_000);
+    assert!(fx.bridge.get_block(&id).is_none());
 }

@@ -39,7 +39,7 @@ final class ServerSettingsRenderTests: XCTestCase {
             let view = FeishuPersonalTriggerSection(store: store)
                 .environment(\.settingsLocalizer, .serverSettings)
                 .background(Color(nsColor: .windowBackgroundColor))
-            let data = try render(view, size: NSSize(width: 455, height: 540), dark: dark)
+            let data = try render(view, size: NSSize(width: 455, height: 690), dark: dark)
             XCTAssertGreaterThan(data.count, 10_000)
             try data.write(to: outputDirectory.appendingPathComponent(dark ? "trigger-zh.png" : "trigger-en.png"))
         }

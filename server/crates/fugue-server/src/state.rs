@@ -136,6 +136,8 @@ pub const SERVER_FEATURES: &[&str] = &[
     // `window.note_focus {block_id}` and windows' `recent_focus`: panes in the order they were
     // last focused, by any client (the app's stacked tab icons).
     FOCUS_ORDER_FEATURE,
+    // A desktop window reports the tab it actually shows, independently of pane focus.
+    "window_view.v1",
     // `block.submit_prompt {block_id, text}`: a prompt typed and submitted with one Enter once
     // the screen shows it (`fugue_feishu::agent_input`), for Fugue Agents' desktop.
     crate::rpc::SUBMIT_PROMPT_FEATURE,
@@ -1824,6 +1826,16 @@ impl SessionRecord {
 struct Registry {
     sessions: Vec<SessionRecord>,
     blocks: HashMap<String, Arc<BlockActor>>,
+    /// Selection belongs to a view on one connection. Mirrors may show different tabs.
+    views: HashMap<(u64, Uuid), String>,
+    /// A session's first background window is active by default, even when nobody sees it.
+    explicit_focus: HashMap<String, String>,
+}
+
+impl Registry {
+    fn viewed(&self, window: &str) -> bool {
+        self.views.values().any(|id| id == window) || self.explicit_focus.values().any(|id| id == window)
+    }
 }
 
 /// A Deck switch launches a sibling, then closes the old agent. A remote
@@ -2794,11 +2806,36 @@ impl ServerState {
         Ok(block_snap)
     }
 
+    pub(crate) fn note_window_view(&self, connection: u64, view: Uuid, window: Option<&str>) -> Result<()> {
+        let mut reg = self.registry.write();
+        let key = (connection, view);
+        if let Some(window) = window {
+            let id = normalize_id(window, "window");
+            let session = reg.sessions.iter().find(|s| s.windows.iter().any(|w| w.id == id))
+                .ok_or_else(|| anyhow!("window no longer exists"))?.id.clone();
+            reg.explicit_focus.remove(&session);
+            reg.views.insert(key, id);
+        } else {
+            reg.views.remove(&key);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn forget_window_views(&self, connection: u64) {
+        self.registry.write().views.retain(|(id, _), _| *id != connection);
+    }
+
     pub fn close_block(&self, block_id: &str) -> Result<()> {
         self.close_block_checked(block_id, None)
     }
 
     pub(crate) fn close_block_checked(&self, block_id: &str, handoff: Option<CloseHandoff>) -> Result<()> {
+        self.close_block_if_unchanged(block_id, handoff, None).map(|_| ())
+    }
+
+    fn close_block_if_unchanged(
+        &self, block_id: &str, handoff: Option<CloseHandoff>, idle: Option<(&BlockSnapshot, Option<i64>)>,
+    ) -> Result<bool> {
         let target = normalize_id(block_id, "block");
         let (removed_actor, session_id, window_id, session_ended) = {
             let mut reg = self.registry.write();
@@ -2814,6 +2851,15 @@ impl ServerState {
                         .ok_or_else(|| anyhow!("handoff replacement is missing"))
                 }).transpose()?;
                 let meta = actor.meta.read();
+                // Neither a focus change nor an input/activity update may slip between
+                // the idle check and removal. Ordinary output alone does not imply input.
+                if let Some((expected, input)) = idle {
+                    if reg.viewed(&meta.window_id) || meta.last_user_input_ms != input
+                        || meta.to_snapshot(expected.output_seq) != *expected
+                    {
+                        return Ok(false);
+                    }
+                }
                 let next = replacement.as_ref().map(|other| other.meta.read());
                 if let (Some(check), Some(other)) = (&handoff, next.as_ref()) {
                     if !check.matches(&meta, other) {
@@ -2838,6 +2884,7 @@ impl ServerState {
             }
             if let Some(idx) = remove_session {
                 reg.sessions.remove(idx);
+                reg.explicit_focus.remove(&session_id);
             }
             (
                 actor,
@@ -2860,7 +2907,7 @@ impl ServerState {
             // The session's last terminal: clients drop the session as `session.destroy` has them.
             self.emit_event("session.closed", Some(session_id), None, None, json!({}));
         }
-        Ok(())
+        Ok(true)
     }
 
     pub fn close_window(&self, window_id: &str) -> Result<()> {
@@ -2889,6 +2936,9 @@ impl ServerState {
                 }
             }
             let sid = found_session.ok_or_else(|| anyhow!("window not found: {target}"))?;
+            if session_ended {
+                reg.explicit_focus.remove(&sid);
+            }
             let actors: Vec<Arc<BlockActor>> = block_ids
                 .into_iter()
                 .filter_map(|id| reg.blocks.remove(&id))
@@ -2924,6 +2974,7 @@ impl ServerState {
                 .position(|s| s.id == target)
                 .ok_or_else(|| anyhow!("session not found: {target}"))?;
             let session = reg.sessions.remove(idx);
+            reg.explicit_focus.remove(&target);
             let mut actors = Vec::new();
             for win in session.windows {
                 for bid in win.all_block_ids() {
@@ -3018,7 +3069,9 @@ impl ServerState {
                     break;
                 }
             }
-            found.ok_or_else(|| anyhow!("block not found: {target}"))?
+            let pair = found.ok_or_else(|| anyhow!("block not found: {target}"))?;
+            reg.explicit_focus.insert(pair.0.clone(), pair.1.clone());
+            pair
         };
         self.emit_event(
             "block.focused",
@@ -3068,7 +3121,9 @@ impl ServerState {
                     break;
                 }
             }
-            found.ok_or_else(|| anyhow!("window not found: {target}"))?
+            let id = found.ok_or_else(|| anyhow!("window not found: {target}"))?;
+            reg.explicit_focus.insert(id.clone(), target.clone());
+            id
         };
         self.emit_event(
             "window.focused",
@@ -3906,6 +3961,14 @@ impl ServerBridge for StateBridge {
 
     fn block_last_user_input_ms(&self, block_id: &str) -> Option<i64> {
         self.0.get_block(block_id).and_then(|b| b.meta.read().last_user_input_ms)
+    }
+
+    fn trigger_tab_viewed(&self, block: &BlockSnapshot) -> bool {
+        self.0.registry.read().viewed(&block.window_id)
+    }
+
+    fn close_idle_trigger_block(&self, block: &BlockSnapshot, last_input: Option<i64>) -> Result<bool> {
+        self.0.close_block_if_unchanged(&block.block_id, None, Some((block, last_input)))
     }
 
     fn block_restored_at_ms(&self, block_id: &str) -> Option<i64> {

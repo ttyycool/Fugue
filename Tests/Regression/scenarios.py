@@ -10279,6 +10279,20 @@ def dark_theme_picker(d):
 
 
 
+@scenario('settings-trigger-tab-limits', 'settings', server=True)
+def settings_trigger_tab_limits(d):
+    """Save independent tab limits without enabling the personal trigger or a provider."""
+    d.op('toggle', value='settings:integrations')
+    d.wait_settings()
+    d.wait_server_settings()
+    d.expect(lambda w: w['serverSettings']['personalTriggerAvailable']
+             and not w['serverSettings']['triggerLimitsApplied'], 'default trigger limits')
+    d.op('toggle', value='settingsTriggerLimits')
+    d.expect(lambda w: w['serverSettings']['triggerLimitsApplied']
+             and not w['serverSettings']['personalTriggerEnabled'],
+             'disable timed closing and keep three idle trigger tabs without starting a listener')
+
+
 @scenario('settings-feishu-topic-routing', 'settings')
 def settings_feishu_topic_routing(d):
     """Settings › Integrations › Feishu › Topic Routing compact card and popup management sheet."""

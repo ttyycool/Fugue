@@ -137,6 +137,7 @@ extension WorkspaceModel {
         self.remoteHostID = client.remoteHostID
         self.remoteHostName = client.remoteHostName
         reconcileServerSession(session, client: client)
+        if window != nil { reportServerView(selectedTab) }
         loadServerRelays(client: client)
 
         let expectedSessionID = serverSessionID

@@ -1,6 +1,7 @@
 //! Owner-only, reply-scoped Feishu conversations. No bot topic is created for these panes.
 mod ledger;
 mod prompt;
+mod reclaim;
 mod reply;
 mod supervisor;
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub(crate) struct PersonalTriggerState {
     listener: Mutex<Option<supervisor::Listener>>,
     serial: Arc<tokio::sync::Mutex<()>>,
     watcher: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    pub(crate) reclaim: Arc<tokio::sync::Notify>,
     revision: AtomicU64,
     shutting_down: std::sync::atomic::AtomicBool,
 }
@@ -48,6 +50,7 @@ impl PersonalTriggerState {
             supervisors: Default::default(),
             serial: Default::default(),
             watcher: Default::default(),
+            reclaim: Default::default(),
             revision: AtomicU64::new(0),
             shutting_down: Default::default(),
         }
@@ -231,11 +234,17 @@ impl FeishuService {
             let previous = active.status;
             if active.active() {
                 active.status = Status::Stopped;
+                // The live delivery mutex still protects any in-flight chunks.
+                active.delivery_pending = false;
                 active.updated_at_ms = now;
                 if let Some(task) = active.preparing.take() {
                     task.abort();
                 }
             }
+            if matches!(previous, Status::Preparing | Status::Running) {
+                self.finish_trigger_tab(run);
+            }
+            run.stopping += 1;
             let run = run.clone();
             book.seen_trigger_message_ids.insert(msg.into(), now);
             let _ = book.save();
@@ -257,6 +266,13 @@ impl FeishuService {
         });
         let root = field(m, "root_id");
         let i = reuse.unwrap_or_else(|| {
+            // A reclaimed thread can return with only its thread ID. Retain its
+            // original root for later lookups, but always fetch fresh context.
+            let anchor = if root.is_empty() {
+                index.map(|i| book.runs[i].anchor_root_id.clone()).unwrap_or_else(|| msg.into())
+            } else {
+                root.into()
+            };
             book.runs.push(TriggerRun {
                 run_id: uuid::Uuid::new_v4().to_string(),
                 domain: field(params, "domain").into(),
@@ -266,7 +282,7 @@ impl FeishuService {
                 open_chat_id: field(m, "open_chat_id").into(),
                 chat_type: field(m, "chat_type").into(),
                 is_thread_chat: m["is_thread_chat"] == true,
-                anchor_root_id: if root.is_empty() { msg } else { root }.into(),
+                anchor_root_id: anchor,
                 thread_id: field(m, "thread_id").into(),
                 ..Default::default()
             });
@@ -278,6 +294,13 @@ impl FeishuService {
             run.open_chat_id = field(m, "open_chat_id").into();
         }
         let follow_up = reuse.is_some();
+        if follow_up {
+            // A manual turn could have arrived between sweeps. Preserve the exemption
+            // before this trigger types its own follow-up into the same terminal.
+            self.observe_trigger_owner(run);
+            run.idle_since_ms = None;
+            run.finished_own_turn = None;
+        }
         let parent = field(m, "parent_id");
         let fetch = !follow_up
             || !parent.is_empty() && !run.contains(parent)
@@ -294,6 +317,7 @@ impl FeishuService {
         // Only the latest instruction may deliver an answer for this terminal.
         if let Some(old) = run.turns.last_mut().filter(|t| t.active()) {
             old.status = Status::Stopped;
+            old.delivery_pending = false;
             if let Some(task) = old.preparing.take() {
                 task.abort();
             }
@@ -488,6 +512,7 @@ impl FeishuService {
             let _ = book.save();
             self.personal_trigger.bump();
             self.reactions(run.clone(), false);
+            self.personal_trigger.reclaim.notify_one();
         }
     }
 

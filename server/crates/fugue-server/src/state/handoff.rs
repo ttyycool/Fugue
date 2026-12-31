@@ -148,6 +148,8 @@ pub(crate) struct BlockCarry {
     pub own_command: Option<super::own_command_run::CommandRun>,
     #[serde(default)]
     pub activity: Option<ActivityCarry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_user_input_ms: Option<i64>,
     /// The output sequence number the snapshot is at.
     #[serde(default)]
     pub output_seq: u64,
@@ -194,6 +196,7 @@ impl BlockActor {
             agent_resume: m.agent_resume.clone(),
             own_command: m.own_command.launched.clone(),
             activity: Some(m.activity.carry()),
+            last_user_input_ms: m.last_user_input_ms,
             output_seq,
             snapshot,
             holder,
@@ -775,7 +778,7 @@ fn metadata_from_carry(b: &BlockCarry, session_id: &str, window_id: &str, pid: i
         agent_title: b.agent_title.clone(),
         agent_resume: b.agent_resume.clone(),
         own_command: super::own_command_run::OwnRun::carried(b.own_command.clone()),
-        last_user_input_ms: None,
+        last_user_input_ms: b.last_user_input_ms,
         restored_at_ms: None,
     }
 }
@@ -931,4 +934,26 @@ fn write_atomically(path: &PathBuf, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trigger_input_evidence_survives_handoff_and_old_snapshots_still_load() {
+        let mut raw = serde_json::json!({
+            "block_id":"block:one", "window_id":"window:one", "session_id":"session:one",
+            "title":"Terminal", "program_name":"sh", "cwd":"/", "cols":80, "rows":24,
+            "cell_width":8, "cell_height":16, "pid":1, "foreground_group":1
+        });
+        for input in [None, Some(42_i64)] {
+            if let Some(at) = input {
+                raw["last_user_input_ms"] = at.into();
+            }
+            let carry: BlockCarry = serde_json::from_value(raw.clone()).unwrap();
+            let meta = metadata_from_carry(&carry, &carry.session_id, &carry.window_id, carry.pid, 100);
+            assert_eq!(meta.last_user_input_ms, input);
+        }
+    }
 }

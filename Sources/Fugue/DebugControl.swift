@@ -900,6 +900,20 @@ final class DebugControlServer {
                     }
                     bridge.bumpTopicRoutingRevision()
                 }
+            case "settingsTriggerLimits":
+                let env = ProcessInfo.processInfo.environment
+                guard env["FUGUE_STATE_DIR"] != nil, env["FUGUE_NO_MENU_BAR_HELPER"] == "1" else {
+                    throw DebugFailure("Trigger settings require an isolated server")
+                }
+                try MainActor.assumeIsolated {
+                    guard let store = TerminalServerSettings.shared.store else {
+                        throw DebugFailure("Open server settings first")
+                    }
+                    Task { @MainActor in
+                        _ = await store.patchFeishu(["bridge": ["personal_trigger_idle_close_minutes": 0,
+                                                                 "personal_trigger_max_idle_tabs": 3]])
+                    }
+                }
             case "settingsWebShell:on", "settingsWebShell:off":
                 // Exercise the same async store as the toggle, only in the isolated regression instance.
                 let env = ProcessInfo.processInfo.environment
@@ -1234,6 +1248,8 @@ final class DebugControlServer {
             return ["runsOnServer": settings.runsOnServer, "connected": store?.isConnected ?? false,
                     "hasReadEverything": store?.hasReadEverything ?? false,
                     "rejectedHostProbe": Self.rejectedHostProbe,
+                    "triggerLimitsApplied": store?.feishuConfig?.bridge["personal_trigger_idle_close_minutes"] as? Int == 0
+                        && store?.feishuConfig?.bridge["personal_trigger_max_idle_tabs"] as? Int == 3,
                     "personalTriggerAvailable": store?.supports("feishu_personal_trigger.v1") ?? false,
                     "personalTriggerEnabled": store?.feishuConfig?.bridgeBool("personal_trigger_enabled", default: false) ?? false,
                     "personalSendingFooterAvailable": store?.supports("feishu_send_as_user_footer.v1") ?? false,

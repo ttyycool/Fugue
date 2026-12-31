@@ -49,13 +49,3 @@ public extension CodablePreference {
             }
     }
 }
-
-public extension Encodable {
-    func toJSONObject() -> [String: Any]? {
-        guard let data = try? JSONEncoder().encode(self),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return nil
-        }
-        return object
-    }
-}

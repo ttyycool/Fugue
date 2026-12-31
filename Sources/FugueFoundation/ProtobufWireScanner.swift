@@ -160,29 +160,3 @@ public struct ProtobufWireScanner: Sendable {
         return result
     }
 }
-
-public enum ProtobufWireEncoder {
-    public static func appendVarint(_ value: UInt64, to data: inout Data) {
-        var v = value
-        while v >= 0x80 {
-            data.append(UInt8((v & 0x7F) | 0x80))
-            v >>= 7
-        }
-        data.append(UInt8(v))
-    }
-
-    public static func appendVarintField(_ fieldNumber: Int, value: UInt64, to data: inout Data) {
-        appendVarint(UInt64((fieldNumber << 3) | 0), to: &data)
-        appendVarint(value, to: &data)
-    }
-
-    public static func appendBytesField(_ fieldNumber: Int, value: Data, to data: inout Data) {
-        appendVarint(UInt64((fieldNumber << 3) | 2), to: &data)
-        appendVarint(UInt64(value.count), to: &data)
-        data.append(value)
-    }
-
-    public static func appendStringField(_ fieldNumber: Int, value: String, to data: inout Data) {
-        appendBytesField(fieldNumber, value: Data(value.utf8), to: &data)
-    }
-}

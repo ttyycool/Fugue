@@ -160,6 +160,8 @@ struct Feishu {
     failing_reply: Mutex<Option<(usize, String)>>,
     /// While set, every new card fails with it.
     refusing_cards: Mutex<Option<String>>,
+    /// Signal the next patch and leave it pending until its caller is cancelled.
+    stall_patch: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
     /// What happens while the next card is updated.
     on_patch: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// The images uploaded: the bot, the name and the bytes. The n-th gets the key `img_<n>`.
@@ -255,6 +257,10 @@ impl FeishuMessenger for Feishu {
     }
     fn patch_card<'a>(&'a self, _: &'a FeishuConfigDto, message_id: &'a str, card: &'a Value) -> BoxFuture<'a, Result<()>> {
         *self.patch_attempts.lock().entry(message_id.into()).or_default() += 1;
+        if let Some(started) = self.stall_patch.lock().take() {
+            let _ = started.send(());
+            return Box::pin(std::future::pending());
+        }
         if let Some(happens) = self.on_patch.lock().take() {
             happens();
         }
@@ -929,7 +935,10 @@ struct AgyFilesTrackA {
 }
 
 impl TrackASource for AgyFilesTrackA {
-    fn read(&self, _: &BlockSnapshot, include_thinking: bool) -> Option<TrackAReading> {
+    fn read(&self, block: &BlockSnapshot, include_thinking: bool) -> Option<TrackAReading> {
+        if block.agent.as_deref() != Some("agy") {
+            return None;
+        }
         let path = crate::deck_log::agy::log_path(&self.logs.join(fugue_agents::logs::agy::FULL_TRANSCRIPT));
         if !path.is_file() {
             return None;
@@ -1010,6 +1019,85 @@ fn sent_cards(feishu: &Feishu) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_sync_reloads_mid_patch_and_streams_the_next_agy_turn() {
+    use crate::deck_log::agy::tests::write_agy_logs;
+    let fx = fixture();
+    let logs = fx.dir.join("gemini/brain/example/.system_generated/logs");
+    let turns = agy_first_turns();
+    write_agy_logs(&logs, &turns[..1], true, true);
+    let initial = bound_agy(&fx, &logs).await;
+    assert_eq!(initial.activity_state, TopicActivityState::Working);
+    let first = initial.shown.unwrap().turn_id.unwrap();
+
+    write_agy_logs(&logs, &turns[..2], true, true);
+    let (started, pending) = tokio::sync::oneshot::channel();
+    *fx.feishu.stall_patch.lock() = Some(started);
+    let svc = fx.svc.clone();
+    let pump = tokio::spawn(async move { svc.sync_tick().await });
+    let task = pump.abort_handle();
+    *fx.svc.card_pump_task.lock() = Some(pump);
+    tokio::time::timeout(Duration::from_secs(5), pending).await.unwrap().unwrap();
+    assert!(fx.svc.sync.locks.describe_holder(BLOCK).contains("held by sync"));
+
+    // Reload without starting any network tasks. The replacement pump uses the same service.
+    let cfg = fx.svc.get_config();
+    fx.svc.replace_config_quietly(FeishuConfigDto::default());
+    fx.svc.reconcile_runtime();
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    assert!(task.is_finished());
+    tokio::time::advance(Duration::from_secs(7200)).await;
+    fx.svc.replace_config_quietly(cfg);
+    write_agy_logs(&logs, &turns, true, true);
+    fx.bridge.set_phase(BLOCK, Phase::Done, 2);
+    fx.bridge.add("block:other", Some("codex"));
+    fx.svc.sync_tick().await;
+    assert!(fx.svc.topics.read().binding("block:other").is_some());
+    assert!(!fx.svc.sync.locks.is_locked(BLOCK), "{}", fx.svc.sync.locks.describe_holder(BLOCK));
+    // The long first answer and the next turn exceed the limit of two new cards per pass.
+    fx.svc.sync_tick().await;
+    let resumed = binding(&fx).unwrap();
+    assert_eq!(resumed.activity_state, TopicActivityState::Done);
+    let shown = resumed.shown.unwrap();
+    assert_ne!(shown.turn_id.unwrap(), first);
+    assert_eq!(shown.last_card, LastCard::Done);
+    assert!(cards_text(&fx).contains("Second answer."));
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_sync_times_out_a_stalled_patch_and_retries_on_the_next_tick() {
+    let fx = fixture();
+    let mut topic = bound(&fx).await;
+    let ctx = fx.svc.block_context(BLOCK).unwrap();
+    // A forced refresh of an idle topic, with no new terminal output to trigger another tick.
+    assert_eq!(fx.svc.sync.pane(BLOCK).last_synced, Some(ctx.revision()));
+    topic.tab_title = "Old title".into();
+    fx.svc.topics.write().set_binding(topic);
+    let (started, mut pending) = tokio::sync::oneshot::channel();
+    *fx.feishu.stall_patch.lock() = Some(started);
+    let pass = fx.svc.sync_block(&ctx, true, false);
+    let result = tokio::time::timeout(Duration::from_secs(180), pass).await.expect("the pass has its own deadline");
+    pending.try_recv().unwrap();
+    assert!(result.unwrap_err().to_string().contains("timed out"));
+    assert!(!fx.svc.sync.locks.is_locked(BLOCK));
+    fx.svc.sync_tick().await;
+    assert_eq!(binding(&fx).unwrap().tab_title, ctx.tab_title());
+}
+
+#[tokio::test]
+async fn interrupted_sync_contains_a_panicking_patch_and_continues_the_pass() {
+    let fx = fixture();
+    bound(&fx).await;
+    fx.bridge.set_phase(BLOCK, Phase::Working, 1);
+    fx.bridge.add("block:other", Some("codex"));
+    *fx.feishu.on_patch.lock() = Some(Box::new(|| panic!("broken patch")));
+    fx.svc.sync_tick().await;
+    assert!(fx.svc.topics.read().binding("block:other").is_some());
+    assert!(!fx.svc.sync.locks.is_locked(BLOCK));
+    fx.svc.sync_tick().await;
+    assert_eq!(binding(&fx).unwrap().activity_state, TopicActivityState::Working);
 }
 
 /// The server read Antigravity's compact log, whose ids count up from its byte offsets, until an

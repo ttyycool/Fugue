@@ -316,17 +316,16 @@ impl FeishuService {
         for message_id in ready {
             let Some(block_id) = self.sync.images.late.lock().get(&message_id).map(|late| late.block_id.clone()) else { continue };
             // Something else is at work on the topic: the next pass looks again.
-            if !self.sync.locks.try_lock(&block_id, "late images") {
-                continue;
-            }
+            let Some(_guard) = self.sync.locks.try_acquire(&block_id, "late images") else { continue };
             let late = self.sync.images.late.lock().remove(&message_id);
             if let Some(late) = late {
-                if let Err(err) = self.patch_session_card(cfg, &block_id, &message_id, &late.card).await {
-                    warn!(card = %message_id, error = %err, "failed to add its images to a card");
+                let patch = self.patch_session_card(cfg, &block_id, &message_id, &late.card);
+                match super::bounded_sync(patch).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(err)) | Err(err) => warn!(card = %message_id, error = %err, "failed to add its images to a card"),
                 }
                 self.sync.images.forget_card(&message_id);
             }
-            self.sync.locks.unlock(&block_id);
         }
     }
 }

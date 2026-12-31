@@ -959,11 +959,11 @@ impl FeishuService {
         {
             return RelaunchOutcome::BlockBusy;
         }
-        if !self.sync.locks.wait_for_idle_and_lock(&block_id, "relaunch_agent", Some(BLOCK_LOCK_TIMEOUT)).await {
+        let Some(guard) = self.sync.locks.acquire(&block_id, "relaunch_agent", BLOCK_LOCK_TIMEOUT).await else {
             return RelaunchOutcome::BlockBusy;
-        }
+        };
         let outcome = self.relaunch_locked(&block_id, agent, command.map(|(id, _)| id), group, prompt, requester).await;
-        self.sync.locks.unlock(&block_id);
+        drop(guard);
         if outcome == RelaunchOutcome::Started {
             let task = prompt.trim();
             if !task.is_empty() && !task.starts_with('/') {

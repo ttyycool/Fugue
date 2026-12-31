@@ -6,6 +6,7 @@
 
 use super::super::messenger::MessageTarget;
 use super::super::proactive::TargetResolution;
+use super::super::topics::locks::BlockGuard;
 use super::*;
 
 /// How long a message waits for a sync of its topic to finish. It is sent anyway: the CLI waits
@@ -40,27 +41,22 @@ impl FeishuService {
     }
 
     /// Before such a message: takes the block's topic, and brings its cards up to what the agent
-    /// has written, which belongs above the message. False when the topic is busy, or topics are off.
-    pub(crate) async fn hold_cards_for_message(&self, block_id: &str) -> bool {
+    /// has written, which belongs above the message. Keep the guard until the card is closed.
+    pub(crate) async fn hold_cards_for_message<'a>(&'a self, block_id: &'a str) -> Option<BlockGuard<'a>> {
         if !self.get_config().enabled {
-            return false;
+            return None;
         }
-        let Some(ctx) = self.block_context(block_id) else { return false };
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "own_message", Some(LOCK_TIMEOUT)).await {
-            return false;
+        let ctx = self.block_context(block_id)?;
+        let guard = self.sync.locks.acquire(block_id, "own_message", LOCK_TIMEOUT).await?;
+        if let Err(err) = self.sync_block_locked(&ctx, true, false).await {
+            warn!(block = %block_id, error = %err, "Feishu sync of a topic failed");
         }
-        let existing = self.topics.read().binding(block_id).cloned();
-        if let Some(existing) = existing {
-            if let Err(err) = self.sync_bound(&ctx, existing, true).await {
-                warn!(block = %block_id, error = %err, "Feishu sync of a topic failed");
-            }
-        }
-        true
+        Some(guard)
     }
 
     /// After it: the messages that went out (`sent`) are the topic's own, as its cards are, so that
-    /// a reply to one reaches the terminal; the card above them is closed, and the topic let go.
-    pub(crate) async fn release_cards_after_message(&self, block_id: &str, sent: &[String]) {
+    /// a reply to one reaches the terminal. Close the card above them before releasing the guard.
+    pub(crate) async fn close_cards_after_message(&self, block_id: &str, sent: &[String]) {
         if !sent.is_empty() {
             let binding = self.topics.read().binding(block_id).cloned();
             if let Some(mut binding) = binding {
@@ -71,7 +67,6 @@ impl FeishuService {
             }
             self.close_card_above_message(block_id).await;
         }
-        self.sync.locks.unlock(block_id);
     }
 
     async fn close_card_above_message(&self, block_id: &str) {

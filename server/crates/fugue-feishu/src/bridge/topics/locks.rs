@@ -7,6 +7,7 @@
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::time::Instant;
@@ -28,8 +29,22 @@ struct Holder {
 /// The blocks an operation is working on, with what holds each and since when.
 #[derive(Debug, Default)]
 pub struct BlockLocks {
-    held: Mutex<HashMap<String, Holder>>,
+    held: Mutex<HashMap<String, Arc<Holder>>>,
     released: Notify,
+}
+
+/// The task holding a block can be aborted at any await, including during a settings reload.
+#[must_use = "dropping the guard releases the block"]
+pub(crate) struct BlockGuard<'a> {
+    locks: &'a BlockLocks,
+    block_id: &'a str,
+    owner: Arc<Holder>,
+}
+
+impl Drop for BlockGuard<'_> {
+    fn drop(&mut self) {
+        self.locks.release(self.block_id, Some(&self.owner));
+    }
 }
 
 impl BlockLocks {
@@ -37,10 +52,26 @@ impl BlockLocks {
         Self::default()
     }
 
+    /// Takes a free block for the calling task, until its guard goes out of scope.
+    pub(crate) fn try_acquire<'a>(&'a self, block_id: &'a str, holder: &str) -> Option<BlockGuard<'a>> {
+        let owner = self.try_take(block_id, holder)?;
+        Some(BlockGuard { locks: self, block_id, owner })
+    }
+
+    /// Waits up to the given limit for a guard. No operation holds the map lock while waiting.
+    pub(crate) async fn acquire<'a>(&'a self, block_id: &'a str, holder: &str, timeout: Duration) -> Option<BlockGuard<'a>> {
+        let owner = self.wait_for_holder(block_id, holder, Some(timeout)).await?;
+        Some(BlockGuard { locks: self, block_id, owner })
+    }
+
     /// Waits until no other operation works on the block, then takes it for `holder`. False,
     /// without the block, when `timeout` runs out. A wait past `SLOW_LOCK_WARNING_AFTER` is logged
     /// with what holds the block.
     pub async fn wait_for_idle_and_lock(&self, block_id: &str, holder: &str, timeout: Option<Duration>) -> bool {
+        self.wait_for_holder(block_id, holder, timeout).await.is_some()
+    }
+
+    async fn wait_for_holder(&self, block_id: &str, holder: &str, timeout: Option<Duration>) -> Option<Arc<Holder>> {
         let started = Instant::now();
         let mut warned = false;
         loop {
@@ -48,12 +79,8 @@ impl BlockLocks {
             tokio::pin!(released);
             // Registered before the check, so a release between the check and the wait wakes it.
             released.as_mut().enable();
-            {
-                let mut held = self.held.lock();
-                if !held.contains_key(block_id) {
-                    held.insert(block_id.to_string(), Holder { holder: holder.to_string(), since: Instant::now() });
-                    return true;
-                }
+            if let Some(owner) = self.try_take(block_id, holder) {
+                return Some(owner);
             }
             let waited = started.elapsed();
             if let Some(timeout) = timeout {
@@ -63,7 +90,7 @@ impl BlockLocks {
                         waited.as_secs_f64(),
                         self.describe_holder(block_id)
                     );
-                    return false;
+                    return None;
                 }
             }
             if !warned && waited >= SLOW_LOCK_WARNING_AFTER {
@@ -90,12 +117,17 @@ impl BlockLocks {
 
     /// Takes the block for `holder` if nothing holds it; whether it did.
     pub fn try_lock(&self, block_id: &str, holder: &str) -> bool {
+        self.try_take(block_id, holder).is_some()
+    }
+
+    fn try_take(&self, block_id: &str, holder: &str) -> Option<Arc<Holder>> {
         let mut held = self.held.lock();
-        let free = !held.contains_key(block_id);
-        if free {
-            held.insert(block_id.to_string(), Holder { holder: holder.to_string(), since: Instant::now() });
+        if held.contains_key(block_id) {
+            return None;
         }
-        free
+        let owner = Arc::new(Holder { holder: holder.to_string(), since: Instant::now() });
+        held.insert(block_id.to_string(), owner.clone());
+        Some(owner)
     }
 
     /// Takes the block for `holder` without waiting (the app's `lockPane`: it is meant for a
@@ -103,15 +135,24 @@ impl BlockLocks {
     pub fn lock(&self, block_id: &str, holder: &str) {
         self.held
             .lock()
-            .insert(block_id.to_string(), Holder { holder: holder.to_string(), since: Instant::now() });
+            .insert(block_id.to_string(), Arc::new(Holder { holder: holder.to_string(), since: Instant::now() }));
     }
 
     /// Releases the block and wakes its waiters.
     pub fn unlock(&self, block_id: &str) {
-        let removed = self.held.lock().remove(block_id).is_some();
-        if removed {
-            self.released.notify_waiters();
+        self.release(block_id, None);
+    }
+
+    fn release(&self, block_id: &str, owner: Option<&Arc<Holder>>) {
+        let mut held = self.held.lock();
+        let Some(current) = held.get(block_id) else { return };
+        // A reset may have let a new operation take the same block.
+        if owner.is_some_and(|owner| !Arc::ptr_eq(owner, current)) {
+            return;
         }
+        held.remove(block_id);
+        drop(held);
+        self.released.notify_waiters();
     }
 
     pub fn is_locked(&self, block_id: &str) -> bool {

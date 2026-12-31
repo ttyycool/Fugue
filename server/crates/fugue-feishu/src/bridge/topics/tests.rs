@@ -789,6 +789,29 @@ async fn a_waiter_takes_the_block_as_soon_as_it_is_released() {
     assert!(!locks.is_locked("block:p") && !locks.is_locked("block:q"));
 }
 
+#[tokio::test(start_paused = true)]
+async fn dropping_a_guard_wakes_waiters_and_only_releases_its_own_block() {
+    let locks = BlockLocks::new();
+    let old = locks.try_acquire("block:p", "sync").unwrap();
+    locks.clear();
+    let current = locks.try_acquire("block:p", "sync").unwrap();
+    let other = locks.try_acquire("block:q", "sync").unwrap();
+    drop(old);
+    assert!(locks.try_acquire("block:p", "sync").is_none());
+
+    let waiting = locks.acquire("block:p", "prompt", Duration::from_secs(30));
+    tokio::pin!(waiting);
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    drop(current);
+    let guard = futures_util::poll!(&mut waiting).map(Option::unwrap);
+    assert!(guard.is_ready());
+    assert!(locks.describe_holder("block:p").contains("prompt"));
+    drop(guard);
+    assert!(!locks.is_locked("block:p"));
+    assert!(locks.is_locked("block:q"));
+    drop(other);
+}
+
 #[test]
 fn only_one_of_those_who_try_takes_a_free_block() {
     let locks = BlockLocks::new();

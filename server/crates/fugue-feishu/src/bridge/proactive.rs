@@ -527,14 +527,14 @@ impl FeishuService {
         // stays above it and what it writes next goes below.
         let own = block_id.filter(|id| self.sends_among_cards(id, &resolution));
         let held = match own {
-            Some(id) => self.hold_cards_for_message(id).await,
-            None => false,
+            Some(id) => self.hold_cards_for_message(id).await.map(|guard| (id, guard)),
+            None => None,
         };
         let body = MessageBody { text: &text, title: title.as_deref(), text_mode, mentions: &mentions, images: &image_paths, files: &file_paths };
         let mut sent: Vec<String> = Vec::new();
         let outcome = self.send_body(&cfg, &resolution.target, &body, &mut sent).await;
-        if let Some(id) = own.filter(|_| held) {
-            self.release_cards_after_message(id, &sent).await;
+        if let Some((id, _guard)) = held {
+            self.close_cards_after_message(id, &sent).await;
         }
         let (uploaded_images, uploaded_files) = outcome?;
 

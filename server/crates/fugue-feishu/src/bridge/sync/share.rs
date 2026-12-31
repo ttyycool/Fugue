@@ -53,11 +53,9 @@ impl FeishuService {
         if self.is_schedule_dedicated_group(target_chat_id) {
             return None;
         }
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "share_topic", Some(SHARE_LOCK_TIMEOUT)).await {
-            return None;
-        }
+        let guard = self.sync.locks.acquire(block_id, "share_topic", SHARE_LOCK_TIMEOUT).await?;
         let shared = self.share_locked(block_id, target_chat_id, target_chat_name, grant_group_talk, sharer_open_id, layout_override).await;
-        self.sync.locks.unlock(block_id);
+        drop(guard);
         if let Some((root, flat)) = &shared {
             if *flat {
                 self.bind_group_record(target_chat_id, target_chat_name, block_id).await;

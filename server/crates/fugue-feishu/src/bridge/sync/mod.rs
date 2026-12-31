@@ -39,6 +39,8 @@ pub mod usage;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,6 +48,7 @@ use std::time::Duration;
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Utc};
 use fugue_protocol::{BlockSnapshot, FeishuConfigDto, Phase};
+use futures_util::FutureExt;
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
 use tracing::{info, warn};
@@ -112,6 +115,23 @@ impl Default for SyncTiming {
             restore_grace: 8.0,
             image_wait: Duration::from_secs(2),
         }
+    }
+}
+
+/// A pass can update multiple roots and retry segment sends. Bound the whole operation as
+/// well as the individual HTTP requests so one stuck topic cannot stop the serial pump.
+const SYNC_PASS_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Isolate a topic's work in the shared pump. Like cancellation on reload, a timeout or
+/// unwind drops the in-flight future. The caller releases its guard and reports the failure.
+fn bounded_sync<T>(pass: impl Future<Output = T>) -> impl Future<Output = Result<T>> {
+    // Keep the large card-building future off the pump's stack, including in debug builds.
+    let pass = Box::pin(pass);
+    async move {
+        tokio::time::timeout(SYNC_PASS_TIMEOUT, AssertUnwindSafe(pass).catch_unwind())
+            .await
+            .map_err(|_| anyhow!("Feishu topic sync timed out after {}s", SYNC_PASS_TIMEOUT.as_secs()))?
+            .map_err(|_| anyhow!("Feishu topic sync panicked"))
     }
 }
 
@@ -1373,11 +1393,10 @@ impl FeishuService {
             return;
         }
         let Some(ctx) = self.block_context(block_id) else { return };
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "sync_block_now", Some(Duration::from_secs(5))).await {
+        let Some(_guard) = self.sync.locks.acquire(block_id, "sync_block_now", Duration::from_secs(5)).await else {
             return;
-        }
-        self.sync.locks.unlock(block_id);
-        if let Err(err) = self.sync_block(&ctx, true, false).await {
+        };
+        if let Err(err) = self.sync_block_locked(&ctx, true, false).await {
             warn!(block = %block_id, error = %err, "Feishu sync of a topic failed");
         }
         self.save_topics();
@@ -1391,28 +1410,35 @@ impl FeishuService {
     /// `syncPaneInternal`: streams one block into its topic, or opens one for it
     /// (`allow_create`). Holds the block for the pass.
     pub(crate) async fn sync_block(&self, ctx: &BlockContext, force: bool, allow_create: bool) -> Result<Option<TopicBinding>> {
-        let block_id = ctx.block.block_id.clone();
-        if self.is_personal_trigger_block(&block_id) { return Ok(None); }
-        if self.sync.locks.is_locked(&block_id) {
-            return Ok(self.topics.read().binding(&block_id).cloned());
-        }
-        let now = Utc::now();
-        if !force {
-            if let Some(retry_at) = self.sync.pane(&block_id).send_failure.and_then(|f| f.retry_at) {
-                if now < retry_at {
-                    return Ok(self.topics.read().binding(&block_id).cloned());
-                }
-            }
-        }
-        self.sync.locks.lock(&block_id, "sync");
-        let existing = self.topics.read().binding(&block_id).cloned();
-        let result = match existing {
-            Some(existing) => self.sync_bound(ctx, existing, force).await.map(Some),
-            None if allow_create => self.create_topic(ctx).await,
-            None => Ok(None),
+        let block_id = &ctx.block.block_id;
+        let Some(_guard) = self.sync.locks.try_acquire(block_id, "sync") else {
+            return Ok(self.topics.read().binding(block_id).cloned());
         };
-        self.sync.locks.unlock(&block_id);
-        result
+        self.sync_block_locked(ctx, force, allow_create).await
+    }
+
+    async fn sync_block_locked(&self, ctx: &BlockContext, force: bool, allow_create: bool) -> Result<Option<TopicBinding>> {
+        let block_id = &ctx.block.block_id;
+        if self.is_personal_trigger_block(block_id) { return Ok(None); }
+        let existing = self.topics.read().binding(block_id).cloned();
+        if !force && self.sync.pane(block_id).send_failure.and_then(|f| f.retry_at).is_some_and(|at| Utc::now() < at) {
+            return Ok(existing);
+        }
+        let pass = async {
+            match existing {
+                Some(existing) => {
+                    // Even an unchanged revision needs another pass if a forced refresh is
+                    // cancelled. Only sync_bound marks a completed revision as synced.
+                    if force {
+                        self.sync.update_pane(block_id, |ps| ps.last_synced = None);
+                    }
+                    self.sync_bound(ctx, existing, force).await.map(Some)
+                }
+                None if allow_create => self.create_topic(ctx).await,
+                None => Ok(None),
+            }
+        };
+        bounded_sync(pass).await?
     }
 
     /// The lines the cards follow when the agent's record gave no turns to tell history by:
@@ -2692,19 +2718,16 @@ impl FeishuService {
     /// `finalizeExitedTopic`: archives the topic for a later resume and, with `patch_cards`,
     /// marks its cards exited.
     pub(crate) async fn finalize_exited_topic(&self, block_id: &str, live: Option<BlockSnapshot>, patch_cards: bool, reason: &str) -> bool {
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "finalize_exited_topic", Some(Duration::from_secs(5))).await {
+        let Some(guard) = self.sync.locks.acquire(block_id, "finalize_exited_topic", Duration::from_secs(5)).await else {
             return false;
-        }
+        };
         let binding = {
             let mut topics = self.topics.write();
             let removed = topics.remove_binding(block_id);
             topics.flush();
             removed
         };
-        let Some(binding) = binding else {
-            self.sync.locks.unlock(block_id);
-            return true;
-        };
+        let Some(binding) = binding else { return true };
         info!(block = %block_id, reason, "ending a Feishu topic");
         let live_ids: HashSet<String> = self.all_block_contexts().into_iter().map(|c| c.block.block_id).collect();
         let owned_elsewhere = !binding.root_message_id.is_empty()
@@ -2731,9 +2754,12 @@ impl FeishuService {
             );
             topics.record_exited_root_message_ids(&binding.all_root_message_ids());
         }
-        self.sync.locks.unlock(block_id);
+        drop(guard);
         if !owned_elsewhere && patch_cards {
-            self.patch_exited_cards(&binding, state, live.as_ref(), exit_text.as_deref()).await;
+            let patch = self.patch_exited_cards(&binding, state, live.as_ref(), exit_text.as_deref());
+            if let Err(err) = bounded_sync(patch).await {
+                warn!(block = %block_id, error = %err, "failed to sync exited topic cards");
+            }
         }
         true
     }
@@ -2825,11 +2851,13 @@ impl FeishuService {
     /// stream instead. Call it right after the prompt was written into the block.
     pub async fn note_prompt_delivered_to_topic(&self, block_id: &str, prompt: &str, sender_open_id: Option<&str>) {
         let Some(ctx) = self.block_context(block_id) else { return };
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "prompt_delivered", Some(super::topics::locks::INBOUND_LOCK_TIMEOUT)).await {
+        let Some(_guard) = self.sync.locks.acquire(block_id, "prompt_delivered", super::topics::locks::INBOUND_LOCK_TIMEOUT).await else {
             return;
+        };
+        if let Err(err) = bounded_sync(self.prompt_delivered_locked(&ctx, prompt, sender_open_id)).await {
+            warn!(block = %block_id, error = %err, "failed to sync a delivered prompt");
+            self.request_sync(block_id);
         }
-        self.prompt_delivered_locked(&ctx, prompt, sender_open_id).await;
-        self.sync.locks.unlock(block_id);
     }
 
     async fn prompt_delivered_locked(&self, ctx: &BlockContext, prompt: &str, sender_open_id: Option<&str>) {

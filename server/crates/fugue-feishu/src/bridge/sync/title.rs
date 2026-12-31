@@ -31,12 +31,10 @@ impl FeishuService {
         if self.topics.read().binding(block_id).is_none() {
             return Ok(refusal("not_found", l("This terminal pane is not bound to a Feishu topic.")));
         }
-        if !self.sync.locks.wait_for_idle_and_lock(block_id, "update_topic_title", Some(Duration::from_secs(5))).await {
+        let Some(_guard) = self.sync.locks.acquire(block_id, "update_topic_title", Duration::from_secs(5)).await else {
             return Ok(refusal("internal_error", l("The terminal pane is currently busy; try updating the topic title again.")));
-        }
-        let result = self.update_topic_title_locked(block_id, &title).await;
-        self.sync.locks.unlock(block_id);
-        result
+        };
+        self.update_topic_title_locked(block_id, &title).await
     }
 
     async fn update_topic_title_locked(&self, block_id: &str, title: &str) -> Result<Value> {

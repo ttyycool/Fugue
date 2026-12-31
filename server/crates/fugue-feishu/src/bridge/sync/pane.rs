@@ -42,10 +42,9 @@ impl FeishuService {
             ensure!(agent, "Only coding agent panes are synced to Feishu.");
             let create = method == "feishu.pane.bind";
             ensure!(bound != create, "Feishu binding changed. Reopen the pane menu.");
-            ensure!(self.sync.locks.wait_for_idle_and_lock(&block, "pane_sync", Some(Duration::from_secs(5))).await,
-                "Feishu topic is busy");
-            self.sync.locks.unlock(&block);
-            let result = self.sync_block(&ctx, true, create).await;
+            let _guard = self.sync.locks.acquire(&block, "pane_sync", Duration::from_secs(5)).await
+                .ok_or_else(|| anyhow::anyhow!("Feishu topic is busy"))?;
+            let result = self.sync_block_locked(&ctx, true, create).await;
             self.save_topics();
             ensure!(result?.is_some(), "Could not bind this pane to a Feishu topic.");
         }

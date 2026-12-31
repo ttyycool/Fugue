@@ -1,4 +1,4 @@
-//! `ControlCLIRunner`: runs a command line and returns the exit status.
+//! Runs a command line and returns the exit status.
 
 use crate::client;
 use crate::failure::{as_int, Failure, Result};

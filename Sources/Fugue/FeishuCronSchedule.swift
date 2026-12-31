@@ -278,14 +278,6 @@ enum FeishuScheduleTrigger: Codable, Equatable, Sendable {
     case once(at: Date)
     case interval(minutes: Int)
 
-    var kindLabel: String {
-        switch self {
-        case .cron: return "cron"
-        case .once: return "once"
-        case .interval: return "interval"
-        }
-    }
-
     var isOnce: Bool {
         if case .once = self { return true }
         return false

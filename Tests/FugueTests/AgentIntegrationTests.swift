@@ -142,21 +142,6 @@ final class AgentIntegrationTests:XCTestCase {
         XCTAssertEqual(try JSONSerialization.jsonObject(with:Data(contentsOf:hooksURL))as?NSDictionary,original as NSDictionary)
         XCTAssertFalse(FileManager.default.fileExists(atPath:root.appendingPathComponent(".gemini/config/skills/fugue/SKILL.md").path))
 
-        XCTAssertEqual(LocalControlCommand.sessionStartOutput(whoami:nil,agent:.agy,naming:true),"{}")
-        XCTAssertNil(LocalControlCommand.sessionStartOutput(whoami:nil,agent:.claude,naming:true))
-        let jsonText=try XCTUnwrap(LocalControlCommand.sessionStartOutput(
-            whoami:["session_id":"session:s1","window_id":"window:w1","block_id":"block:b1"],
-            agent:.agy,
-            naming:true
-        ))
-        let decoded=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(jsonText.utf8))as?[String:Any])
-        let injectSteps=try XCTUnwrap(decoded["injectSteps"]as?[[String:Any]])
-        let messageDict=try XCTUnwrap(injectSteps.first?["systemMessage"]as?[String:Any])
-        let systemMessage=try XCTUnwrap(messageDict["systemMessage"]as?String)
-        XCTAssertTrue(systemMessage.contains("session_id: session:s1"))
-        XCTAssertTrue(systemMessage.contains("window_id: window:w1"))
-        XCTAssertTrue(systemMessage.contains("block_id: block:b1"))
-        XCTAssertTrue(systemMessage.contains("--session-naming=true"))
     }
     func testTraexSkillAndHookInstallPreserveForeignEntriesForAccountAndProject()throws {
         XCTAssertEqual(CodingAgent.parse("traex"), .traex)
@@ -265,26 +250,6 @@ final class AgentIntegrationTests:XCTestCase {
         XCTAssertNotNil((codexAfter["hooks"]as?[String:Any])?["PreToolUse"])
         XCTAssertNil((codexAfter["hooks"]as?[String:Any])?["Stop"])
         XCTAssertNotNil(try json(".gemini/config/hooks.json")["othermonitor-session-monitor"])
-    }
-
-    func testParseSessionStartHookInputHandlesAgentPayloadsAndInvalidInput() {
-        let claude = ControlCLIParser.parseSessionStartHookInput(
-            Data(#"{"session_id":"abc-123","source":"clear","hook_event_name":"SessionStart"}"#.utf8)
-        )
-        XCTAssertEqual(claude, ControlCLIParser.SessionStartHookPayload(source: "clear", sessionID: "abc-123", hookEventName: "SessionStart"))
-
-        let codex = ControlCLIParser.parseSessionStartHookInput(
-            Data(#"{"session_id":"codex-1","source":"startup"}"#.utf8)
-        )
-        XCTAssertEqual(codex, ControlCLIParser.SessionStartHookPayload(source: "startup", sessionID: "codex-1", hookEventName: nil))
-
-        let agy = ControlCLIParser.parseSessionStartHookInput(
-            Data(#"{"conversationId":"agy-conv-1","hook_event_name":"SessionStart"}"#.utf8)
-        )
-        XCTAssertEqual(agy, ControlCLIParser.SessionStartHookPayload(source: nil, sessionID: "agy-conv-1", hookEventName: "SessionStart"))
-
-        XCTAssertEqual(ControlCLIParser.parseSessionStartHookInput(Data()), ControlCLIParser.SessionStartHookPayload())
-        XCTAssertEqual(ControlCLIParser.parseSessionStartHookInput(Data("not json".utf8)), ControlCLIParser.SessionStartHookPayload())
     }
 
     func testStatuslineInstallerChainsIdempotentlyUnwrapsLosslesslyAndRespectsOptOut() throws {
@@ -607,7 +572,7 @@ final class AgentIntegrationTests:XCTestCase {
         try FileManager.default.createDirectory(at: agySettingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         let originalUserCommand = "~/.claude/statusline.sh --label 'it'\''s #1' && printf \"%s\" \"$USER\""
-        let b64 = AgentStatuslineCommand.encodeBase64UTF8(originalUserCommand)
+        let b64 = Data(originalUserCommand.utf8).base64EncodedString()
         let legacyClaudeV1 = "if [ -x '/old/fugue' ]; then exec '/old/fugue' __internal statusline --agent claude --chain-b64 \(b64); else exec /bin/sh -c 'ignored'; fi # fugue-managed-statusline-v1"
         let legacyAgyV1 = "if [ -x '/old/fugue' ]; then exec '/old/fugue' __internal statusline --agent agy; fi # fugue-managed-statusline-v1"
 

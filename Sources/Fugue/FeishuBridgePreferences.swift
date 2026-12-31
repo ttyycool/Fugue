@@ -679,7 +679,6 @@ struct FeishuBridgePreferences: Codable, Equatable {
     static let defaultScheduleFailureAlertThreshold: Int = 3
     static let defaultScheduleCalendarAutoUpdate: Bool = true
     static let defaultScheduleUseDedicatedWorkspace: Bool = false
-    static let maxScheduleWorkspaceNameLength: Int = FugueScheduleWorkspaceName.maxLength
     static var defaultScheduleWorkspaceName: String { L("Scheduled Tasks") }
     static var standard: Self { Self() }
 

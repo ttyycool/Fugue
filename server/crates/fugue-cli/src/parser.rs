@@ -1,5 +1,4 @@
-//! `ControlCLIParser`: arguments to a request (or a client-side automation), with the Swift CLI's
-//! rules, defaults and messages.
+//! Arguments to a request (or a client-side automation).
 
 use crate::failure::{Failure, Result};
 use crate::help::{FEISHU_SCHEDULE_HELP, HELP};

@@ -440,26 +440,21 @@ final class LocalControlEventTests: XCTestCase {
         spin(until: { status != nil })
         XCTAssertEqual(status, 11, "\(errors)")
 
-        // fugue wait: the exit status of a terminal's program.
-        let split = try XCTUnwrap(LocalControlRouter(delegate).call("session.new_split", [
+        // `fugue wait` on a terminal whose program already ended reads its status from the listing.
+        let router = LocalControlRouter(delegate)
+        let split = try XCTUnwrap(router.call("session.new_split", [
             "anchor_id": blockID, "direction": "horizontal", "side": "after",
-            "layout": ["block": ["options": ["command": ["/bin/sh", "-c", "sleep 1; exit 5"]]]],
+            "layout": ["block": ["options": ["command": ["/bin/sh", "-c", "exit 5"]]]],
         ]) as? [String: Any])
         let target = try XCTUnwrap((split["block_ids"] as? [String])?.first)
-        var waited: Int32?
-        DispatchQueue.global().async {
-            let result = (try? LocalControlCommand.wait(target: target, session: nil, duration: 60, json: false, path: path)) ?? -1
-            DispatchQueue.main.async { waited = result }
+        func exited() throws -> Int? {
+            let sessions = try router.handle(LocalControlRequest(op: "list"))["sessions"] as? [[String: Any]] ?? []
+            return sessions.flatMap { $0["windows"] as? [[String: Any]] ?? [] }
+                .flatMap { $0["blocks"] as? [[String: Any]] ?? [] }
+                .first { $0["block_id"] as? String == target }?["exited"] as? Int
         }
-        spin(until: { waited != nil })
-        XCTAssertEqual(waited, 5)
-        var immediate: Int32?
-        DispatchQueue.global().async {
-            let result = (try? LocalControlCommand.wait(target: target, session: nil, duration: 5, json: false, path: path)) ?? -1
-            DispatchQueue.main.async { immediate = result }
-        }
-        spin(until: { immediate != nil })
-        XCTAssertEqual(immediate, 5, "a terminal that already exited returns its status at once")
+        spin(until: { (try? exited()) != nil })
+        XCTAssertEqual(try exited(), 5)
     }
 
     func testStalledEventStreamCapsBacklogAndClosesImmediately() throws {

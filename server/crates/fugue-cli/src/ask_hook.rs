@@ -1,5 +1,4 @@
-//! `fugue __internal ask-hook --agent claude|agy [--phase pre|post]` (`AgentAskHookCommand` and
-//! the hook parsers of `AgentAskAdapter`).
+//! `fugue __internal ask-hook --agent claude|agy [--phase pre|post]`.
 //!
 //! Claude Code runs it around `AskUserQuestion` and Antigravity around `ask_question`. It tells
 //! Fugue that a question opened (`ask_open`, before the tool) or closed (`ask_close`, after it)

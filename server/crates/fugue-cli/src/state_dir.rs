@@ -1,4 +1,4 @@
-//! `FugueStateDirectory` and `FugueAppBundleLocator`: `--state-dir`, the effective home, and the
+//! `--state-dir`, the effective home (the Mac app's `FugueStateDirectory` has the same rules), and the
 //! app bundle this CLI ships in (its version, its GUI binary, its packaged agent guide).
 
 use crate::failure::{Failure, Result};
@@ -346,5 +346,50 @@ mod tests {
         assert_eq!(flag.as_deref(), Some("/x"));
         assert_eq!(rest, a(&["ls", "--", "--state-dir=y"]));
         assert!(extract_flag(&a(&["--state-dir="])).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_finds_the_app_it_is_packaged_in() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("fugue-cli-locate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let app = |name: &str, keys: &str, executable: &str| {
+            let contents = root.join(name).join("Contents");
+            for dir in ["MacOS", "Resources/bin", "Resources/Fugue_Fugue.bundle"] {
+                std::fs::create_dir_all(contents.join(dir)).unwrap();
+            }
+            std::fs::write(contents.join("Info.plist"), format!("<plist version=\"1.0\"><dict>{keys}</dict></plist>")).unwrap();
+            for file in [contents.join("MacOS").join(executable), contents.join("Resources/bin/fugue")] {
+                std::fs::write(&file, "#!/bin/sh\n").unwrap();
+                std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            contents
+        };
+        let real = |path: PathBuf| Some(std::fs::canonicalize(path).unwrap());
+        let pin = "<key>FugueStateDirectory</key><string>~/Library/Application Support/Fugue Dev</string>";
+
+        let dev = app("FugueDev.app", &format!("<key>CFBundleExecutable</key><string>FugueDev</string>{pin}"), "FugueDev");
+        let found = locate(Some(&dev.join("Resources/bin/fugue")));
+        assert_eq!(found.pinned_state_dir.as_deref(), Some("~/Library/Application Support/Fugue Dev"));
+        assert_eq!(found.gui_executable, real(dev.join("MacOS/FugueDev")));
+
+        // Through a link such as /usr/local/bin/fugue, and with the app's program not named.
+        let unnamed = app("Unnamed.app", pin, "FugueDev");
+        let link = root.join("fugue");
+        std::os::unix::fs::symlink(unnamed.join("Resources/bin/fugue"), &link).unwrap();
+        let found = locate(Some(&link));
+        assert_eq!(found.gui_executable, real(unnamed.join("MacOS/FugueDev")));
+        assert_eq!(found.resource_bundle, real(unnamed.join("Resources/Fugue_Fugue.bundle")));
+
+        let production = app("Fugue.app", "<key>CFBundleExecutable</key><string>Fugue</string>", "Fugue");
+        assert_eq!(locate(Some(&production.join("Resources/bin/fugue"))).pinned_state_dir, None);
+
+        // Outside an app there is none.
+        std::fs::create_dir_all(root.join("bin")).unwrap();
+        std::fs::write(root.join("bin/fugue"), "").unwrap();
+        let alone = locate(Some(&root.join("bin/fugue")));
+        assert!(alone.bundle.is_none() && alone.gui_executable.is_none());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

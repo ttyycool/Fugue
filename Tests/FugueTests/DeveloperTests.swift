@@ -26,7 +26,6 @@ final class DeveloperTests:XCTestCase {
         let path="/tmp/a space/terminal#1.sock",installation=DeveloperInstallation(endpoint:path)
         XCTAssertTrue(installation.endpoint.hasPrefix("unix:///"))
         XCTAssertEqual(try LocalControlSocket.filePath(installation.endpoint),path)
-        XCTAssertEqual(try LocalControlCommand.parse(["whoami","--socket",installation.endpoint],environment:["FUGUE_SOCKET":path,"FUGUE_PANE":"inherited"]).request.block,"inherited")
         for value in ["unix://other-host/tmp/app.sock","unix:///tmp/app.sock?secret=x","https://example.com","relative.sock"]{XCTAssertThrowsError(try LocalControlSocket.filePath(value))}
     }
 

@@ -263,20 +263,9 @@ final class CursorAgentTests: XCTestCase {
         XCTAssertEqual(stops.map { $0["command"] as? String }, ["foreign"])
     }
 
-    func testSessionStartOutputIsCursorAdditionalContext() throws {
-        XCTAssertEqual(LocalControlCommand.sessionStartOutput(whoami: nil, agent: .cursor, naming: false), "{}")
-        let output = try XCTUnwrap(LocalControlCommand.sessionStartOutput(
-            whoami: ["block_id": "block:1", "session_id": "session:2"], agent: .cursor, naming: false))
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["additional_context"])
-        XCTAssertTrue((object["additional_context"] as? String)?.contains("block_id: block:1") == true)
+    func testCursorsNamesAreRecognised() {
         XCTAssertEqual(CodingAgent.parse("cursor-agent"), .cursor)
         XCTAssertEqual(CodingAgent.parse("cursor"), .cursor)
-
-        let cursorStdin = ControlCLIParser.parseSessionStartHookInput(
-            Data(#"{"conversation_id":"cur-conv-1","hook_event_name":"sessionStart"}"#.utf8)
-        )
-        XCTAssertEqual(cursorStdin, ControlCLIParser.SessionStartHookPayload(source: nil, sessionID: "cur-conv-1", hookEventName: "sessionStart"))
     }
 
     // MARK: Launching

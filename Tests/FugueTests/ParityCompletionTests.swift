@@ -277,10 +277,8 @@ final class ParityCompletionTests: XCTestCase {
         let sockPath = sockDir.appendingPathComponent("s.sock").path
         let server = try LocalControlServer(path: sockPath, delegate: delegate)
         defer { server.stop() }
-        let env: [String: String] = [:]
 
-        func sendCLI(_ argv: [String]) throws -> [String: Any] {
-            let request = try LocalControlCommand.parse(argv, environment: env).request
+        func send(_ request: LocalControlRequest) throws -> [String: Any] {
             var outcome: Result<[String: Any], Error>?
             let done = DispatchSemaphore(value: 0)
             DispatchQueue.global().async {
@@ -294,46 +292,46 @@ final class ParityCompletionTests: XCTestCase {
         }
 
         // 1. version (over real Unix socket transport)
-        let versionRes = try sendCLI(["version", "--json"])
+        let versionRes = try send(LocalControlRequest(op: "version"))
         XCTAssertNotNil(versionRes["version"] as? String)
         XCTAssertNotNil(versionRes["build"] as? String)
 
         // 2. window new / rename / focus by index / close (over real Unix socket transport)
-        let winNew = try sendCLI(["window", "new", "logs", "-c", "/tmp", "--focus=false", "--", "/usr/bin/tail", "-f", "/dev/null"])
+        let winNew = try send(LocalControlRequest(op: "new", label: "logs", command: ["/usr/bin/tail", "-f", "/dev/null"], cwd: "/tmp", focus: false))
         let secondWindowID = try XCTUnwrap(winNew["window_id"] as? String)
         XCTAssertEqual(model.tabs.count, 2)
         XCTAssertEqual(model.tabs.last?.label, "logs")
         XCTAssertEqual(model.selectedTab, model.tabs.first?.id, "--focus=false must keep current tab active")
 
-        _ = try sendCLI(["focus", "2"])
+        _ = try send(LocalControlRequest(op: "focus", index: 2))
         XCTAssertEqual("window:" + (model.selectedTab?.uuidString ?? ""), secondWindowID)
 
-        let renamedWin = try sendCLI(["window", "rename", secondWindowID, "metrics"])
+        let renamedWin = try send(LocalControlRequest(op: "window-rename", window: secondWindowID, text: "metrics"))
         XCTAssertEqual(renamedWin["label"] as? String, "metrics")
         XCTAssertEqual(model.tabs.last?.label, "metrics")
 
-        _ = try sendCLI(["window", "close", secondWindowID])
+        _ = try send(LocalControlRequest(op: "window-close", window: secondWindowID))
         XCTAssertEqual(model.tabs.count, 1)
 
         // 3. split with ratio, block inspect (including alternate screen), swap, resize, move, zoom toggle, block close
         let firstPane = try XCTUnwrap(model.focusedPane)
         let firstBlockID = "block:" + firstPane.id.uuidString
-        let splitRes = try sendCLI(["split", "right", "-b", firstBlockID, "--ratio", "35", "--", "/usr/bin/tail", "-f", "/dev/null"])
+        let splitRes = try send(LocalControlRequest(op: "split", block: firstBlockID, command: ["/usr/bin/tail", "-f", "/dev/null"], direction: "right", ratio: 35))
         let secondBlockID = try XCTUnwrap(splitRes["block_id"] as? String)
         XCTAssertEqual(model.panes.count, 2)
 
         let altEnter = Array("\u{1b}[?1049h".utf8)
         tc_terminal_write(firstPane.engine, altEnter, altEnter.count)
-        let inspectAlt = try sendCLI(["block", "inspect", firstBlockID])
+        let inspectAlt = try send(LocalControlRequest(op: "block-inspect", block: firstBlockID))
         XCTAssertEqual(inspectAlt["screen"] as? String, "alternate")
         let altExit = Array("\u{1b}[?1049l".utf8)
         tc_terminal_write(firstPane.engine, altExit, altExit.count)
-        let inspectPri = try sendCLI(["block", "inspect", firstBlockID])
+        let inspectPri = try send(LocalControlRequest(op: "block-inspect", block: firstBlockID))
         XCTAssertEqual(inspectPri["screen"] as? String, "primary")
 
-        _ = try sendCLI(["resize", firstBlockID, "right", "10"])
-        _ = try sendCLI(["swap", firstBlockID, secondBlockID])
-        _ = try sendCLI(["move", secondBlockID, "down", firstBlockID, "--ratio", "40"])
+        _ = try send(LocalControlRequest(op: "resize", block: firstBlockID, direction: "right", amount: 10))
+        _ = try send(LocalControlRequest(op: "swap", block: firstBlockID, target: secondBlockID))
+        _ = try send(LocalControlRequest(op: "move", block: secondBlockID, target: firstBlockID, direction: "down", ratio: 40))
         if case let .split(_, axis, ratio, _, _) = try XCTUnwrap(model.currentTab?.layout) {
             XCTAssertEqual(axis, .rows)
             XCTAssertEqual(ratio, 0.6, accuracy: 0.02)
@@ -341,20 +339,20 @@ final class ParityCompletionTests: XCTestCase {
             XCTFail("Expected vertical split after moving pane down")
         }
 
-        let zoomOn = try sendCLI(["zoom", "-b", firstBlockID])
+        let zoomOn = try send(LocalControlRequest(op: "zoom", block: firstBlockID))
         XCTAssertEqual(zoomOn["zoomed"] as? Bool, true)
-        let zoomOff = try sendCLI(["zoom", "-b", firstBlockID])
+        let zoomOff = try send(LocalControlRequest(op: "zoom", block: firstBlockID))
         XCTAssertEqual(zoomOff["zoomed"] as? Bool, false)
 
         // 4. actions + do (both built-in and Lua with CSchema validation)
-        let actionsRes = try sendCLI(["actions", "--json"])
+        let actionsRes = try send(LocalControlRequest(op: "actions"))
         let actionRows = try XCTUnwrap(actionsRes["actions"] as? [[String: Any]])
         XCTAssertTrue(actionRows.contains { $0["name"] as? String == "echo_task" && $0["origin"] as? String == "lua" && $0["has_schema"] as? Bool == true })
         XCTAssertTrue(actionRows.contains { $0["name"] as? String == "pane.balance" && $0["origin"] as? String == "builtin" })
 
-        _ = try sendCLI(["do", "pane.balance"])
+        _ = try send(LocalControlRequest(op: "do", action: "pane.balance"))
 
-        let luaDo = try sendCLI(["do", "echo_task", "-b", firstBlockID, "count=3", "tag=smoke"])
+        let luaDo = try send(LocalControlRequest(op: "do", block: firstBlockID, action: "echo_task", args: ["count": .number(3), "tag": .string("smoke")]))
         XCTAssertEqual(luaDo["origin"] as? String, "lua")
         let payload = try XCTUnwrap(luaDo["result"] as? [String: Any])
         XCTAssertEqual(payload["origin"] as? String, "cli")
@@ -363,9 +361,9 @@ final class ParityCompletionTests: XCTestCase {
         XCTAssertEqual(payload["tag"] as? String, "smoke")
 
         // Schema violation must throw cleanly
-        XCTAssertThrowsError(try sendCLI(["do", "echo_task", "count=not_an_int"]))
+        XCTAssertThrowsError(try send(LocalControlRequest(op: "do", action: "echo_task", args: ["count": .string("not_an_int")])))
 
-        _ = try sendCLI(["block", "close", secondBlockID])
+        _ = try send(LocalControlRequest(op: "kill", block: secondBlockID))
         XCTAssertEqual(model.panes.count, 1)
     }
 

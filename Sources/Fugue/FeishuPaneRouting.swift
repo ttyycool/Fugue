@@ -83,13 +83,6 @@ extension FeishuBridgeCoordinator {
             case .flatBound, .bound, .pending: return true
             }
         }
-
-        var isTopicRouted: Bool {
-            switch self {
-            case .bound, .pending: return true
-            case .flatBound, .directMessage: return false
-            }
-        }
     }
 
     /// True when the Topic Routing UI may view/edit routes (either real configured Feishu or debug preview).

@@ -275,7 +275,7 @@ final class DeckBrowserUseTests: XCTestCase {
         XCTAssertEqual(blockedReply["error"] as? String, "the user stopped the agent's browser actions; wait until they allow them again in Fugue Agents")
         manager.resumeAgentControl()
 
-        // 12. End-to-end socket round-trip via DeckOpenURLListener + BrowserCommand.sendRequest.
+        // 12. End-to-end socket round-trip via DeckOpenURLListener, as `fugue browser` asks.
         let listener = DeckOpenURLListener(
             path: socketPath,
             browserHandler: { line in
@@ -287,20 +287,14 @@ final class DeckBrowserUseTests: XCTestCase {
         defer { listener.stop() }
 
         let sock = self.socketPath
-        let socketReply: Result<[String: Any], LocalControlFailure> = await Task.detached {
-            BrowserCommand.sendRequest(
+        let socketReply = try await Task.detached {
+            try MockControlSocketClient.request(
                 ["op": "browser", "action": "eval", "id": "app", "script": "document.title"],
-                socketPath: sock,
-                timeoutSec: 5
+                socketPath: sock
             )
         }.value
-        switch socketReply {
-        case .failure(let err):
-            XCTFail("socket round-trip failed: \(err.localizedDescription)")
-        case .success(let obj):
-            XCTAssertEqual(obj["ok"] as? Bool, true)
-            XCTAssertEqual(obj["value"] as? String, "Fugue Browser Use Fixture")
-        }
+        XCTAssertEqual(socketReply["ok"] as? Bool, true)
+        XCTAssertEqual(socketReply["value"] as? String, "Fugue Browser Use Fixture")
 
         // 13. Close removes page cleanly.
         let closeReply = await manager.handleCommand(

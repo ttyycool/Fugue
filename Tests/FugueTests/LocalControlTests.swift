@@ -7,21 +7,6 @@ import FugueTestDefaults
 
 final class LocalControlTests:XCTestCase {
     override func setUp(){super.setUp();_ = NSApplication.shared;NSApp.setActivationPolicy(.prohibited)}
-    func testCLIArgumentsUseInheritedLocationOnlyWhenNoExplicitTargetAndRetainExactArgv()throws {
-        let environment=["FUGUE_SOCKET":"/tmp/old.sock","FUGUE_PANE":UUID().uuidString]
-        let first=try LocalControlCommand.parse(["run","--","/usr/bin/printf","%s\\n","hello $HOME; $(literal)",""],environment:environment)
-        XCTAssertEqual(first.request.block,environment["FUGUE_PANE"])
-        XCTAssertEqual(first.request.command,["/usr/bin/printf","%s\\n","hello $HOME; $(literal)",""])
-        let second=try LocalControlCommand.parse(["capture","--session","session:"+UUID().uuidString],environment:environment)
-        XCTAssertNil(second.request.block)
-        XCTAssertNil(try LocalControlCommand.parse(["whoami","--socket","/tmp/other.sock"],environment:environment).request.block)
-        let sendEnter = try LocalControlCommand.parse(["send","--enter","a\nb"],environment:environment)
-        XCTAssertEqual(sendEnter.request.text,"a\nb")
-        XCTAssertTrue(sendEnter.enter)
-        XCTAssertThrowsError(try LocalControlCommand.parse(["send-key","--enter","enter"],environment:environment))
-        XCTAssertThrowsError(try LocalControlCommand.parse(["run","--"],environment:environment))
-        XCTAssertThrowsError(try LocalControlCommand.parse(["capture","--cwd","/tmp"],environment:environment))
-    }
     private func fixture()throws->(AppDelegate,WorkspaceWindow,TerminalPane) {
         let model=WorkspaceModel(cwd:"/tmp",defaults:TestDefaults.suite("fugue-control-"+UUID().uuidString)!,startShell:false)
         model.newTab(command:TerminalLaunchCommand(arguments:["/usr/bin/tail","-f","/dev/null"]))
@@ -209,11 +194,9 @@ final class LocalControlTests:XCTestCase {
         defer{try?FileManager.default.removeItem(at:resolved)}
         XCTAssertTrue(LocalControlSocket.owned(resolved.path,type:S_IFDIR))
         let environment=["FUGUE_SOCKET":"/tmp/foreign.sock","FUGUE_PANE":UUID().uuidString]
-        let lead=try LocalControlCommand.parse(["--state-dir",statePath,"ls","--json"],environment:environment)
-        let trail=try LocalControlCommand.parse(["ls","--state-dir="+statePath,"--json"],environment:environment)
-        XCTAssertEqual(lead.socket,resolved.appendingPathComponent("control.sock").path)
-        XCTAssertEqual(trail.socket,resolved.appendingPathComponent("control.sock").path)
-        XCTAssertNil(lead.request.block)
+        let script=try AppCommandLine.script(["do","-"],stateDirectory:resolved,environment:environment)
+        XCTAssertEqual(script.socket,resolved.appendingPathComponent("control.sock").path)
+        XCTAssertNil(script.block,"a terminal of another instance is not this one's")
         XCTAssertEqual(try LocalControlSocket.discover(environment:["FUGUE_STATE_DIR":statePath]),resolved.appendingPathComponent("control.sock").path)
         XCTAssertTrue(FugueStateDirectory.preferencesSuiteName(for:resolved).hasPrefix("local.fugue.state."))
     }

@@ -61,7 +61,7 @@ final class AgentStatuslineInstaller {
         let resolveCLI = "_fugue_cli=${FUGUE_CLI-}; [ -n \"$_fugue_cli\" ] || _fugue_cli=\(quotedCLI)"
         let trimmedChain = chainedCommand?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let original = trimmedChain, !original.isEmpty {
-            let b64 = AgentStatuslineCommand.encodeBase64UTF8(original)
+            let b64 = Data(original.utf8).base64EncodedString()
             let quotedOriginal = AgentIntegrationInstaller.quote(original)
             // Preserve exact stdin bytes (including any trailing newlines) with the POSIX `.` sentinel,
             // side-tap to Fugue silently, then run the user's original command as the final pipeline so
@@ -95,7 +95,11 @@ final class AgentStatuslineInstaller {
         let tail = trimmed[flagRange.upperBound...]
         let token = tail.prefix { !$0.isWhitespace && $0 != ";" }
         guard !token.isEmpty else { return nil }
-        return AgentStatuslineCommand.decodeBase64UTF8(String(token))
+        return decodedBase64(token)
+    }
+
+    private static func decodedBase64(_ encoded: Substring) -> String? {
+        Data(base64Encoded: String(encoded)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     private static func extractV2ChainedCommand(from trimmedCommand: String) -> String? {
@@ -109,7 +113,7 @@ final class AgentStatuslineInstaller {
         let encoded = trimmedCommand[markerRange.upperBound...]
         guard !encoded.isEmpty,
               encoded.allSatisfy({ !$0.isWhitespace }),
-              let decoded = AgentStatuslineCommand.decodeBase64UTF8(String(encoded)),
+              let decoded = decodedBase64(encoded),
               !decoded.isEmpty else {
             return nil
         }

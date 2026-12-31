@@ -1614,12 +1614,6 @@ final class FugueServerClient: @unchecked Sendable {
         try callDecodable(ServerFeishuConfigDTO.self, method: "feishu.get_config")
     }
 
-    func feishuSetConfig(_ config: ServerFeishuConfigDTO) throws -> ServerFeishuStatusDTO {
-        let data = try JSONEncoder().encode(config)
-        let dict = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        return try callDecodable(ServerFeishuStatusDTO.self, method: "feishu.set_config", params: dict)
-    }
-
     func feishuStatus() throws -> ServerFeishuStatusDTO {
         try callDecodable(ServerFeishuStatusDTO.self, method: "feishu.status")
     }
@@ -2069,33 +2063,6 @@ final class FugueServerMonitor: ObservableObject {
         if status != next {
             status = next
         }
-    }
-
-    /// Synchronous quick refresh used right as the status menu opens.
-    @discardableResult
-    func refreshSynchronously(timeout: TimeInterval = 0.6) -> FugueServerStatus {
-        if let client = FugueServerRuntime.shared, client.isConnected,
-           let info = try? client.fetchServerInfo(timeout: timeout) {
-            updateStatus(.running(info))
-            return status
-        }
-        // Try reconnecting if fugue-server was started externally
-        let dir = FugueServerRuntime.shared?.stateDirectory ?? FugueServerRuntime.defaultStateDirectory()
-        let probe = FugueServerClient(stateDirectory: dir)
-        if probe.tryConnect(), let info = try? probe.fetchServerInfo(timeout: timeout) {
-            FugueServerRuntime.shared = probe
-            updateStatus(.running(info))
-            return status
-        }
-        probe.disconnect()
-        if case .starting = status { return status }
-        if case .restarting = status { return status }
-        if FugueServerClient.resolveServerBinary() == nil {
-            updateStatus(.unavailable(L("Server binary not found")))
-        } else {
-            updateStatus(.stopped)
-        }
-        return status
     }
 
     func refreshNow() {

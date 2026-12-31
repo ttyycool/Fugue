@@ -137,22 +137,21 @@ final class DevBuildIsolationTests: XCTestCase {
         let state = try makeTemporaryRoot("fugue-dev-pinned")
         let other = try makeTemporaryRoot("fugue-dev-other")
         let explicit = try makeTemporaryRoot("fugue-dev-explicit")
-        let (bundle, ownCLI) = try makeDevBundle()
+        let (_, ownCLI) = try makeDevBundle()
         final class Captured: @unchecked Sendable { var stateDirectory: URL?; var calls = 0 }
 
         func installRoot(pinned: String?, terminal: [String: String]) -> URL? {
             let captured = Captured()
-            let status = ControlCLIRunner.run(
-                rawArguments: ["skill", "status"],
+            let status = AppCommandLine.run(
+                handedOver: ["skill", "status"],
                 environment: terminal,
-                delegates: ControlCLIDelegates(
-                    localBundleInfo: { FugueAppBundleInfo(bundleURL: bundle, pinnedStateDirectory: pinned) },
-                    runAgentIntegration: { _, stateDirectory in
-                        captured.stateDirectory = stateDirectory
-                        captured.calls += 1
-                        return 0
-                    }
-                )
+                pinnedStateDirectory: pinned,
+                ownCLI: ownCLI,
+                installIntegrations: { _, stateDirectory in
+                    captured.stateDirectory = stateDirectory
+                    captured.calls += 1
+                    return 0
+                }
             )
             XCTAssertEqual(status, 0)
             XCTAssertEqual(captured.calls, 1)
@@ -187,47 +186,5 @@ final class DevBuildIsolationTests: XCTestCase {
         XCTAssertEqual(AppDelegate.handledURLSchemes(infoDictionary: ["CFBundleURLTypes": [["CFBundleURLSchemes": ["FUGUE-DEV"]]]]),
                        ["fugue", "fugue-dev"])
         XCTAssertFalse(AppDelegate.handledURLSchemes(infoDictionary: dev).contains("http"))
-    }
-
-    func testBundleLocatorReadsTheDevBuildsPinAndExecutable() throws {
-        let root = try makeTemporaryRoot("fugue-dev-bundle")
-
-        func makeBundle(_ name: String, plist: [String: Any], executable: String) throws -> URL {
-            let app = root.appendingPathComponent("\(name).app", isDirectory: true)
-            let macOS = app.appendingPathComponent("Contents/MacOS", isDirectory: true)
-            let bin = app.appendingPathComponent("Contents/Resources/bin", isDirectory: true)
-            try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
-            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-                .write(to: app.appendingPathComponent("Contents/Info.plist"))
-            for file in [macOS.appendingPathComponent(executable), bin.appendingPathComponent("fugue")] {
-                try Data("#!/bin/sh\n".utf8).write(to: file)
-                XCTAssertEqual(chmod(file.path, 0o755), 0)
-            }
-            return app
-        }
-
-        let pin = "~/Library/Application Support/Fugue Dev"
-        let dev = try makeBundle("FugueDev", plist: [
-            "CFBundleIdentifier": "local.fugue.dev",
-            "CFBundleExecutable": "FugueDev",
-            FugueStateDirectory.pinnedInfoPlistKey: pin,
-        ], executable: "FugueDev")
-        let located = FugueAppBundleLocator.locate(executablePath: dev.appendingPathComponent("Contents/Resources/bin/fugue").path)
-        XCTAssertEqual(located.pinnedStateDirectory, pin)
-        XCTAssertEqual(located.guiExecutableURL?.path,
-                       FugueAppBundleLocator.canonicalPath(dev.appendingPathComponent("Contents/MacOS/FugueDev").path))
-
-        // A dev bundle whose Info.plist lacks CFBundleExecutable still finds its FugueDev binary.
-        let unnamed = try makeBundle("Unnamed", plist: [FugueStateDirectory.pinnedInfoPlistKey: pin], executable: "FugueDev")
-        let fallback = FugueAppBundleLocator.locate(executablePath: unnamed.appendingPathComponent("Contents/Resources/bin/fugue").path)
-        XCTAssertEqual(fallback.guiExecutableURL?.path,
-                       FugueAppBundleLocator.canonicalPath(unnamed.appendingPathComponent("Contents/MacOS/FugueDev").path))
-
-        // Production-style bundles carry no pin.
-        let production = try makeBundle("Fugue", plist: ["CFBundleIdentifier": "local.fugue.terminal", "CFBundleExecutable": "Fugue"],
-                                        executable: "Fugue")
-        XCTAssertNil(FugueAppBundleLocator.locate(executablePath: production.appendingPathComponent("Contents/Resources/bin/fugue").path)
-            .pinnedStateDirectory)
     }
 }

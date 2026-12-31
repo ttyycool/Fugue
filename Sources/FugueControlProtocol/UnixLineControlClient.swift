@@ -245,23 +245,6 @@ public enum UnixLineControlClient: Sendable {
         }
     }
 
-    /// fugue-server's control socket refusing a command only the app serves.
-    public static func isServerOnlyRefusal(_ failure: LocalControlFailure) -> Bool {
-        failure.message.hasPrefix("unsupported op on server")
-    }
-
-    /// The running app's own control socket when `excluded` (the socket FUGUE_SOCKET named) is
-    /// another one, such as fugue-server's; nil when discovery finds no other.
-    public static func discoverApp(excluding excluded: String, environment: [String: String]) -> String? {
-        var withoutSocket = environment
-        withoutSocket.removeValue(forKey: ControlProtocolConstants.socketEnvKey)
-        guard let found = try? discover(environment: withoutSocket),
-              URL(fileURLWithPath: found).standardizedFileURL != URL(fileURLWithPath: excluded).standardizedFileURL else {
-            return nil
-        }
-        return found
-    }
-
     public static func discover(environment: [String: String]) throws -> String {
         if let inherited = environment[ControlProtocolConstants.socketEnvKey], !inherited.isEmpty {
             return inherited

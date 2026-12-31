@@ -55,12 +55,9 @@ final class SessionNamingTests:XCTestCase {
         let unnamedWhoami = try router.handle(LocalControlRequest(op: "whoami", block: pane.id.uuidString))
         XCTAssertEqual(unnamedWhoami["window_label"] as? String, "")
 
-        let hookText = try XCTUnwrap(
-            LocalControlCommand.sessionStartOutput(whoami: unnamedWhoami, agent: .claude, naming: true)
-        )
-        XCTAssertTrue(hookText.contains("fugue window rename"))
-        XCTAssertTrue(hookText.contains("Never rename\nthe session/workspace (`fugue session rename`) unless the user explicitly asks."))
-        XCTAssertFalse(hookText.contains("window_label:"))
+        let instructions = AgentNamingGuidance.instructions(enabled: true)
+        XCTAssertTrue(instructions.contains("fugue window rename"))
+        XCTAssertTrue(instructions.contains("Never rename\nthe session/workspace (`fugue session rename`) unless the user explicitly asks."))
 
         // Renaming the tab via window-rename updates only the tab label and leaves the session name untouched.
         _ = try router.handle(LocalControlRequest(op: "window-rename", window: "window:" + tab.id.uuidString, text: "fix-login-redirect"))
@@ -69,10 +66,6 @@ final class SessionNamingTests:XCTestCase {
 
         let namedWhoami = try router.handle(LocalControlRequest(op: "whoami", block: pane.id.uuidString))
         XCTAssertEqual(namedWhoami["window_label"] as? String, "fix-login-redirect")
-        let namedHookText = try XCTUnwrap(
-            LocalControlCommand.sessionStartOutput(whoami: namedWhoami, agent: .claude, naming: true)
-        )
-        XCTAssertTrue(namedHookText.contains("window_label: fix-login-redirect"))
 
         let guide = try AgentNamingGuidance.guide(enabled: true)
         XCTAssertTrue(guide.contains("## Name the tab"))
@@ -102,21 +95,6 @@ final class SessionNamingTests:XCTestCase {
         XCTAssertEqual(try root.setWorkspaceName("a\u{200d}b"),"a\u{200d}b")
         XCTAssertEqual(try root.setWorkspaceName("  "),defaultSlug)
     }
-    func testRenameParserUsesLiveInheritedPaneAndExplicitSessionOverridesIt()throws {
-        let environment=["FUGUE_SOCKET":"/tmp/app.sock","FUGUE_PANE":UUID().uuidString]
-        let inherited=try LocalControlCommand.parse(["session","rename","new task"],environment:environment)
-        XCTAssertEqual(inherited.request.op,"rename");XCTAssertEqual(inherited.request.block,environment["FUGUE_PANE"]);XCTAssertEqual(inherited.request.text,"new task")
-        let id=UUID().uuidString,explicit=try LocalControlCommand.parse(["session","rename",id,"named"],environment:environment)
-        XCTAssertNil(explicit.request.block);XCTAssertEqual(explicit.request.session,id)
-        let dashed=try LocalControlCommand.parse(["session","rename","--","--leading-dash"],environment:environment)
-        XCTAssertEqual(dashed.request.block,environment["FUGUE_PANE"]);XCTAssertEqual(dashed.request.text,"--leading-dash")
-        let explicitDashed=try LocalControlCommand.parse(["session","rename",id,"--","-s"],environment:environment)
-        XCTAssertEqual(explicitDashed.request.session,id);XCTAssertEqual(explicitDashed.request.text,"-s")
-        XCTAssertEqual(try LocalControlCommand.parse(["send","--","--literal"],environment:environment).request.text,"--literal")
-        XCTAssertThrowsError(try LocalControlCommand.parse(["session","rename","-x","named"],environment:environment))
-        XCTAssertThrowsError(try LocalControlCommand.parse(["session","rename","-b",id,id,"named"],environment:environment))
-    }
-
     private func allDescendants(of root: NSView) -> [NSView] {
         [root] + root.subviews.flatMap(allDescendants(of:))
     }
@@ -338,15 +316,7 @@ final class SessionNamingTests:XCTestCase {
     /// agents to omit `window_id` (`fugue window rename <label>`) so Fugue resolves the live
     /// inherited `FUGUE_PANE`, and warn against reusing stale IDs from conversation history.
     func testSessionNamingGuidanceUsesInheritedPaneInsteadOfCachedWindowID() throws {
-        let whoami: [String: Any] = [
-            "session_id": "session:11111111-1111-1111-1111-111111111111",
-            "window_id": "window:22222222-2222-2222-2222-222222222222",
-            "block_id": "block:33333333-3333-3333-3333-333333333333",
-            "window_label": "getting-started",
-        ]
-        let hookText = try XCTUnwrap(
-            LocalControlCommand.sessionStartOutput(whoami: whoami, agent: .claude, naming: true)
-        )
+        let hookText = AgentNamingGuidance.instructions(enabled: true)
         XCTAssertTrue(hookText.contains("fugue window rename <label>"), hookText)
         XCTAssertFalse(
             hookText.contains("fugue window rename <window_id> <label>"),
@@ -415,30 +385,24 @@ final class SessionNamingTests:XCTestCase {
         let router = LocalControlRouter(launch2Delegate)
 
         // 1. Stale window_id from Launch 1's SessionStart fails in Launch 2.
-        let staleCmd = try LocalControlCommand.parse(
-            ["window", "rename", oldTabBWindowID, "notebook-weekly-check"],
-            environment: ["FUGUE_PANE": restoredTabBPaneID.uuidString]
-        )
-        XCTAssertThrowsError(try router.handle(staleCmd.request))
+        XCTAssertThrowsError(try router.handle(
+            LocalControlRequest(op: "window-rename", window: oldTabBWindowID, text: "notebook-weekly-check")
+        ))
 
         // 2. Omitting window_id (`fugue window rename <label>`) resolves Launch 2's live FUGUE_PANE
         //    and renames ONLY Tab B even though sibling same-cwd Tab A is focused.
-        let liveCmd = try LocalControlCommand.parse(
-            ["window", "rename", "notebook-weekly-check"],
-            environment: ["FUGUE_PANE": restoredTabBPaneID.uuidString]
+        let reply = try router.handle(
+            LocalControlRequest(op: "window-rename", block: restoredTabBPaneID.uuidString, text: "notebook-weekly-check")
         )
-        let reply = try router.handle(liveCmd.request)
         XCTAssertEqual(reply["window_id"] as? String, "window:" + restoredTabB.id.uuidString)
         XCTAssertEqual(reply["label"] as? String, "notebook-weekly-check")
         XCTAssertEqual(launch2Model.tabs.first { $0.id == restoredTabB.id }?.label, "notebook-weekly-check")
         XCTAssertEqual(launch2Model.tabs.first { $0.id == restoredTabA.id }?.label, "Personal-Website")
 
         // 3. Labels beginning with `-` work via `--` without passing a window_id.
-        let dashedCmd = try LocalControlCommand.parse(
-            ["window", "rename", "--", "--leading-dash"],
-            environment: ["FUGUE_PANE": restoredTabBPaneID.uuidString]
+        let dashedReply = try router.handle(
+            LocalControlRequest(op: "window-rename", block: restoredTabBPaneID.uuidString, text: "--leading-dash")
         )
-        let dashedReply = try router.handle(dashedCmd.request)
         XCTAssertEqual(dashedReply["label"] as? String, "--leading-dash")
         XCTAssertEqual(launch2Model.tabs.first { $0.id == restoredTabB.id }?.label, "--leading-dash")
         XCTAssertEqual(launch2Model.tabs.first { $0.id == restoredTabA.id }?.label, "Personal-Website")

@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import MachO
 
 /// Resolves `--state-dir`, `FUGUE_STATE_DIR`, effective home directories, and isolated preferences suite names.
 public enum FugueStateDirectory: Sendable {
@@ -119,7 +118,7 @@ public enum FugueStateDirectory: Sendable {
     ) -> [String: String] {
         guard let pinned, !pinned.isEmpty else { return environment }
         if let inherited = environment[ControlProtocolConstants.cliEnvKey], let ownCLI,
-           FugueAppBundleLocator.refersToSameFile(inherited, ownCLI) {
+           refersToSameFile(inherited, ownCLI) {
             return environment
         }
         var result = environment
@@ -148,129 +147,13 @@ public enum FugueStateDirectory: Sendable {
         }
         return fallback
     }
-}
 
-/// Discovered metadata about the enclosing `.app` bundle (or adjacent build directory)
-/// for a standalone `FugueCLI` executable or packaged `Fugue` GUI binary.
-public struct FugueAppBundleInfo: Equatable, Sendable {
-    public let bundleURL: URL?
-    public let guiExecutableURL: URL?
-    public let resourceBundleURL: URL?
-    public let version: String
-    public let build: String
-    /// The bundle's pinned state directory (`FugueStateDirectory` in Info.plist; dev builds only).
-    public let pinnedStateDirectory: String?
-
-    public init(
-        bundleURL: URL? = nil,
-        guiExecutableURL: URL? = nil,
-        resourceBundleURL: URL? = nil,
-        version: String = "Development",
-        build: String = "Unpackaged",
-        pinnedStateDirectory: String? = nil
-    ) {
-        self.bundleURL = bundleURL
-        self.guiExecutableURL = guiExecutableURL
-        self.resourceBundleURL = resourceBundleURL
-        self.version = version
-        self.build = build
-        self.pinnedStateDirectory = pinnedStateDirectory
-    }
-}
-
-/// Locates the enclosing `.app` bundle, sibling GUI binary (`Contents/MacOS/Fugue[QA|Debug|Dev]`),
-/// resource bundle (`Contents/Resources/Fugue_Fugue.bundle`), and Info.plist version metadata
-/// from the running executable path (following symlinks like `/usr/local/bin/fugue`).
-public enum FugueAppBundleLocator: Sendable {
-    public static func currentExecutablePath() -> String? {
-        var size: UInt32 = 0
-        _ = _NSGetExecutablePath(nil, &size)
-        guard size > 0 else { return nil }
-        var buffer = [CChar](repeating: 0, count: Int(size))
-        guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
-        let raw = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        return canonicalPath(raw) ?? raw
-    }
-
-    public static func canonicalPath(_ path: String) -> String? {
-        guard let resolved = Darwin.realpath(path, nil) else { return nil }
-        defer { free(resolved) }
-        return String(cString: resolved)
-    }
-
-    /// Returns true if two paths resolve to the exact same inode (safe on case-insensitive APFS and hardlinks).
-    public static func refersToSameFile(_ lhs: String, _ rhs: String) -> Bool {
+    /// Whether two paths name one file, through links and whatever the case of their letters.
+    private static func refersToSameFile(_ lhs: String, _ rhs: String) -> Bool {
         if lhs == rhs { return true }
-        var leftStat = stat()
-        var rightStat = stat()
-        guard stat(lhs, &leftStat) == 0, stat(rhs, &rightStat) == 0 else { return false }
-        return leftStat.st_dev == rightStat.st_dev && leftStat.st_ino == rightStat.st_ino
-    }
-
-    public static func locate(executablePath: String? = nil) -> FugueAppBundleInfo {
-        guard let rawPath = executablePath ?? currentExecutablePath() ?? CommandLine.arguments.first,
-              !rawPath.isEmpty else {
-            return FugueAppBundleInfo()
-        }
-        let resolvedPath = canonicalPath(rawPath) ?? URL(fileURLWithPath: rawPath).standardizedFileURL.path
-        let executableURL = URL(fileURLWithPath: resolvedPath)
-        let fm = FileManager.default
-
-        // Walk up parent directories looking for an enclosing `.app` bundle.
-        var cursor = executableURL.deletingLastPathComponent()
-        while cursor.path != "/" && !cursor.path.isEmpty {
-            if cursor.pathExtension == "app" {
-                let contentsURL = cursor.appendingPathComponent("Contents", isDirectory: true)
-                let infoPlistURL = contentsURL.appendingPathComponent("Info.plist")
-                if fm.fileExists(atPath: infoPlistURL.path) {
-                    var version = "Development"
-                    var build = "Unpackaged"
-                    var bundleExecutable: String?
-                    var pinnedStateDirectory: String?
-                    if let data = fm.contents(atPath: infoPlistURL.path),
-                       let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
-                        if let v = plist["CFBundleShortVersionString"] as? String, !v.isEmpty { version = v }
-                        if let b = plist["CFBundleVersion"] as? String, !b.isEmpty { build = b }
-                        if let e = plist["CFBundleExecutable"] as? String, !e.isEmpty { bundleExecutable = e }
-                        pinnedStateDirectory = FugueStateDirectory.pinnedRawPath(infoDictionary: plist)
-                    }
-                    let macOSDir = contentsURL.appendingPathComponent("MacOS", isDirectory: true)
-                    var candidates: [String] = []
-                    if let bundleExecutable { candidates.append(bundleExecutable) }
-                    for fallbackName in ["Fugue", "FugueQA", "FugueDebug", "FugueDev"] where !candidates.contains(fallbackName) {
-                        candidates.append(fallbackName)
-                    }
-                    let guiURL = candidates
-                        .map { macOSDir.appendingPathComponent($0) }
-                        .first { fm.isExecutableFile(atPath: $0.path) && !refersToSameFile($0.path, resolvedPath) }
-                    let resourceURL = contentsURL.appendingPathComponent("Resources/Fugue_Fugue.bundle", isDirectory: true)
-                    return FugueAppBundleInfo(
-                        bundleURL: cursor,
-                        guiExecutableURL: guiURL,
-                        resourceBundleURL: fm.fileExists(atPath: resourceURL.path) ? resourceURL : nil,
-                        version: version,
-                        build: build,
-                        pinnedStateDirectory: pinnedStateDirectory
-                    )
-                }
-            }
-            let parent = cursor.deletingLastPathComponent()
-            if parent.path == cursor.path { break }
-            cursor = parent
-        }
-
-        // Unpackaged (e.g., `.build/debug/FugueCLI` or `.build/release/FugueCLI`): check sibling `Fugue`.
-        // Use inode comparison (`refersToSameFile`) so case-insensitive APFS never matches `fugue` to `Fugue`.
-        let binDir = executableURL.deletingLastPathComponent()
-        let siblingGUI = binDir.appendingPathComponent("Fugue")
-        let guiURL = (!refersToSameFile(siblingGUI.path, resolvedPath) && fm.isExecutableFile(atPath: siblingGUI.path)) ? siblingGUI : nil
-        let siblingResources = binDir.appendingPathComponent("Fugue_Fugue.bundle", isDirectory: true)
-        return FugueAppBundleInfo(
-            bundleURL: nil,
-            guiExecutableURL: guiURL,
-            resourceBundleURL: fm.fileExists(atPath: siblingResources.path) ? siblingResources : nil,
-            version: "Development",
-            build: "Unpackaged"
-        )
+        var left = stat()
+        var right = stat()
+        guard stat(lhs, &left) == 0, stat(rhs, &right) == 0 else { return false }
+        return left.st_dev == right.st_dev && left.st_ino == right.st_ino
     }
 }

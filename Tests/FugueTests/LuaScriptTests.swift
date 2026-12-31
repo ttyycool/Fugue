@@ -26,7 +26,7 @@ final class LuaScriptTests: XCTestCase {
         XCTAssertEqual(run("return (").status, 1, "a syntax error exits 1")
 
         var options = LuaScriptRuntime.Options()
-        options.args = ["n": LocalControlCommand.scriptValue("2"), "on": LocalControlCommand.scriptValue("true"), "name": LocalControlCommand.scriptValue("x")]
+        options.args = ["n": AppCommandLine.value("2"), "on": AppCommandLine.value("true"), "name": AppCommandLine.value("x")]
         options.indent = true
         let typed = run("return { n = fugue.args.n + 1, on = fugue.args.on, name = fugue.args.name, ctx = fugue.session_id == nil }", options: options)
         XCTAssertEqual(typed.stdout, "{\n  \"ctx\": true,\n  \"n\": 3,\n  \"name\": \"x\",\n  \"on\": true\n}\n")
@@ -137,47 +137,36 @@ final class LuaScriptTests: XCTestCase {
         XCTAssertEqual(result.result, .array([.string(#"{"block":{"flavor":"com.superlogical.terminal.shell"}}"#), .bool(true)]))
     }
 
-    func testCommandLineParsesScriptsEventsWaitsAndResourceCommands() throws {
+    func testCommandLineParsesScripts() throws {
         let pane = UUID().uuidString, environment = ["FUGUE_SOCKET": "/tmp/fugue.sock", "FUGUE_PANE": pane]
-        func script(_ args: [String]) throws -> LocalControlCommand.ScriptSpec {
-            guard case .script(let spec)? = try LocalControlCommand.parse(args, environment: environment).automation else { throw LocalControlFailure("not a script") }
-            return spec
+        func script(_ args: [String]) throws -> AppCommandLine.Script {
+            try AppCommandLine.script(args, environment: environment)
         }
         let file = try script(["do", "./layout.lua", "n=2", "on=true", "name=x", "--all", "--for", "10m", "--fail-fast", "--json"])
-        guard case .file("./layout.lua") = file.source else { return XCTFail("source") }
+        XCTAssertEqual(file.source, .file("./layout.lua"))
         XCTAssertEqual(file.options.args, ["n": .number(2), "on": .bool(true), "name": .string("x")])
         XCTAssertTrue(file.options.all && file.options.failFast && file.options.indent)
         XCTAssertEqual(file.options.duration, 600)
         XCTAssertEqual(file.block, "block:" + pane, "inside Fugue a script acts on its own terminal")
-        guard case .inline("return 1") = try script(["do", "-e", "return 1", "-s", "session:" + pane]).source else { return XCTFail("inline") }
-        XCTAssertNil(try script(["do", "-e", "return 1", "-s", "session:" + pane]).block)
-        guard case .stdin = try script(["do", "-"]).source else { return XCTFail("stdin") }
+        XCTAssertNil(try script(["do", "-", "--socket", "/tmp/other.sock"]).block, "another Fugue does not have this terminal")
+        let inline = try script(["do", "-e", "return 1", "-s", pane])
+        XCTAssertEqual(inline.source, .inline("return 1"))
+        XCTAssertEqual(inline.session, "session:" + pane)
+        XCTAssertNil(inline.block)
+        XCTAssertEqual(try script(["do", "-"]).source, .stdin)
+        XCTAssertEqual(try script(["do", "--eval=return a == b", "k=v=w"]).source, .inline("return a == b"))
+        XCTAssertEqual(try script(["do", "-", "k=v=w"]).options.args, ["k": .string("v=w")])
         XCTAssertEqual(try script(["do", "x.lua", "--args", #"{"name":"true"}"#]).options.args, ["name": .string("true")])
-        XCTAssertNil(try LocalControlCommand.parse(["do", "pane.split", "direction=right"], environment: environment).automation, "an action stays an action")
-        XCTAssertNil(try LocalControlCommand.parse(["do", "-b", "block:" + pane, "pane.zoom"], environment: environment).automation)
-        guard case .events(nil, true)? = try LocalControlCommand.parse(["events", "--all", "--json"], environment: environment).automation else { return XCTFail("events") }
-        guard case .wait("logs", nil, 90)? = try LocalControlCommand.parse(["wait", "logs", "--for", "1m30s"], environment: environment).automation else { return XCTFail("wait") }
-        guard case let .api("session.view", args, _)? = try LocalControlCommand.parse(["api", "call", "session.view", #"{"x":1}"#, "-s", "session:" + pane], environment: environment).automation else { return XCTFail("api") }
-        XCTAssertEqual(args, ["x": .number(1), "session_id": .string("session:" + pane)])
-        guard case let .api("session.set_block_label", rename, _)? = try LocalControlCommand.parse(["block", "rename", "tests"], environment: environment).automation else { return XCTFail("rename") }
-        XCTAssertEqual(rename, ["block_id": .string("block:" + pane), "label": .string("tests")])
-        guard case let .api("com.superlogical.terminal.write", call, _)? = try LocalControlCommand.parse(["block", "call", "write", #"{"data":"ls\n"}"#], environment: environment).automation else { return XCTFail("call") }
-        XCTAssertEqual(call["data"], .string("ls\n"))
-        guard case .requests(let keys)? = try LocalControlCommand.parse(["send-key", "ctrl+c", "enter"], environment: environment).automation else { return XCTFail("keys") }
-        XCTAssertEqual(keys.map(\.text), ["ctrl+c", "enter"])
-        let kill = try LocalControlCommand.parse(["kill", "session:" + pane], environment: environment)
-        XCTAssertEqual(kill.sessions, ["session:" + pane])
-        XCTAssertEqual(try LocalControlCommand.parse(["kill"], environment: environment).request.op, "kill", "kill with no sessions still closes the terminal")
-        let move = try LocalControlCommand.parse(["block", "move", "below", "block:" + UUID().uuidString], environment: environment)
-        XCTAssertEqual(move.request.direction, "down")
-        XCTAssertEqual(move.request.block, pane)
-        XCTAssertEqual(try LocalControlCommand.parse(["block", "zoom", "block:" + pane, "--on"], environment: environment).request.enabled, true)
-        guard case .sessionMove(_, nil, "session:" + pane, nil)? = try LocalControlCommand.parse(["session", "move", "--after", pane], environment: environment).automation else { return XCTFail("session move") }
-        XCTAssertThrowsError(try LocalControlCommand.parse(["session", "move", "--after", "a", "--index", "2"], environment: environment))
-        XCTAssertThrowsError(try LocalControlCommand.parse(["block", "stream", "x"], environment: environment))
-        XCTAssertEqual(try LocalControlCommand.duration("500ms"), 0.5)
-        XCTAssertEqual(try LocalControlCommand.duration("2h"), 7200)
-        XCTAssertThrowsError(try LocalControlCommand.duration("10x"))
+        XCTAssertEqual(try script(["do", "x.lua", "--args", #"{"n":1,"m":1}"#, "n=2"]).options.args, ["n": .number(2), "m": .number(1)])
+        for refused in [["do"], ["do", "-", "pair"], ["do", "-", "=x"], ["do", "-", "--args", "[1]"], ["do", "-", "--args"], ["do", "-", "--bogus"]] {
+            XCTAssertThrowsError(try script(refused), refused.joined(separator: " "))
+        }
+        XCTAssertEqual(try AppCommandLine.duration("500ms"), 0.5)
+        XCTAssertEqual(try AppCommandLine.duration("1h30m"), 5400)
+        XCTAssertEqual(try AppCommandLine.duration("2.5"), 2.5)
+        for refused in ["10x", "", "ms", "-1", "5m3"] {
+            XCTAssertThrowsError(try AppCommandLine.duration(refused), refused)
+        }
     }
 
     func testEmptyScriptDoesNotCrashAndSandboxHardeningAppliesToScripts() {

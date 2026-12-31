@@ -1,7 +1,7 @@
 import Foundation
 import FugueConfigurationValue
 
-/// Wire constants shared between `FugueCLI`, `FugueControlProtocol`, and the `Fugue` GUI server.
+/// The control socket's wire constants, the same in `server/crates/fugue-cli/src/request.rs`.
 public enum ControlProtocolConstants: Sendable {
     public static let protocolVersion = 1
     public static let terminalCreator = "com.superlogical.terminal"
@@ -451,8 +451,8 @@ public struct ControlWireEvent: Codable, Equatable, Sendable {
     }
 }
 
-/// Static catalog of local control API methods shared between `FugueCLI` (`api list`,
-/// `api describe`, `block types`) and the `Fugue` GUI router (`session.help`, `help.all`).
+/// The control API's methods, as `session.help` and `help.all` describe them. The command line has the
+/// same list (`api list`, `api describe`): `server/crates/fugue-cli/src/catalog.rs`.
 public enum LocalControlAPICatalog: Sendable {
     public struct Method: Sendable {
         public let name: String

@@ -413,15 +413,6 @@ struct FeishuScheduleRunRecord: Codable, Equatable, Identifiable, Sendable {
         case skippedOverlap = "skipped_overlap"
         case missed
 
-        var isSkipped: Bool {
-            switch self {
-            case .skippedCalendar, .skippedPrecondition, .skippedOverlap:
-                return true
-            case .dispatched, .completed, .failed, .timedOut, .interrupted, .missed:
-                return false
-            }
-        }
-
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             let raw = (try? container.decode(String.self)) ?? ""

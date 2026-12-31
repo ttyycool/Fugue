@@ -1,4 +1,4 @@
-//! Help texts, copied verbatim from the Swift CLI (`Sources/FugueControlProtocol`).
+//! Help texts.
 
 pub const HELP: &str = r#"Usage: fugue COMMAND [OPTIONS] [-- EXECUTABLE ARGUMENT...]
 

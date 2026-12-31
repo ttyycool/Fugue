@@ -1,4 +1,4 @@
-//! `fugue __internal statusline` (`AgentStatuslineCommand`): Claude Code's and Antigravity's
+//! `fugue __internal statusline`: Claude Code's and Antigravity's
 //! `statusLine` command inside a Fugue terminal.
 //!
 //! It reads the agent's status JSON from stdin and keeps what it says about the model, the

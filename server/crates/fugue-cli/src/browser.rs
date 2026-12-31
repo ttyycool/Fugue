@@ -1,4 +1,4 @@
-//! `fugue browser <subcommand>` (`BrowserCommand`): drives the Fugue Agents side-panel pages over
+//! `fugue browser <subcommand>`: drives the Fugue Agents side-panel pages over
 //! its `deck.sock` (`op: "browser"`).
 
 use crate::failure::{as_bool, as_int, Failure, Result};

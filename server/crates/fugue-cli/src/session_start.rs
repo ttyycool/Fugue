@@ -1,6 +1,6 @@
 //! `fugue __internal session-start`: an agent's SessionStart hook. Prints the terminal's live
-//! ids for the agent's context and tells Fugue that the agent's session began (the Swift CLI's
-//! `ControlCLIRunner` branch, with its deadlines: the agent kills a hook after five seconds).
+//! ids for the agent's context and tells Fugue that the agent's session began.
+//! Its deadlines are short: the agent kills a hook after five seconds.
 
 use crate::client;
 use crate::failure::{Failure, Result};

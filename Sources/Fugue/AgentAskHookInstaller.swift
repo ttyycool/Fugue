@@ -20,9 +20,15 @@ final class AgentAskHookInstaller {
     static let hookTimeoutSeconds = 5
     static let supportedAgents: [CodingAgent] = [.claude, .agy]
 
+    /// `fugue __internal ask-hook --phase`: before the question is shown, or once it is answered.
+    enum Phase: String {
+        case pre
+        case post
+    }
+
     struct HookSpec {
         let eventName: String
-        let phase: AgentAskHookCommand.Phase
+        let phase: Phase
     }
 
     struct AgentState: Codable, Equatable {
@@ -60,7 +66,7 @@ final class AgentAskHookInstaller {
         }
     }
 
-    func command(for agent: CodingAgent, phase: AgentAskHookCommand.Phase = .pre) -> String {
+    func command(for agent: CodingAgent, phase: Phase = .pre) -> String {
         let quotedCLI = AgentIntegrationInstaller.quote(context.cli.path)
         return "if [ -n \"${FUGUE_PANE-}\" ] && [ -x \(quotedCLI) ]; then exec \(quotedCLI) __internal ask-hook --agent \(agent.rawValue) --phase \(phase.rawValue); fi; cat >/dev/null 2>&1 || : \(Self.hookMarker)"
     }

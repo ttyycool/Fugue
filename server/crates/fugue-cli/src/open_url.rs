@@ -1,4 +1,4 @@
-//! `fugue open URL` (`OpenURLCommand`): shows a page in the Fugue Agents side panel, or the default
+//! `fugue open URL`: shows a page in the Fugue Agents side panel, or the default
 //! browser when Deck is not open or will not show it.
 
 use crate::failure::{Failure, Result};

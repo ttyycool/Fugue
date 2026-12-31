@@ -501,23 +501,6 @@ enum FeishuWorkCalendarRegistry {
         return String(format: "%04d-%02d-%02d", y, m, d)
     }
 
-    static func isoYear(of isoDate: String) -> Int? {
-        guard FeishuWorkCalendarDefinition.isValidISODate(isoDate) else { return nil }
-        return Int(isoDate.prefix(4))
-    }
-
-    private static func utcMidnightDate(fromISODate value: String) -> Date? {
-        guard FeishuWorkCalendarDefinition.isValidISODate(value),
-              let y = Int(value.prefix(4)),
-              let m = Int(value.dropFirst(5).prefix(2)),
-              let d = Int(value.dropFirst(8).prefix(2)) else {
-            return nil
-        }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        return cal.date(from: DateComponents(year: y, month: m, day: d))
-    }
-
     /// 0 = Sunday, 1 = Monday, ..., 6 = Saturday.
     static func localWeekdayZeroBasedSunday(for date: Date, in timeZone: TimeZone) -> Int {
         var cal = Calendar(identifier: .gregorian)

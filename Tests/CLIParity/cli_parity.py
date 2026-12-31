@@ -529,6 +529,9 @@ def build_cases():
     add(case("session-rename", ["session", "rename", "newname"], env=pane_env))
     add(case("session-rename-id", ["session", "rename", S2, "newname"]))
     add(case("session-rename-two-targets", ["session", "rename", S2, "x", "-s", S1]))
+    add(case("session-rename-dashed", ["session", "rename", "--", "--leading-dash"], env=pane_env))
+    add(case("session-rename-id-dashed", ["session", "rename", S2, "--", "-s"], env=pane_env))
+    add(case("session-rename-unknown-option", ["session", "rename", "-x", "named"], env=pane_env))
     add(case("session-bogus", ["session", "bogus"]))
     add(case("session-move-index", ["session", "move", "--index", "2"], env={"FUGUE_SESSION": PANE_UUID}))
     add(case("session-move-before", ["session", "move", S2, "--before", S1.split(":")[1]]))
@@ -561,6 +564,7 @@ def build_cases():
     add(case("window-rename-id", ["window", "rename", W2, ""]))
     add(case("window-rename-two-targets", ["window", "rename", W2, "x", "-w", W1]))
     add(case("window-rename-none", ["window", "rename"]))
+    add(case("window-rename-dashed", ["window", "rename", "--", "--leading-dash"], env=pane_env))
     add(case("window-close", ["window", "close"], env=pane_env))
     add(case("window-close-id", ["window", "close", W2, "--json"]))
     add(case("window-close-two", ["window", "close", W2, "-b", B1]))
@@ -659,6 +663,7 @@ def build_cases():
     add(case("send-stdin", ["send", "-b", B2], stdin=b"from stdin\n"))
     add(case("send-stdin-enter", ["send", "--enter"], env=pane_env, stdin="ünï\n".encode()))
     add(case("send-two", ["send", "a", "b"], env=pane_env))
+    add(case("send-dashed", ["send", "--", "--literal"], env=pane_env))
     add(case("send-enter-on-capture", ["capture", "--enter"]))
     add(case("send-key", ["send-key", "enter"], env=pane_env))
     add(case("send-key-many", ["send-key", "-b", B2, "ctrl+c", "up", "enter"]))
@@ -838,11 +843,15 @@ def build_cases():
           ("feishu-send-content-file-missing", ["feishu", "send", "--content-file", "{SCRATCH}/none.txt"]),
           ("feishu-send-content-file-dir", ["feishu", "send", "--content-file", "{SCRATCH}"]),
           ("feishu-send-content-file-empty", ["feishu", "send", "--content-file", "{SCRATCH}/empty.txt"]),
+          ("feishu-send-content-file-binary", ["feishu", "send", "--content-file", "{SCRATCH}/binary.txt"]),
+          ("feishu-send-content-file-big", ["feishu", "send", "--content-file", "{SCRATCH}/big.txt"]),
           ("feishu-send-dash", ["feishu", "send", "-"]),
           ("feishu-send-none", ["feishu", "send"]),
           ("feishu-send-json-value", ["feishu", "send", "x", "--json=1"]),
           ("feishu-title", ["feishu", "title", " New", "title "]),
           ("feishu-title-none", ["feishu", "title"]),
+          ("feishu-title-blank", ["feishu", "title", "   "]),
+          ("feishu-title-content-file", ["feishu", "title", "x", "--content-file", "{SCRATCH}/msg.txt"]),
           ("feishu-title-chat", ["feishu", "title", "x", "--chat", "oc_1"]),
           ("feishu-status-chat", ["feishu", "status", "--chat", "oc_1"]),
           ("feishu-status-extra", ["feishu", "status", "x"]),
@@ -1172,6 +1181,8 @@ class Harness:
         (self.scratch / "args.json").write_text('{"from":"file","n":3}')
         (self.scratch / "msg.txt").write_text("message body\nline 2\n")
         (self.scratch / "empty.txt").write_text("  \n")
+        (self.scratch / "binary.txt").write_bytes(b"\xff\xfe\x00\x80")
+        (self.scratch / "big.txt").write_text("x" * (256 * 1024 + 1))
         (self.scratch / "pre.sh").write_text("exit 0\n")
         (self.scratch / "init.lua").write_text("fugue.bind('cmd+k', 'pane.zoom')\n")
         self.bundle = self.make_bundle(opts.cli)

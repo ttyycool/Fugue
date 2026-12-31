@@ -1,5 +1,4 @@
-//! `fugue --host NAME COMMAND …` and `fugue remote add|ls|rm` (`RemoteHostCommand`,
-//! `LocalServerRegistry`): the same commands, run on another machine's fugue-server.
+//! `fugue --host NAME COMMAND …` and `fugue remote add|ls|rm`: the same commands, run on another machine's fugue-server.
 //!
 //! Hosts live in this machine's fugue-server (`remote_hosts.v1`); without one, in
 //! `~/.config/fugue/remotes.json`. A connected peer of this machine's server (`peer.list`, such

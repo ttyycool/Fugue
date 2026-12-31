@@ -8,8 +8,7 @@
 //! not write stay.
 //!
 //! Location: `$FUGUE_REMOTES_FILE`, else `$XDG_CONFIG_HOME/fugue/remotes.json`, else on Windows
-//! `%APPDATA%\Fugue\remotes.json`, else `~/.config/fugue/remotes.json` (macOS and Linux; the
-//! Swift CLI's `RemoteHostCommand.configPath`).
+//! `%APPDATA%\Fugue\remotes.json`, else `~/.config/fugue/remotes.json` (macOS and Linux).
 
 use crate::state_dirs::{Platform, PlatformEnv};
 use serde::{Deserialize, Serialize};

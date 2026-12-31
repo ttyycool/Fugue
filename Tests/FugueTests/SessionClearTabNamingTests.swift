@@ -343,7 +343,7 @@ final class SessionClearTabNamingTests: XCTestCase {
         XCTAssertEqual(model.currentTab?.label, "fix-login-bug")
 
         // Naming instructions explicitly describe `new · ...` placeholders as replaceable.
-        let instructions = ControlCLIParser.sessionNamingInstructions(enabled: true)
+        let instructions = AgentNamingGuidance.instructions(enabled: true)
         XCTAssertTrue(instructions.contains("new · ..."), instructions)
 
         // Switch ON: end-to-end `fugue __internal session-start` with source=clear returns the fresh

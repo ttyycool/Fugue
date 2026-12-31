@@ -1,4 +1,5 @@
-//! `LocalControlAPICatalog`: the methods `fugue api list|describe` and `block types` show.
+//! The methods `fugue api list|describe` and `block types` show. The Mac app describes the same ones
+//! (`LocalControlAPICatalog`).
 
 use serde_json::{json, Value};
 

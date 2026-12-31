@@ -12188,5 +12188,110 @@
   "exit": 1,
   "stdout": "",
   "stderr": "fugue: timed out waiting for window:<ID16>\n"
+ },
+ "session-rename-dashed": {
+  "exit": 0,
+  "stdout": "{\"block_id\":\"66666666-6666-4666-8666-666666666666\",\"echo\":\"rename\",\"ok\":true,\"protocol\":1}\n",
+  "stderr": "",
+  "app": [
+   {
+    "block": "66666666-6666-4666-8666-666666666666",
+    "op": "rename",
+    "text": "--leading-dash"
+   }
+  ],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "session-rename-id-dashed": {
+  "exit": 0,
+  "stdout": "{\"block_id\":\"block:66666666-6666-4666-8666-666666666666\",\"echo\":\"rename\",\"ok\":true,\"protocol\":1}\n",
+  "stderr": "",
+  "app": [
+   {
+    "op": "rename",
+    "session": "session:22222222-2222-4222-8222-222222222222",
+    "text": "-s"
+   }
+  ],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "window-rename-dashed": {
+  "exit": 0,
+  "stdout": "{\"block_id\":\"66666666-6666-4666-8666-666666666666\",\"echo\":\"window-rename\",\"ok\":true,\"protocol\":1}\n",
+  "stderr": "",
+  "app": [
+   {
+    "block": "66666666-6666-4666-8666-666666666666",
+    "op": "window-rename",
+    "text": "--leading-dash"
+   }
+  ],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "send-dashed": {
+  "exit": 0,
+  "stdout": "{\"block_id\":\"66666666-6666-4666-8666-666666666666\",\"echo\":\"send\",\"ok\":true,\"protocol\":1}\n",
+  "stderr": "",
+  "app": [
+   {
+    "block": "66666666-6666-4666-8666-666666666666",
+    "op": "send",
+    "text": "--literal"
+   }
+  ],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "session-rename-unknown-option": {
+  "exit": 1,
+  "stdout": "",
+  "stderr": "fugue: Unknown option: -x\n",
+  "app": [],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "feishu-send-content-file-binary": {
+  "exit": 1,
+  "stdout": "",
+  "stderr": "fugue: --content-file '<SCRATCH>/binary.txt' is not valid UTF-8\n",
+  "app": [],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "feishu-send-content-file-big": {
+  "exit": 1,
+  "stdout": "",
+  "stderr": "fugue: --content-file exceeds the 256 KiB limit\n",
+  "app": [],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "feishu-title-blank": {
+  "exit": 1,
+  "stdout": "",
+  "stderr": "fugue: Use fugue feishu title TEXT [-b BLOCK] [--json]\n",
+  "app": [],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
+ },
+ "feishu-title-content-file": {
+  "exit": 1,
+  "stdout": "",
+  "stderr": "fugue: Send options cannot be used with fugue feishu title\n",
+  "app": [],
+  "server_control": [],
+  "deck": [],
+  "server_rpc": []
  }
 }

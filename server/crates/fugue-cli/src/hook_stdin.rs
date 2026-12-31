@@ -1,6 +1,5 @@
 //! What an agent pipes into a hook command, read without ever blocking the agent: nothing from a
-//! terminal, at most a bounded number of bytes, and only for a bounded time (the Swift CLI's
-//! `readBoundedStdinIfPiped`, in its two forms).
+//! terminal, at most a bounded number of bytes, and only for a bounded time.
 
 use std::time::{Duration, Instant};
 

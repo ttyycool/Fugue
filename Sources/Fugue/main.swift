@@ -4,7 +4,7 @@ import Combine
 import FugueServerSettingsKit
 import UserNotifications
 
-if let status=LocalControlCommand.run(CommandLine.arguments){exit(status)}
+if let status=AppCommandLine.run(CommandLine.arguments){exit(status)}
 if let status=ConfigurationCommand.run(CommandLine.arguments){exit(status)}
 // Shells end with their windows, so there is no window state to restore. This
 // also keeps AppKit from adding "Quit and Keep Windows".

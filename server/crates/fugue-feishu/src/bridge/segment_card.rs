@@ -16,12 +16,13 @@ use crate::bridge::classifier::{
 use crate::bridge::segmenter::{is_tool_header_body, tree_subline_regex};
 use crate::card20::{
     callback_value, clean_card_subtitle, escape_markdown_inline, make_button_element, make_card_shell,
-    make_checker_element, make_form_element, make_input_element, make_markdown_element, markdown, truncate_inline,
+    make_checker_element, make_form_element, make_input_element, make_markdown_element, markdown,
     AgentActivityState, Border, CollapsibleHeader, CollapsiblePanelElement, Element, FeishuCard20, MarkdownElement,
     MarkdownTitle, StandardIcon, MAX_ENCODED_CARD_BYTES, MAX_HEADER_TITLE_LENGTH, MENTION_FOOTER_ELEMENT_ID,
 };
-use crate::i18n::l;
 use crate::redact::redact_sensitive_audit_patterns;
+use fugue_conversations::i18n::l;
+use fugue_conversations::text::truncate_inline;
 use regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -119,14 +120,14 @@ pub fn make_terminal_segment_card(input: &TerminalSegmentCardInput) -> FeishuCar
 
     let (tag_color, tag_text) = if input.is_sealed {
         let text = if input.segment_index > 1 {
-            crate::lf!("Segment %d", input.segment_index)
+            fugue_conversations::lf!("Segment %d", input.segment_index)
         } else {
             l("Completed")
         };
         ("neutral", text)
     } else {
         let text = if input.segment_index > 1 {
-            format!("{} · {}", state.label(), crate::lf!("Segment %d", input.segment_index))
+            format!("{} · {}", state.label(), fugue_conversations::lf!("Segment %d", input.segment_index))
         } else {
             state.label()
         };

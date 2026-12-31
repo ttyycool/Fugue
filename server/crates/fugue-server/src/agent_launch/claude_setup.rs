@@ -243,7 +243,7 @@ pub fn usual_folder_has(agent: Agent, session_id: &str) -> bool {
     match agent {
         Agent::Codex | Agent::Traex => {
             let folder = agent_folder(agent, |name| var_in(&baseline, name), &home);
-            fugue_feishu::codex_lookup::find_rollout(&folder.join("sessions"), session_id).is_some()
+            fugue_conversations::codex_lookup::find_rollout(&folder.join("sessions"), session_id).is_some()
         }
         Agent::Claude => {
             let folder = agent_folder(agent, |name| var_in(&baseline, name), &home);

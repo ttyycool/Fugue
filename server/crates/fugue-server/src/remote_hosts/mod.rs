@@ -272,7 +272,7 @@ impl RemoteHostRegistry {
         store.version = 1;
         store.revision += 1;
         let bytes = serde_json::to_vec_pretty(&*store)?;
-        fugue_feishu::private_file::write_private_file(&self.path, &bytes)?;
+        fugue_conversations::private_file::write_private_file(&self.path, &bytes)?;
         if let Some(file) = &self.remotes_file {
             let names = cli_names(&store.hosts);
             let mirrored: Vec<remotes_file::RemotesEntry> = store

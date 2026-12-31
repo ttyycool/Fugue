@@ -32,7 +32,7 @@
 //! into its own history. The history is in memory: the server's terminals end with it.
 
 use super::{block_title, same_page_id, NavOutcome, WebTerminalState};
-use crate::bridge::relay::{
+use fugue_conversations::agent_relay::{
     build_packet, relay_transcript_from_structured, AgentRelayDisposition, AgentRelayHarness, AgentRelayPacket,
     AgentRelayPreferences, AgentRelayRecord, AgentRelayRequest, AgentRelayRolePreset, AgentRelaySource, SystemGit,
     RELAY_CAPTURE_ROWS,
@@ -81,7 +81,7 @@ fn packet_from(state: &WebTerminalState, at: Located, relay: AgentRelayRequest, 
     let lines: Vec<&str> = plain.lines().collect();
     let tail = lines[lines.len().saturating_sub(RELAY_CAPTURE_ROWS)..].join("\n");
     let viewport = state.bridge.capture_viewport(&block.block_id, false).unwrap_or_default();
-    let transcript = relay_transcript_from_structured(&crate::dual_track::extract_structured_transcript(block, &viewport));
+    let transcript = relay_transcript_from_structured(&fugue_conversations::dual_track::extract_structured_transcript(block, &viewport));
     let source = AgentRelaySource {
         workspace_name: session.label.clone(),
         block_id: block.block_id.clone(),
@@ -109,7 +109,7 @@ fn launch_line(state: &WebTerminalState, target: AgentRelayHarness, kickoff: &st
 /// `text` to the agent in `pane` (`deliverRelayInput`): Codex/TRAE's own queue, else typed with
 /// Return once it shows (`agent_input`; 120 ms after it was too soon for Codex and TRAE).
 fn type_into(state: &WebTerminalState, pane: &str, text: &str) -> Result<(), &'static str> {
-    use crate::agent_input::{deliver_prompt, type_and_submit, SubmitTiming};
+    use fugue_conversations::agent_input::{deliver_prompt, type_and_submit, SubmitTiming};
     let sent = match state.bridge.get_block(pane) {
         Some(block) => deliver_prompt(state.bridge.as_ref(), &block, text).map(|_| ()),
         None => type_and_submit(state.bridge.as_ref(), pane, text, &SubmitTiming::for_text(text)).map(|_| ()),

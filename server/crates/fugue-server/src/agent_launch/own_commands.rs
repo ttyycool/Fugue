@@ -22,9 +22,9 @@
 use super::agents::Agent;
 use crate::state::ServerState;
 use anyhow::{anyhow, Result};
-use fugue_feishu::own_command::OwnCommandError;
-use fugue_feishu::private_file::write_private_file;
-use fugue_feishu::schedule::agent_command;
+use fugue_conversations::agent_command;
+use fugue_conversations::own_command::OwnCommandError;
+use fugue_conversations::private_file::write_private_file;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

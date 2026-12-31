@@ -13,14 +13,14 @@
 //! - Deck mode (the page's Fugue Agents view of a tab, any page of the workspace): the agent's
 //!   conversation in a terminal (`deckTranscript`, `web_terminal_deck.rs`) and a
 //!   prompt sent to it as Fugue Agents sends one (`deckSend {pane, text, raw?}`: Codex/TRAE's own
-//!   queue, else the text typed and Enter once it shows, `crate::agent_input`; with `raw`, a short
+//!   queue, else the text typed and Enter once it shows, `fugue_conversations::agent_input`; with `raw`, a short
 //!   key sequence as it is). A remote pane's conversation is asked of its host.
 //!
 //! A host whose (older) server lacks the call refuses with `unsupported` and the reason as `key`.
 
 use super::{remote, same_page_id, Grant, NavOutcome, WebTerminalState};
-use crate::dual_track::{extract_structured_transcript, TranscriptTurnKind};
 use axum::http::StatusCode;
+use fugue_conversations::dual_track::{extract_structured_transcript, TranscriptTurnKind};
 use fugue_protocol::{BlockSnapshot, SessionSnapshot};
 use serde_json::{json, Value};
 
@@ -164,7 +164,7 @@ fn history(state: &WebTerminalState, request: &Value) -> NavOutcome {
 const DECK_PROMPT_MAX: usize = 32_000;
 
 /// `deckSend`: the prompt to the pane's agent as Fugue Agents' desktop sends one to an agent in a
-/// terminal tab (`crate::agent_input`): a Codex/TRAE not on the hosted app-server gets it through
+/// terminal tab (`fugue_conversations::agent_input`): a Codex/TRAE not on the hosted app-server gets it through
 /// its own queue (`<cli> queue --thread <id> --message=<text>`), Codex only while it works; else
 /// it is typed (after the
 /// agent's input box is emptied, with `clear`), and Enter follows once the text shows in the
@@ -189,7 +189,7 @@ fn deck_send(state: &WebTerminalState, request: &Value) -> NavOutcome {
     if raw {
         // Ctrl+C is the page's Stop.
         let wrote = if text == "\u{3}" {
-            crate::interrupt::interrupt(state.bridge.clone(), &block.block_id, text.as_bytes())
+            fugue_conversations::interrupt::interrupt(state.bridge.clone(), &block.block_id, text.as_bytes())
         } else {
             state.bridge.write_block(&block.block_id, text.as_bytes())
         };
@@ -199,11 +199,11 @@ fn deck_send(state: &WebTerminalState, request: &Value) -> NavOutcome {
         };
     }
     let clears = request.get("clear").and_then(Value::as_bool) == Some(true);
-    if crate::agent_input::try_queue(state.bridge.as_ref(), block, text, clears) {
+    if fugue_conversations::agent_input::try_queue(state.bridge.as_ref(), block, text, clears) {
         return NavOutcome::with(json!({ "sent": true, "via": "queue" }));
     }
     // Nothing else of Fugue's types between the emptied box and the prompt.
-    let turn = crate::agent_input::typing(state.bridge.as_ref(), &block.block_id);
+    let turn = fugue_conversations::agent_input::typing(state.bridge.as_ref(), &block.block_id);
     let _turn = turn.lock();
     // Typed: the agent's input box emptied first when the page asks (`clear`, as `deckClear`);
     // a box that cannot be emptied refuses the prompt (`input`).
@@ -213,7 +213,7 @@ fn deck_send(state: &WebTerminalState, request: &Value) -> NavOutcome {
             return cleared;
         }
     }
-    let typed = crate::agent_input::type_and_submit(state.bridge.as_ref(), &block.block_id, text, &crate::agent_input::SubmitTiming::for_text(text));
+    let typed = fugue_conversations::agent_input::type_and_submit(state.bridge.as_ref(), &block.block_id, text, &fugue_conversations::agent_input::SubmitTiming::for_text(text));
     match typed {
         Ok(submitted) if submitted.left_in_input => NavOutcome::with(json!({ "sent": true, "via": "typed", "left": true })),
         Ok(_) => NavOutcome::with(json!({ "sent": true, "via": "typed" })),
@@ -243,8 +243,8 @@ fn submit_input(state: &WebTerminalState, request: &Value) -> NavOutcome {
     let pane = request.get("pane").and_then(Value::as_str).unwrap_or("");
     let sessions = state.bridge.list_sessions();
     let Some(block) = block_named(&sessions, pane).filter(|b| b.exited.is_none()) else { return gone() };
-    let timing = crate::agent_input::SubmitTiming::for_text(&text);
-    match crate::agent_input::paste_and_submit(state.bridge.as_ref(), &block.block_id, &text, bracketed, &timing) {
+    let timing = fugue_conversations::agent_input::SubmitTiming::for_text(&text);
+    match fugue_conversations::agent_input::paste_and_submit(state.bridge.as_ref(), &block.block_id, &text, bracketed, &timing) {
         Ok(_) => NavOutcome::with(json!({ "sent": true })),
         Err(err) => refusal(&err).unwrap_or_else(gone),
     }
@@ -403,7 +403,7 @@ mod tests {
         written: parking_lot::Mutex<Vec<(String, String, std::time::Instant)>>,
     }
 
-    impl crate::ServerBridge for DeckBridge {
+    impl fugue_conversations::ServerBridge for DeckBridge {
         fn list_sessions(&self) -> Vec<SessionSnapshot> {
             let mut agent = shell_block();
             agent.program_name = if self.async_question { "codex" } else { "claude" }.into();
@@ -498,7 +498,7 @@ mod tests {
         let written = bridge.written.lock().clone();
         assert_eq!(written.iter().map(|(id, text, _)| (id.as_str(), text.as_str())).collect::<Vec<_>>(),
                    [("block:a", "fix the build\nthen test"), ("block:a", "\r")]);
-        assert!(written[1].2 - written[0].2 >= crate::agent_input::MIN_SUBMIT_DELAY);
+        assert!(written[1].2 - written[0].2 >= fugue_conversations::agent_input::MIN_SUBMIT_DELAY);
         assert_eq!(answer(&state, &grant, json!({ "action": "deckSend", "pane": "A", "text": " \n " })).0, Some("request"));
         assert_eq!(answer(&state, &grant, json!({ "action": "deckSend", "pane": "b", "text": "hi" })).0, Some("gone"));
         let long = "x".repeat(DECK_PROMPT_MAX + 1);
@@ -527,7 +527,7 @@ mod tests {
             ["\u{1b}[200~ls\r[201~pwd\u{1b}[201~", "\r", "echo hi ", "\r"],
             "a paste the text cannot end early, and a plain one as typed"
         );
-        assert!(written[1].2 - written[0].2 >= crate::agent_input::MIN_SUBMIT_DELAY);
+        assert!(written[1].2 - written[0].2 >= fugue_conversations::agent_input::MIN_SUBMIT_DELAY);
         assert_eq!(answer(&state, &grant, json!({ "action": "submitInput", "pane": "A", "text": "\u{1b}" })).0, Some("request"));
         assert_eq!(answer(&state, &grant, json!({ "action": "submitInput", "pane": "b", "text": "hi" })).0, Some("gone"));
         assert_eq!(bridge.written.lock().len(), 4);
@@ -537,7 +537,7 @@ mod tests {
     /// page's next one. Another raw key is only written.
     #[test]
     fn deck_stop_deletes_the_prompt_that_comes_back() {
-        use crate::claude_terminal_stand_in::ClaudeTerminal;
+        use fugue_conversations::claude_terminal_stand_in::ClaudeTerminal;
         let term = Arc::new(ClaudeTerminal { returns_after: std::time::Duration::from_millis(200), ..Default::default() });
         let state = WebTerminalState::new(term.clone());
         let grant = super::super::permanent_session_grant("t", 0);

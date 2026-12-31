@@ -29,7 +29,7 @@ extension DeckServerClient {
 }
 
 /// The prompts that wait in the selected tab's agent, worked by the tab's server
-/// (`fugue_feishu::agent_queue`), as the web page has them: 立即发送, 编辑, and emptying the input
+/// (`fugue_conversations::agent_queue`), as the web page has them: 立即发送, 编辑, and emptying the input
 /// box before a prompt, on this Mac and on other hosts. The server also sends what an interrupt
 /// left waiting there. Deck works the terminal itself where the server is older
 /// (`DeckStore+QueuedSendNow`, `DeckStore+PromptEdit`, `DeckStore+QueueAfterInterrupt`).

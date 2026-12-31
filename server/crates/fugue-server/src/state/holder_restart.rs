@@ -267,7 +267,7 @@ fn resume_plan(
     runs_on: impl Fn() -> RunsOn,
     by_hand: impl Fn() -> bool,
 ) -> Option<ResumePlan> {
-    let (agent, session_id) = match fugue_feishu::bridge::sync::track_a::conversation_of(snap) {
+    let (agent, session_id) = match fugue_conversations::track_a::conversation_of(snap) {
         Some((agent, id)) => (Agent::parse(&agent)?, id),
         None => {
             let agent = Agent::parse(snap.agent.as_deref()?)?;

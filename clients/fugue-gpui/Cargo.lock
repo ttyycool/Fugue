@@ -1993,6 +1993,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "fugue-conversations"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "fugue-agents",
+ "fugue-protocol",
+ "fugue-pty",
+ "parking_lot",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "fugue-core"
 version = "0.1.0"
 dependencies = [
@@ -2014,6 +2035,7 @@ dependencies = [
  "chrono-tz",
  "flate2",
  "fugue-agents",
+ "fugue-conversations",
  "fugue-protocol",
  "fugue-pty",
  "futures-util",
@@ -2050,6 +2072,7 @@ dependencies = [
  "embed-resource",
  "flate2",
  "fugue-agents",
+ "fugue-conversations",
  "fugue-core",
  "fugue-feishu",
  "fugue-protocol",

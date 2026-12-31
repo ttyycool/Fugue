@@ -1,7 +1,7 @@
 import Foundation
 
 /// The server types a prompt and presses Enter itself once its screen of the terminal shows it
-/// (`block.submit_prompt {block_id, text, bracketed}`, fugue_feishu::agent_input).
+/// (`block.submit_prompt {block_id, text, bracketed}`, fugue_conversations::agent_input).
 let serverSubmitPromptFeature = "block.submit_prompt"
 
 extension FugueServerClient {

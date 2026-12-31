@@ -342,7 +342,7 @@ pub fn build(agent: Agent, opts: &LaunchOptions) -> Result<Built> {
     let own_words: Vec<String> = opts
         .agent_command
         .as_deref()
-        .and_then(|command| fugue_feishu::schedule::agent_command::words(command).ok())
+        .and_then(|command| fugue_conversations::agent_command::words(command).ok())
         .unwrap_or_default()
         .into_iter()
         .map(String::from)

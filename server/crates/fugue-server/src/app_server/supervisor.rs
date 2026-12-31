@@ -441,7 +441,7 @@ impl Endpoint {
         let launch = self.launch()?;
         let token = uuid::Uuid::new_v4().simple().to_string() + &uuid::Uuid::new_v4().simple().to_string();
         let token_file = hub.dir.join(format!("{}-{}.token", self.key.provider.id(), self.port));
-        fugue_feishu::private_file::write_private_file(&token_file, token.as_bytes())?;
+        fugue_conversations::private_file::write_private_file(&token_file, token.as_bytes())?;
         let mut args: Vec<String> = launch.prefix_args.clone();
         args.push("app-server".to_string());
         args.extend(extra_args());

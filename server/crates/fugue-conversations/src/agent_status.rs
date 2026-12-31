@@ -4,13 +4,13 @@
 //! Never from the terminal's screen: a status line is whatever the user's `statusLine` command
 //! prints, and a new HUD changed its layout under a parser on 2026-12-21. The sources, in order:
 //! - The payload agy hands its `statusLine` command, kept per terminal by
-//!   `fugue __internal statusline` (`bridge::sync::statusline`): the model, the level, and the
+//!   `fugue __internal statusline` (`statusline`): the model, the level, and the
 //!   context as agy counts it (`used_percentage` against its auto-compaction ceiling). Only a
 //!   report written since the agy now running started counts.
 //! - agy's own transcript (`transcript_full.jsonl`): the newest step's model id, its level at the
 //!   end (`gemini-4-neon-xhigh`), and the newest model response's input plus cache-read tokens.
 
-use crate::bridge::sync::statusline::{self, StatuslineSnapshot};
+use crate::statusline::{self, StatuslineSnapshot};
 use fugue_protocol::BlockSnapshot;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

@@ -27,12 +27,12 @@
 //! - `deckAnswer` for a Cursor, Codex, TRAE or Antigravity picker (`answer_picker`, called by
 //!   `deck_ui::answer`).
 
-use super::deck_ui::{agent_id, bad, field, gone, home, input_text, pane_block, screen, shown_rows, submit, wait_screen, within_box, write};
+use super::deck_ui::{bad, field, gone, home, pane_block, screen, submit, wait_screen, write};
 use super::{remote, NavOutcome, WebTerminalState};
-use crate::codex_speed;
-use crate::folder_wait::within;
 use axum::http::StatusCode;
-use fugue_agents::screen::{agy as agy_screen, claude as claude_screen, interstitial, permission, screen_lines};
+use fugue_conversations::agent_screen::{agent_id, empty_box, gate, shown_box, InputBoxHeld};
+use fugue_conversations::codex_speed;
+use fugue_conversations::folder_wait::within;
 use fugue_protocol::BlockSnapshot;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -54,67 +54,6 @@ pub(super) fn perform(state: &WebTerminalState, request: &Value) -> Option<NavOu
 }
 
 // MARK: - The screen
-
-/// An interstitial, a Claude Code session dialog or an agent's question with its choices on `text`,
-/// in Deck's terms: `kind` (`folder_trust`, `hooks_review`, `update_available`, `session_paused`,
-/// `choice`, `permission`), what it says, its options with their role (`accept`, `decline`, `skip`,
-/// `other`) and hotkey, the highlighted one.
-pub(super) fn gate(text: &str, agent: &str) -> Option<Value> {
-    let lines = screen_lines(text);
-    if agent == "agy" {
-        if let Some(d) = agy_screen::permission_dialog(&lines) {
-            let options: Vec<Value> = d.options.iter().map(|label| json!({"label": label, "role": "other"})).collect();
-            return Some(json!({
-                "kind": "choice", "heading": d.heading, "message": d.prompt,
-                "options": options, "highlighted": d.highlighted,
-            }));
-        }
-    }
-    if let Some(i) = interstitial::detect(&lines) {
-        let options: Vec<Value> = i
-            .options
-            .iter()
-            .map(|o| json!({ "label": o.label, "hotkey": o.hotkey.map(|c| c.to_string()), "role": role(&o.label) }))
-            .collect();
-        return Some(json!({ "kind": i.detail, "message": i.message, "options": options, "highlighted": i.highlighted }));
-    }
-    if agent == "claude" {
-        if let Some(d) = claude_screen::session_dialog(&lines) {
-            let options: Vec<Value> = d.options.iter().map(|o| json!({ "label": o, "role": "other" })).collect();
-            return Some(json!({
-                "kind": if d.detail == "session_paused" { "session_paused" } else { "choice" },
-                "heading": d.heading, "message": d.prompt, "details": d.details,
-                "options": options, "highlighted": d.highlighted,
-            }));
-        }
-    }
-    let d = permission::dialog(&lines)?;
-    let role = |label: &str| match label {
-        l if permission::declines(l) => "decline",
-        l if permission::accepts(l) => "accept",
-        _ => "other",
-    };
-    let options: Vec<Value> = d.options.iter().map(|o| json!({ "label": o, "role": role(o) })).collect();
-    Some(json!({
-        "kind": if d.asks_permission { "permission" } else { "choice" },
-        "heading": d.question, "message": d.about.join("\n"),
-        "options": options, "highlighted": d.highlighted,
-    }))
-}
-
-/// `DeckAgentInterstitial.Option.role`.
-fn role(label: &str) -> &'static str {
-    let l = label.to_lowercase();
-    if l.starts_with("skip") {
-        "skip"
-    } else if l.starts_with("yes") || l == "trust and continue" || l.starts_with("trust all") || l.starts_with("trust this workspace") {
-        "accept"
-    } else if l.starts_with("no,") || l == "quit" || l == "open restricted" || l.starts_with("continue without trusting") {
-        "decline"
-    } else {
-        "other"
-    }
-}
 
 /// Claude Code's `/btw` panel (`DeckClaudeSidePanel.parse`) on the plain screen: a row of `▔`,
 /// the `/btw` questions, the answer (or "✻ Answering…") with scroll marks in the last column, a
@@ -183,12 +122,12 @@ pub(super) fn side_panel(text: &str) -> Option<Value> {
 }
 
 /// Claude Code's side chat (`claude_side_chat`), where the plain screen `text` may show one.
-fn side_chat(state: &WebTerminalState, block: &BlockSnapshot, text: &str) -> Option<crate::claude_side_chat::SideChatPane> {
+fn side_chat(state: &WebTerminalState, block: &BlockSnapshot, text: &str) -> Option<fugue_conversations::claude_side_chat::SideChatPane> {
     if !text.lines().next()?.trim_end().ends_with('✕') {
         return None;
     }
     let vt = state.bridge.capture_vt(&block.block_id).ok()?;
-    crate::claude_side_chat::parse(&String::from_utf8_lossy(&vt))
+    fugue_conversations::claude_side_chat::parse(&String::from_utf8_lossy(&vt))
 }
 
 fn screen_facts(state: &WebTerminalState, request: &Value) -> NavOutcome {
@@ -202,8 +141,8 @@ fn screen_facts(state: &WebTerminalState, request: &Value) -> NavOutcome {
     if let Some(g) = gate(&text, &agent).filter(|g| g["kind"] != "folder_trust" || !state.bridge.is_trusting_folder(&block.block_id)) {
         out["gate"] = g;
     }
-    if crate::side_question::agent_of(&block).is_some() {
-        match crate::side_question::request(state.bridge.as_ref(), &block.block_id, Default::default()) {
+    if fugue_conversations::side_question::agent_of(&block).is_some() {
+        match fugue_conversations::side_question::request(state.bridge.as_ref(), &block.block_id, Default::default()) {
             Ok(mut answer) => {
                 out["side_question"] = named_answers(state, &block, answer["side_question"].take());
                 out["side_chats"] = json!(answer["chats"] == json!(true));
@@ -330,59 +269,6 @@ pub(super) fn choice_keys(index: usize, highlighted: Option<usize>, hotkey: Opti
 
 // MARK: - Emptying the agent's input box
 
-/// Placeholders Cursor shows in an empty input box (faint on screen, plain here).
-const CURSOR_PLACEHOLDERS: &[&str] = &["plan, search, build anything", "add a follow-up"];
-
-/// What is typed in the agent's input box, from the screen's rows as `vt_rows` gives them:
-/// `full` to find the box, `typed` (nothing faint: no placeholder, no suggestion) for its text.
-fn box_text(full: &str, typed: &str, agent: &str) -> Option<String> {
-    if agent == "cursor" {
-        // Cursor draws its "→" faint too while the box is empty: found on the whole screen.
-        let rows: Vec<&str> = full.lines().collect();
-        let at = rows.iter().rposition(|l| l.trim_start().trim_start_matches('│').trim_start().starts_with('→')).filter(|at| rows.len() - at <= 20)?;
-        let line = typed.lines().nth(at).unwrap_or("").trim().trim_matches('│').trim();
-        if full != typed && !line.starts_with('→') {
-            // A faint marker: the box is empty (its own cursor is drawn on the placeholder's
-            // first letter, not faint). A placeholder that asks for an answer ("Waiting for
-            // decision (y/n/p)...", "Answer questions (Enter to select/next, Esc to skip)") is a
-            // question, not the input: a key typed there answers it.
-            let asks = ["(y/n", "Enter to", "Esc to"].iter().any(|q| rows[at].contains(q));
-            return if asks { None } else { Some(String::new()) };
-        }
-        let t = cursor_bar_text(typed, at);
-        return Some(if CURSOR_PLACEHOLDERS.iter().any(|p| t.to_lowercase().starts_with(p)) { String::new() } else { t });
-    }
-    input_text(&within_box(full, typed))
-}
-
-/// The text in Cursor's prompt bar, opened by the "→" in row `at`: a long one goes on in rows four
-/// columns in, over the status rows at two.
-pub(crate) fn cursor_bar_text(typed: &str, at: usize) -> String {
-    let mut rows = typed.lines().skip(at);
-    let first = rows.next().unwrap_or("").trim().trim_matches('│').trim().trim_start_matches('→').trim();
-    let first = first.strip_suffix("ctrl+c to stop").unwrap_or(first).trim_end();
-    let more = rows.take_while(|row| row.trim().is_empty() || row.starts_with("    ")).map(str::trim);
-    std::iter::once(first).chain(more).collect::<Vec<_>>().join("\n").trim().to_string()
-}
-
-/// `box_text` of what the block shows now.
-fn shown_box(bridge: &dyn crate::ServerBridge, id: &str, agent: &str) -> Option<String> {
-    let (full, typed) = shown_rows(bridge.capture_vt(id), || bridge.capture_viewport(id, false).unwrap_or_default());
-    box_text(&full, &typed, agent)
-}
-
-/// The writes that empty an input box showing `text`: Backspaces, for the cursor at its end; when
-/// those left something, also from a cursor further back (`DeckStore.clearingKeys`): to the
-/// line's end (⌃E), Backspaces, then Delete for what follows on later lines.
-fn clearing_keys(text: &str, at_end: bool) -> Vec<Vec<u8>> {
-    let count = text.chars().count() + 8;
-    let back = vec![0x7fu8; count];
-    if at_end {
-        return vec![back];
-    }
-    vec![b"\x05".to_vec(), back, b"\x1b[3~".repeat(count)]
-}
-
 pub(super) fn clear(state: &WebTerminalState, request: &Value) -> NavOutcome {
     let block = match pane_block(state, request) {
         Ok(b) => b,
@@ -394,86 +280,6 @@ pub(super) fn clear(state: &WebTerminalState, request: &Value) -> NavOutcome {
         Err(err) if err.is::<InputBoxHeld>() => NavOutcome::failure("input", StatusCode::CONFLICT),
         Err(err) => super::more::refusal(&err).unwrap_or_else(gone),
     }
-}
-
-/// The agent's input box holds text that could not be taken out of it.
-#[derive(Debug)]
-pub(crate) struct InputBoxHeld;
-
-impl std::fmt::Display for InputBoxHeld {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("the terminal's input box holds unsent text")
-    }
-}
-
-impl std::error::Error for InputBoxHeld {}
-
-/// Empties the agent's input box, so that a prompt typed next stands there alone. False: there is
-/// none to read (another agent, a dialog in its place). Err: [`InputBoxHeld`], or the terminal
-/// took no keys.
-pub(crate) fn empty_box(bridge: &dyn crate::ServerBridge, block: &BlockSnapshot) -> anyhow::Result<bool> {
-    let agent = agent_id(block);
-    if !matches!(agent.as_str(), "claude" | "codex" | "traex" | "cursor" | "agy") {
-        return Ok(false);
-    }
-    let id = block.block_id.as_str();
-    let screen = || bridge.capture_viewport(id, false).unwrap_or_default();
-    // Waits while an interrupted prompt is deleted (`interrupt`), and lets go at once: the prompt
-    // sent next takes this lock itself.
-    drop(bridge.last_prompt(id).as_ref().map(|last| last.typing.read()));
-    let text = screen();
-    if gate(&text, &agent).is_some() {
-        return Ok(false);
-    }
-    // A side chat or side question has the keys: they go back to the conversation, whose box is
-    // emptied.
-    if let Err(err) = crate::agent_input::leave_side_chat(bridge, id) {
-        tracing::warn!(block = %id, error = %err, "the input box was not emptied");
-        return Err(InputBoxHeld.into());
-    }
-    if agent == "agy" {
-        return crate::typed_queue::empty_agy_box(bridge, id).map_err(|_| InputBoxHeld.into());
-    }
-    let shown_box = || shown_box(bridge, id, &agent);
-    // No input box on screen (a dialog, or the agent's own screen): nothing to clear here.
-    let Some(mut current) = shown_box() else { return Ok(false) };
-    // Whether the box shows empty within half a second, and what it shows else.
-    let emptied = |current: &mut String| {
-        for _ in 0..6 {
-            std::thread::sleep(Duration::from_millis(80));
-            *current = shown_box().unwrap_or_default();
-            if current.is_empty() {
-                return true;
-            }
-        }
-        false
-    };
-    let mut probed = false;
-    for round in 0..3 {
-        if current.is_empty() {
-            return Ok(true);
-        }
-        let before = current.clone();
-        for keys in clearing_keys(&current, round == 0) {
-            bridge.write_block(id, &keys)?;
-            std::thread::sleep(Duration::from_millis(60));
-        }
-        if emptied(&mut current) {
-            return Ok(true);
-        }
-        // Nothing went: perhaps the agent's own suggestion, drawn as typed text. It gives way to
-        // a typed space; typed text stays. The space goes again either way.
-        if !probed && current == before {
-            probed = true;
-            bridge.write_block(id, b" ")?;
-            let suggestion = emptied(&mut current);
-            bridge.write_block(id, b"\x7f")?;
-            if suggestion {
-                return Ok(true);
-            }
-        }
-    }
-    Err(InputBoxHeld.into())
 }
 
 /// The images that the answers name, for the page to show (`TurnImages::name_answer`).
@@ -495,8 +301,8 @@ fn side_question(state: &WebTerminalState, request: &Value, op: &str) -> NavOutc
         Ok(b) => b,
         Err(e) => return e,
     };
-    let asked = crate::side_question::Request { op, id: field(request, "id"), text: field(request, "text") };
-    match crate::side_question::request(state.bridge.as_ref(), &block.block_id, asked) {
+    let asked = fugue_conversations::side_question::Request { op, id: field(request, "id"), text: field(request, "text") };
+    match fugue_conversations::side_question::request(state.bridge.as_ref(), &block.block_id, asked) {
         Ok(mut answer) => {
             answer["side_question"] = named_answers(state, &block, answer["side_question"].take());
             NavOutcome::with(answer)
@@ -726,7 +532,7 @@ pub(super) fn answer_picker(state: &WebTerminalState, block: &BlockSnapshot, pen
     }
     let live = screen(state, block);
     let highlighted = match kind {
-        "cursor" => crate::dual_track::cursor_pending_question_on_screen(&live).and_then(|q| q.highlighted_option),
+        "cursor" => fugue_conversations::dual_track::cursor_pending_question_on_screen(&live).and_then(|q| q.highlighted_option),
         _ => numbered_highlight(&live),
     }
     .or_else(|| pending["highlighted_option"].as_u64().map(|n| n as usize))
@@ -772,71 +578,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn agy_permissions_have_six_distinct_choices_and_require_a_live_cursor() {
-        let text = include_str!("../../fugue-agents/tests/fixtures/screens/agy-tool-permission.txt");
-        let g = gate(text, "agy").unwrap();
-        assert_eq!(g["heading"], "tool:manage_task");
-        assert_eq!(g["options"].as_array().unwrap().len(), 6);
-        assert_eq!(g["highlighted"], 1);
-        assert!(gate(&text.replace("> 2.", "  2."), "agy").is_none());
-        assert!(gate(&format!("{text}\n> new prompt"), "agy").is_none());
-        assert!(gate(&text.replace("in this conversation", "in this\nconversation"), "agy").is_some());
-        assert!(gate(text, "codex").is_none());
-    }
-
-    #[test]
-    fn interstitials_and_dialogs_with_roles_and_keys() {
-        let codex = "\n> You are in /tmp/x\n\n  Trust this folder? Codex can read, edit, and run files here.\n\n› 1. Yes, continue\n  2. No, quit\n\n  Press enter to continue\n";
-        let g = gate(codex, "codex").expect("folder trust");
-        assert_eq!(g["kind"], "folder_trust");
-        assert_eq!(g["highlighted"], 0);
-        assert_eq!(g["options"][0]["role"], "accept");
-        assert_eq!(g["options"][1]["role"], "decline");
-        let cursor = "Workspace Trust Required\n\nDo you trust the contents of this directory?\n\n▶ [a] Trust this workspace\n  [q] Quit\n";
-        let g = gate(cursor, "cursor").expect("cursor trust");
-        assert_eq!(g["options"][0]["hotkey"], "a");
-        assert_eq!(g["options"][1]["hotkey"], "q");
-        assert_eq!(choice_keys(1, Some(0), Some("q")), Some(vec![b"q".to_vec()]));
-        assert_eq!(choice_keys(1, Some(0), None), Some(vec![b"\x1b[B".to_vec(), b"\r".to_vec()]));
-        assert_eq!(choice_keys(0, Some(2), None), Some(vec![b"\x1b[A".to_vec(), b"\x1b[A".to_vec(), b"\r".to_vec()]));
-        assert_eq!(choice_keys(1, None, None), None);
-        let update = "  ✨ Update available! 0.173.0 -> 0.174.0\n\n› 1. Update now (runs `npm i -g`)\n  2. Skip\n  3. Skip until next version\n";
-        let g = gate(update, "codex").expect("update");
-        assert_eq!(g["kind"], "update_available");
-        assert_eq!(g["options"][1]["role"], "skip");
-        assert!(gate("just a reply mentioning trust this folder?\n❯ \n", "claude").is_none());
-    }
-
-    /// What an agent asks permission for is on the card, with its own choices, whichever agent.
-    #[test]
-    fn permission_dialogs_say_what_is_asked() {
-        macro_rules! at {
-            ($name:literal) => {
-                include_str!(concat!("../../fugue-agents/tests/fixtures/screens/", $name))
-            };
-        }
-        let g = gate(at!("codex-approve-command.txt"), "codex").expect("codex");
-        assert_eq!(g["kind"], "permission");
-        assert_eq!(g["heading"], "Would you like to run the following command?");
-        assert!(g["message"].as_str().unwrap().contains("$ make fetch"), "{g}");
-        assert_eq!(g["highlighted"], 0);
-        assert_eq!((&g["options"][0]["role"], &g["options"][2]["role"]), (&json!("accept"), &json!("decline")));
-        for (text, agent, what) in [
-            (at!("trae-approve-command.txt"), "traex", "$ git push origin demo"),
-            (at!("claude-permission-dialog.txt"), "claude", "echo deck-probe > probe.txt"),
-            (at!("agy-approve-command.txt"), "agy", "Requesting permission for: make deploy"),
-            (at!("cursor-run-command.txt"), "cursor", "git push origin demo"),
-        ] {
-            let g = gate(text, agent).unwrap_or_else(|| panic!("{agent}"));
-            assert_eq!(g["kind"], "permission", "{g}");
-            assert!(g["message"].as_str().unwrap().contains(what), "{g}");
-        }
-        // The model list the user opened asks nothing.
-        assert!(gate(at!("trae-model-picker.txt"), "traex").is_none());
-        assert!(gate(at!("codex-model-picker.txt"), "codex").is_none());
-    }
-
-    #[test]
     fn claude_btw_panel_is_read_from_the_plain_screen() {
         let screen = format!(
             "earlier output\n{}\n  /btw what is 2+2\n  /btw and what is the capital of France\n\n    Paris is the capital of France.\n    It is on the Seine.{}↓\n\n  ↑/↓ to scroll · ⇧←/→ to browse · c to copy · f to fork · Esc to close\n",
@@ -855,63 +596,12 @@ mod tests {
         assert!(side_panel("❯ hello\n").is_none());
     }
 
-    /// A screen as the server formats it (`format_vt`): rules, the box's row, a footer, the
-    /// closing cursor position and keyboard mode.
-    fn vt_screen(box_row: &str) -> String {
-        let rule = format!("\x1b[0m\x1b[38;2;128;128;128m{}\x1b[0m", "─".repeat(40));
-        format!("\x1b]104\x07\x1b[?1049h\x1b[3g\x1b[9G\x1bH\x1b[0m\x1b[1manswer\x1b[0m\r\n{rule}\r\n{box_row}\r\n{rule}\r\n\x1b[2C\x1b[0m\x1b[38;2;246;226;183mgpt-5.5 high\x1b[0m · 62% context left\x1b[3;3H\x1b[0m\x1b[=7;1u")
-    }
-
     #[test]
-    fn a_faint_placeholder_or_suggestion_is_not_typed_text() {
-        use super::super::deck_ui::vt_rows;
-        // Codex's empty box: its placeholder is faint. Plain text reads it as input.
-        let (full, typed) = vt_rows(&vt_screen("\x1b[0m\x1b[1m›\x1b[0m \x1b[0m\x1b[2mAsk Codex to do anything\x1b[0m"));
-        assert_eq!(input_text(&full).as_deref(), Some("Ask Codex to do anything"));
-        assert_eq!(box_text(&full, &typed, "codex").as_deref(), Some(""));
-        // The footer and the rules are still read from the whole screen.
-        assert_eq!(codex_speed::footer(&full).map(|f| (f.model, f.effort)), Some(("gpt-5.5".into(), "high".into())));
-        // Typed text is plain; a colour's own numbers (38;2;2;2;2) do not make it faint.
-        let (full, typed) = vt_rows(&vt_screen("\x1b[0m\x1b[1m›\x1b[0m fix the \x1b[38;2;2;2;2mbuild\x1b[0m"));
-        assert_eq!(box_text(&full, &typed, "codex").as_deref(), Some("fix the build"));
-        // Claude Code: typed text, then a suggestion's faint ghost text after it.
-        let (full, typed) = vt_rows(&vt_screen("❯ run the\x1b[2m tests again\x1b[22m"));
-        assert_eq!(box_text(&full, &typed, "claude").as_deref(), Some("run the"));
-        let (full, typed) = vt_rows(&vt_screen("❯\x1b[1C\x1b[2mTry \"fix lint errors\"\x1b[0m"));
-        assert_eq!(box_text(&full, &typed, "claude").as_deref(), Some(""));
-        // Newer Claude Code draws its suggestion in grey, not faint: not typed after the cursor.
-        // Before it (a dimmed part of what was typed), or in the text's colour, it is.
-        let grey = "\x1b[38;2;95;95;95m";
-        let (full, typed) = vt_rows(&vt_screen(&format!("❯\u{a0}\x1b[0m{grey}再跑一遍测试\x1b[0m")));
-        assert_eq!(box_text(&full, &typed, "claude").as_deref(), Some(""));
-        assert!(full.contains("再跑一遍测试"));
-        let (full, typed) = vt_rows(&vt_screen(&format!("❯ {grey}run\x1b[0m the tests")).replace("\x1b[3;3H", "\x1b[3;16H"));
-        assert_eq!(box_text(&full, &typed, "claude").as_deref(), Some("run the tests"));
-        let (full, typed) = vt_rows(&vt_screen("❯ \x1b[38;2;20;20;20mrun the tests\x1b[0m"));
-        assert_eq!(box_text(&full, &typed, "claude").as_deref(), Some("run the tests"));
-        // Cursor CLI: the marker and the placeholder are faint while the box is empty; a paste's
-        // token is faint and is input.
-        let bar = |text: &str| format!("\x1b[48;5;236m \x1b[0m\r\n\x1b[48;5;236m {text}\x1b[0m\r\n\x1b[48;5;236m \x1b[0m");
-        let (full, typed) = vt_rows(&bar("\x1b[2m→ Summarize the open pull requests\x1b[22m"));
-        assert_eq!(box_text(&full, &typed, "cursor").as_deref(), Some(""));
-        let (full, typed) = vt_rows(&bar("→ see \x1b[2m[Pasted text #1 +30 lines]\x1b[22m"));
-        assert_eq!(box_text(&full, &typed, "cursor").as_deref(), Some("see [Pasted text #1 +30 lines]"));
-        // Its own cursor is drawn in reverse video on the placeholder's first letter.
-        let (full, typed) = vt_rows(&bar("\x1b[2m→ \x1b[0m\x1b[7mP\x1b[0m\x1b[2mlan, search, build anything\x1b[0m"));
-        assert_eq!(box_text(&full, &typed, "cursor").as_deref(), Some(""));
-        let (full, typed) = vt_rows(&bar("\x1b[2m→ Waiting for decision (y/n/p)...\x1b[0m"));
-        assert_eq!(box_text(&full, &typed, "cursor"), None);
-        // Codex beside its side view: the box ends at the rule's end, the view's text follows.
-        let rule = format!("{}\x1b[2m│\x1b[0m side", "─".repeat(12));
-        let split = |row: &str| format!("answer\n{rule}\n{row}\n{rule}\n  gpt-5.5 high");
-        let (full, typed) = vt_rows(&split("\x1b[1m›\x1b[0m \x1b[2mAsk Codex\x1b[1C\x1b[0m│ notes.md ×"));
-        assert_eq!(box_text(&full, &typed, "codex").as_deref(), Some(""));
-        let (full, typed) = vt_rows(&split("\x1b[1m›\x1b[0m 修复构建\x1b[2C\x1b[2m│\x1b[0m notes.md ×"));
-        assert_eq!(box_text(&full, &typed, "codex").as_deref(), Some("修复构建"));
-        // No box on screen.
-        let (full, typed) = vt_rows("\x1b[0mplain shell output\r\n$ ");
-        assert_eq!(box_text(&full, &typed, "codex"), None);
-        assert_eq!(box_text(&full, &typed, "cursor"), None);
+    fn a_choice_is_picked_by_its_hotkey_else_from_the_highlighted_one() {
+        assert_eq!(choice_keys(1, Some(0), Some("q")), Some(vec![b"q".to_vec()]));
+        assert_eq!(choice_keys(1, Some(0), None), Some(vec![b"\x1b[B".to_vec(), b"\r".to_vec()]));
+        assert_eq!(choice_keys(0, Some(2), None), Some(vec![b"\x1b[A".to_vec(), b"\x1b[A".to_vec(), b"\r".to_vec()]));
+        assert_eq!(choice_keys(1, None, None), None);
     }
 
     #[test]

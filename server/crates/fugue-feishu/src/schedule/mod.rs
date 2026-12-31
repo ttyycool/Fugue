@@ -5,7 +5,6 @@
 pub mod types;
 pub mod timezone;
 pub mod cron;
-pub mod agent_command;
 pub mod calendar;
 pub mod calendar_update;
 pub mod title;

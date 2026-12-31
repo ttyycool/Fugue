@@ -23,8 +23,8 @@
 //!   conversation only read off the screen (an agent over ssh): those get none.
 
 use super::{same_page_id, NavOutcome};
-use crate::named_images::{files_meant, image_kind, named_in_text};
 use axum::http::StatusCode;
+use fugue_conversations::named_images::{files_meant, image_kind, named_in_text};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -331,7 +331,7 @@ impl Images {
 
     /// Puts the images the texts of `read` name beside them (`named`), for the pane `block`.
     pub(super) fn name(&self, read: &mut Value, block: &str, cwd: &str) {
-        self.name_in(read, block, cwd, &crate::bridge::launcher::home_dir(), &super::deck_ui::uploads_dir());
+        self.name_in(read, block, cwd, &fugue_conversations::named_images::home_dir(), &super::deck_ui::uploads_dir());
     }
 
     /// The same for a `/btw` answer read apart from the conversation (`side_question`): one from the

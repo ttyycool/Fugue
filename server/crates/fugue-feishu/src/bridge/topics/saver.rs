@@ -6,7 +6,7 @@
 //! in the order they were handed over, and dropping the saver writes the last one before it
 //! returns.
 
-use crate::private_file::write_private_file;
+use fugue_conversations::private_file::write_private_file;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;

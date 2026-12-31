@@ -36,8 +36,8 @@ use crate::remote_hosts::address::{self, AddressKind};
 use crate::remote_hosts::{HostInput, RemoteHost};
 use crate::state::ServerState;
 use anyhow::{anyhow, Result};
+use fugue_conversations::ServerBridge;
 use fugue_feishu::web_terminal::remote::allowed;
-use fugue_feishu::ServerBridge;
 use fugue_protocol::{
     BlockMetaPayload, BlockSnapshot, Frame, FrameKind, PtyResizePayload, RpcResponse, ServerEvent, SessionSnapshot,
     SnapshotFormat, SubscribeBlockPayload, UnsubscribeBlockPayload,
@@ -77,7 +77,7 @@ const CATALOG_TIMEOUT: Duration = Duration::from_secs(30);
 const FS_FEATURE: &str = "fs.dirs";
 const AGENTS_FEATURE: &str = "agent_launch.v1";
 pub const HISTORY_FEATURE: &str = "history_search.v1";
-/// `block.deck_transcript` (`fugue_feishu::deck_log::deck_view`).
+/// `block.deck_transcript` (`fugue_conversations::deck_log::deck_view`).
 pub const DECK_FEATURE: &str = "deck_transcript.v1";
 /// What a remote block reports as its other client: the hub cannot see the host's clients, so a
 /// page opens a remote pane following its size and takes the grid when its user types.
@@ -2188,7 +2188,7 @@ impl ServerBridge for RoutingBridge {
                 if let Some(o) = summary.as_object_mut() {
                     o.remove("source_path");
                 }
-                fugue_feishu::deck_log::deck_view(summary, params)
+                fugue_conversations::deck_log::deck_view(summary, params)
             }
         }
     }
@@ -2427,7 +2427,7 @@ impl ServerBridge for RoutingBridge {
         !block_id.contains('@') && self.local.is_trusting_folder(block_id)
     }
 
-    fn last_prompt(&self, block_id: &str) -> Option<Arc<fugue_feishu::interrupt::LastPrompt>> {
+    fn last_prompt(&self, block_id: &str) -> Option<Arc<fugue_conversations::interrupt::LastPrompt>> {
         if block_id.contains('@') {
             return None;
         }
@@ -2436,7 +2436,7 @@ impl ServerBridge for RoutingBridge {
 
     /// A remote host's terminal: its own server types the prompt and presses Enter once its screen
     /// shows it (this one cannot read that screen), when it does that.
-    fn submit_prompt_elsewhere(&self, block_id: &str, text: &str, bracketed: Option<bool>) -> Option<Result<fugue_feishu::agent_input::Submitted>> {
+    fn submit_prompt_elsewhere(&self, block_id: &str, text: &str, bracketed: Option<bool>) -> Option<Result<fugue_conversations::agent_input::Submitted>> {
         let id = match self.remote(block_id)? {
             Ok(id) => id,
             Err(err) => return Some(Err(err)),
@@ -2454,19 +2454,19 @@ impl ServerBridge for RoutingBridge {
         }
         let answer = link.call_blocking("block.submit_prompt", params);
         let said = |a: &Value, key: &str| a.get(key).and_then(Value::as_bool).unwrap_or(false);
-        Some(answer.map(|a| fugue_feishu::agent_input::Submitted { shown: said(&a, "shown"), left_in_input: said(&a, "left_in_input") }))
+        Some(answer.map(|a| fugue_conversations::agent_input::Submitted { shown: said(&a, "shown"), left_in_input: said(&a, "left_in_input") }))
     }
 
-    fn side_question_elsewhere(&self, block_id: &str, request: fugue_feishu::side_question::Request<'_>) -> Option<Result<Value>> {
+    fn side_question_elsewhere(&self, block_id: &str, request: fugue_conversations::side_question::Request<'_>) -> Option<Result<Value>> {
         let id = match self.remote(block_id)? {
             Ok(id) => id,
             Err(err) => return Some(Err(err)),
         };
         Some(self.hub.live(id).and_then(|(link, raw)| {
             // Claude Code's side chats, and asking on in one, came later than the rest.
-            let chats = request.op == "ask" || self.get_block(block_id).is_some_and(|b| fugue_feishu::side_question::agent_of(&b) == Some("claude"));
-            let newer = link.has(fugue_feishu::side_chats::FEATURE);
-            if !newer && (chats || !link.has(fugue_feishu::side_question::FEATURE)) {
+            let chats = request.op == "ask" || self.get_block(block_id).is_some_and(|b| fugue_conversations::side_question::agent_of(&b) == Some("claude"));
+            let newer = link.has(fugue_conversations::side_chats::FEATURE);
+            if !newer && (chats || !link.has(fugue_conversations::side_question::FEATURE)) {
                 anyhow::bail!("unsupported: the host's Fugue Server is older");
             }
             let op = if request.op == "dismiss" && !newer { "close" } else { request.op };
@@ -2495,7 +2495,7 @@ impl ServerBridge for RoutingBridge {
             Err(err) => return Some(Err(err)),
         };
         // An older host: read and typed into from here, as far as its screen can be read.
-        link.has(fugue_feishu::agent_queue::FEATURE)
+        link.has(fugue_conversations::agent_queue::FEATURE)
             .then(|| link.call_blocking("block.agent_queue", json!({ "block_id": raw, "op": op, "text": text })))
     }
 
@@ -2522,7 +2522,7 @@ impl ServerBridge for RoutingBridge {
     }
 
     /// Only this Mac's panes' relays reach its clients: a remote host's panes are not theirs.
-    fn relay_noted(&self, record: &fugue_feishu::bridge::relay::AgentRelayRecord) {
+    fn relay_noted(&self, record: &fugue_conversations::agent_relay::AgentRelayRecord) {
         if !record.source_block_id.contains('@') && !record.target_block_id.contains('@') {
             self.local.relay_noted(record);
         }

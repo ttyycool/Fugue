@@ -10,7 +10,7 @@ import Foundation
 /// input box, once the agent rests. TRAE (0.223) is Codex's fork with the same queue.
 ///
 /// Who acts: whoever handed the prompt to the queue. The tab's server for the ones it queued
-/// (`fugue_feishu::queue_after_interrupt`; Deck's too since it has `block.agent_queue`), Deck for
+/// (`fugue_conversations::queue_after_interrupt`; Deck's too since it has `block.agent_queue`), Deck for
 /// the prompts it queued itself on an older server (here). Neither acts for the other's, so no prompt has two owners. Enter sends
 /// what the agent holds, so one press can take another owner's prompt along: each reads the
 /// agent's state and screen again right before the key, and the second finds the agent at work or
@@ -90,7 +90,7 @@ extension DeckStore {
 
     /// Whether the input box holds `prompt` and nothing else, as the box draws it: spaces, line
     /// breaks and the rows a long prompt wraps over left out
-    /// (`fugue_feishu::queue_after_interrupt::restored`).
+    /// (`fugue_conversations::queue_after_interrupt::restored`).
     nonisolated static func restoredToBox(_ typed: String, prompt: String) -> Bool {
         let want = prompt.filter { !$0.isWhitespace }
         return !want.isEmpty && typed.filter { !$0.isWhitespace } == want
@@ -101,7 +101,7 @@ extension DeckStore {
     /// its queue there ("Queued follow-up inputs", "Messages to be submitted at end of turn",
     /// TRAE's "Queued for next turn"), an entry per row after `↳`, cut at the screen's edge.
     /// Matched on the prompt's first 24 characters with spaces left out, so a wrapped or cut
-    /// preview still matches (`fugue_feishu::queue_after_interrupt::queue_shows`).
+    /// preview still matches (`fugue_conversations::queue_after_interrupt::queue_shows`).
     nonisolated static func agentQueueShows(_ prompt: String, onScreen screen: String) -> Bool {
         let squash = { (s: Substring) in String(s.filter { !$0.isWhitespace }) }
         let needle = String(squash(Substring(prompt)).prefix(24))

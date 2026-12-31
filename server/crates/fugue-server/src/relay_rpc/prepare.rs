@@ -2,7 +2,7 @@
 //! This operation never launches a process in the terminal or records a delivery.
 use super::*;
 use anyhow::{ensure, Context, Result};
-use fugue_feishu::bridge::relay::{
+use fugue_conversations::agent_relay::{
     assemble_packet, capture_context, relay_transcript_from_structured, AgentRelayDisposition,
     AgentRelayHarness, AgentRelayPreferences, AgentRelayRequest, AgentRelayRolePreset,
     AgentRelaySource, AgentRelaySourceSnapshot, SystemGit, RELAY_CAPTURE_ROWS,
@@ -73,7 +73,7 @@ pub(super) fn run(state: &Arc<ServerState>, params: &Value) -> Result<Value> {
     tail.reverse();
     let viewport = source.format_viewport(false).unwrap_or_default();
     let transcript = relay_transcript_from_structured(
-        &fugue_feishu::dual_track::extract_structured_transcript(&block, &viewport),
+        &fugue_conversations::dual_track::extract_structured_transcript(&block, &viewport),
     );
     let snapshot = AgentRelaySourceSnapshot::capture(
         AgentRelaySource {

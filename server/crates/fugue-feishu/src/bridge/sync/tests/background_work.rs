@@ -46,7 +46,7 @@ impl<'a> Claude<'a> {
         Self { fx, machine, now: 0, since: HashMap::new(), conversation: "claude:s1" }
     }
     /// It reports `records` (as in the fixtures), and its record holds `turns`.
-    fn reports(&mut self, records: &Value, turns: &[crate::dual_track::TranscriptTurn]) {
+    fn reports(&mut self, records: &Value, turns: &[fugue_conversations::dual_track::TranscriptTurn]) {
         self.now += 1000;
         let text = |r: &Value, key: &str| r[key].as_str().unwrap_or_default().to_string();
         self.since.retain(|id, _| records.get(id).is_some());
@@ -520,7 +520,7 @@ struct Long<'a> {
     claude: Claude<'a>,
     svc: Arc<FeishuService>,
     feishus: Vec<Arc<Feishu>>,
-    turns: Vec<crate::dual_track::TranscriptTurn>,
+    turns: Vec<fugue_conversations::dual_track::TranscriptTurn>,
     /// The commands that run on in the background.
     shells: Vec<&'static str>,
     /// A turn that ends while they do is reported as done.
@@ -866,8 +866,8 @@ impl ClearedLog {
     fn asked(&mut self, prompt: &str) {
         self.write(json!({ "type": "user", "origin": { "kind": "human" }, "message": { "role": "user", "content": prompt } }));
     }
-    fn turns(&self) -> Vec<crate::dual_track::TranscriptTurn> {
-        crate::dual_track::log_turns_for_test("claude", &self.path).unwrap_or_default()
+    fn turns(&self) -> Vec<fugue_conversations::dual_track::TranscriptTurn> {
+        fugue_conversations::dual_track::log_turns_for_test("claude", &self.path).unwrap_or_default()
     }
 }
 
@@ -1009,7 +1009,7 @@ async fn an_agent_woken_in_a_cleared_conversation_is_heard() {
 /// upgrade, and not after the record could not be read once. What comes next is.
 #[tokio::test]
 async fn what_an_agent_opened_a_conversation_with_before_is_history() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, Command};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, Command};
     #[derive(Debug, Clone, Copy, PartialEq)]
     enum Then {
         Nothing,

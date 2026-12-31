@@ -3,8 +3,8 @@
 
 use super::model::{AgentActivityState, ScheduledTask, TaskState};
 use super::types::{ScheduleSettings, ScheduleTarget};
-use crate::i18n::l;
-use crate::lf;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
@@ -267,8 +267,8 @@ pub fn dedicated_schedule_group_rejection_message() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::{l_in, Language};
     use crate::schedule::types::ScheduleTrigger;
+    use fugue_conversations::i18n::{l_in, Language};
 
     fn task(id: &str, target: ScheduleTarget) -> ScheduledTask {
         let mut t = ScheduledTask::new(

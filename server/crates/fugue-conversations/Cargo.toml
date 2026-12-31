@@ -1,0 +1,26 @@
+[package]
+name = "fugue-conversations"
+version.workspace = true
+edition.workspace = true
+description = "Coding agents' conversations in Fugue's terminals: read, answered and handed on"
+
+[features]
+# The stand-in terminals and per-thread language that the tests of the crates above use too.
+test-support = []
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+chrono.workspace = true
+fugue-agents = { path = "../fugue-agents" }
+fugue-protocol = { path = "../fugue-protocol" }
+fugue-pty = { path = "../fugue-pty" }
+parking_lot.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

@@ -13,9 +13,9 @@
 
 use super::grants::{FeishuCollaboratorGrant, FeishuCollaboratorScope};
 use crate::card20::sanitized_mention_open_id;
-use crate::i18n::l;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundEvent, FeishuInboundMessage, FeishuMessageMention};
 use chrono::{DateTime, Utc};
+use fugue_conversations::i18n::l;
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;

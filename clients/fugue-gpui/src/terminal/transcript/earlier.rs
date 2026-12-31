@@ -55,8 +55,8 @@ impl Target {
             Origin::Local(id) => {
                 // Recheck session ownership before reading the earlier window.
                 verified_rollout(Path::new(path), *id)?;
-                let page = fugue_feishu::deck_log::codex_earlier(Path::new(path), before);
-                json!({"earlier_offset":page.earlier_offset,"turns":fugue_feishu::deck_log::wire_turns(&page.turns)})
+                let page = fugue_conversations::deck_log::codex_earlier(Path::new(path), before);
+                json!({"earlier_offset":page.earlier_offset,"turns":fugue_conversations::deck_log::wire_turns(&page.turns)})
             }
         };
         data["source"] = json!(source);

@@ -1,5 +1,5 @@
 //! Codex's and TRAE's own queue for a prompt a client sends to a tab that is not on the hosted
-//! app-server (`ServerBridge::queue_agent_prompt`, `fugue_feishu::agent_input`):
+//! app-server (`ServerBridge::queue_agent_prompt`, `fugue_conversations::agent_input`):
 //! `<cli> queue --thread <id> --message=<text>` hands the message to the session's app-server,
 //! and the running terminal UI starts it at once when idle, after the turn when busy, as if it had
 //! been typed, without the TUI's key handling (which takes a fast burst and its Enter as a paste,
@@ -136,9 +136,9 @@ pub fn target(state: &ServerState, block_id: &str) -> Option<QueueTarget> {
     let thread_id = hint
         .as_ref()
         // Not a side chat's (`/btw`): it would take the prompt, and lose it once closed.
-        .map(|hint| fugue_feishu::codex_lookup::main_thread(std::path::Path::new(&hint.data_dir), hint.session_id.clone()))
+        .map(|hint| fugue_conversations::codex_lookup::main_thread(std::path::Path::new(&hint.data_dir), hint.session_id.clone()))
         .or_else(|| {
-            fugue_feishu::bridge::sync::track_a::conversation_of(&snap)
+            fugue_conversations::track_a::conversation_of(&snap)
                 .filter(|(agent, _)| Provider::parse(agent) == Some(provider))
                 .map(|(_, id)| id)
         })?;

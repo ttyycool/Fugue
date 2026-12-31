@@ -31,9 +31,10 @@ use tracing::{info, warn};
 use super::proactive::CliFailure;
 use super::settings::BridgeSettings;
 use crate::card20;
-use crate::i18n::l;
 use crate::inbound::FeishuInboundMessage;
-use crate::{lf, FeishuService};
+use crate::FeishuService;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 /// The feature string: the server hosts the user OAuth (`/auth`, `fugue feishu auth`,
 /// `feishu.oauth.import`, the keepalive).
@@ -325,7 +326,7 @@ impl UserOAuthStore {
         doc.format = 1;
         match serde_json::to_vec(&doc) {
             Ok(raw) => {
-                if let Err(err) = crate::private_file::write_private_file(path, &raw) {
+                if let Err(err) = fugue_conversations::private_file::write_private_file(path, &raw) {
                     warn!(error = %err, "could not save the Feishu user OAuth vault");
                 }
             }

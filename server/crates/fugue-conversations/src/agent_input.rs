@@ -179,7 +179,7 @@ pub fn type_picker_keys(
 
 /// Held by whoever types into the terminal `block_id`, from the first key to the last: a prompt
 /// typed while another goes in would end up inside it. The holder may take it again.
-pub(crate) fn typing(bridge: &dyn ServerBridge, block_id: &str) -> Arc<ReentrantMutex<()>> {
+pub fn typing(bridge: &dyn ServerBridge, block_id: &str) -> Arc<ReentrantMutex<()>> {
     // None: another host's terminal, whose own server types there.
     bridge.last_prompt(block_id).map(|last| Arc::clone(&last.turn)).unwrap_or_default()
 }
@@ -213,7 +213,7 @@ pub fn try_queue(bridge: &dyn ServerBridge, block: &BlockSnapshot, text: &str, c
         return false;
     }
     if block.agent.as_deref() == Some("codex") && bridge.get_block(&block.block_id).is_some_and(|b| rests(&b)) {
-        let (_, typed) = crate::web_terminal::read_input_box(bridge, &block.block_id);
+        let (_, typed) = crate::agent_screen::read_input_box(bridge, &block.block_id);
         if typed.is_some_and(|typed| clears || typed.is_empty()) {
             return false;
         }
@@ -260,7 +260,7 @@ pub fn submit_prompt(
     let turn = typing(bridge, block_id);
     let _turn = turn.lock();
     if let Some(block) = bridge.get_block(block_id).filter(|_| clear) {
-        crate::web_terminal::empty_box(bridge, &block)?;
+        crate::agent_screen::empty_box(bridge, &block)?;
     }
     submit_prompt_text(bridge, block_id, text, bracketed, timing)
 }
@@ -438,7 +438,7 @@ pub(crate) fn type_in_pieces(bridge: &dyn ServerBridge, block_id: &str, text: &s
 fn holds(bridge: &dyn ServerBridge, block_id: &str, needle: &str) -> bool {
     // A last backslash is gone once the Enter made it a line break.
     let needle = needle.trim_end_matches('\\');
-    let Some(text) = bridge.capture_vt(block_id).ok().and_then(|vt| crate::web_terminal::claude_box_text(&String::from_utf8_lossy(&vt))) else {
+    let Some(text) = bridge.capture_vt(block_id).ok().and_then(|vt| crate::agent_screen::claude_box_text(&String::from_utf8_lossy(&vt))) else {
         return false;
     };
     let text = flat(&text);

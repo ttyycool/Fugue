@@ -303,11 +303,8 @@ fn time_reading_a_long_log() {
         let _ = wire_turns(&again.turns);
         let wire = t.elapsed();
         let t = std::time::Instant::now();
-        let view = deck_view(summary.clone(), &json!({})).unwrap();
-        let all = t.elapsed();
-        let t = std::time::Instant::now();
-        let _ = crate::web_terminal::deck::answer(view, None);
-        eprintln!("goal {goal:?}, wire {wire:?}, deck_view {all:?}, answer {:?}", t.elapsed());
+        let _ = deck_view(summary.clone(), &json!({})).unwrap();
+        eprintln!("goal {goal:?}, wire {wire:?}, deck_view {:?}", t.elapsed());
     }
 }
 

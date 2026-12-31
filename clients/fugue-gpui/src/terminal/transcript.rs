@@ -424,14 +424,14 @@ fn read_rollout(path: &Path, id: Uuid, page: Option<&mut earlier::Tail>) -> Opti
     let (mut reader, len) = verified_rollout(path, id)?;
     // Validate the exact session header first, even for Deck's cached log reader.
     if let Some(page) = page {
-        let log = fugue_feishu::deck_log::codex_end(path);
+        let log = fugue_conversations::deck_log::codex_end(path);
         let recent = &log.turns;
         if recent.iter().any(|t| {
             matches!(t.kind, "user" | "system" | "notice" | "command")
                 || t.kind == "assistant" && !t.text.is_empty()
         }) {
             let data = serde_json::json!({"source":"track_a_codex","agent_name":"Codex",
-                "earlier_offset": log.earlier_offset, "turns":fugue_feishu::deck_log::wire_turns(recent)});
+                "earlier_offset": log.earlier_offset, "turns":fugue_conversations::deck_log::wire_turns(recent)});
             *page = earlier::Tail::read(&data);
             return deck_messages(&data);
         }

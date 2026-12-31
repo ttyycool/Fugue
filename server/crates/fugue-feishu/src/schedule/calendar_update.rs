@@ -446,7 +446,7 @@ impl WorkCalendarUpdater {
                 enabled: false,
                 last_checked_at: Some(now),
                 outcome: AutoUpdateOutcome::Disabled,
-                detail: crate::i18n::l("Automatic work calendar updates are disabled."),
+                detail: fugue_conversations::i18n::l("Automatic work calendar updates are disabled."),
                 current_coverage_end: Some(coverage_end_before),
                 updated_years: Vec::new(),
                 pending_years: Vec::new(),
@@ -464,7 +464,7 @@ impl WorkCalendarUpdater {
                 enabled: true,
                 last_checked_at: Some(now),
                 outcome: AutoUpdateOutcome::UpToDate,
-                detail: crate::lf!("CN work calendar already covers through %@.", base.coverage.end.clone()),
+                detail: fugue_conversations::lf!("CN work calendar already covers through %@.", base.coverage.end.clone()),
                 current_coverage_end: Some(self.resolved_china_coverage_end()),
                 updated_years: Vec::new(),
                 pending_years: Vec::new(),
@@ -517,7 +517,7 @@ impl WorkCalendarUpdater {
                     }
                 }
                 None => {
-                    write_error = Some(crate::i18n::l("Managed auto-update calendar path is not configured."));
+                    write_error = Some(fugue_conversations::i18n::l("Managed auto-update calendar path is not configured."));
                     updated_years.clear();
                 }
             }
@@ -536,17 +536,17 @@ impl WorkCalendarUpdater {
             }
         } else if !updated_years.is_empty() {
             let years = join_years(&updated_years);
-            let mut detail = crate::lf!(
+            let mut detail = fugue_conversations::lf!(
                 "Updated CN work calendar for %@ (coverage through %@).",
                 years,
                 working.coverage.end.clone()
             );
             if let Some(v) = &validation_error {
                 detail.push(' ');
-                detail.push_str(&crate::lf!("Skipped later year: %@", v));
+                detail.push_str(&fugue_conversations::lf!("Skipped later year: %@", v));
             } else if !pending_years.is_empty() {
                 detail.push(' ');
-                detail.push_str(&crate::lf!("Not published yet: %@.", join_years(&pending_years)));
+                detail.push_str(&fugue_conversations::lf!("Not published yet: %@.", join_years(&pending_years)));
             }
             AutoUpdateStatus {
                 enabled: true,
@@ -562,7 +562,7 @@ impl WorkCalendarUpdater {
                 enabled: true,
                 last_checked_at: Some(now),
                 outcome: AutoUpdateOutcome::ValidationFailed,
-                detail: crate::lf!("Discarded invalid holiday data (%@).", v),
+                detail: fugue_conversations::lf!("Discarded invalid holiday data (%@).", v),
                 current_coverage_end: coverage_end_after,
                 updated_years: Vec::new(),
                 pending_years,
@@ -582,7 +582,7 @@ impl WorkCalendarUpdater {
                 enabled: true,
                 last_checked_at: Some(now),
                 outcome: AutoUpdateOutcome::NotPublished,
-                detail: crate::lf!("Holiday data for %@ is not published yet.", join_years(&pending_years)),
+                detail: fugue_conversations::lf!("Holiday data for %@ is not published yet.", join_years(&pending_years)),
                 current_coverage_end: coverage_end_after,
                 updated_years: Vec::new(),
                 pending_years,
@@ -592,7 +592,7 @@ impl WorkCalendarUpdater {
                 enabled: true,
                 last_checked_at: Some(now),
                 outcome: AutoUpdateOutcome::UpToDate,
-                detail: crate::lf!("CN work calendar already covers through %@.", working.coverage.end.clone()),
+                detail: fugue_conversations::lf!("CN work calendar already covers through %@.", working.coverage.end.clone()),
                 current_coverage_end: coverage_end_after,
                 updated_years: Vec::new(),
                 pending_years: Vec::new(),
@@ -709,7 +709,7 @@ fn join_years(years: &[i32]) -> String {
 pub fn write_auto_file(file: &WorkCalendarAutoFile, path: &Path) -> std::io::Result<()> {
     let value = serde_json::to_value(file).map_err(std::io::Error::other)?;
     let data = serde_json::to_vec_pretty(&value).map_err(std::io::Error::other)?;
-    crate::private_file::write_private_file(path, &data)
+    fugue_conversations::private_file::write_private_file(path, &data)
 }
 
 #[cfg(test)]
@@ -895,7 +895,7 @@ mod tests {
         );
         let s = u.check_for_updates(shanghai_date(2027, 11, 15, 10, 0), true).await;
         assert_eq!(s.outcome, AutoUpdateOutcome::Failed);
-        assert_eq!(s.detail, crate::i18n::l("Managed auto-update calendar path is not configured."));
+        assert_eq!(s.detail, fugue_conversations::i18n::l("Managed auto-update calendar path is not configured."));
         assert!(s.updated_years.is_empty());
     }
 

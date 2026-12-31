@@ -180,10 +180,10 @@ pub fn validate_workspace_name(raw: &str) -> Result<String, String> {
         return Ok(ScheduleSettings::default_workspace_name());
     }
     if trimmed.chars().any(char::is_control) {
-        return Err(crate::i18n::l("Workspace name cannot contain control characters."));
+        return Err(fugue_conversations::i18n::l("Workspace name cannot contain control characters."));
     }
     if trimmed.chars().count() > WORKSPACE_NAME_MAX_LENGTH || trimmed.chars().count() > WORKSPACE_NAME_MAX_SCALARS {
-        return Err(crate::lf!("Workspace name must be at most %d characters.", WORKSPACE_NAME_MAX_LENGTH));
+        return Err(fugue_conversations::lf!("Workspace name must be at most %d characters.", WORKSPACE_NAME_MAX_LENGTH));
     }
     Ok(trimmed.to_string())
 }
@@ -378,7 +378,7 @@ pub async fn dispatch<H: ScheduleHost>(
                     settings.default_time_zone.as_deref(),
                     &system,
                     next_run_number,
-                    Some(crate::i18n::language()),
+                    Some(fugue_conversations::i18n::language()),
                 );
                 payload.insert("next_title_preview".into(), json!(preview));
             }

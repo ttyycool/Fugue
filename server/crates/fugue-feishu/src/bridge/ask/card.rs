@@ -14,8 +14,8 @@ use crate::card20::{
     sanitized_mention_open_id, Body, Config, Element, FeishuCard20, HrElement, InputElement, MarkdownElement,
     PlainText, SelectOption, SelectStaticElement,
 };
-use crate::i18n::l;
-use crate::lf;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 use super::protocol::{AskAnswer, AskQuestion};
 
@@ -483,7 +483,7 @@ mod tests {
     use serde_json::{json, Value};
 
     fn english() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     }
 
     fn ctx(agent: &str, mention: Option<&str>) -> AskCardContext {
@@ -834,14 +834,14 @@ mod tests {
 
     #[test]
     fn card_texts_follow_the_bridge_language() {
-        crate::i18n::set_language(crate::i18n::Language::SimplifiedChinese);
-        let zh = |key: &str| crate::i18n::l_in(crate::i18n::Language::SimplifiedChinese, key);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::SimplifiedChinese);
+        let zh = |key: &str| fugue_conversations::i18n::l_in(fugue_conversations::i18n::Language::SimplifiedChinese, key);
         let pending = pending_card("a", &single_question(), &ctx("Claude Code", None)).encoded();
         for key in ["Waiting for Answer", "Single choice", "Recommended", "Or type your own answer…", "Send Custom Answer"] {
             assert_ne!(zh(key), key, "{key} has a translation");
             assert!(pending.contains(&zh(key)), "{key}");
         }
-        assert!(pending.contains(&crate::i18n::lf_in(crate::i18n::Language::SimplifiedChinese, "%@ is asking", &["Claude Code".into()])));
+        assert!(pending.contains(&fugue_conversations::i18n::lf_in(fugue_conversations::i18n::Language::SimplifiedChinese, "%@ is asking", &["Claude Code".into()])));
         let resolved = resolved_card(&single_question(), &AskResolution::Cancelled(None), &ctx("Claude Code", None)).encoded();
         assert!(resolved.contains(&zh("Cancelled")));
         assert!(resolved.contains(&zh("This question was cancelled before an answer was submitted.")));

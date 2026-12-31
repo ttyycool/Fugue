@@ -11,9 +11,9 @@
 
 use super::model::TriggerKind;
 use super::types::iso8601;
-use crate::i18n::l;
-use crate::lf;
 use chrono::{DateTime, Utc};
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};

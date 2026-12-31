@@ -1,7 +1,7 @@
 //! DeckGoalBannerView. Only live terminal rows and the selected conversation's
 //! metadata drive this card. Scrolling through past messages cannot reopen it.
 use super::*;
-use fugue_feishu::dual_track::{merged_goal_state, GoalStateSnapshot as Goal};
+use fugue_conversations::dual_track::{merged_goal_state, GoalStateSnapshot as Goal};
 use unicode_segmentation::UnicodeSegmentation;
 
 fn expandable(text: &str) -> bool {

@@ -6,16 +6,16 @@
 use super::AppServerHub;
 use crate::state::ServerState;
 use fugue_agents::app_server::{AppServerTracker, ItemKind, TurnRecord};
-use fugue_feishu::bridge::card_footer::UsageSnapshot;
-use fugue_feishu::bridge::sync::track_a::{render_virtual_screen, AgentFilesTrackA, TrackAReading, TrackASource};
-use fugue_feishu::bridge::sync::usage::{hosted_thread_usage, read_usage};
-use fugue_feishu::codex_lookup::{codex_data_dir, find_rollout};
-use fugue_feishu::dual_track::{
+use fugue_agents::app_server::ItemRecord;
+use fugue_agents::codex_ask;
+use fugue_conversations::codex_lookup::{codex_data_dir, find_rollout};
+use fugue_conversations::dual_track::{
     AgentActivityState, ApprovalChoice, ApprovalPrompt, StructuredTranscriptSnapshot, TimelineStep, TimelineStepKind,
     ToolSummary, TranscriptTurn, TranscriptTurnKind,
 };
-use fugue_agents::app_server::ItemRecord;
-use fugue_agents::codex_ask;
+use fugue_conversations::track_a::{render_virtual_screen, AgentFilesTrackA, TrackAReading, TrackASource};
+use fugue_conversations::usage::{hosted_thread_usage, read_usage};
+use fugue_conversations::usage::UsageSnapshot;
 use fugue_protocol::BlockSnapshot;
 use std::collections::HashMap;
 use std::path::Path;
@@ -185,7 +185,7 @@ pub fn structured_snapshot(tracker: &AppServerTracker) -> StructuredTranscriptSn
         turns: transcript_turns(tracker),
         viewport_tail: String::new(),
         // An async question nobody answered: the question card, answered with a reply message.
-        pending_question: tracker.async_question().map(|q| fugue_feishu::dual_track::codex_async_pending_question(&q, tracker.provider())),
+        pending_question: tracker.async_question().map(|q| fugue_conversations::dual_track::codex_async_pending_question(&q, tracker.provider())),
         goal_state: None,
     }
 }
@@ -300,7 +300,7 @@ fn deck_tool(item: &fugue_agents::app_server::ItemRecord) -> serde_json::Value {
             }
         }
         "fileChange" => {
-            let changes = fugue_feishu::deck_log::FileChange::codex_changes(raw.get("changes"));
+            let changes = fugue_conversations::deck_log::FileChange::codex_changes(raw.get("changes"));
             let paths: Vec<&str> = changes.iter().map(|c| c.path.as_str()).collect();
             put("name", json!("Edit"));
             put("detail", json!(if paths.is_empty() { "修改文件".to_string() } else { paths.join(", ") }));
@@ -433,7 +433,7 @@ fn deck_tool(item: &fugue_agents::app_server::ItemRecord) -> serde_json::Value {
 
 /// A prompt's images as the conversation reports them (`userMessageImages`): data URLs kept in
 /// memory, local files read from where they are; each fetched by hash (`block.turn_image`).
-fn prompt_images(item: &fugue_agents::app_server::ItemRecord) -> Vec<fugue_feishu::turn_images::TurnImage> {
+fn prompt_images(item: &fugue_agents::app_server::ItemRecord) -> Vec<fugue_conversations::turn_images::TurnImage> {
     use serde_json::Value;
     let parts = item.raw.as_ref().and_then(|r| r.get("content")).and_then(Value::as_array);
     parts
@@ -444,11 +444,11 @@ fn prompt_images(item: &fugue_agents::app_server::ItemRecord) -> Vec<fugue_feish
                 .get("url")
                 .or_else(|| p.get("image_url"))
                 .and_then(Value::as_str)
-                .and_then(fugue_feishu::turn_images::image_in_memory),
+                .and_then(fugue_conversations::turn_images::image_in_memory),
             Some("localImage" | "local_image") => p
                 .get("path")
                 .and_then(Value::as_str)
-                .and_then(|path| fugue_feishu::turn_images::image_in_file(std::path::Path::new(path))),
+                .and_then(|path| fugue_conversations::turn_images::image_in_file(std::path::Path::new(path))),
             _ => None,
         })
         .collect()
@@ -654,7 +654,7 @@ mod deck_tests {
         assert_eq!(kinds, [("user", "Fix it"), ("assistant", "Done"), ("user", "And this one"), ("assistant", "")], "{snap:#}");
         let image = &snap["turns"][2]["images"][0];
         assert_eq!((image["width"].as_u64(), image["height"].as_u64()), (Some(3), Some(2)));
-        assert!(fugue_feishu::turn_images::fetch(image["hash"].as_str().unwrap()).is_some());
+        assert!(fugue_conversations::turn_images::fetch(image["hash"].as_str().unwrap()).is_some());
         assert_eq!(snap["turns"][3]["steps"][0]["tool"], json!({ "name": "Plan", "detail": "计划", "output": "1. Read\n2. Fix" }));
         let tools: Vec<serde_json::Value> = snap["turns"].as_array().unwrap().iter()
             .flat_map(|turn| turn["steps"].as_array().cloned().unwrap_or_default())

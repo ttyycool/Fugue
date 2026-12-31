@@ -1470,11 +1470,11 @@ async fn f4_deleting_running_task_settles_dispatched_run_as_interrupted_and_remo
     assert!(engine.host().runs_changed.load(Ordering::SeqCst) > before);
     let settled = engine.runs().into_iter().find(|r| r.id == run.id).unwrap();
     assert_eq!((settled.outcome, settled.completed_at), (RunOutcome::Interrupted, Some(fixed + Duration::seconds(120))));
-    assert_eq!(settled.detail, crate::i18n::l("Task deleted."));
+    assert_eq!(settled.detail, fugue_conversations::i18n::l("Task deleted."));
     let reloaded = ScheduleStore::open(&dir.0);
     assert!(reloaded.active_runs().is_empty());
     assert_eq!(reloaded.runs().iter().find(|r| r.id == run.id).unwrap().outcome, RunOutcome::Interrupted);
-    assert_eq!(crate::i18n::l_in(crate::i18n::Language::SimplifiedChinese, "Task deleted."), "任务已删除。");
+    assert_eq!(fugue_conversations::i18n::l_in(fugue_conversations::i18n::Language::SimplifiedChinese, "Task deleted."), "任务已删除。");
 }
 
 #[tokio::test]
@@ -2061,7 +2061,7 @@ async fn an_agent_command_is_kept_shown_and_cleared() {
     let cleared = control::dispatch(&engine, "schedule.update", &update(json!({ "agent_command": "" }))).await.unwrap();
     assert!(cleared["task"].get("agent_command").is_none(), "{cleared}");
 
-    use crate::schedule::agent_command::AgentCommandError::*;
+    use fugue_conversations::agent_command::AgentCommandError::*;
     for (bad, why) in [("claude-work\nrm x", ControlCharacters), ("claude-work | tee x", NotOneCommand), ("claude-work 'x", UnclosedQuote), ("--model x", NoCommand)] {
         let refused = control::dispatch(&engine, "schedule.add", &add(json!(bad))).await.unwrap_err();
         assert_eq!((refused.code, refused.message), (control::ControlErrorCode::BadRequest, why.to_string()), "{bad:?}");

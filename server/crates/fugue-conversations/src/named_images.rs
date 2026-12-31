@@ -1,6 +1,6 @@
 //! The image files a text names, and what a file is by its content. One set of rules for every
-//! place the server shows a reply's images: its Feishu card (`bridge::local_images`) and the Web
-//! Shell's Agents mode (`web_terminal::deck_images`).
+//! place the server shows a reply's images: its Feishu card (fugue-feishu's `bridge::local_images`) and the Web
+//! Shell's Agents mode (fugue-web's `web_terminal::deck_images`).
 //!
 //! A path is found by the rules Deck finds it by (`DeckInlineImages`): the target of a Markdown
 //! image or link, a code span, or a path written out, and none in a code block. Absolute paths and
@@ -215,6 +215,13 @@ fn named_in(text: &str, relative: bool, windows: bool, counts: impl Fn(&str) -> 
         found[paragraph..].iter_mut().for_each(|named| named.paragraph_end = at);
     }
     found
+}
+
+/// The home folder of the user the server runs as (what `~` means), empty when it is not known.
+pub fn home_dir() -> String {
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
 }
 
 /// The files `path` may mean, as it is written and with `%20` and the like read. A relative one

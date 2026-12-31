@@ -7,7 +7,7 @@
 
 use crate::i18n::l;
 use crate::lf;
-use crate::schedule::agent_command::AgentCommandError;
+use crate::agent_command::AgentCommandError;
 use fugue_protocol::AgentCommandDetails;
 use std::fmt;
 

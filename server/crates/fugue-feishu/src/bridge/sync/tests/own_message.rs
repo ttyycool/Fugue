@@ -39,7 +39,7 @@ async fn agent_sends(svc: &Arc<FeishuService>, args: Value) -> String {
 }
 
 /// A turn on a prompt from Feishu that has written "Looking into it." so far, and its card.
-async fn working_turn(fx: &Fx) -> (String, Vec<crate::dual_track::TranscriptTurn>) {
+async fn working_turn(fx: &Fx) -> (String, Vec<fugue_conversations::dual_track::TranscriptTurn>) {
     deliver_prompt(fx, "write the report").await;
     let turns = exchange(1, "write the report", "Looking into it.");
     agent_at(fx, &turns, Phase::Working, 1);
@@ -47,7 +47,7 @@ async fn working_turn(fx: &Fx) -> (String, Vec<crate::dual_track::TranscriptTurn
     (binding(fx).unwrap().streaming_message_id, turns)
 }
 
-async fn the_turn_goes_on(fx: &Fx, svc: &FeishuService, turns: &mut [crate::dual_track::TranscriptTurn], more: &str, phase: Phase) {
+async fn the_turn_goes_on(fx: &Fx, svc: &FeishuService, turns: &mut [fugue_conversations::dual_track::TranscriptTurn], more: &str, phase: Phase) {
     let last = turns.last_mut().unwrap();
     last.text = format!("{}\n\n{more}", last.text);
     agent_at(fx, turns, phase, 1);
@@ -329,7 +329,7 @@ async fn a_changing_last_line_of_the_record_does_not_repeat_the_turn() {
     let fx = fixture();
     bound(&fx).await;
     let (_, mut turns) = working_turn(&fx).await;
-    let look = |turns: &[crate::dual_track::TranscriptTurn], trailer: &str, phase: Phase| {
+    let look = |turns: &[fugue_conversations::dual_track::TranscriptTurn], trailer: &str, phase: Phase| {
         let reading = TrackAReading { trailer: vec![String::new(), trailer.into()], ..record("claude:s1", turns.to_vec()) };
         fx.track_a.0.lock().insert(BLOCK.into(), reading);
         fx.bridge.set_phase(BLOCK, phase, 1);

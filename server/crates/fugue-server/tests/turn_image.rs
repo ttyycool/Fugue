@@ -49,7 +49,7 @@ async fn a_reported_image_is_served_by_hash_and_nothing_else_is() {
         r#"{{"type":"user","message":{{"role":"user","content":[{{"type":"text","text":"[Image #1] hi"}},{{"type":"image","source":{{"type":"base64","media_type":"image/png","data":"{RED_3X2}"}}}}]}}}}"#
     );
     std::fs::write(&log, format!("{line}\n")).unwrap();
-    let image = fugue_feishu::turn_images::image_in_log(
+    let image = fugue_conversations::turn_images::image_in_log(
         &log,
         0,
         "/message/content/1/source/data",

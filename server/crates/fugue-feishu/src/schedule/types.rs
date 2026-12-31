@@ -183,13 +183,13 @@ pub struct CalendarDisplayNames {
 }
 
 impl CalendarDisplayNames {
-    /// The name in the bridge's language (`crate::i18n`), else the other one, else "".
+    /// The name in the bridge's language (`fugue_conversations::i18n`), else the other one, else "".
     pub fn localized(&self) -> String {
-        match crate::i18n::language() {
-            crate::i18n::Language::SimplifiedChinese => {
+        match fugue_conversations::i18n::language() {
+            fugue_conversations::i18n::Language::SimplifiedChinese => {
                 self.zh.clone().or_else(|| self.en.clone()).unwrap_or_default()
             }
-            crate::i18n::Language::English => self.en.clone().or_else(|| self.zh.clone()).unwrap_or_default(),
+            fugue_conversations::i18n::Language::English => self.en.clone().or_else(|| self.zh.clone()).unwrap_or_default(),
         }
     }
 }
@@ -220,10 +220,10 @@ impl CalendarCheck {
         let name = if localized.is_empty() { self.calendar.clone() } else { localized };
         let date = self.date.clone().unwrap_or_default();
         match self.status {
-            CalendarStatus::Working => crate::lf!("%@: Workday (%@)", name, date),
-            CalendarStatus::Rest => crate::lf!("%@: Rest day (%@)", name, date),
-            CalendarStatus::Bypassed => crate::lf!("%@: Manual run (calendar bypassed)", name),
-            CalendarStatus::Error => crate::lf!("%@: Calendar error (%@)", name, self.reason.raw()),
+            CalendarStatus::Working => fugue_conversations::lf!("%@: Workday (%@)", name, date),
+            CalendarStatus::Rest => fugue_conversations::lf!("%@: Rest day (%@)", name, date),
+            CalendarStatus::Bypassed => fugue_conversations::lf!("%@: Manual run (calendar bypassed)", name),
+            CalendarStatus::Error => fugue_conversations::lf!("%@: Calendar error (%@)", name, self.reason.raw()),
         }
     }
 }
@@ -239,7 +239,7 @@ pub enum CalendarSourceKind {
 
 impl CalendarSourceKind {
     pub fn localized_label(self) -> String {
-        crate::i18n::l(match self {
+        fugue_conversations::i18n::l(match self {
             Self::Builtin => "Built-in",
             Self::AutoUpdated => "Auto-updated",
             Self::Local => "Custom",
@@ -369,7 +369,7 @@ impl ScheduleSettings {
 
     /// `FeishuBridgePreferences.defaultScheduleWorkspaceName`.
     pub fn default_workspace_name() -> String {
-        crate::i18n::l("Scheduled Tasks")
+        fugue_conversations::i18n::l("Scheduled Tasks")
     }
 
     /// `resolvedScheduleWorkspaceName`: the name, or the default when blank.

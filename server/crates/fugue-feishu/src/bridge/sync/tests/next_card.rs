@@ -5,19 +5,19 @@
 use super::*;
 
 /// The prompt and the reply of turn `n`, as the agent's record holds them.
-pub(super) fn exchange(n: usize, prompt: &str, reply: &str) -> Vec<crate::dual_track::TranscriptTurn> {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+pub(super) fn exchange(n: usize, prompt: &str, reply: &str) -> Vec<fugue_conversations::dual_track::TranscriptTurn> {
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     vec![turn(&format!("u-{n}"), User, prompt), turn(&format!("a-{n}"), Assistant, reply)]
 }
 
 /// The agent's record now holds `turns`, and the server says the agent is in `phase` of `turn`.
-pub(super) fn agent_at(fx: &Fx, turns: &[crate::dual_track::TranscriptTurn], phase: Phase, turn: u64) {
+pub(super) fn agent_at(fx: &Fx, turns: &[fugue_conversations::dual_track::TranscriptTurn], phase: Phase, turn: u64) {
     fx.track_a.0.lock().insert(BLOCK.into(), record("claude:s1", turns.to_vec()));
     fx.bridge.set_phase(BLOCK, phase, turn);
 }
 
 /// A topic after two turns typed in the terminal: the second one's card, and the record.
-async fn two_finished_turns(fx: &Fx) -> (String, Vec<crate::dual_track::TranscriptTurn>) {
+async fn two_finished_turns(fx: &Fx) -> (String, Vec<fugue_conversations::dual_track::TranscriptTurn>) {
     bound(fx).await;
     let mut turns = exchange(1, "first question", "First answer.");
     turns.extend(exchange(2, "second question", "Second answer."));
@@ -600,7 +600,7 @@ struct Setup {
 
 /// `agent_at`, but a turn that is over leaves a shell running (`Setup::shell_left`): the status
 /// says working, and goes on counting the same `turn`.
-fn agent_left_a_shell(fx: &Fx, turns: &[crate::dual_track::TranscriptTurn], phase: Phase, own_turn: u64) {
+fn agent_left_a_shell(fx: &Fx, turns: &[fugue_conversations::dual_track::TranscriptTurn], phase: Phase, own_turn: u64) {
     use fugue_protocol::{Background, BgPhase, WorkingDetail, WorkingSub};
     let over = matches!(phase, Phase::Done | Phase::Idle);
     agent_at(fx, turns, if over { Phase::Working } else { phase }, 1);
@@ -702,7 +702,7 @@ async fn follow(before: Before, restart: Option<Restart>, next: Next, setup: Set
     bound(&fx).await;
     let mut turns = exchange(1, "first question", "First answer.");
     turns.extend(exchange(2, "second question", "Second answer."));
-    let look = |turns: &[crate::dual_track::TranscriptTurn], phase: Phase, n: u64| {
+    let look = |turns: &[fugue_conversations::dual_track::TranscriptTurn], phase: Phase, n: u64| {
         if setup.shell_left {
             agent_left_a_shell(&fx, turns, phase, n);
         } else {
@@ -783,7 +783,7 @@ async fn follow(before: Before, restart: Option<Restart>, next: Next, setup: Set
     }
 
     // What the last turn still has to write, and the next one.
-    let end = |turns: &mut Vec<crate::dual_track::TranscriptTurn>| match before {
+    let end = |turns: &mut Vec<fugue_conversations::dual_track::TranscriptTurn>| match before {
         Before::Running | Before::SentItself | Before::CardRefused | Before::AllRefused | Before::PromptCardRefused | Before::UpdateRefused => {
             turns[5].text = "Third answer, begun.\n\nThird answer, whole.".into();
         }
@@ -793,7 +793,7 @@ async fn follow(before: Before, restart: Option<Restart>, next: Next, setup: Set
         Before::PromptWritten | Before::Typed => turns.push(exchange(3, "", "Third answer, whole.").remove(1)),
         Before::Finished => {}
     };
-    let write_next = |turns: &mut Vec<crate::dual_track::TranscriptTurn>, whole: bool| {
+    let write_next = |turns: &mut Vec<fugue_conversations::dual_track::TranscriptTurn>, whole: bool| {
         let answer = if whole { "Next answer, begun.\n\nNext answer." } else { "Next answer, begun." };
         match next {
             Next::Nothing => {}

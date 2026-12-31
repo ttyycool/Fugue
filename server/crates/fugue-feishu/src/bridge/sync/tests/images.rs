@@ -394,5 +394,5 @@ async fn an_image_too_large_for_feishu_is_redrawn_smaller() {
     replies(&fx, &format!("See {long}")).await;
     assert_eq!(images_of(&last_patch(&fx, &card)), ["img_1 278px 320px"]);
     let (_, name, bytes) = fx.feishu.uploads.lock()[0].clone();
-    assert_eq!((name.as_str(), crate::turn_images::image_dimensions(&bytes)), ("image.jpg", Some((381, 8_000))));
+    assert_eq!((name.as_str(), fugue_conversations::turn_images::image_dimensions(&bytes)), ("image.jpg", Some((381, 8_000))));
 }

@@ -5,7 +5,7 @@
 
 use super::super::topics::{compact_payload_hash, LastCard, ShownRecord};
 use super::*;
-use crate::dual_track::{TranscriptTurn, TranscriptTurnKind};
+use fugue_conversations::dual_track::{TranscriptTurn, TranscriptTurnKind};
 
 fn is_user(turn: &TranscriptTurn) -> bool {
     turn.kind == TranscriptTurnKind::User

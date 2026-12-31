@@ -20,7 +20,7 @@
 
 use crate::agent_input::{can_queue, flat, typing};
 use crate::dual_track::cursor_queued_messages_on_screen;
-use crate::web_terminal::{agent_id, shown_rows};
+use crate::agent_screen::{agent_id, shown_rows};
 use crate::ServerBridge;
 use fugue_protocol::{BlockSnapshot, Phase};
 use parking_lot::Mutex;
@@ -418,7 +418,7 @@ impl FollowUps {
 fn cursor_bar(screen: &Screen) -> Option<String> {
     let rows: Vec<&str> = screen.full.lines().collect();
     let at = rows.iter().rposition(|r| r.trim_start().starts_with('→')).filter(|at| rows.len() - at <= 20)?;
-    Some(crate::web_terminal::cursor_bar_text(&screen.typed, at))
+    Some(crate::agent_screen::cursor_bar_text(&screen.typed, at))
 }
 
 /// Whether Cursor's `follow-ups` box holds one of `prompts` over an empty bar.

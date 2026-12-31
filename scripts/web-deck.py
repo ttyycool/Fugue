@@ -983,7 +983,7 @@ def main():
             assert any(q[0] == 'Then the phone ones' and q[1] for q in queued), queued
             assert note and ('Queued' in note[-1] or '排队中' in note[-1]), note
             # Its buttons: a refused Send Now says why, Edit puts the text back into the composer.
-            # The server's side is answered here (block.agent_queue is tested in fugue-feishu).
+            # The server's side is answered here (block.agent_queue is tested in fugue-conversations).
             p.ev("""(function(){var P=window._wbPal,real=P.api;window._queueAsked=[];P.api=function(m,b){
               if(!b||b.action!=='deckQueue')return real.apply(P,arguments);
               window._queueAsked.push([b.op,b.text||null]);

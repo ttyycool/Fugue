@@ -34,9 +34,10 @@
 //! seconds (`folder_wait`); `deckInfo` answers without what it would have read there.
 
 use super::{remote, same_page_id, NavOutcome, WebTerminalState};
-use crate::dual_track;
-use crate::folder_wait::within;
 use axum::http::StatusCode;
+use fugue_conversations::agent_screen::{agent_id, input_text, shown_rows, within_box};
+use fugue_conversations::dual_track;
+use fugue_conversations::folder_wait::within;
 use fugue_protocol::{BlockSnapshot, SessionSnapshot};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -160,24 +161,6 @@ fn local_dir(state: &WebTerminalState, request: &Value) -> Result<PathBuf, NavOu
     Ok(dir)
 }
 
-pub(crate) fn agent_id(block: &BlockSnapshot) -> String {
-    let agent = block.agent.as_deref().unwrap_or("").to_ascii_lowercase();
-    let program = block.program_name.to_ascii_lowercase();
-    let known = ["claude", "codex", "traex", "agy", "cursor", "grok", "gemini"];
-    for id in known {
-        if agent.contains(id) || program.contains(id) {
-            return id.to_string();
-        }
-    }
-    if agent.contains("trae") || program.contains("trae") {
-        return "traex".into();
-    }
-    if agent.contains("antigravity") {
-        return "agy".into();
-    }
-    agent
-}
-
 // MARK: - Launch
 
 fn launch(state: &WebTerminalState, request: &Value) -> NavOutcome {
@@ -260,8 +243,8 @@ fn launch_on_host(state: &WebTerminalState, host: &str, agent: &str, prompt: &st
             std::thread::sleep(Duration::from_millis(400));
             let (full, typed) = shown_rows(bridge.capture_vt(&block), || bridge.capture_viewport(&block, false).unwrap_or_default());
             if input_text(&within_box(&full, &typed)).is_some_and(|t| t.is_empty()) {
-                let timing = crate::agent_input::SubmitTiming::for_text(&text);
-                let _ = crate::agent_input::type_and_submit(bridge.as_ref(), &block, &text, &timing);
+                let timing = fugue_conversations::agent_input::SubmitTiming::for_text(&text);
+                let _ = fugue_conversations::agent_input::type_and_submit(bridge.as_ref(), &block, &text, &timing);
                 return;
             }
         }
@@ -406,7 +389,7 @@ fn claude_usage(log: &str) -> Option<Usage> {
         let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
         let used = n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens") + n("output_tokens");
         let model = rec.pointer("/message/model").and_then(Value::as_str).map(String::from).filter(|m| !m.starts_with('<'));
-        let window = crate::bridge::card_footer::claude_context_window(model.as_deref(), used as i64) as u64;
+        let window = fugue_conversations::usage::claude_context_window(model.as_deref(), used as i64) as u64;
         return Some(Usage { model, effort: None, used, window });
     }
     None
@@ -440,18 +423,18 @@ fn codex_usage(log: &str) -> Option<Usage> {
 
 /// What the agy in `block` runs (`agent_status`): its status line report, else its transcript
 /// (`log`, found from its process when None).
-pub(super) fn agy_status(state: &WebTerminalState, block: &BlockSnapshot, log: Option<&Path>) -> crate::agent_status::AgyStatus {
+pub(super) fn agy_status(state: &WebTerminalState, block: &BlockSnapshot, log: Option<&Path>) -> fugue_conversations::agent_status::AgyStatus {
     let dir = state.feishu_service().and_then(|f| f.statusline_dir());
     let found;
     let log = match log {
         Some(log) => Some(log),
         None => {
-            found = crate::agent_status::agy_log(block);
+            found = fugue_conversations::agent_status::agy_log(block);
             found.as_deref()
         }
     };
     let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    crate::agent_status::agy_status(dir.as_deref(), block, log, now_ms)
+    fugue_conversations::agent_status::agy_status(dir.as_deref(), block, log, now_ms)
 }
 
 /// Claude Code's permission mode from its status line (`DeckPermissionModes.detect`); None when
@@ -695,7 +678,7 @@ pub(super) fn write(state: &WebTerminalState, block: &BlockSnapshot, data: &[u8]
 /// `text` typed into the agent, then one Enter once the terminal shows it and is still
 /// (`agent_input::type_and_submit`): a command (`/model …`) or a prompt the agent must submit.
 pub(super) fn submit(state: &WebTerminalState, block: &BlockSnapshot, text: &str) -> Result<(), NavOutcome> {
-    crate::agent_input::type_and_submit(state.bridge.as_ref(), &block.block_id, text, &crate::agent_input::SubmitTiming::for_text(text))
+    fugue_conversations::agent_input::type_and_submit(state.bridge.as_ref(), &block.block_id, text, &fugue_conversations::agent_input::SubmitTiming::for_text(text))
         .map(|_| ())
         .map_err(|err| super::more::refusal(&err).unwrap_or_else(gone))
 }
@@ -718,258 +701,11 @@ pub(super) fn wait_screen(state: &WebTerminalState, block: &BlockSnapshot, max: 
     }
 }
 
-/// The text in the agent's input box: Claude Code's `>` / `❯` row between its rules, Codex's `›`.
-pub(super) fn input_text(screen: &str) -> Option<String> {
-    let lines: Vec<&str> = screen.lines().collect();
-    let tail = &lines[lines.len().saturating_sub(20)..];
-    let start = tail.iter().rposition(|l| opens_box(l))?;
-    let ends = |line: &str| line.trim_start().starts_with(['─', '╰']);
-    // A blank row inside a closed box is a blank line of the text.
-    let closed = tail[start + 1..].iter().any(|l| ends(l));
-    let mut text = Vec::new();
-    for (i, line) in tail[start..].iter().enumerate() {
-        let t = line.trim().trim_matches('│').trim();
-        if i > 0 && ((t.is_empty() && !closed) || ends(line)) {
-            break;
-        }
-        let t = if i == 0 { t.trim_start_matches(['>', '❯', '›']).trim() } else { t };
-        text.push(t.to_string());
-    }
-    Some(text.join("\n").trim().to_string())
-}
-
-/// A row that opens the agent's input box: `>` / `❯` (Claude Code) or `›` (Codex) at its start.
-fn opens_box(line: &str) -> bool {
-    let t = line.trim_start().trim_start_matches('│').trim_start();
-    t.starts_with('>') || t.starts_with('❯') || t.starts_with('›')
-}
-
-/// The text in Claude Code's input box on a screen as `capture_vt` gives it: the rows between the
-/// last two rules, without its suggestion. A long text scrolls in the box: `❯` is off it then and
-/// the upper rule says how much ("─── ↑ 45 more ───"). None when no box shows (a dialog).
-pub(crate) fn claude_box_text(vt: &str) -> Option<String> {
-    claude_box(vt).map(|shown| shown.text)
-}
-
-pub(crate) struct ClaudeBox {
-    pub text: String,
-    /// Rows of the text are scrolled out above it.
-    pub scrolled: bool,
-    /// Nothing shows in it, not even a hint of Claude Code's own.
-    pub blank: bool,
-    /// The screen's rows between its rules.
-    pub rows: std::ops::Range<usize>,
-}
-
-pub(crate) fn claude_box(vt: &str) -> Option<ClaudeBox> {
-    let (full, typed) = vt_rows(vt);
-    let rows: Vec<&str> = full.lines().collect();
-    let rule = |row: &str, least: usize| row.chars().take_while(|c| *c == '─').count() >= least;
-    let bottom = rows.iter().rposition(|r| rule(r, 10))?;
-    let top = rows[..bottom].iter().rposition(|r| rule(r, 3))?;
-    if !(rows.get(top + 1)?.trim_start().starts_with('❯') || rows[top].contains('↑')) {
-        return None;
-    }
-    let inside: Vec<&str> = typed.lines().skip(top + 1).take(bottom - top - 1).collect();
-    let text = |rows: &[&str]| rows.join("\n").trim_start().trim_start_matches('❯').trim().to_string();
-    let (blank, scrolled) = (text(&rows[top + 1..bottom]).is_empty(), rows[top].contains('↑'));
-    Some(ClaudeBox { text: text(&inside), scrolled, blank, rows: top + 1..bottom })
-}
-
-/// Whether a terminal draws `c` two columns wide (`DeckVTScreen.width`).
-fn wide(c: char) -> bool {
-    matches!(c as u32, 0x1100..=0x115F | 0x2E80..=0x303E | 0x3041..=0x33FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xA000..=0xA4CF
-        | 0xAC00..=0xD7A3 | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6 | 0x1F300..=0x1F64F
-        | 0x1F900..=0x1F9FF | 0x20000..=0x3FFFD)
-}
-
-/// `typed` with the rows of the agent's input box cut to the box's own width: the length of the
-/// rule above it. Codex beside its side view draws the box in the left part of the screen (the
-/// rule and the box end at a `│`), and the box's rows hold the view's text after it.
-pub(super) fn within_box(full: &str, typed: &str) -> String {
-    let rows: Vec<&str> = full.lines().collect();
-    let from = rows.len().saturating_sub(20);
-    let Some(at) = rows[from..].iter().rposition(|l| opens_box(l)).map(|i| i + from).filter(|at| *at > 0) else {
-        return typed.to_string();
-    };
-    let width = rows[at - 1].chars().take_while(|c| *c == '─').count();
-    if width < 10 {
-        return typed.to_string();
-    }
-    let cut = |line: &str| {
-        let mut columns = 0;
-        line.chars().take_while(|c| { columns += if wide(*c) { 2 } else { 1 }; columns <= width }).collect::<String>()
-    };
-    typed.lines().enumerate().map(|(i, l)| if i >= at { cut(l) } else { l.to_string() }).collect::<Vec<_>>().join("\n")
-}
-
-/// The screen's rows as `full` (everything on it) and `typed` (what the agents draw faint left
-/// blank), from the VT text the server formats a screen as (`capture_vt`, `block.format` `vt`).
-///
-/// The agents draw their placeholder ("Ask Codex to do anything", "Try …", "Plan, search, build
-/// anything") and their suggestions faint and what was typed plain; plain text cannot tell the
-/// two apart, and a placeholder read as input is never emptied (Deck: `DeckTerminalInputBox`).
-/// A faint run that holds a paste or image token ("[Pasted text #1 +30 lines]", "[Image #1]",
-/// faint in Cursor CLI) is input and stays.
-///
-/// Newer Claude Code draws its suggestion in a plain grey instead (2.1.354 in its light theme);
-/// as in Deck, grey text after the cursor in a `❯` / `›` box is not typed either, nor in
-/// Antigravity's `>` box: read as input, it could not be emptied, and every message from the page
-/// was refused (2026-12-23).
-///
-/// Only what that format uses is read: SGR, cursor forward, its row breaks and the closing cursor
-/// position (counted from the first row: `capture_vt` gives the screen without its scrollback).
-pub(crate) fn vt_rows(vt: &str) -> (String, String) {
-    let mut rows: Vec<Vec<(char, bool, bool)>> = vec![Vec::new()];
-    let (mut faint, mut grey) = (false, false);
-    let mut cursor: Option<(usize, usize)> = None;
-    let chars: Vec<char> = vt.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '\u{1b}' => {
-                match chars.get(i + 1) {
-                    Some('[') => {
-                        let mut j = i + 2;
-                        while j < chars.len() && !('\u{40}'..='\u{7e}').contains(&chars[j]) {
-                            j += 1;
-                        }
-                        let Some(&last) = chars.get(j) else { break };
-                        let params: String = chars[i + 2..j].iter().collect();
-                        let private = params.starts_with(['?', '<', '=', '>']);
-                        if !private && last == 'm' {
-                            // A colour's own numbers (38;5;n, 38;2;r;g;b) are not attributes.
-                            let numbers: Vec<Option<u32>> = params.split(';').map(|n| n.parse().ok()).collect();
-                            let mut k = 0;
-                            while k < numbers.len().max(1) {
-                                match numbers.get(k).copied().flatten().unwrap_or(if params.is_empty() { 0 } else { u32::MAX }) {
-                                    0 => (faint, grey) = (false, false),
-                                    22 => faint = false,
-                                    2 => faint = true,
-                                    90 => grey = true,
-                                    30..=37 | 39 | 91..=97 => grey = false,
-                                    p @ (38 | 48 | 58) => {
-                                        let at = |n: usize| numbers.get(k + n).copied().flatten();
-                                        let (mode, color) = (at(1), (at(2), at(3), at(4)));
-                                        if p == 38 {
-                                            grey = match (mode, color) {
-                                                (Some(5), (Some(n), ..)) => matches!(n, 8 | 59 | 102 | 145 | 240..=249),
-                                                (Some(2), (Some(r), Some(g), Some(b))) => mid_grey(r, g, b),
-                                                _ => grey,
-                                            };
-                                        }
-                                        k += match mode {
-                                            Some(5) => 2,
-                                            Some(2) => 4,
-                                            _ => 0,
-                                        };
-                                    }
-                                    _ => {}
-                                }
-                                k += 1;
-                            }
-                        } else if !private && last == 'C' {
-                            let n = params.parse::<usize>().unwrap_or(1).clamp(1, 1000);
-                            let row = rows.last_mut().expect("a row");
-                            row.extend(std::iter::repeat((' ', false, false)).take(n));
-                        } else if !private && last == 'H' {
-                            let mut at = params.split(';').map(|n| n.parse::<usize>().unwrap_or(1).max(1) - 1);
-                            cursor = Some((at.next().unwrap_or(0), at.next().unwrap_or(0)));
-                        }
-                        i = j + 1;
-                    }
-                    Some(']') => {
-                        // OSC: up to BEL or ST.
-                        let mut j = i + 2;
-                        while j < chars.len() && chars[j] != '\u{7}' && !(chars[j] == '\u{1b}' && chars.get(j + 1) == Some(&'\\')) {
-                            j += 1;
-                        }
-                        i = if chars.get(j) == Some(&'\u{7}') { j + 1 } else { j + 2 };
-                    }
-                    Some('(' | ')' | '*' | '+') => i += 3,
-                    _ => i += 2,
-                }
-            }
-            '\n' => {
-                rows.push(Vec::new());
-                i += 1;
-            }
-            c if c.is_control() => i += 1,
-            c => {
-                rows.last_mut().expect("a row").push((c, faint, grey));
-                i += 1;
-            }
-        }
-    }
-    let token = |run: &str| ["[Pasted text ", "[Pasted Content ", "[Image "].iter().any(|t| run.contains(t));
-    let opened_by = |marks: &[char]| rows.iter().rposition(|row| row.iter().map(|c| c.0).find(|c| !c.is_whitespace()).is_some_and(|c| marks.contains(&c)));
-    let box_row = opened_by(&['❯', '›']).or_else(|| opened_by(&['>']));
-    let after = cursor.filter(|(row, _)| box_row.is_some_and(|at| *row >= at));
-    let (mut full, mut typed) = (Vec::new(), Vec::new());
-    for (index, row) in rows.iter().enumerate() {
-        full.push(row.iter().map(|c| c.0).collect::<String>());
-        // What the agent draws beside the input: faint, or grey after the cursor.
-        let mut column = 0;
-        let row: Vec<(char, bool)> = row
-            .iter()
-            .map(|&(c, faint, grey)| {
-                let hint = grey && c != '─' && after.is_some_and(|at| (index, column) >= at);
-                column += if wide(c) { 2 } else { 1 };
-                (c, faint || hint)
-            })
-            .collect();
-        let mut line = String::new();
-        let mut at = 0;
-        while at < row.len() {
-            let end = (at..row.len()).find(|&n| row[n].1 != row[at].1).unwrap_or(row.len());
-            let run: String = row[at..end].iter().map(|(c, _)| *c).collect();
-            if row[at].1 && !token(&run) {
-                line.extend(std::iter::repeat(' ').take(run.chars().count()));
-            } else {
-                line.push_str(&run);
-            }
-            at = end;
-        }
-        typed.push(line);
-    }
-    (full.join("\n"), typed.join("\n"))
-}
-
-/// A grey between text colour and near black or white: the agents' hints (`DeckVTScreen.isGrey`).
-fn mid_grey(r: u32, g: u32, b: u32) -> bool {
-    r.max(g).max(b) - r.min(g).min(b) <= 12 && (80..=185).contains(&((r + g + b) / 3))
-}
-
-/// `vt_rows` of what the server shows of a block; both the plain screen when it gives no VT text
-/// (a remote terminal). Without the empty rows under what the agent draws: a new conversation
-/// does not fill the window, and an input box is looked for in the last rows.
-pub(crate) fn shown_rows(vt: anyhow::Result<Vec<u8>>, plain: impl FnOnce() -> String) -> (String, String) {
-    let (full, typed) = match vt {
-        Ok(bytes) if !bytes.is_empty() => vt_rows(&String::from_utf8_lossy(&bytes)),
-        _ => {
-            let plain = plain();
-            (plain.clone(), plain)
-        }
-    };
-    let used = full.trim_end().lines().count();
-    let cut = |rows: &str| rows.lines().take(used).collect::<Vec<_>>().join("\n");
-    (cut(&full), cut(&typed))
-}
-
 /// The screen for reading what is typed in the agent's input box (`input_text`): faint text,
 /// the agent's placeholder and suggestions, left blank.
 pub(super) fn typed_screen(state: &WebTerminalState, block: &BlockSnapshot) -> String {
     let (full, typed) = shown_rows(state.bridge.capture_vt(&block.block_id), || screen(state, block));
     within_box(&full, &typed)
-}
-
-/// A block's screen as the server shows it (`vt_rows`' `full`), and the text typed in the agent's
-/// input box there (`input_text` of `typed_screen`; None when no input box shows).
-pub(crate) fn read_input_box(bridge: &dyn crate::ServerBridge, block_id: &str) -> (String, Option<String>) {
-    let (full, typed) = shown_rows(bridge.capture_vt(block_id), || bridge.capture_viewport(block_id, false).unwrap_or_default());
-    let typed = input_text(&within_box(&full, &typed));
-    (full, typed)
 }
 
 /// `wait_screen` on `typed_screen`.
@@ -1111,13 +847,6 @@ fn switch_permission(state: &WebTerminalState, block: &BlockSnapshot, mode: &str
     }
 }
 
-/// Claude Code holds prompts typed while it works: "Press up to edit queued messages".
-pub(crate) fn queue_shown(screen: &str) -> bool {
-    // Without its spaces: a narrow window wraps it.
-    let flat = crate::agent_input::flat(screen).to_lowercase();
-    flat.contains("pressuptoeditqueuedmessages") || flat.contains("entertosendthemnow")
-}
-
 /// Send Now and Edit for prompts that wait in the agent's queue (`agent_queue`).
 fn queue(state: &WebTerminalState, request: &Value) -> NavOutcome {
     let block = match pane_block(state, request) {
@@ -1128,7 +857,7 @@ fn queue(state: &WebTerminalState, request: &Value) -> NavOutcome {
     if !matches!(op, "sendNow" | "edit") {
         return bad("request");
     }
-    match crate::agent_queue::request(state.bridge.as_ref(), &block.block_id, op, field(request, "text")) {
+    match fugue_conversations::agent_queue::request(state.bridge.as_ref(), &block.block_id, op, field(request, "text")) {
         Ok(done) => NavOutcome::with(done),
         Err(why) => NavOutcome::failure(why, StatusCode::CONFLICT),
     }
@@ -1186,9 +915,9 @@ fn answer(state: &WebTerminalState, request: &Value) -> NavOutcome {
             return bad("request");
         }
         // Text of the user's own: Enter once the field shows it.
-        let timing = crate::agent_input::SubmitTiming::for_text(custom.as_deref().unwrap_or(""));
+        let timing = fugue_conversations::agent_input::SubmitTiming::for_text(custom.as_deref().unwrap_or(""));
         let pause = |chunk: &[u8]| Duration::from_millis(if chunk == b"\r" { 220 } else { 60 });
-        if let Err(err) = crate::agent_input::type_picker_keys(state.bridge.as_ref(), &block.block_id, &chunks, &timing, pause) {
+        if let Err(err) = fugue_conversations::agent_input::type_picker_keys(state.bridge.as_ref(), &block.block_id, &chunks, &timing, pause) {
             return super::more::refusal(&err).unwrap_or_else(gone);
         }
     }
@@ -1239,7 +968,7 @@ fn answer_async(state: &WebTerminalState, block: &BlockSnapshot, pending: &Value
     if input_text(&typed_screen(state, block)).is_some_and(|s| !s.is_empty()) {
         return NavOutcome::failure("busy", StatusCode::CONFLICT);
     }
-    use crate::agent_input::{paste_and_submit, SubmitTiming};
+    use fugue_conversations::agent_input::{paste_and_submit, SubmitTiming};
     match paste_and_submit(state.bridge.as_ref(), &block.block_id, &text, true, &SubmitTiming::for_text(&text)) {
         Ok(_) => NavOutcome::with(json!({ "answered": true, "via": "typed" })),
         Err(err) => super::more::refusal(&err).unwrap_or_else(gone),
@@ -1592,8 +1321,8 @@ mod tests {
         assert_eq!(u, Usage { model: Some("claude-opus-5-5".into()), effort: None, used: 53_300, window: 1_000_000 });
         let small = json!({ "type": "assistant", "message": { "model": "claude-sonnet-4-5", "usage": { "input_tokens": 10 } } }).to_string();
         assert_eq!(claude_usage(&small).unwrap().window, 200_000);
-        assert!(crate::bridge::card_footer::claude_has_big_context("claude-sonnet-4-5[1m]"));
-        assert!(!crate::bridge::card_footer::claude_has_big_context("claude-haiku-4-5"));
+        assert!(fugue_conversations::usage::claude_has_big_context("claude-sonnet-4-5[1m]"));
+        assert!(!fugue_conversations::usage::claude_has_big_context("claude-haiku-4-5"));
         assert!(claude_usage("").is_none());
     }
 
@@ -1618,29 +1347,6 @@ mod tests {
         assert_eq!(permission_mode("> \n  ⏵⏵ accept edits on"), Some("acceptEdits"));
         assert_eq!(permission_mode("> \n  manual mode on"), Some("default"));
         assert_eq!(permission_mode("> \n  ? for shortcuts"), None);
-    }
-
-    #[test]
-    fn claudes_box_is_read_between_its_rules() {
-        let rule = "─".repeat(40);
-        let on = |body: &str| claude_box_text(&format!("⏺ done\n{body}\n  ⏵⏵ auto mode on"));
-        assert_eq!(on(&format!("{rule}\n❯ fix it\n  and test\n{rule}")).as_deref(), Some("fix it\n  and test"));
-        assert_eq!(on(&format!("{rule}\n❯ \u{1b}[2mTry \"fix lint errors\"\u{1b}[22m\n{rule}")).as_deref(), Some(""), "a suggestion");
-        assert_eq!(on(&format!("─── ↑ 45 more ──────\n  line 46\n  line 47\n{rule}")).as_deref(), Some("line 46\n  line 47"));
-        // A dialog: one rule over it, the conversation above.
-        assert_eq!(on(&format!("❯ fix it\n{rule}\n Trust this folder?\n ❯ No, exit")), None);
-    }
-
-    #[test]
-    fn input_text_reads_the_agents_input_box() {
-        let screen = "answer\n╭────────╮\n│ > fix the build │\n│   and test      │\n╰────────╯\n  ? for shortcuts";
-        assert_eq!(input_text(screen).as_deref(), Some("fix the build\nand test"));
-        assert_eq!(input_text("──────\n❯ \n──────\n  bypass permissions on").as_deref(), Some(""));
-        assert_eq!(input_text("──────\n❯ first\n\n  second\n\n──────\n  status").as_deref(), Some("first\n\nsecond"), "a blank line in a closed box");
-        assert_eq!(input_text("› first\n\n  status").as_deref(), Some("first"));
-        assert_eq!(input_text("plain shell output"), None);
-        assert!(queue_shown("❯ \n  Press up to edit queued messages"));
-        assert!(queue_shown("❯ Press up to edit queued\n  messages"), "wrapped in a narrow window");
     }
 
     #[test]

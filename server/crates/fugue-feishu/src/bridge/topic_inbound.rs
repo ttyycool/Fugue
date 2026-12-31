@@ -29,9 +29,9 @@ use super::grants::{FeishuCollaboratorGrant, GrantChanges};
 use super::settings::BridgeSettings;
 use super::slash;
 use crate::card20;
-use crate::i18n::l;
 use crate::inbound::FeishuInboundMessage;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 /// The feature string: the server keeps the collaborator grants and answers replies in its
 /// topics with the app's rules (`feishu.grants.*`).
@@ -216,7 +216,7 @@ impl FeishuService {
             TopicReplyAction::ReadOnlyNotice => {
                 let bot = self.runtime.read().bot_identity.bot_name.clone().unwrap_or_default();
                 let prefix = if bot.is_empty() { String::new() } else { format!("@{bot} ") };
-                let body = crate::lf!(
+                let body = fugue_conversations::lf!(
                     "Only the session owner or granted collaborators can send prompts here. Ask the owner to reply `%@/grant @you` in this thread.",
                     prefix
                 );
@@ -360,7 +360,7 @@ impl FeishuService {
         let Some(block) = self.bridge.get_block(block_id) else {
             return (String::new(), String::new(), String::new());
         };
-        let agent = crate::dual_track::detect_agent_name(&block.program_name, &block.title);
+        let agent = fugue_conversations::dual_track::detect_agent_name(&block.program_name, &block.title);
         let workspace = self
             .bridge
             .list_sessions()
@@ -385,7 +385,7 @@ impl FeishuService {
                 None => return,
             }
         };
-        if let Err(err) = crate::interrupt::interrupt(Arc::clone(&self.bridge), &topic.block_id, b"\x1b") {
+        if let Err(err) = fugue_conversations::interrupt::interrupt(Arc::clone(&self.bridge), &topic.block_id, b"\x1b") {
             self.reply_text(&cfg, &msg.message_id, &format!("发送失败: {err}"), true).await;
             return;
         }

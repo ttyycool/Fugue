@@ -22,10 +22,10 @@
 //! strings are accepted on input too. `import_app_grants` takes the app's array with `paneID`
 //! and turns each pane into a block id through a caller-supplied map.
 
-use crate::i18n::l;
-use crate::lf;
-use crate::private_file::write_private_file;
 use chrono::{DateTime, TimeZone, Utc};
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
+use fugue_conversations::private_file::write_private_file;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -642,7 +642,7 @@ pub mod swift_date {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::{l_in, Language};
+    use fugue_conversations::i18n::{l_in, Language};
     use serde_json::json;
 
     fn utc(unix: i64) -> DateTime<Utc> {

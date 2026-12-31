@@ -713,7 +713,7 @@ mod mac {
             std::path::Path::new(&home).join("Library/Application Support/com.apple.TCC/TCC.db");
         // While macOS asks the user about another protected folder, it lets this wait as well, for
         // as long as nobody answers; the settings ask every 3 s.
-        let opened = fugue_feishu::folder_wait::within(&db, Duration::from_secs(1), {
+        let opened = fugue_conversations::folder_wait::within(&db, Duration::from_secs(1), {
             let db = db.clone();
             move || std::fs::File::open(db).map(|_| ())
         });

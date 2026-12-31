@@ -11,8 +11,8 @@ use crate::card20::{
     make_select_static_element, markdown, sanitized_mention_open_id, Body, Config, Element, FeishuCard20,
     LauncherOption, MarkdownElement, MAX_ENCODED_CARD_BYTES, MAX_HEADER_TITLE_LENGTH, MENTION_FOOTER_ELEMENT_ID,
 };
-use crate::i18n::l;
 use crate::redact::redact_sensitive_audit_patterns;
+use fugue_conversations::i18n::l;
 use serde_json::Value;
 
 // MARK: - Session cleared
@@ -111,7 +111,7 @@ pub fn build_session_cleared_card_object(
 pub fn make_connection_ready_card(bound_agent_count: usize, mention_open_id: Option<&str>) -> FeishuCard20 {
     let body = l("Fugue is connected. Each active agent window creates a Feishu thread automatically and streams its terminal output in segments — reply inside that thread to send prompts.");
     let meta = if bound_agent_count > 0 {
-        crate::lf!("%d bound agent thread(s)", bound_agent_count)
+        fugue_conversations::lf!("%d bound agent thread(s)", bound_agent_count)
     } else {
         String::new()
     };

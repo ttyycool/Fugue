@@ -33,9 +33,10 @@ use self::card::{AskCardContext, AskResolution};
 use self::protocol::{compute_picker_actions, AskAnswer, AskQuestion, PickerAction, PickerKind};
 use super::settings::{effective_owner_open_id, BridgeSettings};
 use super::sync::agent_display_name;
-use crate::i18n::l;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
+use fugue_conversations::i18n::l;
+use fugue_conversations::ServerBridge;
 
 /// The pauses of typing an answer into a picker (the coordinator's `keystrokeDelaySeconds`,
 /// `interQuestionDelaySeconds`, `screenPollIntervalSeconds`, the bridge's `submitEnterDelay` and
@@ -80,11 +81,11 @@ impl AskTiming {
 
     /// When the Enter after submitted text goes: once the picker's field shows the text and the
     /// screen is still, never sooner than `submit_enter` (`agent_input`); at once without pauses.
-    fn submit_timing(&self, text: &str) -> crate::agent_input::SubmitTiming {
+    fn submit_timing(&self, text: &str) -> fugue_conversations::agent_input::SubmitTiming {
         if self.submit_enter.is_zero() {
-            return crate::agent_input::SubmitTiming::immediate();
+            return fugue_conversations::agent_input::SubmitTiming::immediate();
         }
-        crate::agent_input::SubmitTiming { min_delay: self.submit_enter, ..crate::agent_input::SubmitTiming::for_text(text) }
+        fugue_conversations::agent_input::SubmitTiming { min_delay: self.submit_enter, ..fugue_conversations::agent_input::SubmitTiming::for_text(text) }
     }
 
     /// How long the picker is given after submitted text, counted from the text.
@@ -512,7 +513,7 @@ impl FeishuService {
                         let bridge = Arc::clone(&self.bridge);
                         let (block_id, submit_timing) = (ask.block_id.clone(), timing.submit_timing(&text));
                         let typed = tokio::task::spawn_blocking(move || {
-                            crate::agent_input::type_and_submit(bridge.as_ref(), &block_id, &text, &submit_timing)
+                            fugue_conversations::agent_input::type_and_submit(bridge.as_ref(), &block_id, &text, &submit_timing)
                         })
                         .await;
                         if !matches!(typed, Ok(Ok(_))) {

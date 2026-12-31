@@ -16,10 +16,11 @@ use parking_lot::Mutex;
 use serde_json::{json, Value};
 use tokio::sync::broadcast;
 
-use super::track_a::{TrackAReading, TrackASource};
 use super::*;
 use crate::bridge::messenger::FeishuMessenger;
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
+use fugue_conversations::ServerBridge;
+use fugue_conversations::track_a::{TrackAReading, TrackASource};
 
 const OWNER: &str = "ou_7d8a6e6df7621556ce0d21922b676706";
 const BLOCK: &str = "block:agent-1";
@@ -344,7 +345,7 @@ fn config(bridge: Value) -> FeishuConfigDto {
 }
 
 fn fixture_with(bridge_settings: Value) -> Fx {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let dir = std::env::temp_dir().join(format!("fugue-feishu-sync-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let bridge = Arc::new(FakeBridge::default());
@@ -645,7 +646,7 @@ async fn a_prompt_seals_the_last_card_and_its_turn_ends_with_an_at_mention() {
 
 /// `testSyncEngineAttachesUsageTimingAndScriptFooterOnFinishedCard` (without the script): the
 /// turn's last card shows the model, context, quota windows and reply time the record reports.
-async fn finished_turn_card_with_usage(settings: Value, usage: Option<crate::bridge::card_footer::UsageSnapshot>) -> String {
+async fn finished_turn_card_with_usage(settings: Value, usage: Option<fugue_conversations::usage::UsageSnapshot>) -> String {
     let fx = fixture_with(settings);
     bound(&fx).await;
     deliver_prompt(&fx, "summarize changes").await;
@@ -669,7 +670,7 @@ async fn finished_turn_card_with_usage(settings: Value, usage: Option<crate::bri
 
 #[tokio::test]
 async fn the_finished_turns_card_shows_the_usage_the_agents_record_reports() {
-    use crate::bridge::card_footer::{QuotaWindow, UsageSnapshot};
+    use fugue_conversations::usage::{QuotaWindow, UsageSnapshot};
     let usage = UsageSnapshot {
         model: Some("claude-opus-4-6-20260101".into()),
         input_tokens: Some(15_000),
@@ -803,8 +804,8 @@ async fn an_exited_agent_ends_its_topic_and_a_resume_of_its_conversation_continu
     assert!(fx.feishu.replies().is_empty(), "history is not replayed into the topic");
 }
 
-fn turn(id: &str, kind: crate::dual_track::TranscriptTurnKind, text: &str) -> crate::dual_track::TranscriptTurn {
-    crate::dual_track::TranscriptTurn {
+fn turn(id: &str, kind: fugue_conversations::dual_track::TranscriptTurnKind, text: &str) -> fugue_conversations::dual_track::TranscriptTurn {
+    fugue_conversations::dual_track::TranscriptTurn {
         id: id.into(),
         kind,
         text: text.into(),
@@ -816,9 +817,9 @@ fn turn(id: &str, kind: crate::dual_track::TranscriptTurnKind, text: &str) -> cr
 }
 
 /// A reading of conversation `key` with these turns, as the agents' files give it.
-fn record(key: &str, turns: Vec<crate::dual_track::TranscriptTurn>) -> TrackAReading {
+fn record(key: &str, turns: Vec<fugue_conversations::dual_track::TranscriptTurn>) -> TrackAReading {
     TrackAReading {
-        lines: super::track_a::render_virtual_screen(&turns, false),
+        lines: fugue_conversations::track_a::render_virtual_screen(&turns, false),
         session_key: Some(key.into()),
         turns: Some(turns),
         ..Default::default()
@@ -829,8 +830,8 @@ fn record(key: &str, turns: Vec<crate::dual_track::TranscriptTurn>) -> TrackARea
 /// it before cards were made from records alone: `> prompt` is a user turn, `⏺ reply` the
 /// assistant's, an indented row continues the reply. Other rows (a banner) are no turn.
 fn set_record(fx: &Fx, block: &str, conversation: &[&str]) {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
-    let mut turns: Vec<crate::dual_track::TranscriptTurn> = Vec::new();
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
+    let mut turns: Vec<fugue_conversations::dual_track::TranscriptTurn> = Vec::new();
     for (i, row) in conversation.iter().enumerate() {
         if let Some(prompt) = row.strip_prefix("> ") {
             turns.push(turn(&format!("u-{i}"), User, prompt));
@@ -855,7 +856,7 @@ fn cards_text(fx: &Fx) -> String {
 /// says which turns are new, so nothing new is held back and nothing old is replayed.
 #[tokio::test]
 async fn a_revived_topic_streams_the_next_turn_and_its_reply_at_once() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     let fx = fixture();
     fx.track_a.0.lock().insert(BLOCK.into(), record("claude:s1", Vec::new()));
     let b = bound(&fx).await;
@@ -890,7 +891,7 @@ async fn a_revived_topic_streams_the_next_turn_and_its_reply_at_once() {
 
 #[tokio::test]
 async fn a_revived_topic_replays_no_history_and_streams_only_later_turns() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     let fx = fixture();
     let history = vec![turn("claude-u-1", User, "old question"), turn("claude-a-2", Assistant, "Old answer.")];
     fx.track_a.0.lock().insert(BLOCK.into(), record("claude:s1", history.clone()));
@@ -930,14 +931,14 @@ struct AgyFilesTrackA {
 
 impl TrackASource for AgyFilesTrackA {
     fn read(&self, _: &BlockSnapshot, include_thinking: bool) -> Option<TrackAReading> {
-        let path = crate::deck_log::agy::log_path(&self.logs.join(fugue_agents::logs::agy::FULL_TRANSCRIPT));
+        let path = fugue_conversations::deck_log::agy::log_path(&self.logs.join(fugue_agents::logs::agy::FULL_TRANSCRIPT));
         if !path.is_file() {
             return None;
         }
-        let turns = crate::dual_track::log_turns_for_test("agy", &path).unwrap_or_default();
-        let id = super::track_a::session_id_from_path("track_a_antigravity", &path.to_string_lossy())?;
+        let turns = fugue_conversations::dual_track::log_turns_for_test("agy", &path).unwrap_or_default();
+        let id = fugue_conversations::track_a::session_id_from_path("track_a_antigravity", &path.to_string_lossy())?;
         Some(TrackAReading {
-            lines: super::track_a::render_virtual_screen(&turns, include_thinking),
+            lines: fugue_conversations::track_a::render_virtual_screen(&turns, include_thinking),
             session_key: Some(format!("agy:{id}")),
             turns: Some(turns),
             ..Default::default()
@@ -974,7 +975,7 @@ fn agy_record(step: usize, kind: &str, fields: Value) -> Value {
 /// The first two turns of an Antigravity conversation: the first with a reply longer than the
 /// compact log keeps.
 fn agy_first_turns() -> Vec<Value> {
-    use crate::deck_log::agy::tests::long_text;
+    use fugue_conversations::deck_log::agy::test_logs::long_text;
     vec![
         agy_record(0, "USER_INPUT", json!({"content": "<USER_REQUEST>\nfirst question\n</USER_REQUEST>"})),
         agy_record(1, "PLANNER_RESPONSE", json!({"thinking": "Look first.", "tool_calls": [
@@ -1020,7 +1021,7 @@ fn sent_cards(feishu: &Feishu) -> Vec<String> {
 /// read whole from the full log.
 #[tokio::test]
 async fn an_upgrade_onto_the_full_agy_log_neither_replays_nor_skips_turns() {
-    use crate::deck_log::agy::tests::{long_text, write_agy_logs};
+    use fugue_conversations::deck_log::agy::test_logs::{long_text, write_agy_logs};
     let fx = fixture();
     let logs = fx.dir.join("gemini/brain/5b0c2a3e-7d41-4c8e-9f6a-2e1d3c4b5a69/.system_generated/logs");
     let turns = agy_first_turns();
@@ -1050,7 +1051,7 @@ async fn an_upgrade_onto_the_full_agy_log_neither_replays_nor_skips_turns() {
     let source = AgyFilesTrackA { logs: logs.clone() };
     let block = fx.bridge.get_block(BLOCK).unwrap();
     let user_ids = |r: TrackAReading| {
-        r.turns.unwrap().into_iter().filter(|t| t.kind == crate::dual_track::TranscriptTurnKind::User).map(|t| t.id).collect::<Vec<_>>()
+        r.turns.unwrap().into_iter().filter(|t| t.kind == fugue_conversations::dual_track::TranscriptTurnKind::User).map(|t| t.id).collect::<Vec<_>>()
     };
     let ids_before = user_ids(source.read(&block, false).unwrap());
     write_agy_logs(&logs, &turns, true, false);
@@ -1103,7 +1104,7 @@ async fn an_upgrade_onto_the_full_agy_log_neither_replays_nor_skips_turns() {
 /// now), and no turn before it is sent again.
 #[tokio::test]
 async fn an_upgrade_onto_the_full_agy_log_mid_turn_goes_on_with_the_turn() {
-    use crate::deck_log::agy::tests::{long_text, write_agy_logs};
+    use fugue_conversations::deck_log::agy::test_logs::{long_text, write_agy_logs};
     let fx = fixture();
     let logs = fx.dir.join("gemini/brain/5b0c2a3e-7d41-4c8e-9f6a-2e1d3c4b5a69/.system_generated/logs");
     let mut turns = agy_first_turns();
@@ -1148,7 +1149,7 @@ async fn an_upgrade_onto_the_full_agy_log_mid_turn_goes_on_with_the_turn() {
 /// streamed once, though the compact log cut it.
 #[tokio::test]
 async fn a_new_agy_conversation_that_moves_to_its_full_log_streams_its_prompt_once() {
-    use crate::deck_log::agy::tests::write_agy_logs;
+    use fugue_conversations::deck_log::agy::test_logs::write_agy_logs;
     let fx = fixture();
     let logs = fx.dir.join("gemini/brain/5b0c2a3e-7d41-4c8e-9f6a-2e1d3c4b5a69/.system_generated/logs");
     let prompt = format!("PROMPT-HEAD {} PROMPT-MIDDLE {} PROMPT-TAIL", "p".repeat(3000), "q".repeat(3000));
@@ -1253,7 +1254,7 @@ fn unwritten() -> TrackAReading {
 /// the conversation is empty, as Deck shows it, whatever the screen shows.
 #[tokio::test]
 async fn an_agent_that_has_written_no_conversation_gets_no_cards_from_its_screen() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     let fx = fixture();
     fx.bridge.add(BLOCK, Some("traex"));
     fx.bridge.edit(BLOCK, |b| b.program_name = "traex".into());
@@ -1300,7 +1301,7 @@ async fn an_agent_that_has_written_no_conversation_gets_no_cards_from_its_screen
 /// comes, though it finished before the read.
 #[tokio::test]
 async fn a_cleared_conversation_keeps_its_cards_and_the_next_ones_first_turn_streams() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     let fx = fixture();
     fx.bridge.add(BLOCK, Some("codex"));
     fx.bridge.edit(BLOCK, |b| b.program_name = "codex".into());
@@ -1333,7 +1334,7 @@ async fn a_cleared_conversation_keeps_its_cards_and_the_next_ones_first_turn_str
 /// one before: a Codex thread on `neon` showed the `astra` of the tab's earlier thread.
 #[tokio::test]
 async fn a_card_never_shows_the_model_of_the_conversation_the_tab_ran_before() {
-    use crate::bridge::card_footer::UsageSnapshot;
+    use fugue_conversations::usage::UsageSnapshot;
     let model = |name: &str| UsageSnapshot { model: Some(name.into()), context_used_tokens: Some(20_000), context_window_tokens: Some(200_000), ..Default::default() };
     let reading = |key: &str, lines: &[&str], usage: Option<UsageSnapshot>| TrackAReading {
         lines: lines.iter().map(|l| l.to_string()).collect(),
@@ -1381,7 +1382,7 @@ async fn a_card_never_shows_the_model_of_the_conversation_the_tab_ran_before() {
 /// card shows that turn, prompt and reply.
 #[tokio::test]
 async fn a_new_topic_shows_a_turn_that_finished_before_it_was_made() {
-    use crate::dual_track::TranscriptTurnKind::{Assistant, User};
+    use fugue_conversations::dual_track::TranscriptTurnKind::{Assistant, User};
     let fx = fixture();
     fx.bridge.add(BLOCK, Some("claude"));
     fx.bridge.set_screen(BLOCK, "Claude Code ready");
@@ -1603,7 +1604,7 @@ async fn a_live_question_shows_on_the_card_and_its_buttons_answer_the_picker() {
     let answer = fx.svc.answer_question_card(&action).await.expect("the server's question card");
     assert_eq!(answer["toast"]["type"], json!("success"), "{answer}");
     let keys: Vec<u8> = fx.bridge.writes.lock().iter().flat_map(|w| w.1.clone()).collect();
-    let expected: Vec<u8> = crate::dual_track::cursor_picker_key_chunks(&[2], None, 3, true, 1, false).concat();
+    let expected: Vec<u8> = fugue_conversations::dual_track::cursor_picker_key_chunks(&[2], None, 3, true, 1, false).concat();
     assert!(!expected.is_empty());
     assert_eq!(keys, expected, "build.sh picked from the highlighted row");
 
@@ -1697,7 +1698,7 @@ fn a_live_prompt_already_at_the_end_of_the_reply_is_not_repeated() {
 /// starts. It used to lose the context then (the usage read by that time is the next turn's),
 /// so older cards showed only "Sent to" and the running one only its context.
 async fn first_turn_card_after_the_next_turn_starts(next_turn_from_feishu: bool) -> String {
-    use crate::bridge::card_footer::UsageSnapshot;
+    use fugue_conversations::usage::UsageSnapshot;
     let usage = |used: i64| UsageSnapshot {
         model: Some("claude-opus-5-5".into()),
         context_used_tokens: Some(used),
@@ -1786,7 +1787,7 @@ fn a_revived_topic_of_a_routed_tab_resumes_only_into_the_routes_group() {
 
 #[tokio::test]
 async fn the_footer_takes_the_context_from_the_agents_status_line_report() {
-    use crate::bridge::card_footer::UsageSnapshot;
+    use fugue_conversations::usage::UsageSnapshot;
     let fx = fixture();
     let block = "block:6F1E7B0A-2C3D-4E5F-8A9B-0C1D2E3F4A5B";
     let dir = fx.dir.join("statusline");
@@ -2161,7 +2162,8 @@ async fn another_conversation_never_takes_a_closed_tabs_group() {
 
 #[tokio::test]
 async fn the_footer_deduplicates_status_line_and_extension_quota_windows() {
-    use crate::bridge::card_footer::{FooterContext, FooterExtensionConfig, UsageSnapshot};
+    use crate::bridge::card_footer::{FooterContext, FooterExtensionConfig};
+    use fugue_conversations::usage::UsageSnapshot;
     let fx = fixture_with(json!({
         "card_footer_extension_command": "fake-quota-script",
         "card_footer_extension_refresh_seconds": 60

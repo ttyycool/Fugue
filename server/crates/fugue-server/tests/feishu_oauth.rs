@@ -67,7 +67,7 @@ async fn auth_login_in_feishu_then_a_pasted_callback_stores_the_token_in_the_ser
         language: Some("en".into()),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
     feishu.user_oauth().set_transport(Arc::new(FakeOAuth));

@@ -24,8 +24,8 @@ use tracing::{debug, warn};
 use super::is_rejection;
 use crate::bridge::local_images::{image_file, named_in, with_images, CardImage, ImageFile, MAX_CARD_IMAGES};
 use crate::bridge::messenger::FeishuMessenger;
-use crate::named_images::files_meant;
 use crate::FeishuService;
+use fugue_conversations::named_images::files_meant;
 
 /// Larger files are not read (Deck's bound for an image it shows).
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
@@ -162,7 +162,7 @@ impl CardImages {
 
 /// The files `names` mean, with each name's number of its file.
 fn look_up(names: Vec<String>, bot: &str) -> (Vec<FileKey>, HashMap<String, usize>) {
-    let home = crate::bridge::launcher::home_dir();
+    let home = fugue_conversations::named_images::home_dir();
     let mut files: Vec<FileKey> = Vec::new();
     let mut numbers = HashMap::new();
     for name in names.into_iter().take(MAX_LOOKUPS) {
@@ -183,7 +183,7 @@ fn look_up(names: Vec<String>, bot: &str) -> (Vec<FileKey>, HashMap<String, usiz
 /// Uploads the image at `path`. None when it is not one Feishu takes.
 async fn upload(messenger: &dyn FeishuMessenger, cfg: &FeishuConfigDto, path: PathBuf) -> Result<Option<CardImage>> {
     let folder = path.parent().unwrap_or(&path).to_path_buf();
-    let mut bytes = crate::folder_wait::within_async(&folder, FILE_WAIT, move || std::fs::read(path)).await??;
+    let mut bytes = fugue_conversations::folder_wait::within_async(&folder, FILE_WAIT, move || std::fs::read(path)).await??;
     let mut kind = image_file(&bytes);
     if let ImageFile::Redraw { longest } = kind {
         let Some(redrawn) = redraw(bytes, longest).await? else { return Ok(None) };

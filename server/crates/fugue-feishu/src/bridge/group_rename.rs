@@ -7,6 +7,7 @@
 //! `NAME_STABLE_FOR`. The first look only records both names; a group a member renamed in the
 //! meantime keeps its name for good, and so does one the bot may not rename (it is told once).
 
+use fugue_conversations::text::truncate_inline;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -17,9 +18,9 @@ use tracing::{info, warn};
 use super::settings::{BridgeSettings, GroupLayout};
 use super::topics::{GroupBinding, SessionLayout};
 use crate::card20;
-use crate::i18n::l;
 use crate::im_groups::api_error_codes;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 /// Feishu's limit on group names.
 pub const MAX_GROUP_NAME_LENGTH: usize = 60;
@@ -93,7 +94,7 @@ impl FeishuService {
         if !streams_here {
             return None;
         }
-        Some(card20::truncate_inline(
+        Some(truncate_inline(
             &card20::session_display_name(&binding.tab_title, &binding.workspace_name, &binding.agent_name),
             MAX_GROUP_NAME_LENGTH,
         ))

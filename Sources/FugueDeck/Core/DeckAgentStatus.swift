@@ -1,10 +1,10 @@
 import Foundation
 
 /// What the agent in a terminal runs, as its server reads it (`agent.status`,
-/// `fugue_feishu::agent_status`): agy's model, reasoning level and context, from the payload agy
+/// `fugue_conversations::agent_status`): agy's model, reasoning level and context, from the payload agy
 /// hands its `statusLine` command (`source` "statusline"), else its transcript ("transcript").
 /// Never the terminal's screen, whose status line is whatever the user's command prints. For Codex,
-/// the speed it runs on (`serviceTier`, `fugue_feishu::codex_speed`).
+/// the speed it runs on (`serviceTier`, `fugue_conversations::codex_speed`).
 public struct DeckAgentStatus: Decodable, Equatable, Sendable {
     public struct Context: Decodable, Equatable, Sendable {
         public var used: Int?

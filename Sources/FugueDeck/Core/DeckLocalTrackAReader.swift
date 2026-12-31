@@ -1048,7 +1048,7 @@ public enum DeckLocalTrackAReader {
     /// Whether a Claude Code `thinking` block is a remark to the reader rather than a thought.
     /// Claude Code (2.1.309-2.1.340 seen) records the short notes its model writes between tool
     /// calls as `thinking` blocks ending in a blank line; the reasoning itself is stored empty.
-    /// Same rule as the server's `is_claude_interim_note` (`fugue-feishu`'s `dual_track.rs`).
+    /// Same rule as the server's `is_claude_interim_note` (`fugue-conversations`'s `dual_track.rs`).
     static func isClaudeInterimNote(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return !trimmed.isEmpty && raw.hasSuffix("\n\n") && trimmed.count <= 2000

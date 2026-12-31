@@ -53,7 +53,7 @@ async fn a_group_message_starts_the_command_its_terminals_agent_ran_on_or_nothin
         bridge: Some(json!({ "default_launcher_agent": "codex", "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     // A launch typed moments ago is waited for otherwise, for 8 seconds.
     feishu.set_sync_timing(SyncTiming { launch_grace: 0.5, ..SyncTiming::default() });

@@ -20,9 +20,9 @@ use tracing::warn;
 
 use super::settings::{effective_owner_open_id, BridgeSettings};
 use crate::card20;
-use crate::i18n::l;
 use crate::inbound::{parse_slash_command, FeishuInboundMessage, FeishuSlashCommand};
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 /// What the server does with a new message it takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn image_paths_join_the_prompt_as_the_app_writes_them() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
         let one = vec!["/m/a.png".to_string()];
         let two = vec!["/m/a.png".to_string(), "/m/b.png".to_string(), "/m/a.png".to_string()];
         assert_eq!(compose_prompt("", &one), "Please inspect this image: /m/a.png");

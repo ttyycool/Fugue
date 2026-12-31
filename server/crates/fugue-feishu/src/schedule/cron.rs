@@ -237,7 +237,7 @@ impl fmt::Display for TriggerValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cron(e) => e.fmt(f),
-            Self::InvalidTimeZone(tz) => f.write_str(&crate::lf!(
+            Self::InvalidTimeZone(tz) => f.write_str(&fugue_conversations::lf!(
                 "Invalid time zone '%@'. Use a valid IANA time zone (e.g. Asia/Singapore).",
                 tz
             )),
@@ -310,7 +310,7 @@ impl ScheduleTrigger {
                 _ => expression.clone(),
             },
             Self::Once { at } => format_local_timestamp(*at, system.tz),
-            Self::Interval { minutes } => crate::lf!("Every %d min", *minutes),
+            Self::Interval { minutes } => fugue_conversations::lf!("Every %d min", *minutes),
         }
     }
 
@@ -726,7 +726,7 @@ mod tests {
         assert_eq!(same.display_summary(&la), "0 9 * * *");
         assert_eq!(
             ScheduleTrigger::Interval { minutes: 30 }.display_summary(&la),
-            crate::i18n::format_with(&crate::i18n::l("Every %d min"), &[crate::i18n::Arg::from(30)])
+            fugue_conversations::i18n::format_with(&fugue_conversations::i18n::l("Every %d min"), &[fugue_conversations::i18n::Arg::from(30)])
         );
         assert_eq!(ScheduleTrigger::Once { at: utc_date(2026, 12, 10, 1, 0) }.display_summary(&la), "2026-12-09 17:00");
 

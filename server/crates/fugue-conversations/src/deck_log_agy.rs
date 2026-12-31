@@ -628,10 +628,92 @@ fn file_image(path: &str, _media_type: Option<&str>) -> Option<TurnImage> {
     crate::turn_images::image_in_file(Path::new(path))
 }
 
+/// agy's logs as tests write them, here and in the crates above.
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_logs {
+    use serde_json::{json, Value};
+    use std::path::Path;
+
+    pub const FULL: &str = fugue_agents::logs::agy::FULL_TRANSCRIPT;
+    pub const COMPACT: &str = fugue_agents::logs::agy::COMPACT_TRANSCRIPT;
+
+    /// A long string whose middle only the full log keeps: `<tag>-HEAD … <tag>-MIDDLE … <tag>-TAIL`.
+    pub fn long_text(tag: &str, bytes: usize) -> String {
+        let half = "x".repeat(bytes / 2);
+        format!("{tag}-HEAD {half} {tag}-MIDDLE {half} {tag}-TAIL")
+    }
+
+    /// The compact log's cut of a string longer than 4 KB: about 2 KB of its head and of its tail
+    /// around `<truncated N bytes>` (ASCII here, so any byte is a character boundary).
+    fn cut(s: &str) -> String {
+        if s.len() <= 4096 {
+            return s.to_string();
+        }
+        let (head, tail) = (2000, s.len() - 2000);
+        format!("{}<truncated {} bytes>{}", &s[..head], tail - head, &s[tail..])
+    }
+
+    /// Tool arguments as the compact log writes them: each JSON-encoded into a string.
+    pub fn encode_args(args: &Value) -> Value {
+        Value::Object(args.as_object().unwrap().iter().map(|(k, v)| (k.clone(), Value::String(v.to_string()))).collect())
+    }
+
+    /// A record of the full log as the compact log writes it (synthetic, after the shape of
+    /// agy's): tool arguments JSON-encoded, every string over 4 KB cut, the cut fields listed.
+    pub fn compact_record(full: &Value) -> Value {
+        fn cut_all(v: &mut Value, path: &str, cuts: &mut Vec<String>) {
+            match v {
+                Value::String(s) if s.len() > 4096 => {
+                    *s = cut(s);
+                    cuts.push(path.to_string());
+                }
+                Value::Array(list) => list.iter_mut().enumerate().for_each(|(i, x)| cut_all(x, &format!("{path}[{i}]"), cuts)),
+                Value::Object(map) => map.iter_mut().for_each(|(k, x)| cut_all(x, &format!("{path}.{k}"), cuts)),
+                _ => {}
+            }
+        }
+        let mut record = full.clone();
+        if let Some(calls) = record.get_mut("tool_calls").and_then(Value::as_array_mut) {
+            for call in calls {
+                if let Some(args) = call.get("args").filter(|a| a.is_object()).cloned() {
+                    call["args"] = encode_args(&args);
+                }
+            }
+        }
+        let mut cuts = vec![];
+        cut_all(&mut record, "", &mut cuts);
+        if !cuts.is_empty() {
+            record["truncated_fields"] = json!(cuts);
+        }
+        record
+    }
+
+    /// Writes a conversation's records as agy does: the full log, and the compact one beside it
+    /// (each only when asked).
+    pub fn write_agy_logs(logs: &Path, records: &[Value], full: bool, compact: bool) {
+        if compact {
+            write_lines(&logs.join(COMPACT), &records.iter().map(|r| compact_record(r).to_string()).collect::<Vec<_>>());
+        }
+        if full {
+            write_lines(&logs.join(FULL), &records.iter().map(Value::to_string).collect::<Vec<_>>());
+        }
+    }
+
+    pub fn write_lines(path: &Path, lines: &[String]) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut text = lines.join("\n");
+        text.push('\n');
+        // Unchanged content is not written again: Deck's reading beside it stays valid.
+        if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+            std::fs::write(path, text).unwrap();
+        }
+    }
+}
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::super::wire_turns;
+    use super::test_logs::{encode_args, long_text, write_agy_logs, write_lines, COMPACT, FULL};
     use super::*;
     use crate::turn_images::hash_of;
     use base64::Engine;
@@ -753,16 +835,6 @@ pub(crate) mod tests {
             json!({"step_index": 25, "type": "ERROR_MESSAGE", "status": "DONE", "error": "quota exceeded: try again later"}),
         ];
         records.into_iter().map(|r| if let Value::String(s) = r { s } else { r.to_string() }).collect()
-    }
-
-    fn write_lines(path: &Path, lines: &[String]) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let mut text = lines.join("\n");
-        text.push('\n');
-        // Unchanged content is not written again: Deck's reading beside it stays valid.
-        if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
-            std::fs::write(path, text).unwrap();
-        }
     }
 
     fn offsets(lines: &[String]) -> Vec<u64> {
@@ -937,71 +1009,6 @@ pub(crate) mod tests {
         assert_eq!(retried.iter().map(|t| t["kind"].as_str().unwrap()).collect::<Vec<_>>(), ["user", "assistant"]);
         assert_eq!(retried[1]["text"], "Hello.");
         assert_eq!(retried[1]["steps"][0]["kind"], "text");
-    }
-
-    const FULL: &str = fugue_agents::logs::agy::FULL_TRANSCRIPT;
-    const COMPACT: &str = fugue_agents::logs::agy::COMPACT_TRANSCRIPT;
-
-    /// A long string whose middle only the full log keeps: `<tag>-HEAD … <tag>-MIDDLE … <tag>-TAIL`.
-    pub(crate) fn long_text(tag: &str, bytes: usize) -> String {
-        let half = "x".repeat(bytes / 2);
-        format!("{tag}-HEAD {half} {tag}-MIDDLE {half} {tag}-TAIL")
-    }
-
-    /// The compact log's cut of a string longer than 4 KB: about 2 KB of its head and of its tail
-    /// around `<truncated N bytes>` (ASCII here, so any byte is a character boundary).
-    fn cut(s: &str) -> String {
-        if s.len() <= 4096 {
-            return s.to_string();
-        }
-        let (head, tail) = (2000, s.len() - 2000);
-        format!("{}<truncated {} bytes>{}", &s[..head], tail - head, &s[tail..])
-    }
-
-    /// Tool arguments as the compact log writes them: each JSON-encoded into a string.
-    fn encode_args(args: &Value) -> Value {
-        Value::Object(args.as_object().unwrap().iter().map(|(k, v)| (k.clone(), Value::String(v.to_string()))).collect())
-    }
-
-    /// A record of the full log as the compact log writes it (synthetic, after the shape of
-    /// agy's): tool arguments JSON-encoded, every string over 4 KB cut, the cut fields listed.
-    pub(crate) fn compact_record(full: &Value) -> Value {
-        fn cut_all(v: &mut Value, path: &str, cuts: &mut Vec<String>) {
-            match v {
-                Value::String(s) if s.len() > 4096 => {
-                    *s = cut(s);
-                    cuts.push(path.to_string());
-                }
-                Value::Array(list) => list.iter_mut().enumerate().for_each(|(i, x)| cut_all(x, &format!("{path}[{i}]"), cuts)),
-                Value::Object(map) => map.iter_mut().for_each(|(k, x)| cut_all(x, &format!("{path}.{k}"), cuts)),
-                _ => {}
-            }
-        }
-        let mut record = full.clone();
-        if let Some(calls) = record.get_mut("tool_calls").and_then(Value::as_array_mut) {
-            for call in calls {
-                if let Some(args) = call.get("args").filter(|a| a.is_object()).cloned() {
-                    call["args"] = encode_args(&args);
-                }
-            }
-        }
-        let mut cuts = vec![];
-        cut_all(&mut record, "", &mut cuts);
-        if !cuts.is_empty() {
-            record["truncated_fields"] = json!(cuts);
-        }
-        record
-    }
-
-    /// Writes a conversation's records as agy does: the full log, and the compact one beside it
-    /// (each only when asked).
-    pub(crate) fn write_agy_logs(logs: &Path, records: &[Value], full: bool, compact: bool) {
-        if compact {
-            write_lines(&logs.join(COMPACT), &records.iter().map(|r| compact_record(r).to_string()).collect::<Vec<_>>());
-        }
-        if full {
-            write_lines(&logs.join(FULL), &records.iter().map(Value::to_string).collect::<Vec<_>>());
-        }
     }
 
     /// A conversation whose reply, thought, tool output and edit are longer than the compact log

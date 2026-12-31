@@ -2,7 +2,7 @@
 //! a new form. Keep the tool call, question number and complete options in the identity.
 use super::*;
 use crate::terminal::agent_prompt::Agent;
-use fugue_feishu::dual_track::{
+use fugue_conversations::dual_track::{
     self as track, PendingQuestion, PendingQuestionItem, PendingQuestionOption,
 };
 use std::{sync::atomic::AtomicBool, time::Duration};

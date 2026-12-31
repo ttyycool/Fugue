@@ -1,4 +1,4 @@
-use fugue_feishu::private_file::write_private_file;
+use fugue_conversations::private_file::write_private_file;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

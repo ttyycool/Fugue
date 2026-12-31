@@ -3,7 +3,7 @@ use super::*;
 use fugue_feishu::schedule::{timezone, title};
 
 fn preview(d: &Defaults, language: Language, local: &str) -> Result<String, String> {
-    use fugue_feishu::i18n::Language as BridgeLanguage;
+    use fugue_conversations::i18n::Language as BridgeLanguage;
     let template = d.title.trim();
     if template.is_empty() {
         return Err(language

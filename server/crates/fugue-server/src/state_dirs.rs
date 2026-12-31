@@ -261,7 +261,7 @@ fn move_file_once(src: &Path, dst: &Path) -> std::io::Result<bool> {
     let tmp = dir.join(format!(".{name}.migrate-{}", std::process::id()));
     let _ = std::fs::remove_file(&tmp);
     {
-        let mut file = fugue_feishu::private_file::open_private(&tmp)?;
+        let mut file = fugue_conversations::private_file::open_private(&tmp)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
     }
@@ -274,7 +274,7 @@ fn move_file_once(src: &Path, dst: &Path) -> std::io::Result<bool> {
     };
     let _ = std::fs::remove_file(&tmp);
     if placed {
-        fugue_feishu::private_file::restrict_permissions(dst);
+        fugue_conversations::private_file::restrict_permissions(dst);
         let _ = std::fs::remove_file(src);
     }
     Ok(placed)

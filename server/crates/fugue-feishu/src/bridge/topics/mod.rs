@@ -47,8 +47,8 @@ pub use locks::BlockLocks;
 pub use routes::{PaneRoute, SessionDefaultRoute, MAX_RECENT_ROUTE_CHATS};
 
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::private_file::write_private_file;
 use chrono::{DateTime, Utc};
+use fugue_conversations::private_file::write_private_file;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;

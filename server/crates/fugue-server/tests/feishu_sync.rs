@@ -6,10 +6,10 @@
 //! the cards are made from them alone, and nothing the stubs print on their screens reaches one.
 #![cfg(unix)]
 
+use fugue_conversations::dual_track::{TranscriptTurn, TranscriptTurnKind};
+use fugue_conversations::track_a::{render_virtual_screen, TrackAReading, TrackASource};
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use fugue_feishu::bridge::sync::track_a::{render_virtual_screen, TrackAReading, TrackASource};
 use fugue_feishu::bridge::sync::SyncTiming;
-use fugue_feishu::dual_track::{TranscriptTurn, TranscriptTurnKind};
 use fugue_protocol::{BlockSnapshot, FeishuConfigDto, RpcRequest};
 use fugue_server::rpc::handle_rpc;
 use fugue_server::ServerState;

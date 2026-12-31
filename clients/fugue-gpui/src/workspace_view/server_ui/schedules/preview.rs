@@ -1,15 +1,13 @@
 //! The date of the next eligible run is independent of typing a prompt or title.
 //! Keep calendar I/O and cron searches off the terminal's paint thread.
 use super::*;
-use fugue_feishu::{
-    i18n::Language as BridgeLanguage,
-    schedule::{
-        calendar,
-        cron::DEFAULT_MAX_CANDIDATES,
-        timezone::NamedTimeZone,
-        title,
-        types::{CalendarDayType, LauncherAgent, ScheduleTrigger},
-    },
+use fugue_conversations::i18n::Language as BridgeLanguage;
+use fugue_feishu::schedule::{
+    calendar,
+    cron::DEFAULT_MAX_CANDIDATES,
+    timezone::NamedTimeZone,
+    title,
+    types::{CalendarDayType, LauncherAgent, ScheduleTrigger},
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_segmentation::UnicodeSegmentation;

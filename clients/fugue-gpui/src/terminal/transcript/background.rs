@@ -34,7 +34,7 @@ impl Roster {
                     .filter(|s| {
                         !s.is_empty()
                             && kind == BgTaskKind::Agent
-                            && fugue_feishu::deck_log::is_safe_agent_id(&id)
+                            && fugue_conversations::deck_log::is_safe_agent_id(&id)
                     })
                     .map(str::to_owned);
                 Task {
@@ -107,7 +107,7 @@ impl Roster {
 pub(crate) fn wire_log(session: &str, path: &str) -> Option<String> {
     let name = Path::new(path).file_name()?.to_str()?;
     let id = name.strip_prefix("agent-")?.strip_suffix(".jsonl")?;
-    let expected = fugue_feishu::deck_log::subagent_log_path(Path::new(session), id)?;
+    let expected = fugue_conversations::deck_log::subagent_log_path(Path::new(session), id)?;
     if expected != Path::new(path) {
         return None;
     }
@@ -206,10 +206,10 @@ mod tests {
     #[test]
     fn local_log_uses_session_prefix_and_rpc_suffix() {
         let session = Path::new("test").join("session.jsonl");
-        let path = fugue_feishu::deck_log::subagent_log_path(&session, "a15").unwrap();
+        let path = fugue_conversations::deck_log::subagent_log_path(&session, "a15").unwrap();
         let session = session.to_str().unwrap();
         let log = wire_log(session, path.to_str().unwrap()).unwrap();
-        assert!(fugue_feishu::deck_log::is_subagent_log_of(
+        assert!(fugue_conversations::deck_log::is_subagent_log_of(
             Path::new(session),
             &log
         ));

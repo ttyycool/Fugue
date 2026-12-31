@@ -11,9 +11,9 @@ use std::time::SystemTime;
 use chrono::{DateTime, Utc};
 use fugue_protocol::BlockSnapshot;
 
-use crate::bridge::card_footer::UsageSnapshot;
-use crate::bridge::segmenter::trim_ws_nl;
-use crate::card20::truncate_inline;
+use crate::usage::UsageSnapshot;
+use crate::text::trim_ws_nl;
+use crate::text::truncate_inline;
 use crate::dual_track::{extract_structured_transcript, TimelineStepKind, TranscriptTurn, TranscriptTurnKind};
 
 /// The newest user turns a reading keeps (`AgentTranscriptReading.defaultMaxTurns`).
@@ -549,7 +549,7 @@ mod tests {
         std::fs::create_dir_all(custom.join("sessions")).unwrap();
         // This test binary, not `/bin/sleep`: macOS withholds the environment of Apple's binaries.
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "bridge::sync::track_a::tests::claude_env_probe_child", "--ignored", "--test-threads=1", "-q"])
+            .args(["--exact", "track_a::tests::claude_env_probe_child", "--ignored", "--test-threads=1", "-q"])
             .env("FUGUE_CLAUDE_ENV_PROBE_CHILD", "1")
             .env("CLAUDE_CONFIG_DIR", &custom)
             .stdout(std::process::Stdio::null())

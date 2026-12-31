@@ -10,13 +10,85 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::SystemTime;
 
-use chrono::{TimeZone, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use fugue_agents::logs::claude::is_claude_compaction_summary;
 use parking_lot::Mutex;
 use serde_json::Value;
 
-use crate::bridge::card_footer::{claude_context_window, QuotaWindow, UsageSnapshot};
 use crate::dual_track::read_tail_lines_with_offsets;
+
+/// A rate-limit window of the agent's plan (`AgentQuotaWindow`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuotaWindow {
+    pub window_minutes: i64,
+    pub used_percent: i64,
+    pub resets_at: Option<DateTime<Utc>>,
+}
+
+/// Token use and limits of the latest turn (`AgentUsageSnapshot`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UsageSnapshot {
+    pub model: Option<String>,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub cache_read_tokens: Option<i64>,
+    pub cache_create_tokens: Option<i64>,
+    pub context_used_tokens: Option<i64>,
+    pub context_window_tokens: Option<i64>,
+    /// The context use the agent itself reports on its status line, in percent
+    /// (`reportedContextPercent`); shown instead of the share worked out from the record.
+    pub reported_context_percent: Option<i64>,
+    pub quota_windows: Vec<QuotaWindow>,
+    pub turn_duration_seconds: Option<f64>,
+}
+
+impl UsageSnapshot {
+    pub fn context_percent(&self) -> Option<i64> {
+        if let Some(reported) = self.reported_context_percent {
+            return Some(reported.clamp(0, 100));
+        }
+        let used = self.context_used_tokens?;
+        let window = self.context_window_tokens.filter(|w| *w > 0)?;
+        Some(((used as f64 / window as f64 * 100.0).round() as i64).clamp(0, 100))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.model.as_deref().is_none_or(str::is_empty)
+            && self.input_tokens.is_none()
+            && self.output_tokens.is_none()
+            && self.context_used_tokens.is_none()
+            && self.reported_context_percent.is_none()
+            && self.quota_windows.is_empty()
+            && self.turn_duration_seconds.is_none()
+    }
+}
+
+/// Claude Code's context window (`DeckLocalTrackAReader.claudeContextWindow`, shared by Deck,
+/// the Web Shell and Feishu cards): 1M for a `[1m]` model, a model from Opus / Sonnet / Fable 5
+/// on, or usage already past 200K; else 200K. Its logs never name the window, and name a 1M
+/// model without the `[1m]` its settings carry.
+pub fn claude_context_window(model: Option<&str>, used: i64) -> i64 {
+    if model.is_some_and(claude_has_big_context) || used > 200_000 {
+        1_000_000
+    } else {
+        200_000
+    }
+}
+
+/// Whether a Claude model's name alone says it has a 1M window.
+pub fn claude_has_big_context(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    if m.contains("[1m]") {
+        return true;
+    }
+    ["opus-", "sonnet-", "fable-"].iter().any(|family| {
+        m.split(family)
+            .nth(1)
+            .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|d| d.parse::<u32>().ok())
+            .is_some_and(|major| (5..100).contains(&major))
+    })
+}
 
 /// How much of the record's end is read: enough for the latest turn of a busy session.
 const TAIL_LINES: usize = 600;
@@ -302,13 +374,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::bridge::card_footer::build_footer;
-    use chrono::DateTime;
     use serde_json::json;
-
-    fn now() -> DateTime<Utc> {
-        Utc.timestamp_opt(1_800_000_000, 0).unwrap()
-    }
 
     #[test]
     fn claude_reads_model_context_and_turn_duration() {
@@ -331,10 +397,6 @@ mod tests {
         assert_eq!(usage.context_window_tokens, Some(200_000));
         assert_eq!(usage.context_percent(), Some(23));
         assert!((usage.turn_duration_seconds.unwrap() - 4.25).abs() < 0.01);
-        let footer = build_footer(Some(&usage), None, true, &[], now()).unwrap();
-        assert!(footer.contains("claude-sonnet-4-6") && !footer.contains("20260201"), "{footer}");
-        assert!(footer.contains("ctx 23% (45.0k/200k)"), "{footer}");
-        assert!(footer.contains("⏱ 4.2s") || footer.contains("⏱ 4.3s"), "{footer}");
     }
 
     #[test]
@@ -379,14 +441,8 @@ mod tests {
         assert_eq!(usage.context_used_tokens, Some(31_500));
         assert_eq!(usage.context_window_tokens, Some(272_000));
         assert_eq!(usage.quota_windows.len(), 2);
-        assert_eq!(usage.quota_windows[0].used_percent, 35);
-        let footer = build_footer(Some(&usage), Some(18.4), true, &["7d 41%".to_string()], now()).unwrap();
-        assert!(footer.contains("gpt-5.4"), "{footer}");
-        assert!(footer.contains("ctx 12% (31.5k/272k)"), "{footer}");
-        assert!(footer.contains("5h 35% (3h25m)"), "{footer}");
-        assert!(!footer.contains("82%"), "an expired window is left out: {footer}");
-        assert!(footer.contains("⏱ 18s"), "{footer}");
-        assert!(footer.contains("7d 41%"), "{footer}");
+        let window = |window_minutes, used_percent, at| QuotaWindow { window_minutes, used_percent, resets_at: DateTime::from_timestamp(at, 0) };
+        assert_eq!(usage.quota_windows, [window(300, 35, future5h), window(10_080, 82, past)]);
     }
 
     #[test]
@@ -417,8 +473,7 @@ mod tests {
         assert_eq!(usage.input_tokens, Some(162_500));
         assert_eq!(usage.cache_read_tokens, Some(160_000));
         assert_eq!(usage.output_tokens, Some(1200));
-        let footer = build_footer(Some(&usage), Some(5.5), true, &["ctx 17%".to_string(), "5h 4% (3h10m)".to_string()], now());
-        assert_eq!(footer.as_deref(), Some("gemini-4-neon-xhigh · ⏱ 5.5s · ctx 17% · 5h 4% (3h10m)"));
+        assert_eq!((usage.context_used_tokens, usage.quota_windows.len(), usage.turn_duration_seconds), (None, 0, None));
 
         let mut more = steps.clone();
         more.push(json!({"type": "USER_INPUT", "content": "<USER_REQUEST>again</USER_REQUEST>"}));

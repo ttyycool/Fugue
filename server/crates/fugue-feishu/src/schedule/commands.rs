@@ -19,9 +19,9 @@ use super::timezone::{self, NamedTimeZone};
 use super::title::{self, TitleTask};
 use super::types::{CalendarCheck, CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
 use crate::card20::escape_markdown_inline as esc;
-use crate::i18n::l;
-use crate::lf;
 use chrono::{DateTime, Utc};
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 /// `ParsedScheduleAdd`.
 #[derive(Debug, Clone, PartialEq)]
@@ -1085,7 +1085,7 @@ fn title_preview<H: ScheduleHost>(
         settings.default_time_zone.as_deref(),
         system,
         engine.next_dispatched_run_number(&task.id),
-        Some(crate::i18n::language()),
+        Some(fugue_conversations::i18n::language()),
     )
 }
 
@@ -1423,13 +1423,13 @@ mod tests {
     //! `FeishuScheduleRoutingTests`, `FeishuScheduleTimeZoneTests`, `FeishuScheduleMissedAlertTests`
     //! and `FeishuSchedulePreconditionSilentCleanupTests`, against the engine with a fake host.
     use super::*;
-    use crate::i18n::{l_in, Language};
     use crate::schedule::engine_tests::FakeHost;
     use crate::schedule::host::DispatchResult;
     use crate::schedule::model::{PaneActivityProbeResult, ScheduleStats};
     use crate::schedule::precondition::PreconditionResult;
     use crate::schedule::store::ScheduleStore;
     use chrono::TimeZone;
+    use fugue_conversations::i18n::{l_in, Language};
     use std::sync::Arc;
 
     fn toks(raw: &str) -> Vec<String> {
@@ -1730,7 +1730,7 @@ mod tests {
         assert!(!show.contains(&long_prompt));
         // The app's Chinese wording of the ledger.
         assert_eq!(
-            crate::i18n::lf_in(
+            fugue_conversations::i18n::lf_in(
                 Language::SimplifiedChinese,
                 "Runs %d · Done %d · Skipped %d · Failed %d · Missed %d",
                 &[12.into(), 11.into(), 3.into(), 1.into(), 0.into()]
@@ -1754,7 +1754,7 @@ mod tests {
         assert_eq!(markdown_code_fence("plain"), "```");
         assert_eq!(truncated_prompt_for_card("héllo", 2), ("hé".to_string(), true, 5));
         let inherit = target_display_text(&ScheduleTarget::Inherit, &ScheduleTarget::Direct, &[], true);
-        assert_eq!(inherit, crate::lf!("Inherit Default (%@)", l("Direct Message")));
+        assert_eq!(inherit, fugue_conversations::lf!("Inherit Default (%@)", l("Direct Message")));
     }
 
     #[tokio::test]
@@ -1816,9 +1816,9 @@ mod tests {
 
         // What cannot take the agent's options is refused with the reason, and changes nothing.
         let (_, _, body) = run(&engine, "update Own --agent-command \"claude-work; true\"").await;
-        assert!(body.contains(&crate::schedule::agent_command::AgentCommandError::NotOneCommand.to_string()), "{body}");
+        assert!(body.contains(&fugue_conversations::agent_command::AgentCommandError::NotOneCommand.to_string()), "{body}");
         let (_, _, body) = run(&engine, "add --every 60 --agent-command \"claude-work\nrm x\" hi").await;
-        assert!(body.contains(&crate::schedule::agent_command::AgentCommandError::ControlCharacters.to_string()), "{body}");
+        assert!(body.contains(&fugue_conversations::agent_command::AgentCommandError::ControlCharacters.to_string()), "{body}");
         assert_eq!(engine.tasks().len(), 1);
         assert_eq!(engine.tasks()[0].agent_command.as_deref(), Some("claude-work --profile team"));
 

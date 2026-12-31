@@ -12,8 +12,8 @@ use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 
 use super::card_footer::{run_command, FooterContext, FooterExtensionConfig, COMMAND_TIMEOUT, DEFAULT_REFRESH_SECONDS};
-use crate::i18n::l;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 pub const CARD_FOOTER_TEST_FEATURE: &str = "feishu_card_footer_test.v1";
 

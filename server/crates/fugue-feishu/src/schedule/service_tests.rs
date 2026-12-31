@@ -5,8 +5,9 @@
 use super::host::ScheduleHost;
 use super::model::{AgentActivityState, PaneActivityProbeResult, RunOutcome};
 use super::service::{abbreviate_home, expand_user_path, is_group_chat_unavailable, ScheduleMessenger};
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
 use anyhow::{anyhow, Result};
+use fugue_conversations::ServerBridge;
 use fugue_protocol::{
     BlockActivity, BlockSnapshot, FeishuConfigDto, LayoutNode, Phase, SessionSnapshot, WindowSnapshot,
 };

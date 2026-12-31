@@ -17,7 +17,7 @@ use chrono::{TimeZone, Utc};
 use parking_lot::Mutex;
 use serde::Deserialize;
 
-use crate::bridge::card_footer::{QuotaWindow, UsageSnapshot};
+use crate::usage::{QuotaWindow, UsageSnapshot};
 
 /// A report older than this says nothing about the session now (`staleTTLMs`).
 pub const STALE_TTL_MS: i64 = 10 * 60 * 1000;

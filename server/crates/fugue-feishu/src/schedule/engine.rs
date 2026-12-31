@@ -9,7 +9,6 @@
 //! between. Here the store and the engine's own state sit behind mutexes that are never held
 //! across an `.await`, which keeps the same interleaving (the in-flight guard included).
 
-use super::agent_command::{self, AgentCommandError};
 use super::calendar::{self, CHINA_CALENDAR_ID};
 use super::calendar_update::{AutoUpdateStatus, WorkCalendarState, WorkCalendarUpdater};
 use super::cron::{TriggerValidationError, DEFAULT_MAX_CANDIDATES};
@@ -28,6 +27,7 @@ use super::timezone;
 use super::title;
 use super::types::{CalendarCheck, CalendarDayType, CalendarReason, CalendarStatus, LauncherAgent, ScheduleTarget};
 use chrono::{DateTime, Duration, Utc};
+use fugue_conversations::agent_command::{self, AgentCommandError};
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
@@ -128,20 +128,20 @@ pub enum ScheduleError {
 
 impl fmt::Display for ScheduleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use crate::i18n::l;
+        use fugue_conversations::i18n::l;
         let text = match self {
             Self::EmptyPrompt => l("Schedule prompt cannot be empty."),
             Self::PromptTooLarge { max_bytes, .. } => {
-                crate::lf!("Schedule prompt exceeds the %d KiB size limit.", (*max_bytes / 1024) as i64)
+                fugue_conversations::lf!("Schedule prompt exceeds the %d KiB size limit.", (*max_bytes / 1024) as i64)
             }
             Self::EmptyName => l("Schedule name cannot be empty."),
             Self::InvalidTimeZone(tz) => {
-                crate::lf!("Invalid time zone '%@'. Use a valid IANA time zone (e.g. Asia/Singapore).", tz)
+                fugue_conversations::lf!("Invalid time zone '%@'. Use a valid IANA time zone (e.g. Asia/Singapore).", tz)
             }
             Self::TimeZoneUnsupportedForNonCron => l("--tz can only be set on cron schedules."),
             Self::CalendarUnsupportedForOnce => l("Work calendars cannot be combined with one-shot schedules."),
-            Self::InvalidCalendar(id) => crate::lf!("Unknown or invalid work calendar: %@", id),
-            Self::InvalidGroupTarget(raw) => crate::lf!("Group target chat ID must start with oc_: %@", raw),
+            Self::InvalidCalendar(id) => fugue_conversations::lf!("Unknown or invalid work calendar: %@", id),
+            Self::InvalidGroupTarget(raw) => fugue_conversations::lf!("Group target chat ID must start with oc_: %@", raw),
             Self::GroupTargetRejected(reason) => reason.clone(),
             Self::InvalidDefaultTarget => {
                 l("Global default schedule target must be direct (dm) or a group chat ID (oc_…).")
@@ -149,7 +149,7 @@ impl fmt::Display for ScheduleError {
             Self::EmptyTitleTemplate => l("Global default title template cannot be empty."),
             Self::EmptyPreconditionScript => l("Precondition script cannot be empty."),
             Self::PreconditionTooLarge { max_bytes, .. } => {
-                crate::lf!("Precondition script exceeds the %d KiB size limit.", (*max_bytes / 1024) as i64)
+                fugue_conversations::lf!("Precondition script exceeds the %d KiB size limit.", (*max_bytes / 1024) as i64)
             }
             Self::MissingPreconditionForToggle => {
                 l("Cannot toggle precondition enabled state because this task has no precondition script.")
@@ -161,10 +161,10 @@ impl fmt::Display for ScheduleError {
             Self::InvalidFailureAlertThreshold => {
                 l("Failure alert threshold must be an integer greater than or equal to 1.")
             }
-            Self::TaskNotFound(query) => crate::lf!("No scheduled task matched '%@'.", query),
+            Self::TaskNotFound(query) => fugue_conversations::lf!("No scheduled task matched '%@'.", query),
             Self::EmptyUpdate => l("Specify at least one field to update."),
             Self::TaskInFlight(name) => {
-                crate::lf!("Cannot update scheduled task '%@' while it is currently running.", name)
+                fugue_conversations::lf!("Cannot update scheduled task '%@' while it is currently running.", name)
             }
             Self::InvalidTrigger(text) | Self::InvalidTitleTemplate(text) => text.clone(),
             Self::InvalidAgentCommand(error) => error.to_string(),
@@ -1142,7 +1142,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
             let probe = match run.pane_id.as_deref() {
                 Some(pane) => self.host.probe_pane(pane),
                 None => PaneActivityProbeResult::Unavailable {
-                    reason: crate::i18n::l("Scheduled agent pane no longer exists."),
+                    reason: fugue_conversations::i18n::l("Scheduled agent pane no longer exists."),
                 },
             };
             match probe {
@@ -1152,21 +1152,21 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
                         let reference = run.dispatched_at.unwrap_or(run.started_at);
                         if seconds_between(current, reference) >= timeout {
                             settled = Some(RunOutcome::Failed);
-                            detail = crate::i18n::l("Agent did not start.");
+                            detail = fugue_conversations::i18n::l("Agent did not start.");
                         }
                     }
                 }
                 PaneActivityProbeResult::Unavailable { reason } => {
                     settled = Some(RunOutcome::Failed);
                     detail = if reason.is_empty() {
-                        crate::i18n::l("Scheduled agent pane no longer exists.")
+                        fugue_conversations::i18n::l("Scheduled agent pane no longer exists.")
                     } else {
                         reason
                     };
                 }
                 PaneActivityProbeResult::Finished => {
                     settled = Some(RunOutcome::Completed);
-                    detail = crate::i18n::l("Scheduled agent completed.");
+                    detail = fugue_conversations::i18n::l("Scheduled agent completed.");
                 }
                 PaneActivityProbeResult::Activity(state) => match state {
                     AgentActivityState::Working => {
@@ -1186,16 +1186,16 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
                         }
                         if run.has_observed_working {
                             settled = Some(RunOutcome::Completed);
-                            detail = crate::i18n::l("Scheduled agent completed.");
+                            detail = fugue_conversations::i18n::l("Scheduled agent completed.");
                         }
                     }
                     AgentActivityState::Error => {
                         settled = Some(RunOutcome::Failed);
-                        detail = crate::i18n::l("Scheduled agent reported an error.");
+                        detail = fugue_conversations::i18n::l("Scheduled agent reported an error.");
                     }
                     AgentActivityState::Exited => {
                         settled = Some(RunOutcome::Failed);
-                        detail = crate::i18n::l("Scheduled agent exited before completing the task.");
+                        detail = fugue_conversations::i18n::l("Scheduled agent exited before completing the task.");
                     }
                     AgentActivityState::Blocked => {
                         blocked = true;
@@ -1211,7 +1211,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
                 if let Some(max) = max_run_seconds {
                     if seconds_between(current, run.started_at) >= max {
                         settled = Some(RunOutcome::TimedOut);
-                        detail = crate::lf!("Scheduled run timed out after %@ hours.", format_hours(configured_max_hours));
+                        detail = fugue_conversations::lf!("Scheduled run timed out after %@ hours.", format_hours(configured_max_hours));
                     }
                 }
             }
@@ -1635,7 +1635,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
         let matching: Vec<ScheduleActiveRun> =
             self.active_runs().into_iter().filter(|r| r.task_id == removed.id).collect();
         if !matching.is_empty() {
-            let detail = crate::i18n::l("Task deleted.");
+            let detail = fugue_conversations::i18n::l("Task deleted.");
             for run in &matching {
                 self.settle_run_record(run, RunOutcome::Interrupted, &detail, current);
             }
@@ -2300,7 +2300,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
                 }
                 active_changed = true;
                 runs_changed = true;
-                let detail = crate::i18n::l("Interrupted when Fugue restarted.");
+                let detail = fugue_conversations::i18n::l("Interrupted when Fugue restarted.");
                 self.settle_run_record(&run, RunOutcome::Interrupted, &detail, current);
                 if let Some(pane) = run.pane_id.clone() {
                     let root = self.root_message_for(&run);
@@ -2428,7 +2428,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
     }
 
     fn record_scheduled_overlap_skip(&self, task: &mut ScheduledTask, scheduled_at: DateTime<Utc>, current: DateTime<Utc>) {
-        let detail = crate::i18n::l("Skipped because the previous run is still in progress.");
+        let detail = fugue_conversations::i18n::l("Skipped because the previous run is still in progress.");
         let mut record = ScheduleRunRecord::new(
             task.id.clone(),
             task.name.clone(),
@@ -2449,7 +2449,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
     }
 
     fn record_manual_overlap_skip(&self, task: &ScheduledTask, current: DateTime<Utc>) -> ScheduleRunRecord {
-        let detail = crate::i18n::l("Skipped because the previous run is still in progress.");
+        let detail = fugue_conversations::i18n::l("Skipped because the previous run is still in progress.");
         let mut record = ScheduleRunRecord::new(
             task.id.clone(),
             task.name.clone(),
@@ -2481,7 +2481,7 @@ impl<H: ScheduleHost> ScheduleEngine<H> {
     ) -> ScheduleRunRecord {
         let tz = self.host.system_time_zone().tz;
         let formatted = super::cron::format_local_timestamp(scheduled_at, tz);
-        let detail = crate::lf!("Missed scheduled fire time %@ (exceeded catch-up window).", formatted);
+        let detail = fugue_conversations::lf!("Missed scheduled fire time %@ (exceeded catch-up window).", formatted);
         let mut record =
             ScheduleRunRecord::new(task.id.clone(), task.name.clone(), current, current, TriggerKind::Scheduled, RunOutcome::Missed);
         record.scheduled_for = Some(scheduled_at);

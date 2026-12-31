@@ -15,7 +15,7 @@
 //! instead of being overwritten by the next save.
 
 use super::model::{decode_lossy_array, ScheduleActiveRun, ScheduleRunRecord, ScheduleSettledTab, ScheduledTask};
-use crate::private_file::write_private_file;
+use fugue_conversations::private_file::write_private_file;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::{Path, PathBuf};

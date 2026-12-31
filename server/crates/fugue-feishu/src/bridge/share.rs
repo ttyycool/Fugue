@@ -17,11 +17,11 @@ use super::launcher::inline_response;
 use super::sync::block_runs_agent;
 use super::topics::TopicBinding;
 use crate::card20::{self, LauncherOption};
-use crate::i18n::l;
 use crate::im::FeishuDiscoveredChat;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::lf;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 /// The picker's value for "create a new group" (`newGroupOptionValue`).
 pub const NEW_GROUP_OPTION: &str = "__fugue_new_group__";

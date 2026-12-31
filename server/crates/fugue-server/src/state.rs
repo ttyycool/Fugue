@@ -1,7 +1,8 @@
 use anyhow::{anyhow, Result};
 use chrono::Utc;
 use fugue_agents::{ActivityMachine, ProcessFacts, Signal, Transition};
-use fugue_feishu::{FeishuService, ServerBridge};
+use fugue_conversations::ServerBridge;
+use fugue_feishu::FeishuService;
 use fugue_protocol::{
     ActivityChangedPayload, BlockMetaPayload, BlockSnapshot, FloatingLayerSnapshot, Frame,
     FrameKind, LayoutNode, ProgramStatusRecord, PtySizePayload, ServerEvent, ServerStateSnapshot,
@@ -92,11 +93,11 @@ pub const SERVER_FEATURES: &[&str] = &[
     "agent_status.v1",
     // `block.side_question`: the `/btw` of the agents; side chats, Claude Code's too, asked on and
     // closed.
-    fugue_feishu::side_question::FEATURE,
-    fugue_feishu::side_chats::FEATURE,
+    fugue_conversations::side_question::FEATURE,
+    fugue_conversations::side_chats::FEATURE,
     // `block.agent_queue`: the prompts waiting in an agent's own queue; `block.submit_prompt` takes
     // `clear`.
-    fugue_feishu::agent_queue::FEATURE,
+    fugue_conversations::agent_queue::FEATURE,
     // `block.read_bytes`: any file of this machine, in base64 pieces (`rpc::read_file_bytes`).
     "file_bytes.v1",
     // `agent.catalog`, `agent.launch`, `agent.integrations.*` (`agent_launch/`).
@@ -137,7 +138,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     // last focused, by any client (the app's stacked tab icons).
     FOCUS_ORDER_FEATURE,
     // `block.submit_prompt {block_id, text}`: a prompt typed and submitted with one Enter once
-    // the screen shows it (`fugue_feishu::agent_input`), for Fugue Agents' desktop.
+    // the screen shows it (`fugue_conversations::agent_input`), for Fugue Agents' desktop.
     crate::rpc::SUBMIT_PROMPT_FEATURE,
     // `feishu.schedule.*`: the server runs the Feishu scheduled tasks and `/schedule`
     // (`fugue_feishu::schedule::service`).
@@ -559,8 +560,8 @@ pub struct BlockActor {
     own_run: Mutex<own_command_run::OwnRunTracker>,
     /// Changes of the title alone, coalesced (`state/meta_throttle.rs`).
     meta_throttle: meta_throttle::MetaThrottle,
-    /// The last prompt Fugue submitted here (`fugue_feishu::interrupt`).
-    pub(crate) last_prompt: Arc<fugue_feishu::interrupt::LastPrompt>,
+    /// The last prompt Fugue submitted here (`fugue_conversations::interrupt`).
+    pub(crate) last_prompt: Arc<fugue_conversations::interrupt::LastPrompt>,
     /// The agent launched here is not to ask whether its folder is trusted (`agent_launch/folder_trust`).
     pub(crate) folder_trust: crate::agent_launch::folder_trust::FolderTrust,
 }
@@ -817,12 +818,12 @@ impl BlockActor {
                         actor_bg.refresh_agent_todos(&state_bg);
                         // Prompts typed into Antigravity or Cursor that an interrupt left waiting:
                         // sent once the agent rests (`typed_queue`), on a thread of its own too.
-                        if fugue_feishu::typed_queue::has_waiting(&actor_bg.id) {
+                        if fugue_conversations::typed_queue::has_waiting(&actor_bg.id) {
                             let bridge = StateBridge(Arc::clone(&state_bg));
-                            if fugue_feishu::typed_queue::due(&bridge, &actor_bg.id) {
+                            if fugue_conversations::typed_queue::due(&bridge, &actor_bg.id) {
                                 let id = actor_bg.id.clone();
                                 std::thread::spawn(move || {
-                                    if let Err(why) = fugue_feishu::typed_queue::send_left(&bridge, &id) {
+                                    if let Err(why) = fugue_conversations::typed_queue::send_left(&bridge, &id) {
                                         tracing::info!(block = %id, why, "prompts left waiting by an interrupt were not sent");
                                     }
                                 });
@@ -831,11 +832,11 @@ impl BlockActor {
                         // A prompt the server handed to Codex's/TRAE's queue, left there by an
                         // interrupted turn: sent once the agent rests (`queue_after_interrupt`),
                         // on a thread of its own (it waits up to seconds for the agent).
-                        if fugue_feishu::queue_after_interrupt::has_waiting(&actor_bg.id) {
+                        if fugue_conversations::queue_after_interrupt::has_waiting(&actor_bg.id) {
                             let bridge = StateBridge(Arc::clone(&state_bg));
-                            if let Some((block, text)) = fugue_feishu::queue_after_interrupt::due(&bridge, &actor_bg.id) {
+                            if let Some((block, text)) = fugue_conversations::queue_after_interrupt::due(&bridge, &actor_bg.id) {
                                 std::thread::spawn(move || {
-                                    let _ = fugue_feishu::queue_after_interrupt::send_now(&bridge, &block, &text, true);
+                                    let _ = fugue_conversations::queue_after_interrupt::send_now(&bridge, &block, &text, true);
                                 });
                             }
                         }
@@ -1154,7 +1155,7 @@ impl BlockActor {
             (c, snap)
         };
         if let Some(snap) = snap_for_agent_cwd {
-            if let Some(agent_cwd) = fugue_feishu::codex_lookup::effective_codex_cwd(&snap) {
+            if let Some(agent_cwd) = fugue_conversations::codex_lookup::effective_codex_cwd(&snap) {
                 let mut meta = self.meta.write();
                 if meta.cwd != agent_cwd {
                     meta.cwd = agent_cwd;
@@ -3954,7 +3955,7 @@ impl ServerBridge for StateBridge {
         self.0.get_block(block_id).map(|b| b.encode_paste(data))
     }
 
-    fn last_prompt(&self, block_id: &str) -> Option<Arc<fugue_feishu::interrupt::LastPrompt>> {
+    fn last_prompt(&self, block_id: &str) -> Option<Arc<fugue_conversations::interrupt::LastPrompt>> {
         self.0.get_block(block_id).map(|b| Arc::clone(&b.last_prompt))
     }
 
@@ -4059,7 +4060,7 @@ impl ServerBridge for StateBridge {
         Ok(serde_json::to_value(block.todos())?)
     }
 
-    fn relay_noted(&self, record: &fugue_feishu::bridge::relay::AgentRelayRecord) {
+    fn relay_noted(&self, record: &fugue_conversations::agent_relay::AgentRelayRecord) {
         crate::relay_rpc::emit_noted(&self.0, record);
     }
 

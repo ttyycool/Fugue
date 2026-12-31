@@ -30,33 +30,11 @@ pub struct TerminalViewportCursorSnapshot {
 }
 
 use crate::bridge::screen_chrome;
+use fugue_conversations::text::{is_hws, is_nl, strip_private_use_glyphs, trim_hws, trim_ws_nl};
 use regex::Regex;
 use std::sync::OnceLock;
 
 // MARK: - Swift string helpers
-
-/// Swift `CharacterSet.whitespaces`: tab and the Unicode space separators (Zs).
-pub fn is_hws(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{202F}' | '\u{205F}' | '\u{3000}'
-    )
-}
-
-/// Swift `CharacterSet.newlines`.
-pub fn is_nl(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}')
-}
-
-/// Swift `trimmingCharacters(in: .whitespaces)` (horizontal whitespace only).
-pub fn trim_hws(s: &str) -> &str {
-    s.trim_matches(is_hws)
-}
-
-/// Swift `trimmingCharacters(in: .whitespacesAndNewlines)`.
-pub fn trim_ws_nl(s: &str) -> &str {
-    s.trim_matches(|c| is_hws(c) || is_nl(c))
-}
 
 fn is_blank(s: &str) -> bool {
     trim_hws(s).is_empty()
@@ -426,45 +404,8 @@ pub fn strip_ansi(raw: &str) -> String {
     csi_ansi_regex().replace_all(&current, "").into_owned()
 }
 
-fn is_private_use_scalar(c: char) -> bool {
-    let v = c as u32;
-    (0xE000..=0xF8FF).contains(&v) || (0xF0000..=0xFFFFD).contains(&v) || (0x100000..=0x10FFFD).contains(&v)
-}
-
 fn is_block_art_scalar(c: char) -> bool {
     ('\u{2580}'..='\u{259F}').contains(&c)
-}
-
-/// Strips Private Use Area scalars (Nerd Font / Powerline icons) that render as boxes in Feishu.
-pub fn strip_private_use_glyphs(raw: &str) -> String {
-    if !raw.chars().any(is_private_use_scalar) {
-        return raw.to_string();
-    }
-    let started_with_space = raw.starts_with(' ') || raw.starts_with('\t');
-    let mut scalars: Vec<char> = Vec::with_capacity(raw.len());
-    let mut removed_adjacent = false;
-    for c in raw.chars() {
-        if is_private_use_scalar(c) {
-            removed_adjacent = true;
-            continue;
-        }
-        if removed_adjacent && ('\u{FE00}'..='\u{FE0F}').contains(&c) {
-            continue;
-        }
-        if c == ' ' && removed_adjacent && scalars.last() == Some(&' ') {
-            continue;
-        }
-        scalars.push(c);
-        if c != ' ' {
-            removed_adjacent = false;
-        }
-    }
-    let result: String = scalars.into_iter().collect();
-    if started_with_space {
-        result
-    } else {
-        result.trim_start_matches(' ').to_string()
-    }
 }
 
 /// Strips 2-column TUI pixel-art mascots (`▄▀▀▄ … Antigravity CLI`, `▐▛███▜▌ Claude Code`).

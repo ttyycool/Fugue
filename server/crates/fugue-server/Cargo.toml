@@ -22,6 +22,7 @@ chrono.workspace = true
 form_urlencoded = "1.2"
 fugue-agents = { path = "../fugue-agents" }
 fugue-cli = { path = "../fugue-cli" }
+fugue-conversations = { path = "../fugue-conversations" }
 fugue-feishu = { path = "../fugue-feishu" }
 fugue-protocol = { path = "../fugue-protocol" }
 fugue-pty = { path = "../fugue-pty" }

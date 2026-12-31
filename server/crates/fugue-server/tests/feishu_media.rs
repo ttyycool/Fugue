@@ -54,7 +54,7 @@ async fn a_file_reaches_the_topics_terminal_and_an_image_opens_the_launcher() {
         language: Some("en".into()),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
 

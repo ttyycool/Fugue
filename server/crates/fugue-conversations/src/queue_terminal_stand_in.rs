@@ -241,7 +241,7 @@ impl ServerBridge for QueueTerminal {
     }
 
     fn capture_viewport(&self, _: &str, _: bool) -> anyhow::Result<String> {
-        Ok(crate::web_terminal::vt_rows(&self.screen()).0)
+        Ok(crate::agent_screen::vt_rows(&self.screen()).0)
     }
 
     fn capture_vt(&self, _: &str) -> anyhow::Result<Vec<u8>> {

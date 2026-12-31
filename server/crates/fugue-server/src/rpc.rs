@@ -1,5 +1,5 @@
 use crate::state::{normalize_id, ServerState, SERVER_FEATURES, SERVER_VERSION};
-use fugue_feishu::folder_wait::within;
+use fugue_conversations::folder_wait::within;
 use fugue_protocol::{FeishuConfigDto, RpcRequest, RpcResponse};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -10,7 +10,7 @@ const FOLDER_WAIT: Duration = Duration::from_secs(15);
 const GIT_WAIT: Duration = Duration::from_secs(50);
 
 /// `server.info` / `server.version` feature: `block.submit_prompt {block_id, text}`, a prompt typed
-/// and submitted for a client (`fugue_feishu::agent_input::type_and_submit`): Fugue Agents' desktop.
+/// and submitted for a client (`fugue_conversations::agent_input::type_and_submit`): Fugue Agents' desktop.
 pub const SUBMIT_PROMPT_FEATURE: &str = "block.submit_prompt";
 /// The longest text `block.submit_prompt` takes, in characters (the web page's `deckSend` limit).
 pub const SUBMIT_PROMPT_MAX: usize = 32_000;
@@ -23,7 +23,7 @@ pub fn handle_rpc(state: &Arc<ServerState>, req: RpcRequest) -> RpcResponse {
             RpcResponse::ok(req.id, val)
         }
         Err(err) => {
-            let own = err.downcast_ref::<fugue_feishu::own_command::OwnCommandError>();
+            let own = err.downcast_ref::<fugue_conversations::own_command::OwnCommandError>();
             let error_data = own.and_then(|own| {
                 let mut data = serde_json::to_value(own.details()).ok()?;
                 data["code"] = json!(own.code());
@@ -601,7 +601,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             Ok(serde_json::to_value(block.snapshot())?)
         }
         // `interrupt`: `data` is the key that stops the agent (Ctrl+C, Esc) from Fugue's own Stop. The
-        // prompt Claude Code then puts back into its input box is deleted (`fugue_feishu::interrupt`).
+        // prompt Claude Code then puts back into its input box is deleted (`fugue_conversations::interrupt`).
         "block.write" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
@@ -613,7 +613,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
             if bool_arg(params, "interrupt") == Some(true) {
                 let bridge = Arc::new(crate::state::StateBridge(Arc::clone(state)));
-                fugue_feishu::interrupt::interrupt(bridge, bid, data.as_bytes())?;
+                fugue_conversations::interrupt::interrupt(bridge, bid, data.as_bytes())?;
             } else {
                 block.write_user_input(state, data.as_bytes())?;
             }
@@ -621,7 +621,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         }
         // A prompt (or an agent's `/command`) typed into the terminal's agent and submitted:
         // the text, then one Enter once the text shows on this server's screen of the terminal
-        // and the screen is still (`fugue_feishu::agent_input::submit_prompt_text`). Blocking, up
+        // and the screen is still (`fugue_conversations::agent_input::submit_prompt_text`). Blocking, up
         // to the text's deadline (3 to 8 s). `text` goes as given, a trailing space included (it
         // closes Cursor's and Antigravity's `/` list); no Enter of its own. `bracketed`: omitted
         // (default) types it into Claude Code, and for other programs auto-detects the terminal's
@@ -630,7 +630,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         // in Claude Code's input box after the Enter, so it was probably not sent. `clear`: the
         // input box is emptied first; refused, with nothing typed, when it cannot be.
         "block.submit_prompt" => {
-            use fugue_feishu::agent_input::{submit_prompt, SubmitTiming};
+            use fugue_conversations::agent_input::{submit_prompt, SubmitTiming};
             let bid = str_arg(params, "block_id").ok_or_else(|| anyhow::anyhow!("block_id required"))?;
             let text = str_arg(params, "text").unwrap_or("");
             if text.trim().is_empty() {
@@ -658,22 +658,22 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             let submitted = submit_prompt(&bridge, bid, text, bracketed, clear, &SubmitTiming::for_text(text))?;
             Ok(json!({ "submitted": true, "shown": submitted.shown, "left_in_input": submitted.left_in_input }))
         }
-        // The prompts that wait in the queue of the terminal's agent (`fugue_feishu::agent_queue`).
+        // The prompts that wait in the queue of the terminal's agent (`fugue_conversations::agent_queue`).
         // `op`: `add`, `sendNow`, `edit`, `clear`; `{refused: code}` when that cannot be done. Blocking.
         "block.agent_queue" => {
             let bid = str_arg(params, "block_id").ok_or_else(|| anyhow::anyhow!("block_id required"))?;
             let bridge = crate::state::StateBridge(Arc::clone(state));
-            let answer = fugue_feishu::agent_queue::request(&bridge, bid, str_arg(params, "op").unwrap_or(""), str_arg(params, "text").unwrap_or(""));
+            let answer = fugue_conversations::agent_queue::request(&bridge, bid, str_arg(params, "op").unwrap_or(""), str_arg(params, "text").unwrap_or(""));
             Ok(answer.unwrap_or_else(|why| json!({ "refused": why })))
         }
         // The `/btw` side question or side chat of an agent's terminal, for a card beside its
-        // conversation (`fugue_feishu::side_question`). `op`: `read`, `close {id?}`, `leave`,
+        // conversation (`fugue_conversations::side_question`). `op`: `read`, `close {id?}`, `leave`,
         // `ask {text, id?}`; `refused` says why one was not done. Blocking.
         "block.side_question" => {
             let bid = str_arg(params, "block_id").ok_or_else(|| anyhow::anyhow!("block_id required"))?;
             let bridge = crate::state::StateBridge(Arc::clone(state));
             let arg = |name| str_arg(params, name).unwrap_or("");
-            fugue_feishu::side_question::request(&bridge, bid, fugue_feishu::side_question::Request { op: arg("op"), id: arg("id"), text: arg("text") })
+            fugue_conversations::side_question::request(&bridge, bid, fugue_conversations::side_question::Request { op: arg("op"), id: arg("id"), text: arg("text") })
         }
         "block.resize" => {
             let bid = str_arg(params, "block_id")
@@ -830,7 +830,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             block_transcript_with(state, bid, bool_arg(params, "composer").unwrap_or(false))
         }
         // Fugue Agents' own reading of the conversation (`deck_transcript.v1`,
-        // `fugue_feishu::deck_log::deck_view`): tool outputs, diffs, to-dos; `before` for a page
+        // `fugue_conversations::deck_log::deck_view`): tool outputs, diffs, to-dos; `before` for a page
         // of earlier records, `subagent` for a subagent's steps.
         "block.deck_transcript" => {
             let bid = str_arg(params, "block_id")
@@ -839,8 +839,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         }
         // What the agent in a terminal runs (`agent_status.v1`): agy's model, reasoning level and
         // context from what it hands its status line command, else its transcript
-        // (`fugue_feishu::agent_status`; never the screen's text); the `service_tier` a Codex runs
-        // on (`fugue_feishu::codex_speed`); `{}` for another agent.
+        // (`fugue_conversations::agent_status`; never the screen's text); the `service_tier` a Codex runs
+        // on (`fugue_conversations::codex_speed`); `{}` for another agent.
         "agent.status" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
@@ -878,7 +878,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             state
                 .get_block(bid)
                 .ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
-            let (media_type, data) = fugue_feishu::turn_images::fetch_base64(hash)
+            let (media_type, data) = fugue_conversations::turn_images::fetch_base64(hash)
                 .ok_or_else(|| anyhow::anyhow!("image not found: {hash}"))?;
             Ok(json!({ "hash": hash, "media_type": media_type, "data": data }))
         }
@@ -1131,18 +1131,18 @@ fn block_transcript_with(state: &Arc<ServerState>, bid: &str, composer: bool) ->
     }
     let snap = block.snapshot();
     let plain = block.format_plain(false, false).unwrap_or_default();
-    let transcript = fugue_feishu::dual_track::extract_structured_transcript(&snap, &plain);
+    let transcript = fugue_conversations::dual_track::extract_structured_transcript(&snap, &plain);
     let mut result = serde_json::to_value(&transcript)?;
     if composer {
         // The log and its source are selected by the server, never a client path.
         if let Some(path) = transcript.source_path.as_deref() {
-            use fugue_feishu::dual_track::{logged_goal, merged_goal_state};
+            use fugue_conversations::dual_track::{logged_goal, merged_goal_state};
             if let Some(goal) = logged_goal(&transcript.source, std::path::Path::new(path)) {
                 result["goal_state"] = json!(merged_goal_state(Some(goal), &plain));
             }
         }
         let usage = transcript.source_path.as_deref().and_then(|p| {
-            fugue_feishu::bridge::sync::usage::read_usage(&transcript.source, std::path::Path::new(p))
+            fugue_conversations::usage::read_usage(&transcript.source, std::path::Path::new(p))
         });
         if let Some(usage) = usage {
             result["composer"] = json!({
@@ -1154,28 +1154,28 @@ fn block_transcript_with(state: &Arc<ServerState>, bid: &str, composer: bool) ->
     }
     if result["source"] == "track_a_claude" {
         let log = result["source_path"].as_str().map(std::path::PathBuf::from);
-        if let Some(chat) = log.and_then(|log| fugue_feishu::deck_log::side_chat_of(&log)) {
+        if let Some(chat) = log.and_then(|log| fugue_conversations::deck_log::side_chat_of(&log)) {
             result["side_chat"] = json!(chat);
         }
     }
     Ok(result)
 }
 
-/// `agent.status`: agy's model, level and context (`fugue_feishu::agent_status`), Codex's speed
-/// (`fugue_feishu::codex_speed`). Read-only; blocking (it reads the agent's transcript).
+/// `agent.status`: agy's model, level and context (`fugue_conversations::agent_status`), Codex's speed
+/// (`fugue_conversations::codex_speed`). Read-only; blocking (it reads the agent's transcript).
 pub(crate) fn agent_status(state: &Arc<ServerState>, bid: &str) -> anyhow::Result<Value> {
     let block = state.get_block(bid).ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
     let snap = block.snapshot();
     if snap.agent.as_deref() != Some("agy") && !snap.program_name.eq_ignore_ascii_case("agy") {
         let screen = block.format_viewport(false).unwrap_or_default();
-        if let Some(tier) = fugue_feishu::codex_speed::block_service_tier(&snap, &screen) {
+        if let Some(tier) = fugue_conversations::codex_speed::block_service_tier(&snap, &screen) {
             return Ok(json!({ "agent": "codex", "service_tier": tier }));
         }
         return Ok(json!({}));
     }
-    let log = fugue_feishu::agent_status::agy_log(&snap);
+    let log = fugue_conversations::agent_status::agy_log(&snap);
     let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    let status = fugue_feishu::agent_status::agy_status(Some(&state.statusline_dir), &snap, log.as_deref(), now_ms);
+    let status = fugue_conversations::agent_status::agy_status(Some(&state.statusline_dir), &snap, log.as_deref(), now_ms);
     Ok(status.to_json())
 }
 
@@ -1204,7 +1204,7 @@ pub(crate) fn deck_transcript(state: &Arc<ServerState>, bid: &str, params: &Valu
     if let (Some(bg), Some(o)) = (background, summary.as_object_mut()) {
         o.insert("background".into(), serde_json::to_value(bg)?);
     }
-    fugue_feishu::deck_log::deck_view(summary, params)
+    fugue_conversations::deck_log::deck_view(summary, params)
 }
 
 /// Where reading in `cwd` waits (`folder_wait`).
@@ -1213,7 +1213,7 @@ fn place(cwd: &str) -> std::path::PathBuf {
 }
 
 fn resolve_effective_block_cwd(snap: &fugue_protocol::BlockSnapshot) -> String {
-    if let Some(codex_cwd) = fugue_feishu::codex_lookup::effective_codex_cwd(snap) {
+    if let Some(codex_cwd) = fugue_conversations::codex_lookup::effective_codex_cwd(snap) {
         return codex_cwd;
     }
     snap.cwd.clone()

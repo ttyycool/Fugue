@@ -13,7 +13,8 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc};
 
 use super::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
+use fugue_conversations::ServerBridge;
 
 pub(super) const OWNER: &str = "ou_7d8a6e6df7621556ce0d21922b676706";
 pub(super) const BOT: &str = "ou_bot_fugue";
@@ -146,7 +147,7 @@ impl Drop for Fixture {
 }
 
 pub(super) fn fixture() -> Fixture {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let dir = std::env::temp_dir().join(format!("fugue-feishu-launcher-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     let repo = dir.join("repo");

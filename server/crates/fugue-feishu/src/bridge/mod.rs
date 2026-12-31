@@ -26,7 +26,6 @@ pub mod prewarm;
 pub mod proactive;
 pub mod registration;
 pub mod user_oauth;
-pub mod relay;
 pub mod routing;
 pub mod messenger;
 pub mod pairing;

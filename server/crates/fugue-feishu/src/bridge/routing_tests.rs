@@ -17,7 +17,8 @@ use crate::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
 use crate::bridge::sync::SyncTiming;
 use crate::bridge::topics::SessionLayout;
 use crate::im::{FeishuChatInfo, FeishuDiscoveredChat};
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
+use fugue_conversations::ServerBridge;
 
 const OWNER: &str = "ou_7d8a6e6df7621556ce0d21922b676706";
 const BLOCK: &str = "block:a";
@@ -150,7 +151,7 @@ fn config(bridge: Value) -> FeishuConfigDto {
 /// One session (`WORK`) with `blocks`; the bot is in the groups Team Room (a topic group), Ops
 /// and the scheduled tasks' group, and in a direct chat.
 fn fixture_with(blocks: Vec<BlockSnapshot>, bridge_settings: Value) -> Fixture {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let dir = std::env::temp_dir().join(format!("fugue-feishu-routes-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     let bridge = Arc::new(Bridge { sessions: Mutex::new(Vec::new()) });

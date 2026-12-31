@@ -29,6 +29,7 @@ unicode-width = "0.2"
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 alacritty_terminal = "0.26"
 fugue-agents = { path = "../../server/crates/fugue-agents" }
+fugue-conversations = { path = "../../server/crates/fugue-conversations" }
 fugue-feishu = { path = "../../server/crates/fugue-feishu" }
 fugue-protocol = { path = "../../server/crates/fugue-protocol" }
 fugue-pty = { path = "../../server/crates/fugue-pty" }

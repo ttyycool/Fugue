@@ -424,7 +424,7 @@ impl Agents {
             let (w, h) = (source.width, source.height);
             let thumb = Thumbnail::make(source.texture.as_bytes(0)?, w, h, scale)?;
             let png = source.png;
-            let hash = fugue_feishu::turn_images::hash_of(&png);
+            let hash = fugue_conversations::turn_images::hash_of(&png);
             Some((png, w, h, hash, source_bytes, thumb))
         });
         cx.spawn(async move |weak, cx| {

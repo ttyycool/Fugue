@@ -13,7 +13,7 @@ import Foundation
 /// A fixed pause still lost prompts: a busy TUI (or one handed a long prompt) reads the text late,
 /// together with the Enter (user report 2026-12-19, Codex in the web Agents mode). A server with
 /// `block.submit_prompt` types the prompt itself and presses Enter once its screen of the terminal
-/// shows the text and has been still (`fugue_feishu::agent_input`, also behind the web page and
+/// shows the text and has been still (`fugue_conversations::agent_input`, also behind the web page and
 /// Feishu); Deck asks it to (`typeAndSubmit`), and keeps the pause for an older server.
 ///
 /// The agent's own queue: Codex and TRAE have `queue --thread <id> --message <text>`, which

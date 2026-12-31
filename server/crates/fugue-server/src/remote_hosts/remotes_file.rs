@@ -114,7 +114,7 @@ pub fn write_mirror(
             }
         }
     }
-    fugue_feishu::private_file::write_private_file(path, &bytes)?;
+    fugue_conversations::private_file::write_private_file(path, &bytes)?;
     Ok(())
 }
 

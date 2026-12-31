@@ -10,10 +10,10 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub(crate) const ID: &str = "block:claude";
+pub const ID: &str = "block:claude";
 
 #[derive(Default)]
-pub(crate) struct Inside {
+pub struct Inside {
     /// The input, a character or a paste's token each.
     pub input: Vec<String>,
     /// The prompt it works on and has not begun to answer.
@@ -25,7 +25,7 @@ pub(crate) struct Inside {
 }
 
 #[derive(Default)]
-pub(crate) struct ClaudeTerminal {
+pub struct ClaudeTerminal {
     pub inside: Mutex<Inside>,
     pub last: Arc<LastPrompt>,
     /// How long after the interrupt the prompt is back.

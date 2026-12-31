@@ -273,7 +273,7 @@ impl DeliveryMode {
     }
 
     pub fn label(self) -> String {
-        crate::i18n::l(match self {
+        fugue_conversations::i18n::l(match self {
             Self::LaunchAgent => "Launch Agent Session",
             Self::NotifyOnly => "Reminder Card Only",
         })
@@ -1346,7 +1346,7 @@ mod tests {
         assert_eq!(runs[0].outcome, RunOutcome::SkippedPrecondition);
         assert_eq!(runs[0].detail, "skip: already ran");
 
-        use crate::i18n::{l_in, lf_in, Arg, Language};
+        use fugue_conversations::i18n::{l_in, lf_in, Arg, Language};
         let zh = Language::SimplifiedChinese;
         assert_ne!(l_in(zh, "Precondition returned empty output."), "Precondition returned empty output.");
         assert!(lf_in(zh, "Precondition exited with status %d.", &[Arg::from(2)]).contains('2'));

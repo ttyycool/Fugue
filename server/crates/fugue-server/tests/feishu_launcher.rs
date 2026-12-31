@@ -5,9 +5,9 @@
 //! record is a fake too (`Record`): a topic's cards are made from it alone, never from the screen.
 #![cfg(unix)]
 
+use fugue_conversations::dual_track::{TranscriptTurn, TranscriptTurnKind};
+use fugue_conversations::track_a::{render_virtual_screen, TrackAReading, TrackASource};
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use fugue_feishu::bridge::sync::track_a::{render_virtual_screen, TrackAReading, TrackASource};
-use fugue_feishu::dual_track::{TranscriptTurn, TranscriptTurnKind};
 use fugue_protocol::{BlockSnapshot, FeishuConfigDto, RpcRequest};
 use fugue_server::rpc::handle_rpc;
 use fugue_server::ServerState;
@@ -92,7 +92,7 @@ async fn the_owners_message_opens_the_launcher_and_its_submit_starts_the_agent_i
         bridge: Some(json!({ "default_launcher_agent": "claude" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
     let mut overrides = serde_json::Map::new();

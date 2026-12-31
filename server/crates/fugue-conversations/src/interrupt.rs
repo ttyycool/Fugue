@@ -24,7 +24,7 @@
 //! nothing else.
 
 use crate::agent_input::{flat, typed_text};
-use crate::web_terminal::{claude_box, queue_shown, ClaudeBox};
+use crate::agent_screen::{claude_box, queue_shown, ClaudeBox};
 use crate::ServerBridge;
 use fugue_protocol::Phase;
 use parking_lot::{Mutex, ReentrantMutex, RwLock};
@@ -45,9 +45,9 @@ const RECENT: usize = 12;
 #[derive(Default)]
 pub struct LastPrompt {
     /// Shared by whoever types a prompt, held alone while one that came back is deleted.
-    pub(crate) typing: RwLock<()>,
+    pub typing: RwLock<()>,
     /// `agent_input::typing`.
-    pub(crate) turn: Arc<ReentrantMutex<()>>,
+    pub turn: Arc<ReentrantMutex<()>>,
     /// The last ones, the newest at the end.
     texts: Mutex<Vec<String>>,
     /// How often the terminal got input: keys, text, a paste, whoever wrote it.

@@ -180,7 +180,7 @@ impl CompiledScreenChrome {
     pub fn stripping_trailing_hint(&self, inner: &str) -> String {
         for regex in &self.composer_trailing_hints {
             if let Some(m) = regex.find(inner) {
-                return crate::bridge::segmenter::trim_hws(&inner[..m.start()]).to_string();
+                return fugue_conversations::text::trim_hws(&inner[..m.start()]).to_string();
             }
         }
         inner.to_string()

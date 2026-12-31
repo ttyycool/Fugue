@@ -17,7 +17,7 @@
 //! shows), `unsent` (the agent did not take it), `unread` (too long to be read off the box: left in
 //! the queue), `busy`, `first` (another prompt goes before it), `unsupported`, `gone`.
 
-use crate::web_terminal::{agent_id, claude_box, queue_shown, read_input_box};
+use crate::agent_screen::{agent_id, claude_box, queue_shown, read_input_box};
 use crate::{typed_queue, ServerBridge};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -56,9 +56,9 @@ pub fn request(bridge: &dyn ServerBridge, block_id: &str, op: &str, text: &str) 
 fn clear(bridge: &dyn ServerBridge, block: &fugue_protocol::BlockSnapshot) -> Result<Value, &'static str> {
     let turn = crate::agent_input::typing(bridge, &block.block_id);
     let _turn = turn.lock();
-    match crate::web_terminal::empty_box(bridge, block) {
+    match crate::agent_screen::empty_box(bridge, block) {
         Ok(cleared) => Ok(json!({ "cleared": cleared })),
-        Err(err) if err.is::<crate::web_terminal::InputBoxHeld>() => Err("input"),
+        Err(err) if err.is::<crate::agent_screen::InputBoxHeld>() => Err("input"),
         Err(_) => Err("gone"),
     }
 }

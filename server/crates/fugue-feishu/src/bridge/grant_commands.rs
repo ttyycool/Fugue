@@ -17,10 +17,10 @@ use super::auth::{effective_owner_open_id, non_bot_mentions, resolved_mention_op
 use super::grants::{expired_grant_ids, FeishuCollaboratorGrant, FeishuCollaboratorScope, GrantChanges, NewGrant};
 use super::slash::{parse_duration_seconds, parse_message_quota};
 use crate::card20::escape_markdown_inline;
-use crate::i18n::l;
 use crate::inbound::FeishuInboundMessage;
-use crate::lf;
 use chrono::{DateTime, Utc};
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 /// What a collaborator command reads.
 pub struct GrantCommandInput<'a> {

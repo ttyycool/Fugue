@@ -3,7 +3,7 @@
 `write(home, cwd)` writes it where Cursor's agent keeps the chats of `cwd`:
 `home/.cursor/chats/<md5 of cwd>/<chat id>/store.db` (with the chat's `meta.json`), and returns
 the store's path. The chat is the server's test fixture (`fixture_messages` in
-`server/crates/fugue-feishu/src/deck_log_cursor.rs`; keep the two the same): 40 short exchanges
+`server/crates/fugue-conversations/src/deck_log_cursor.rs`; keep the two the same): 40 short exchanges
 (so the end shows 80 turns and has an earlier page), then a prompt with a pasted image answered
 with each kind of Cursor tool (Glob, Read, StrReplace, Shell ok and failing, Grep, Write,
 TodoWrite, a background Shell and AwaitShell, WebSearch, CreateGoal through CallDynamicTool, an

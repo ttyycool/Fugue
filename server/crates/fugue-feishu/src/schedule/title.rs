@@ -12,9 +12,9 @@
 
 use super::timezone::NamedTimeZone;
 use super::types::{LauncherAgent, ScheduleTrigger};
-use crate::i18n::Language;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use chrono_tz::Tz;
+use fugue_conversations::i18n::Language;
 use std::fmt;
 
 pub const MAX_RENDERED_LENGTH: usize = 120;
@@ -30,7 +30,7 @@ pub struct TitleContext {
     pub time_zone: Tz,
     pub run_number: i64,
     pub agent_name: String,
-    /// `None`: the bridge's language (`crate::i18n::language()`).
+    /// `None`: the bridge's language (`fugue_conversations::i18n::language()`).
     pub language: Option<Language>,
 }
 
@@ -51,29 +51,29 @@ pub enum TitleValidationError {
 impl fmt::Display for TitleValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Self::UnmatchedOpenBrace(s) => crate::lf!("Title template has an unclosed placeholder: %@", s),
-            Self::UnmatchedCloseBrace(s) => crate::lf!("Title template has an unmatched closing delimiter: %@", s),
-            Self::EmptyPlaceholder(p) => crate::lf!("Title template contains an empty placeholder: %@", p),
+            Self::UnmatchedOpenBrace(s) => fugue_conversations::lf!("Title template has an unclosed placeholder: %@", s),
+            Self::UnmatchedCloseBrace(s) => fugue_conversations::lf!("Title template has an unmatched closing delimiter: %@", s),
+            Self::EmptyPlaceholder(p) => fugue_conversations::lf!("Title template contains an empty placeholder: %@", p),
             Self::UnknownVariable { placeholder, .. } => {
-                crate::lf!("Unknown variable in title template placeholder: %@", placeholder)
+                fugue_conversations::lf!("Unknown variable in title template placeholder: %@", placeholder)
             }
             Self::UnsupportedArgument { placeholder, .. } => {
-                crate::lf!("Unsupported argument in title template placeholder: %@", placeholder)
+                fugue_conversations::lf!("Unsupported argument in title template placeholder: %@", placeholder)
             }
             Self::UnsupportedFormat { placeholder, .. } => {
-                crate::lf!("Unsupported format in title template placeholder: %@", placeholder)
+                fugue_conversations::lf!("Unsupported format in title template placeholder: %@", placeholder)
             }
             Self::InvalidOffset { placeholder, .. } => {
-                crate::lf!("Invalid offset in title template placeholder: %@", placeholder)
+                fugue_conversations::lf!("Invalid offset in title template placeholder: %@", placeholder)
             }
-            Self::OffsetOutOfRange { placeholder, max_abs, .. } => crate::lf!(
+            Self::OffsetOutOfRange { placeholder, max_abs, .. } => fugue_conversations::lf!(
                 "Offset out of range (max ±%d) in title template placeholder: %@",
                 *max_abs,
                 placeholder
             ),
-            Self::EmptyFormat { placeholder } => crate::lf!("Empty format in title template placeholder: %@", placeholder),
+            Self::EmptyFormat { placeholder } => fugue_conversations::lf!("Empty format in title template placeholder: %@", placeholder),
             Self::InvalidFormat { placeholder, .. } => {
-                crate::lf!("Invalid format in title template placeholder: %@", placeholder)
+                fugue_conversations::lf!("Invalid format in title template placeholder: %@", placeholder)
             }
         };
         f.write_str(&text)
@@ -107,7 +107,7 @@ pub fn validate(template: &str) -> Result<(), TitleValidationError> {
 /// characters with `…`.
 pub fn render(template: &str, context: &TitleContext) -> Result<String, TitleValidationError> {
     let tokens = parse(template)?;
-    let language = context.language.unwrap_or_else(crate::i18n::language);
+    let language = context.language.unwrap_or_else(fugue_conversations::i18n::language);
     let mut output = String::new();
     for token in tokens {
         match token {
@@ -364,7 +364,7 @@ fn localized_weekday(index: usize, language: Language) -> String {
     match language {
         Language::English => WEEKDAYS_EN[idx].to_string(),
         Language::SimplifiedChinese => {
-            let translated = crate::i18n::l_in(Language::SimplifiedChinese, WEEKDAYS_EN[idx]);
+            let translated = fugue_conversations::i18n::l_in(Language::SimplifiedChinese, WEEKDAYS_EN[idx]);
             if translated == WEEKDAYS_EN[idx] {
                 WEEKDAYS_ZH[idx].to_string()
             } else {

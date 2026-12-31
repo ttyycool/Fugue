@@ -562,7 +562,7 @@ fn list_own(agent: Agent, prober: &Prober) -> Option<Vec<ModelOption>> {
 /// [`list_own`], from the cache while the script or program the command names is unchanged.
 pub fn list_own_cached(agent: Agent, prober: &Prober, refresh: bool) -> Option<Vec<ModelOption>> {
     let command = prober.own_command.as_deref()?;
-    let word = fugue_feishu::schedule::agent_command::command_word(command).unwrap_or_default();
+    let word = fugue_conversations::agent_command::command_word(command).unwrap_or_default();
     let fingerprint = prober.resolve(word).map(|p| locate::fingerprint(&p)).unwrap_or_default();
     let found = kept(cache(), (agent, format!("command {command}")), fingerprint, refresh, || {
         let models = list_own(agent, prober);

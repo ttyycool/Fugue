@@ -12,8 +12,8 @@ use crate::bridge::segmenter::{
     self, SegmentSlice, TerminalViewportCursorSnapshot, DEFAULT_MAX_PANELS_PER_CARD, DEFAULT_MAX_SEGMENT_BYTES,
     DEFAULT_MAX_SEGMENT_CHARACTERS,
 };
-use crate::card20::truncate_inline;
 use fugue_agents::screen::cursor as cursor_spinner;
+use fugue_conversations::text::truncate_inline;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 

@@ -351,7 +351,7 @@ pub fn send_now(bridge: &dyn ServerBridge, block: &BlockSnapshot, text: &str, au
     if !interrupted(&transcript) {
         return Err("queue");
     }
-    let (full, typed) = crate::web_terminal::read_input_box(bridge, id);
+    let (full, typed) = crate::agent_screen::read_input_box(bridge, id);
     let shown = queue_shows(text, &full);
     // Every prompt of this block waiting for this interrupt has had its press.
     let acted = || {
@@ -376,7 +376,7 @@ pub fn send_now(bridge: &dyn ServerBridge, block: &BlockSnapshot, text: &str, au
     while started.elapsed() < TAKEN_WAIT {
         std::thread::sleep(Duration::from_millis(100));
         let working = bridge.get_block(id).is_some_and(|b| phase_of(&b) == Some(Phase::Working));
-        let (after, _) = crate::web_terminal::read_input_box(bridge, id);
+        let (after, _) = crate::agent_screen::read_input_box(bridge, id);
         if working || (!queue_shows(text, &after) && (shown || after != full)) {
             info!(block = %id, auto, "a prompt left in the agent's queue by an interrupt was sent");
             return Ok(());

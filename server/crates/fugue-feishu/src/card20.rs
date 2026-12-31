@@ -3,8 +3,9 @@
 //! cards. A port of `FeishuCard20` and parts of `FeishuStreamingCardBuilder`
 //! (Sources/Fugue/FeishuCard20Builder.swift), so cards the server sends look like the app's.
 
-use crate::i18n::l;
 use crate::redact::redact_secrets;
+use fugue_conversations::i18n::l;
+use fugue_conversations::text::truncate_inline;
 use regex::Regex;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -436,84 +437,6 @@ pub fn sanitized_mention_open_id(raw: Option<&str>) -> Option<String> {
     (!trimmed.is_empty() && re.is_match(trimmed)).then(|| trimmed.to_string())
 }
 
-fn is_horizontal_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || (!c.is_ascii() && c.is_whitespace() && !is_newline(c))
-}
-
-fn is_newline(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}')
-}
-
-/// `FeishuTranscriptExtractor.truncateInline`: `text` on one line (line breaks become one space,
-/// runs of spaces kept between words, leading and trailing ones dropped), cut to `max_length`
-/// characters with `…`.
-pub fn truncate_inline(text: &str, max_length: usize) -> String {
-    if text.is_empty() {
-        return String::new();
-    }
-    let limit = max_length;
-    let mut result: Vec<char> = Vec::new();
-    let mut pending: Vec<char> = Vec::new();
-    let mut has_content = false;
-    let mut needs_line_separator = false;
-    let mut truncated = false;
-    for ch in text.chars() {
-        if is_newline(ch) {
-            pending.clear();
-            if has_content {
-                needs_line_separator = true;
-            }
-            continue;
-        }
-        if is_horizontal_whitespace(ch) {
-            if has_content && !needs_line_separator {
-                pending.push(ch);
-            }
-            continue;
-        }
-        if needs_line_separator {
-            needs_line_separator = false;
-            if result.len() < limit {
-                result.push(' ');
-            } else {
-                truncated = true;
-                break;
-            }
-        } else if !pending.is_empty() {
-            if result.len() + pending.len() > limit {
-                for sp in &pending {
-                    if result.len() < limit {
-                        result.push(*sp);
-                    } else {
-                        break;
-                    }
-                }
-                truncated = true;
-                break;
-            }
-            result.append(&mut pending);
-        }
-        has_content = true;
-        if result.len() < limit {
-            result.push(ch);
-        } else {
-            truncated = true;
-            break;
-        }
-    }
-    if truncated {
-        let keep = max_length.saturating_sub(1).max(1);
-        let mut out: String = if result.len() > keep {
-            result[..keep].iter().collect()
-        } else {
-            result.iter().collect()
-        };
-        out.push('…');
-        return out;
-    }
-    result.into_iter().collect()
-}
-
 /// A window or tab title for a card header: no session UUIDs, no repeated agent name, no pipes
 /// (`"Test | Fugue | 01a1c98b-24ad-..."` → `"Test · Fugue"`), at most 42 characters.
 pub fn clean_card_subtitle(raw: &str, agent_name: &str) -> String {
@@ -757,7 +680,7 @@ pub fn make_card_shell(
     body_elements.extend(elements);
 
     let sent_to = sanitized_mention_open_id(mention_open_id)
-        .map(|open_id| crate::lf!("Sent to: %@", format!("<at id={open_id}></at>")));
+        .map(|open_id| fugue_conversations::lf!("Sent to: %@", format!("<at id={open_id}></at>")));
     let footer = footer.filter(|f| !f.is_empty());
     let (has_mention_footer, has_footer) = match (sent_to, footer) {
         // Both on one line of the grey band: whom the card was sent to, then the context.
@@ -959,12 +882,12 @@ pub fn make_topic_root_card(input: &TopicRootCardInput) -> FeishuCard20 {
     } else if input.requires_group_bot_mention {
         let bot = input.bot_mention_name.as_deref().unwrap_or("").trim().to_string();
         match (bot.is_empty(), input.mention_scope_missing) {
-            (false, true) => crate::lf!(
+            (false, true) => fugue_conversations::lf!(
                 "In group threads, reply with @%@ to send prompts (enable im:message.group_msg in Feishu Console for @-free replies).",
                 bot
             ),
             (true, true) => l("In group threads, @mention the bot when replying to send prompts (enable im:message.group_msg in Feishu Console for @-free replies)."),
-            (false, false) => crate::lf!("In group threads, reply with @%@ to send prompts.", bot),
+            (false, false) => fugue_conversations::lf!("In group threads, reply with @%@ to send prompts.", bot),
             (true, false) => l("In group threads, @mention the bot when replying to send prompts."),
         }
     } else {
@@ -1066,7 +989,7 @@ pub fn flat_topic_root_hint(
     }
     let bot = bot_mention_name.unwrap_or("").trim();
     if !bot.is_empty() {
-        return crate::lf!(
+        return fugue_conversations::lf!(
             "This group is bound to this terminal tab: messages with @%@ go straight to it. Send /unbind to release the tab or /bind to switch tabs.",
             bot
         );
@@ -1158,7 +1081,7 @@ mod tests {
             ..Default::default()
         });
         let text = card.to_string();
-        let expected = crate::lf!("In group threads, reply with @%@ to send prompts.", "Fugue");
+        let expected = fugue_conversations::lf!("In group threads, reply with @%@ to send prompts.", "Fugue");
         assert!(text.contains(&expected), "{text}");
         assert!(!text.contains("im:message.group_msg"));
     }
@@ -1303,7 +1226,7 @@ mod tests {
         let footer = &card["body"]["elements"][3];
         assert_eq!(
             footer["content"],
-            format!("<font color='grey'>{}</font>", crate::lf!("Sent to: %@", "<at id=ou_owner></at>"))
+            format!("<font color='grey'>{}</font>", fugue_conversations::lf!("Sent to: %@", "<at id=ou_owner></at>"))
         );
 
         // No mention: no footer, the wider padding.
@@ -1409,7 +1332,7 @@ mod tests {
     fn flat_hints() {
         assert_eq!(
             flat_topic_root_hint(true, true, Some("Fugue")),
-            crate::lf!(
+            fugue_conversations::lf!(
                 "This group is bound to this terminal tab: messages with @%@ go straight to it. Send /unbind to release the tab or /bind to switch tabs.",
                 "Fugue"
             )

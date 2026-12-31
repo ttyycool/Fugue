@@ -71,7 +71,7 @@ async fn a_group_message_never_starts_an_agent_on_another_account_than_the_last_
         bridge: Some(json!({ "default_launcher_agent": "codex", "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
 

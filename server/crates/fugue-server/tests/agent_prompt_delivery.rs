@@ -1,5 +1,5 @@
 //! A prompt from Fugue Agents' web mode (`deckSend`) or the Feishu bridge reaching an agent's
-//! terminal UI (`fugue_feishu::agent_input`), in a scratch server's real terminals.
+//! terminal UI (`fugue_conversations::agent_input`), in a scratch server's real terminals.
 //!
 //! - Typed: a stand-in for Codex's TUI (this test binary run again, [`fake_paste_tui`]) keeps
 //!   Codex's paste rule: an Enter in the same read as a burst of text, or within 120 ms of one, is
@@ -16,7 +16,7 @@
 
 mod stub_agent;
 
-use fugue_feishu::agent_input::{self, Delivered, SubmitTiming};
+use fugue_conversations::agent_input::{self, Delivered, SubmitTiming};
 use fugue_protocol::RpcRequest;
 use fugue_server::rpc::handle_rpc;
 use fugue_server::ServerState;

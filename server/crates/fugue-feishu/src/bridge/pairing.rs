@@ -30,7 +30,7 @@ impl FeishuService {
         self.pairing_revision.fetch_add(1, Ordering::Relaxed);
         match saved {
             Ok(raw) => {
-                if let Err(err) = crate::private_file::write_private_file(&Self::config_path(&self.state_dir), &raw) {
+                if let Err(err) = fugue_conversations::private_file::write_private_file(&Self::config_path(&self.state_dir), &raw) {
                     warn!(error = %err, "could not save the Feishu settings with the new owner");
                 }
             }
@@ -90,7 +90,7 @@ impl FeishuService {
         };
         self.pairing_revision.fetch_add(1, Ordering::Relaxed);
         if let Ok(raw) = saved {
-            if let Err(err) = crate::private_file::write_private_file(&Self::config_path(&self.state_dir), &raw) {
+            if let Err(err) = fugue_conversations::private_file::write_private_file(&Self::config_path(&self.state_dir), &raw) {
                 warn!(error = %err, "could not save the Feishu settings after pairing");
             }
         }

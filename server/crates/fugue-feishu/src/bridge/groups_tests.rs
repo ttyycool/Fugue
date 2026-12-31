@@ -14,9 +14,10 @@ use tokio::sync::broadcast;
 
 use super::group_mentions::FeishuChatBot;
 use super::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use super::sync::track_a::{TrackAReading, TrackASource};
 use crate::im::FeishuDiscoveredChat;
-use crate::{FeishuService, ServerBridge};
+use crate::FeishuService;
+use fugue_conversations::ServerBridge;
+use fugue_conversations::track_a::{TrackAReading, TrackASource};
 
 const OWNER: &str = "ou_7d8a6e6df7621556ce0d21922b676706";
 const GUEST: &str = "ou_5c1d9e8f7a6b5c4d3e2f1a0b9c8d7e6f";
@@ -184,7 +185,7 @@ impl Drop for Fixture {
 }
 
 fn fixture_with(blocks: Vec<BlockSnapshot>, layout: &str) -> Fixture {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let dir = std::env::temp_dir().join(format!("fugue-feishu-groups-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     let bridge = Bridge::new(blocks);

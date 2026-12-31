@@ -119,7 +119,7 @@ mod tests {
         assert!(!fx.svc.get_config().web_terminal_relay_enabled);
 
         // Saved in the state directory: a restarted server reads the same.
-        let reloaded = FeishuService::new(fx.dir.join("state"), fx.bridge.clone() as std::sync::Arc<dyn crate::ServerBridge>);
+        let reloaded = FeishuService::new(fx.dir.join("state"), fx.bridge.clone() as std::sync::Arc<dyn fugue_conversations::ServerBridge>);
         let settings = BridgeSettings::from_config(&reloaded.get_config());
         assert!(settings.repost_finished_turn_cards);
         assert_eq!(settings.card_footer_extension_command, "echo hi");
@@ -168,7 +168,7 @@ mod tests {
         fx.svc.update_config(&json!({ "bridge": {
             "web_terminal_agents_skip_permissions": true, "show_card_usage": false, "multi_bot_policy": "actAsPrimary"
         } })).unwrap();
-        let reloaded = FeishuService::new(fx.dir.join("state"), fx.bridge.clone() as std::sync::Arc<dyn crate::ServerBridge>);
+        let reloaded = FeishuService::new(fx.dir.join("state"), fx.bridge.clone() as std::sync::Arc<dyn fugue_conversations::ServerBridge>);
         assert!(reloaded.has_saved_config());
         assert_eq!(reloaded.get_config().bridge.unwrap()["web_terminal_agents_skip_permissions"], json!(true), "kept as sent");
         assert_eq!(BridgeSettings::from_config(&reloaded.get_config()).default_launcher_agent, "claude");

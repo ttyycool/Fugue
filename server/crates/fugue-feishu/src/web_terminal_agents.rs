@@ -149,8 +149,8 @@ impl WebTerminalState {
 mod tests {
     use super::super::{nav_perform, Grant};
     use super::*;
-    use crate::ServerBridge;
     use anyhow::{anyhow, Result};
+    use fugue_conversations::ServerBridge;
     use fugue_protocol::{BlockSnapshot, LayoutNode, SessionSnapshot, WindowSnapshot};
     use parking_lot::Mutex;
     use tokio::sync::broadcast;

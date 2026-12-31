@@ -10,10 +10,10 @@
 //! script that records its arguments and environment, and this test plays its terminal UI.
 #![cfg(unix)]
 
+use fugue_conversations::dual_track::TranscriptTurnKind;
+use fugue_conversations::track_a::TrackASource;
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger};
 use fugue_feishu::bridge::sync::SyncTiming;
-use fugue_feishu::bridge::sync::track_a::TrackASource;
-use fugue_feishu::dual_track::TranscriptTurnKind;
 use fugue_protocol::{FeishuConfigDto, RpcRequest};
 use fugue_server::agent_quota::AgentQuotaStore;
 use fugue_server::app_server::supervisor::Launch;

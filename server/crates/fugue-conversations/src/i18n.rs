@@ -1,4 +1,4 @@
-//! The Feishu bridge's user-facing text, as the Mac app words it. The app keys its strings by
+//! The server's user-facing text, as the Mac app words it. The app keys its strings by
 //! their English source (`L("…")`) and translates them with
 //! `shared/resources/Localization/zh-Hans.lproj/Localizable.strings`; the server reads the same file
 //! (embedded at build time), so a card or message the server sends reads as the app's did.
@@ -41,25 +41,25 @@ impl Language {
 
 static LANGUAGE: RwLock<Language> = RwLock::new(Language::SimplifiedChinese);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
-    /// Unit tests run in parallel threads: a test's language is its own thread's, so one test
-    /// asking for English does not change another's Chinese texts.
-    static TEST_LANGUAGE: std::cell::Cell<Option<Language>> = const { std::cell::Cell::new(None) };
+    static THREAD_LANGUAGE: std::cell::Cell<Option<Language>> = const { std::cell::Cell::new(None) };
 }
 
 pub fn set_language(language: Language) {
-    #[cfg(test)]
-    TEST_LANGUAGE.with(|l| l.set(Some(language)));
-    #[cfg(not(test))]
-    {
-        *LANGUAGE.write() = language;
-    }
+    *LANGUAGE.write() = language;
+}
+
+/// Unit tests run in parallel threads: a test's language is its own thread's, so one test
+/// asking for English does not change another's Chinese texts.
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_thread_language(language: Language) {
+    THREAD_LANGUAGE.with(|l| l.set(Some(language)));
 }
 
 pub fn language() -> Language {
-    #[cfg(test)]
-    if let Some(language) = TEST_LANGUAGE.with(|l| l.get()) {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(language) = THREAD_LANGUAGE.with(|l| l.get()) {
         return language;
     }
     *LANGUAGE.read()

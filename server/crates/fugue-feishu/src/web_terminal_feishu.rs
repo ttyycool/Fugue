@@ -132,7 +132,7 @@ pub(super) async fn perform(state: &WebTerminalState, owner: bool, request: &Val
             let Some(target) = block(&field("pane")) else { return NavOutcome::failure("gone", StatusCode::NOT_FOUND) };
             // As the app's: only a coding agent's pane streams.
             if !crate::bridge::sync::block_runs_agent(&target) {
-                return refused(crate::i18n::l("Only coding agent panes are synced to Feishu."));
+                return refused(fugue_conversations::i18n::l("Only coding agent panes are synced to Feishu."));
             }
             sync_now(&service, &target.block_id).await
         }
@@ -155,7 +155,7 @@ async fn sync_now(service: &Arc<FeishuService>, block_id: &str) -> NavOutcome {
     service.save_topics();
     match result {
         Ok(Some(_)) => NavOutcome::ok(),
-        Ok(None) => refused(crate::i18n::l("Could not bind this pane to a Feishu topic.")),
+        Ok(None) => refused(fugue_conversations::i18n::l("Could not bind this pane to a Feishu topic.")),
         Err(error) => refused(error.to_string()),
     }
 }

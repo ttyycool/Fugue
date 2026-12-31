@@ -410,7 +410,7 @@ fn an_antigravity_is_known_by_the_folder_its_options_name() {
         let own = |said: &str| said.contains(&format!("Said in {folder}."));
         wait_for("its conversation", || own(&rpc(&state, "block.transcript", json!({ "block_id": id })).to_string()).then_some(()));
         // A Feishu card's text.
-        use fugue_feishu::bridge::sync::track_a::{AgentFilesTrackA, TrackASource};
+        use fugue_conversations::track_a::{AgentFilesTrackA, TrackASource};
         let card = format!("{:?}", AgentFilesTrackA.read(&state.get_block(id).unwrap().snapshot(), false).unwrap());
         assert!(own(&card), "{card}");
         wait_for("its title", || (block(&state, id)["agent_title"] == title).then_some(()));

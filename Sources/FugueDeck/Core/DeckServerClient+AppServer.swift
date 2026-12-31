@@ -130,7 +130,7 @@ extension DeckServerClient {
         // present. Esc requests turn/interrupt and leaves that draft intact.
         let input = Self.keySequence(cli ? "escape" : "ctrl+c")
         // `interrupt`: the server also deletes the prompt Claude Code puts back into its input box
-        // then (`fugue_feishu::interrupt`); an older server writes the key alone.
+        // then (`fugue_conversations::interrupt`); an older server writes the key alone.
         _ = try await rpcRaw(method: "block.write", params: ["block_id": id, "data": input, "interrupt": true], timeout: 4)
         if cli && sendHint {
             // Esc has many meanings in a terminal. Only this explicit Stop

@@ -21,9 +21,9 @@ use uuid::Uuid;
 
 use super::auth;
 use crate::card20;
-use crate::i18n::l;
 use crate::inbound::{FeishuAttachmentKind, FeishuFileReference, FeishuInboundMessage};
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 /// The feature string: the server downloads the images, files and voice messages sent to the
 /// bot (and those of the messages a reply quotes) into prompts.
@@ -66,21 +66,21 @@ impl DownloadError {
                     l("Attachment message is missing a valid message_id or file_key.")
                 }
             }
-            Self::HttpStatus(code) if *code == 401 || *code == 403 => crate::lf!(
+            Self::HttpStatus(code) if *code == 401 || *code == 403 => fugue_conversations::lf!(
                 &format!("Feishu denied {what} download (HTTP %d). Check that the bot has the im:resource permission."),
                 i64::from(*code)
             ),
-            Self::HttpStatus(code) => crate::lf!(&format!("Feishu {what} download failed with HTTP %d."), i64::from(*code)),
-            Self::UnexpectedContentType(raw) => crate::lf!(
+            Self::HttpStatus(code) => fugue_conversations::lf!(&format!("Feishu {what} download failed with HTTP %d."), i64::from(*code)),
+            Self::UnexpectedContentType(raw) => fugue_conversations::lf!(
                 "Feishu returned a non-image response (%@). Check that the bot has the im:resource permission.",
                 if raw.is_empty() { "unknown" } else { raw.as_str() }
             ),
             Self::TooLarge(max) => {
                 let mb = (max / 1_048_576).max(1) as i64;
                 if image {
-                    crate::lf!("Image exceeds the %d MB size limit.", mb)
+                    fugue_conversations::lf!("Image exceeds the %d MB size limit.", mb)
                 } else {
-                    crate::lf!("Attachment exceeds the %d MB size limit.", mb)
+                    fugue_conversations::lf!("Attachment exceeds the %d MB size limit.", mb)
                 }
             }
             Self::EmptyBody => {
@@ -92,9 +92,9 @@ impl DownloadError {
             }
             Self::Storage(detail) => {
                 if image {
-                    crate::lf!("Failed to save downloaded image locally: %@", detail.as_str())
+                    fugue_conversations::lf!("Failed to save downloaded image locally: %@", detail.as_str())
                 } else {
-                    crate::lf!("Failed to save downloaded attachment locally: %@", detail.as_str())
+                    fugue_conversations::lf!("Failed to save downloaded attachment locally: %@", detail.as_str())
                 }
             }
             Self::Unsupported => {
@@ -323,7 +323,7 @@ pub fn sweep_stale_files(dir: &Path, max_age: Duration, now: SystemTime) {
 
 fn write_new_private(path: &Path, bytes: &[u8]) -> Result<(), DownloadError> {
     use std::io::Write;
-    let result = crate::private_file::open_private(path).and_then(|mut f| f.write_all(bytes));
+    let result = fugue_conversations::private_file::open_private(path).and_then(|mut f| f.write_all(bytes));
     if let Err(err) = result {
         let _ = std::fs::remove_file(path);
         return Err(DownloadError::Storage(err.to_string()));

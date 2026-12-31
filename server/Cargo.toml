@@ -6,6 +6,7 @@ members = [
     "crates/fugue-agents",
     "crates/fugue-vt",
     "crates/fugue-pty",
+    "crates/fugue-conversations",
     "crates/fugue-feishu",
     "crates/fugue-server",
     "crates/fugue-cli",

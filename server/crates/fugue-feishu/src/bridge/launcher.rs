@@ -26,11 +26,12 @@ use super::launcher_card::{
 use super::settings::BridgeSettings;
 use super::topics::SessionLayout as TopicLayout;
 use crate::card20::{self, AgentActivityState as CardState, LauncherOption, SessionLayout, TopicRootCardInput};
-use crate::i18n::l;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::lf;
 use crate::schedule::types::LauncherAgent;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
+use fugue_conversations::named_images::home_dir;
 
 /// The feature string `server.version` lists: the server answers the owner's new messages with
 /// its launcher (contract for the app: it is not offered them any more).
@@ -219,7 +220,7 @@ pub struct RelayDraft {
     pub source_agent_name: String,
     pub source_workspace_name: String,
     pub source_display_path: String,
-    pub role: super::relay::AgentRelayRolePreset,
+    pub role: fugue_conversations::agent_relay::AgentRelayRolePreset,
 }
 
 /// `FeishuLauncherAgent.suggestedPartner`: another agent than the source's when the source is
@@ -227,9 +228,9 @@ pub struct RelayDraft {
 pub fn suggested_partner(
     source_agent_name: &str,
     preferred: LauncherAgent,
-) -> (LauncherAgent, super::relay::AgentRelayRolePreset) {
-    use super::relay::AgentRelayRolePreset as Role;
-    let detected = super::relay::AgentRelayHarness::from_agent_name(source_agent_name)
+) -> (LauncherAgent, fugue_conversations::agent_relay::AgentRelayRolePreset) {
+    use fugue_conversations::agent_relay::AgentRelayRolePreset as Role;
+    let detected = fugue_conversations::agent_relay::AgentRelayHarness::from_agent_name(source_agent_name)
         .and_then(|h| LauncherAgent::parse(h.agent_id()));
     let agent = match detected {
         Some(source) if source == preferred => {
@@ -243,7 +244,7 @@ pub fn suggested_partner(
 
 /// The role options of the relay card (`"<badge> · <label>"`).
 fn relay_role_options() -> Vec<LauncherOption> {
-    use super::relay::AgentRelayRolePreset as Role;
+    use fugue_conversations::agent_relay::AgentRelayRolePreset as Role;
     [Role::ImplementPlan, Role::ReviewAndTest, Role::ContinueTask, Role::DebugFailure]
         .iter()
         .map(|r| LauncherOption { value: r.raw().into(), label: format!("{} · {}", l(r.badge()), l(r.label())) })
@@ -324,18 +325,12 @@ impl LauncherState {
         }
         memory.default_agent = Some(agent);
         if let Ok(raw) = serde_json::to_vec_pretty(&*memory) {
-            let _ = crate::private_file::write_private_file(&self.memory_path, &raw);
+            let _ = fugue_conversations::private_file::write_private_file(&self.memory_path, &raw);
         }
     }
 }
 
 // MARK: - Paths
-
-pub fn home_dir() -> String {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default()
-}
 
 /// `abbreviateHomePath`.
 pub fn abbreviate_home(path: &str) -> String {
@@ -566,7 +561,7 @@ impl FeishuService {
             .find(|s| s.session_id == block.session_id)
             .map(|s| s.label.clone())
             .unwrap_or_default();
-        let agent_name = crate::dual_track::detect_agent_name(&block.program_name, &block.title);
+        let agent_name = fugue_conversations::dual_track::detect_agent_name(&block.program_name, &block.title);
         let mut draft = self.default_launcher_draft("", &msg.chat_id, &msg.chat_type, &msg.sender_open_id, &instruction);
         let (agent, role) = suggested_partner(&agent_name, draft.selected_agent);
         draft.selected_agent = agent;
@@ -599,11 +594,11 @@ impl FeishuService {
         &self,
         relay: &RelayDraft,
         target: LauncherAgent,
-        role: super::relay::AgentRelayRolePreset,
+        role: fugue_conversations::agent_relay::AgentRelayRolePreset,
         instruction: &str,
         target_cwd: &str,
     ) -> Option<String> {
-        use super::relay::*;
+        use fugue_conversations::agent_relay::*;
         let block = self.bridge.get_block(&relay.source_block_id).filter(|b| b.exited.is_none())?;
         let plain = self.bridge.capture_plain(&block.block_id, true).unwrap_or_default();
         let lines: Vec<&str> = plain.lines().collect();
@@ -628,7 +623,7 @@ impl FeishuService {
         };
         let target_cwd = target_cwd.to_string();
         tokio::task::spawn_blocking(move || {
-            let transcript = relay_transcript_from_structured(&crate::dual_track::extract_structured_transcript(&block, &viewport));
+            let transcript = relay_transcript_from_structured(&fugue_conversations::dual_track::extract_structured_transcript(&block, &viewport));
             let source = AgentRelaySource { transcript, ..source };
             let packet = build_packet(source, &AgentRelayPreferences::standard(), &request, &SystemGit::default());
             let same_dir = std::fs::canonicalize(&packet.cwd).ok() == std::fs::canonicalize(&target_cwd).ok();
@@ -917,7 +912,7 @@ impl FeishuService {
         draft.custom_session_name = session_name.clone();
         if let Some(relay) = draft.relay.as_mut() {
             let raw_role = form("relay_role", relay.role.raw());
-            if let Some(role) = super::relay::AgentRelayRolePreset::ALL.iter().find(|r| r.raw() == raw_role) {
+            if let Some(role) = fugue_conversations::agent_relay::AgentRelayRolePreset::ALL.iter().find(|r| r.raw() == raw_role) {
                 relay.role = *role;
             }
         }
@@ -1207,14 +1202,14 @@ mod tests {
 
     #[test]
     fn effort_labels() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
         assert_eq!(effort_display_label("xhigh"), "Extra High");
         assert_eq!(effort_display_label("super-fast"), "Super Fast");
     }
 
     #[test]
     fn the_card_lists_sessions_models_and_efforts_and_corrects_stale_choices() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
         let sessions = vec![session("s1", "Work", "/tmp", 2), session("s2", "Play", "/var", 1)];
         let catalog = vec![model("gpt-a", &["low", "high"], true, true)];
         let mut d = draft(LauncherAgent::Codex);

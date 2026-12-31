@@ -10,7 +10,7 @@
 //! - [`ClaudeLogTail`]: reads only appended bytes (offset, file identity, truncation), at most
 //!   [`BACKLOG_BYTES`] of backlog when it attaches and [`MAX_APPEND_BYTES`] per read.
 //!
-//! The pending-question parser is the one `fugue-feishu`'s transcript uses (moved here from
+//! The pending-question parser is the one `fugue-conversations`'s transcript uses (moved here from
 //! `dual_track`), so the card and the activity cannot disagree.
 
 use crate::facts::LogFacts;

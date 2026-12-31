@@ -29,11 +29,8 @@ mod own_message;
 pub mod pane;
 pub(crate) mod share;
 mod shown;
-pub mod statusline;
 pub mod stream_buffer;
 pub mod title;
-pub mod track_a;
-pub mod usage;
 
 #[cfg(test)]
 mod tests;
@@ -52,14 +49,13 @@ use tracing::{info, warn};
 
 use self::images::CardTarget;
 use self::stream_buffer::TerminalStreamBuffer;
-use self::track_a::{render_virtual_screen, AgentFilesTrackA, TrackAReading, TrackASource};
 use super::auth::{resolved_mention_open_id, FeishuAuthSettings, FeishuReceiveIdType};
-use super::card_footer::{build_footer, compact_model_name, FooterContext, FooterExtensionCache, FooterExtensionConfig, UsageSnapshot};
+use super::card_footer::{build_footer, compact_model_name, FooterContext, FooterExtensionCache, FooterExtensionConfig};
 use super::classifier::{classify_normalized_lines, segment_classified_for_feishu_cards, ClassifiedSegment, OutputCategory, OutputDisplayOptions, SegmentOptions};
 use super::segment_card::{build_terminal_segment_card_object, CursorPendingQuestion, CursorQuestionOption, TerminalSegmentCardInput};
 use super::segmenter::{
     extract_boxed_callout_inner, extract_clean_and_activity_tail_lines, is_horizontal_border_line, is_slash_clear_command,
-    is_slash_resume_command, is_tool_header_body, last_top_level_user_prompt_index, trim_hws, trim_ws_nl,
+    is_slash_resume_command, is_tool_header_body, last_top_level_user_prompt_index,
 };
 use super::settings::{BridgeSettings, GroupLayout};
 use super::topics::{
@@ -67,8 +63,11 @@ use super::topics::{
     SegmentSignatureInput, SessionKeySources, SessionLayout, ShownRecord, TopicActivityState, TopicBinding, SHA256_PREFIX,
 };
 use crate::card20::{self, AgentActivityState as CardState, TopicRootCardInput};
-use crate::dual_track;
 use crate::FeishuService;
+use fugue_conversations::{dual_track, statusline};
+use fugue_conversations::text::{trim_hws, trim_ws_nl};
+use fugue_conversations::track_a::{self, render_virtual_screen, AgentFilesTrackA, TrackAReading, TrackASource};
+use fugue_conversations::usage::UsageSnapshot;
 
 /// The feature fugue-server lists in `server.version` once it streams every topic itself.
 pub const FEATURE: &str = "feishu_sync.v1";
@@ -2884,7 +2883,7 @@ impl FeishuService {
             let card = if resume {
                 let text = format!(
                     "› {trimmed}\n{}",
-                    crate::i18n::l("Resume command sent to terminal. Historical messages are skipped; only new messages after resuming will sync here.")
+                    fugue_conversations::i18n::l("Resume command sent to terminal. Historical messages are skipped; only new messages after resuming will sync here.")
                 );
                 SegmentCard {
                     agent_name: &agent_name,
@@ -3142,7 +3141,7 @@ impl FeishuService {
             self.type_claude_answer(&block_id, chunks).await;
         } else {
             // A card callback: text of the user's own waits for the picker's field briefly.
-            let timing = crate::agent_input::SubmitTiming { deadline: crate::CARD_SUBMIT_DEADLINE, ..crate::agent_input::SubmitTiming::for_text("") };
+            let timing = fugue_conversations::agent_input::SubmitTiming { deadline: crate::CARD_SUBMIT_DEADLINE, ..fugue_conversations::agent_input::SubmitTiming::for_text("") };
             let _ = self.type_picker_answer(&block_id, chunks, timing).await;
         }
         self.request_sync(&block_id);
@@ -3194,7 +3193,7 @@ impl FeishuService {
 }
 
 fn truncate_label(text: &str, max: usize) -> String {
-    card20::truncate_inline(text, max)
+    fugue_conversations::text::truncate_inline(text, max)
 }
 
 /// `defaultTarget`: the chat auto-bound topics go to and its kind.

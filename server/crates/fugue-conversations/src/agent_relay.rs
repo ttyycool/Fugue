@@ -15,8 +15,8 @@
 //! Character counts (`truncate_inline`) are Unicode scalar counts; Swift counts grapheme
 //! clusters. They differ only for combining sequences (e.g. `⚠️`, flags).
 
-use crate::bridge::segmenter::{is_nl, strip_private_use_glyphs, trim_hws, trim_ws_nl};
-use crate::card20::truncate_inline;
+use crate::text::{is_nl, strip_private_use_glyphs, trim_hws, trim_ws_nl};
+use crate::text::truncate_inline;
 use crate::dual_track::{
     StructuredTranscriptSnapshot, TimelineStepKind, ToolSummary, TranscriptTurn, TranscriptTurnKind,
 };
@@ -1280,5 +1280,5 @@ pub fn build_packet(
 }
 
 #[cfg(test)]
-#[path = "relay_tests.rs"]
+#[path = "agent_relay_tests.rs"]
 mod tests;

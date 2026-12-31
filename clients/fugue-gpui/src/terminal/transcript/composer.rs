@@ -7,7 +7,7 @@ pub(crate) struct Snapshot {
     pub hosted: Option<String>,
     pub access_provider: Option<String>,
     pub permissions: Option<fugue_agents::app_server::ThreadPermissions>,
-    pub goal: Option<fugue_feishu::dual_track::GoalStateSnapshot>,
+    pub goal: Option<fugue_conversations::dual_track::GoalStateSnapshot>,
     pub goal_thread: Option<String>,
     pub source_path: Option<String>,
     pub tail: earlier::Tail,
@@ -81,7 +81,7 @@ impl Snapshot {
         }
         result.goal_thread =
             field(&data["conversation_id"]).or_else(|| field(&data["source_path"]));
-        result.goal = serde_json::from_value::<fugue_feishu::dual_track::GoalStateSnapshot>(
+        result.goal = serde_json::from_value::<fugue_conversations::dual_track::GoalStateSnapshot>(
             data["goal_state"].clone(),
         )
         .ok()
@@ -170,7 +170,7 @@ impl Target {
             let path = rollout_path(&home, id)?;
             let mut tail = earlier::Tail::default();
             let messages = read_rollout(&path, id, Some(&mut tail))?;
-            let pending = fugue_feishu::dual_track::codex_pending_question_in_log(&path, "codex");
+            let pending = fugue_conversations::dual_track::codex_pending_question_in_log(&path, "codex");
             let mut state = Snapshot::default();
             if let Some(question) = pending {
                 state = Snapshot::read(&json!({"conversation_id":id,"pending_question":question}));
@@ -180,7 +180,7 @@ impl Target {
             state.goal_thread = Some(id.to_string());
             state.conversation_id = Some(id.to_string());
             state.source_path = Some(path.to_string_lossy().into_owned());
-            state.goal = fugue_feishu::dual_track::logged_goal("track_a_codex", &path);
+            state.goal = fugue_conversations::dual_track::logged_goal("track_a_codex", &path);
             return Some((Some(messages), state));
         }
         None

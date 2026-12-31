@@ -9,9 +9,9 @@ use crate::card20::{
     make_form_element, make_input_element, make_markdown_element, make_select_static_element, Element,
     FeishuCard20, LauncherOption, MAX_HEADER_TITLE_LENGTH,
 };
-use crate::i18n::l;
-use crate::lf;
 use crate::redact::redact_sensitive_audit_patterns;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 /// `AgentModelValidation.defaultModelSentinel` / `customModelSentinel` / `defaultEffortSentinel`.
 pub const DEFAULT_MODEL: &str = "default";
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn a_prompt_changes_the_submit_title_and_is_redacted() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
         let mut i = input();
         let empty = build_session_launcher_card_object(&i);
         assert!(texts(&empty).contains("Create & Open Thread"));
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn a_relay_card_names_its_source_and_offers_the_handoff_role() {
-        crate::i18n::set_language(crate::i18n::Language::English);
+        fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
         let mut i = input();
         i.relay_source = Some(RelaySourceCardContext {
             source_agent_name: "Claude Code".into(),

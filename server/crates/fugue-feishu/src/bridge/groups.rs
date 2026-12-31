@@ -33,14 +33,14 @@ use super::slash::{self, PrimaryBotCommand};
 use super::sync::share::binding_streams_into;
 use super::sync::{block_runs_agent, NewTopic};
 use super::topics::{GroupBinding, SessionLayout, TopicBinding};
-use crate::own_command::OwnCommandError;
 use crate::card20::{self, AgentActivityState as CardState, LauncherOption, TopicRootCardInput};
-use crate::i18n::l;
 use crate::im::FeishuDiscoveredChat;
 use crate::inbound::{FeishuInboundCardAction, FeishuInboundMessage};
-use crate::lf;
 use crate::schedule::types::LauncherAgent;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
+use fugue_conversations::own_command::OwnCommandError;
 
 #[path = "group_follow.rs"]
 mod follow;
@@ -236,7 +236,7 @@ pub(crate) fn block_display_name(block: &BlockSnapshot, window_label: &str, sess
 
 /// A launcher agent from an agent's display name (`CodingAgent.detect(text:)`).
 fn launcher_agent_named(name: &str) -> Option<LauncherAgent> {
-    super::relay::AgentRelayHarness::from_agent_name(name).and_then(|h| LauncherAgent::parse(h.agent_id()))
+    fugue_conversations::agent_relay::AgentRelayHarness::from_agent_name(name).and_then(|h| LauncherAgent::parse(h.agent_id()))
 }
 
 /// One live terminal with its names (`bindablePanes`' entries).

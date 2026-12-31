@@ -30,8 +30,8 @@ use super::shell::{CommandLine, ShellKind, Word};
 use crate::state::{BlockActor, ServerState};
 use crate::state_dirs::Platform;
 use anyhow::{anyhow, bail, Result};
-use fugue_feishu::lf;
-use fugue_feishu::own_command::OwnCommandError;
+use fugue_conversations::lf;
+use fugue_conversations::own_command::OwnCommandError;
 use fugue_protocol::AgentId;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -136,14 +136,14 @@ fn catalog(state: &Arc<ServerState>, params: &Value) -> Result<Value> {
 /// The provider the Codex conversation in a tab runs on: its hosted thread's log, else the log
 /// found for its process. None for another agent's tab and one without a conversation yet.
 fn codex_provider_of(state: &Arc<ServerState>, block_id: &str) -> Option<String> {
-    use fugue_feishu::codex_lookup::{codex_data_dir, find_rollout, rollout_provider};
+    use fugue_conversations::codex_lookup::{codex_data_dir, find_rollout, rollout_provider};
     let block = state.get_block(block_id)?;
     let hosted = state.app_server_if_started().and_then(|h| h.tracker(&block.id)).and_then(|t| t.thread_id().map(String::from));
     let hosted = hosted.and_then(|thread| {
         let sessions = codex_data_dir("codex", |name| std::env::var_os(name))?.join("sessions");
         rollout_provider(&find_rollout(&sessions, &thread.to_lowercase())?)
     });
-    hosted.or_else(|| fugue_feishu::dual_track::codex_block_provider(&block.snapshot()))
+    hosted.or_else(|| fugue_conversations::dual_track::codex_block_provider(&block.snapshot()))
 }
 
 /// `codex_provider`: the provider to list Codex's models for, else the one its config names.
@@ -267,7 +267,7 @@ pub fn launch_options(params: &Value) -> Result<LaunchOptions> {
         skip_update_check: bool_arg(params, "skip_update_check").unwrap_or(false),
         agy_settings: str_arg(params, "agy_settings").map(String::from),
         executable: None,
-        agent_command: fugue_feishu::schedule::agent_command::normalized(str_arg(params, "agent_command").unwrap_or(""))?,
+        agent_command: fugue_conversations::agent_command::normalized(str_arg(params, "agent_command").unwrap_or(""))?,
     })
 }
 

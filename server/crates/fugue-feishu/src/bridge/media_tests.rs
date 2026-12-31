@@ -106,7 +106,7 @@ fn file_names_are_sanitized_and_upload_types_inferred() {
 
 #[test]
 fn prompts_name_images_files_and_voice_messages_as_the_app_does() {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let file = DownloadedAttachment {
         path: "/m/a/1234-design.pdf".into(),
         file_name: "design.pdf".into(),
@@ -177,11 +177,11 @@ fn saved_media_are_private_and_stale_files_are_swept() {
 
 #[test]
 fn download_errors_read_as_the_apps() {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     assert!(DownloadError::HttpStatus(403).describe(true).contains("im:resource"));
     assert_eq!(DownloadError::TooLarge(50 * 1_048_576).describe(false), "Attachment exceeds the 50 MB size limit.");
     assert_eq!(DownloadError::HttpStatus(500).describe(false), "Feishu attachment download failed with HTTP 500.");
-    crate::i18n::set_language(crate::i18n::Language::SimplifiedChinese);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::SimplifiedChinese);
     assert!(DownloadError::HttpStatus(403).describe(false).contains("飞书拒绝下载附件"));
 }
 

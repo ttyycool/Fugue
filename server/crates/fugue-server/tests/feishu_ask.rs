@@ -6,9 +6,9 @@
 #![cfg(unix)]
 
 use fugue_cli::state_dir::Env;
+use fugue_conversations::statusline;
 use fugue_feishu::bridge::card_footer::build_footer;
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use fugue_feishu::bridge::sync::statusline;
 use fugue_protocol::{FeishuConfigDto, RpcRequest};
 use fugue_server::legacy_control::serve_legacy_control;
 use fugue_server::rpc::handle_rpc;
@@ -127,7 +127,7 @@ async fn scratch(tag: &str, enabled: bool) -> Scratch {
         language: Some("en".into()),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
 

@@ -271,7 +271,7 @@ async fn a_task_starts_its_agent_with_the_users_alias_function_or_script() {
     let (taken_over, picked) = tokio::join!(futures_util::future::join_all(taken_over), picks);
     for (name, (outcome, detail, agent)) in taken_over {
         assert_eq!((outcome.as_str(), agent.as_deref()), ("failed", None), "{name}: {detail}");
-        assert_eq!(detail, fugue_feishu::i18n::l("Agent did not start."), "{name}");
+        assert_eq!(detail, fugue_conversations::i18n::l("Agent did not start."), "{name}");
     }
     let (_, (outcome, detail, agent)) = picked;
     assert_eq!((outcome.as_str(), agent.as_deref()), ("completed", Some("claude")), "{detail}");

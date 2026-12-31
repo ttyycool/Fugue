@@ -125,7 +125,7 @@ impl ServerBridge for Panels {
         Ok(())
     }
     fn capture_plain(&self, _: &str, _: bool) -> anyhow::Result<String> {
-        Ok(crate::web_terminal::vt_rows(&self.screen()).0)
+        Ok(crate::agent_screen::vt_rows(&self.screen()).0)
     }
     fn capture_viewport(&self, id: &str, trim: bool) -> anyhow::Result<String> {
         // The end of it, as a screen that a long answer ran out of.

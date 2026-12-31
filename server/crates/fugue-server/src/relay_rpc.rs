@@ -14,7 +14,7 @@
 //! client's, is broadcast as event `relay.noted` (the record, with the source pane's session).
 
 use crate::state::ServerState;
-use fugue_feishu::bridge::relay::AgentRelayRecord;
+use fugue_conversations::agent_relay::AgentRelayRecord;
 use serde_json::{json, Value};
 use std::sync::Arc;
 

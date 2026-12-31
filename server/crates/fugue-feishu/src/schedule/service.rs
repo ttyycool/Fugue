@@ -23,10 +23,11 @@ use super::tab_cleanup::TabCleanupSnapshot;
 use super::title;
 use super::types::{CalendarDayType, LauncherAgent, ScheduleSettings, ScheduleTarget, ScheduleTrigger};
 use crate::card20::{self, AgentActivityState as CardState, SessionLayout, TopicRootCardInput};
-use crate::i18n::l;
-use crate::{lf, private_file, FeishuService};
+use crate::FeishuService;
 use anyhow::{anyhow, bail, Result};
 use chrono::{DateTime, TimeZone, Utc};
+use fugue_conversations::i18n::l;
+use fugue_conversations::{lf, private_file};
 use fugue_protocol::{FeishuConfigDto, Phase};
 use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
@@ -821,7 +822,7 @@ impl ScheduleHost for FeishuScheduleHost {
                 settings.default_time_zone.as_deref(),
                 &system,
                 request.run_number,
-                Some(crate::i18n::language()),
+                Some(fugue_conversations::i18n::language()),
             );
 
             if task.delivery_mode == DeliveryMode::NotifyOnly {

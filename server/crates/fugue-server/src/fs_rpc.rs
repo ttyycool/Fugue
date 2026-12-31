@@ -20,7 +20,7 @@
 
 use crate::state::ServerState;
 use anyhow::{anyhow, bail, Result};
-use fugue_feishu::folder_wait::within;
+use fugue_conversations::folder_wait::within;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::collections::HashMap;

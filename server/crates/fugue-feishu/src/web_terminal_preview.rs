@@ -22,9 +22,9 @@
 //! direct connection. Every request is one connection (`Connection: close`).
 
 use super::{deck_ui, mount_prefix, random_token, render_error_page, NavOutcome, WebTerminalState};
-use crate::folder_wait::within_async;
 use crate::relay_client::RelayPreviewInfo;
 use axum::http::{HeaderMap, StatusCode};
+use fugue_conversations::folder_wait::within_async;
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

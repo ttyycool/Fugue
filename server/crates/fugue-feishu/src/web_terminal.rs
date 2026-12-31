@@ -58,8 +58,6 @@ pub mod deck;
 mod deck_images;
 #[path = "web_terminal_deck_ui.rs"]
 mod deck_ui;
-pub(crate) use deck_cards::{cursor_bar_text, empty_box, InputBoxHeld};
-pub(crate) use deck_ui::{agent_id, claude_box, claude_box_text, queue_shown, read_input_box, shown_rows, vt_rows, ClaudeBox};
 #[path = "web_terminal_deck_cards.rs"]
 mod deck_cards;
 #[path = "web_terminal_icons.rs"]
@@ -73,7 +71,6 @@ pub mod preview;
 #[path = "web_terminal_diag.rs"]
 mod diag;
 use crate::web_terminal_i18n;
-use crate::ServerBridge;
 use axum::body::Body;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{FromRequestParts, OriginalUri, Path, Query, RawQuery, Request, State};
@@ -82,6 +79,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
 use chrono::Utc;
+use fugue_conversations::ServerBridge;
 use fugue_protocol::{
     BlockMetaPayload, BlockSnapshot, FeishuWebTerminalLinkDto, Frame, FrameKind, LayoutNode,
     SessionSnapshot, SnapshotBeginPayload,
@@ -187,7 +185,7 @@ pub struct WebTerminalState {
     feishu_service: std::sync::OnceLock<std::sync::Weak<crate::FeishuService>>,
     /// The relays the pages made and clients told of (`relay.note`), newest first (`relay`:
     /// Return Findings finds a pane's partner).
-    relays: Mutex<Vec<crate::bridge::relay::AgentRelayRecord>>,
+    relays: Mutex<Vec<fugue_conversations::agent_relay::AgentRelayRecord>>,
     /// The preview origin's tickets and capabilities (`preview`).
     preview: preview::PreviewState,
     /// The images its pages' conversations name (`deck_images`).

@@ -128,7 +128,7 @@ final class LocalControlRemoteHostTests: XCTestCase {
                 let value = try router.call("block.method", ["block_id": block, "method": method, "args": args])
                 return try XCTUnwrap(value as? [String: Any], "\(method) returned \(value)")
             }
-            // The server's own structured transcript (`fugue_feishu::dual_track`), not the screen.
+            // The server's own structured transcript (`fugue_conversations::dual_track`), not the screen.
             let transcript = try call("transcript", f.remoteBlockID)
             XCTAssertNotNil(transcript["source"] as? String)
             XCTAssertNotNil(transcript["turns"] as? [Any])

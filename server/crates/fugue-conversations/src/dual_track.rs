@@ -861,7 +861,7 @@ fn try_extract_structured_turns(block: &BlockSnapshot) -> Option<(String, String
             // sync keeps user turn ids in memory only (`TranscriptFeed`), fixed again on each
             // start: a server that read the compact file before an upgrade neither replays nor
             // skips a turn when it reads the full one after
-            // (`bridge::sync::tests::an_upgrade_onto_the_full_agy_log_neither_replays_nor_skips_turns`).
+            // (fugue-feishu's `bridge::sync::tests::an_upgrade_onto_the_full_agy_log_neither_replays_nor_skips_turns`).
             let transcript = crate::deck_log::agy::log_path(&logs.join(fugue_agents::logs::agy::FULL_TRANSCRIPT));
             if transcript.is_file() {
                 return Some((
@@ -1039,8 +1039,8 @@ fn shaped_turns(turns: &[crate::deck_log::Turn]) -> Vec<TranscriptTurn> {
 }
 
 /// Tests' reading of a log, as `try_extract_structured_turns` reads it.
-#[cfg(test)]
-pub(crate) fn log_turns_for_test(kind: &str, path: &Path) -> Option<Vec<TranscriptTurn>> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn log_turns_for_test(kind: &str, path: &Path) -> Option<Vec<TranscriptTurn>> {
     let kind = match kind {
         "claude" => DeckLog::Claude,
         "codex" => DeckLog::Codex,
@@ -2913,7 +2913,7 @@ Do you want to proceed? [y/N]";
             ]
         );
         assert_eq!(
-            crate::bridge::sync::track_a::render_virtual_screen(&turns, true),
+            crate::track_a::render_virtual_screen(&turns, true),
             vec![
                 "> why is it broken?",
                 "",

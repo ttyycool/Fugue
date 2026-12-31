@@ -158,7 +158,7 @@ pub fn load_or_create_tunnel_identity(
             if id.tunnel_id != *wanted {
                 id.tunnel_id = wanted.clone();
                 if let Ok(bytes) = serde_json::to_vec_pretty(&id) {
-                    let _ = crate::private_file::write_private_file(&path, &bytes);
+                    let _ = fugue_conversations::private_file::write_private_file(&path, &bytes);
                 }
             }
         }
@@ -179,7 +179,7 @@ pub fn load_or_create_tunnel_identity(
     let secret = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let identity = PersistedTunnelIdentity { tunnel_id, secret };
     if let Ok(bytes) = serde_json::to_vec_pretty(&identity) {
-        let _ = crate::private_file::write_private_file(&path, &bytes);
+        let _ = fugue_conversations::private_file::write_private_file(&path, &bytes);
     }
     identity
 }
@@ -200,7 +200,7 @@ pub fn adopt_tunnel_identity(state_dir: &Path, tunnel_id: &str, secret: &str) ->
     }
     let identity = PersistedTunnelIdentity { tunnel_id, secret: secret.to_string() };
     let bytes = serde_json::to_vec_pretty(&identity)?;
-    crate::private_file::write_private_file(&state_dir.join("relay-tunnel.json"), &bytes)?;
+    fugue_conversations::private_file::write_private_file(&state_dir.join("relay-tunnel.json"), &bytes)?;
     Ok(identity)
 }
 

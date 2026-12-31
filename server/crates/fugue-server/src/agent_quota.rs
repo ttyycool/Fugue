@@ -740,7 +740,7 @@ pub fn parse_codex_rollout_file(path: &Path, fallback_ms: i64) -> Option<AgentQu
     };
     let text = String::from_utf8_lossy(slice);
     parse_codex_rollout_lines(&text, fallback_ms).filter(|snap| {
-        snap.has_quota() || fugue_feishu::codex_lookup::rollout_provider(path).is_none_or(|provider| provider == CODEX_PROVIDER)
+        snap.has_quota() || fugue_conversations::codex_lookup::rollout_provider(path).is_none_or(|provider| provider == CODEX_PROVIDER)
     })
 }
 

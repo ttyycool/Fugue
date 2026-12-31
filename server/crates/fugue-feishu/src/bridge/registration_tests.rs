@@ -42,7 +42,7 @@ fn the_addons_are_gzipped_url_safe_json_with_the_setup_plan() {
 
 #[test]
 fn the_link_is_decorated_for_a_new_bot_or_a_top_up() {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     let raw = "https://accounts.feishu.cn/oauth/v1/app/registration?user_code=ABCD&clientID=old";
     let created = decorate_verification_uri(raw, None);
     assert_eq!(query_value(&created, "user_code").as_deref(), Some("ABCD"));
@@ -60,7 +60,7 @@ fn the_link_is_decorated_for_a_new_bot_or_a_top_up() {
 
 #[test]
 fn poll_answers_are_read_as_the_app_does() {
-    crate::i18n::set_language(crate::i18n::Language::English);
+    fugue_conversations::i18n::set_thread_language(fugue_conversations::i18n::Language::English);
     assert_eq!(parse_poll(&json!({"error": "authorization_pending"})), PollOutcome::Pending { tenant_brand: None });
     assert_eq!(
         parse_poll(&json!({"error": "slow_down", "user_info": {"tenant_brand": "lark"}})),

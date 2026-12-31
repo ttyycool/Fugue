@@ -5,8 +5,8 @@
 //! agent a stub on a temp PATH, so nothing reaches Feishu and no real agent runs.
 #![cfg(unix)]
 
+use fugue_conversations::track_a::{TrackAReading, TrackASource};
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
-use fugue_feishu::bridge::sync::track_a::{TrackAReading, TrackASource};
 use fugue_protocol::{BlockSnapshot, FeishuConfigDto, RpcRequest};
 use fugue_server::rpc::handle_rpc;
 use fugue_server::ServerState;
@@ -69,7 +69,7 @@ async fn a_bound_group_starts_the_agent_in_its_terminal_and_unbind_releases_it()
         bridge: Some(json!({ "default_launcher_agent": "claude", "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
     feishu.set_track_a_source(None);
@@ -191,7 +191,7 @@ async fn restored_tabs_migrate_flat_group_bindings_via_create_window_and_split_r
         bridge: Some(json!({ "default_launcher_agent": "claude", "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
     feishu.set_track_a_source(None);
@@ -309,7 +309,7 @@ async fn external_group_bind_announces_feishu_routes_change_and_delivers_unmenti
         bridge: Some(json!({ "default_launcher_agent": "claude", "group_session_layout": "flat", "group_mention_free": true })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     recorder.chats.lock().group_scope = Some(true);
     recorder.chats.lock().bots.insert(GROUP.into(), vec![fugue_feishu::bridge::group_mentions::FeishuChatBot::new(BOT, "Fugue")]);
@@ -396,7 +396,7 @@ async fn a_closed_tabs_group_follows_its_conversation_into_a_new_window() {
         bridge: Some(json!({ "default_launcher_agent": "claude", "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     feishu.set_messenger(Arc::clone(&recorder) as Arc<dyn FeishuMessenger>);
     let conversations = Arc::new(Conversations::default());

@@ -194,7 +194,7 @@ impl BlockActor {
             let facts = tail.poll(
                 &target,
                 Utc::now().timestamp_millis(),
-                &fugue_feishu::dual_track::process_claude_config_dir,
+                &fugue_conversations::dual_track::process_claude_config_dir,
             );
             (facts, self.claude_todo_signal(tail))
         };

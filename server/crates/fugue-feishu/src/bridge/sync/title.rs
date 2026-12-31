@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tracing::warn;
 
 use super::*;
-use crate::i18n::l;
+use fugue_conversations::i18n::l;
 
 /// The feature string for `feishu.topic.title`.
 pub const FEATURE: &str = "feishu_topic_title.v1";

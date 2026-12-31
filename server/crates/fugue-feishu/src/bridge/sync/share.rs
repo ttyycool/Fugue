@@ -252,11 +252,11 @@ impl FeishuService {
         if let Some(prev_root) = previous.as_ref().map(|p| p.root_message_id.clone()).filter(|r| !r.is_empty() && *r != new_root) {
             let body = format!(
                 "<font color='grey'>{}</font>",
-                card20::escape_markdown_inline(&crate::lf!("Live terminal streaming has been shared and bound to group \"%@\".", target_chat_name))
+                card20::escape_markdown_inline(&fugue_conversations::lf!("Live terminal streaming has been shared and bound to group \"%@\".", target_chat_name))
             );
             let note = card20::build_launcher_status_card_object(
-                &format!("📤 {}", crate::i18n::l("Topic Migrated to Group")),
-                &crate::i18n::l("Shared"),
+                &format!("📤 {}", fugue_conversations::i18n::l("Topic Migrated to Group")),
+                &fugue_conversations::i18n::l("Shared"),
                 "blue",
                 card20::DEFAULT_STATUS_SUBTITLE,
                 &body,

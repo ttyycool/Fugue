@@ -1,4 +1,4 @@
-use crate::dual_track::DualTrackSnapshot;
+use fugue_conversations::dual_track::DualTrackSnapshot;
 use fugue_protocol::{BlockSnapshot, FeishuConfigDto, TodoList};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -23,7 +23,7 @@ pub const NO_RECORD_NOTICE: &str = "(This agent keeps no conversation record Fug
 
 /// `NO_RECORD_NOTICE` in the user's language, without its brackets.
 fn no_record_notice() -> String {
-    crate::i18n::l(NO_RECORD_NOTICE).trim_matches(|c| matches!(c, '(' | ')' | '（' | '）')).to_string()
+    fugue_conversations::i18n::l(NO_RECORD_NOTICE).trim_matches(|c| matches!(c, '(' | ')' | '（' | '）')).to_string()
 }
 
 pub fn build_streaming_card(
@@ -170,7 +170,7 @@ pub fn build_streaming_card_with_options(
                         "highlighted_option": pending.highlighted_option.unwrap_or(0).to_string(),
                         "option_count": first_q.options.len().to_string(),
                         "multi_select": if first_q.multi_select { "1" } else { "0" },
-                        "question_key": crate::dual_track::claude_question_key(&first_q.question)
+                        "question_key": fugue_conversations::dual_track::claude_question_key(&first_q.question)
                     }
                 }));
             }
@@ -340,7 +340,7 @@ pub fn build_launcher_card(default_cwd: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dual_track::AgentActivityState;
+    use fugue_conversations::dual_track::AgentActivityState;
     use std::collections::BTreeMap;
 
     #[test]
@@ -407,14 +407,14 @@ mod tests {
         let mut cursor_snap = snap.clone();
         cursor_snap.agent_name = "Cursor".into();
         cursor_snap.activity = AgentActivityState::WaitingForUser;
-        cursor_snap.pending_question = Some(crate::dual_track::PendingQuestion {
+        cursor_snap.pending_question = Some(fugue_conversations::dual_track::PendingQuestion {
             tool_use_id: "cursor-screen:1:2:q".into(),
-            questions: vec![crate::dual_track::PendingQuestionItem {
+            questions: vec![fugue_conversations::dual_track::PendingQuestionItem {
                 question: "要修改哪一块？".into(),
                 header: "确认范围".into(),
                 options: vec![
-                    crate::dual_track::PendingQuestionOption { label: "Deck".into(), description: String::new() },
-                    crate::dual_track::PendingQuestionOption { label: "Feishu".into(), description: String::new() },
+                    fugue_conversations::dual_track::PendingQuestionOption { label: "Deck".into(), description: String::new() },
+                    fugue_conversations::dual_track::PendingQuestionOption { label: "Feishu".into(), description: String::new() },
                 ],
                 multi_select: false,
             }],

@@ -345,7 +345,7 @@ impl ServerState {
         };
         let token = non_empty(&effective.auth_token);
         if let Some(tok) = &token {
-            let _ = fugue_feishu::private_file::write_private_file(
+            let _ = fugue_conversations::private_file::write_private_file(
                 &self.state_dir.join("server.token"),
                 format!("{tok}\n").as_bytes(),
             );

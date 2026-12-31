@@ -487,7 +487,7 @@ mod unix {
 
     fn write_ledger(dir: &Path, entries: &[LedgerEntry]) {
         if let Ok(bytes) = serde_json::to_vec(entries) {
-            let _ = fugue_feishu::private_file::write_private_file(&dir.join(LEDGER_FILE), &bytes);
+            let _ = fugue_conversations::private_file::write_private_file(&dir.join(LEDGER_FILE), &bytes);
         }
     }
 

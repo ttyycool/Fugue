@@ -18,7 +18,7 @@ use crate::agent_launch::command::LaunchOptions;
 use crate::agent_launch::own_commands::OwnCommand;
 use chrono::Utc;
 use fugue_agents::Signal;
-use fugue_feishu::own_command::OwnCommandError;
+use fugue_conversations::own_command::OwnCommandError;
 use fugue_protocol::{AgentCommandDetails, AgentCommandRun};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -342,7 +342,7 @@ impl BlockActor {
         match agent {
             Some(Agent::Claude) => claude_setup::block_needs_manual_resume(&argv, pid, group, foreground),
             Some(agent @ (Agent::Codex | Agent::Traex | Agent::Agy)) => claude_setup::block_own_setup(agent, &argv, pid, group, foreground).unwrap_or_else(|| {
-                let session = fugue_feishu::bridge::sync::track_a::conversation_of(&self.snapshot())
+                let session = fugue_conversations::track_a::conversation_of(&self.snapshot())
                     .map(|(_, id)| id)
                     .or_else(|| session_from_argv(agent, &argv));
                 !session.is_some_and(|id| claude_setup::usual_folder_has(agent, &id))

@@ -1,4 +1,4 @@
-//! A real Claude Code interrupted from Fugue before its answer (`fugue_feishu::interrupt`): the
+//! A real Claude Code interrupted from Fugue before its answer (`fugue_conversations::interrupt`): the
 //! prompt it puts back into its input box is gone before the next message, in every shape the box
 //! takes, from each place that interrupts. What the user typed stays.
 //!

@@ -119,7 +119,7 @@ async fn the_web_shell_menus_bind_feishu_groups_stream_topics_and_return_relays(
         bridge: Some(json!({ "group_session_layout": "flat" })),
         ..FeishuConfigDto::default()
     });
-    fugue_feishu::i18n::set_language(fugue_feishu::i18n::Language::English);
+    fugue_conversations::i18n::set_language(fugue_conversations::i18n::Language::English);
     let recorder = RecordingMessenger::new();
     let chat = |id: &str, name: &str| FeishuDiscoveredChat { chat_id: id.into(), name: name.into(), chat_mode: "group".into() };
     recorder.set_chats(Some(vec![chat("oc_team", "Team"), chat("oc_ops", "Ops")]));

@@ -223,7 +223,7 @@ fn look(bridge: &dyn ServerBridge, block: &BlockSnapshot, agent: &str) -> Screen
     match claude_side_chat::parse(&vt) {
         Some(p) => Screen::Pane(Pane { questions: p.questions, whole: p.whole, answering: p.answering, unanswered: p.unanswered, asks: p.input.is_some() }),
         // Its own input box, with no pane over or beside it. Not in a dialog, or the transcript.
-        None if crate::web_terminal::claude_box_text(&vt).is_some() => Screen::Gone,
+        None if crate::agent_screen::claude_box_text(&vt).is_some() => Screen::Gone,
         None => Screen::Unknown,
     }
 }

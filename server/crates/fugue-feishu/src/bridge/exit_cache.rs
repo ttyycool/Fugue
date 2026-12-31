@@ -122,7 +122,7 @@ impl ExitCacheStore {
                 }
                 made_dir = true;
             }
-            if let Err(err) = crate::private_file::write_private_file(&path, text.as_bytes()) {
+            if let Err(err) = fugue_conversations::private_file::write_private_file(&path, text.as_bytes()) {
                 warn!(block, error = %err, "failed to write the Feishu exit cache");
             }
         }

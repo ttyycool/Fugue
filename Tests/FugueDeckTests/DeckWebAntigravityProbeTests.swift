@@ -2,7 +2,7 @@ import XCTest
 @testable import FugueDeck
 
 /// Fugue Agents' reading of Antigravity (`agy`) transcripts, for the server's port of it
-/// (`server/crates/fugue-feishu/src/deck_log_agy.rs`). With `FUGUE_DECK_PARITY_AGY_LOGS` (paths,
+/// (`server/crates/fugue-conversations/src/deck_log_agy.rs`). With `FUGUE_DECK_PARITY_AGY_LOGS` (paths,
 /// comma-separated) set, each log's end as Deck reads it is written beside it as `<log>.deck.json`
 /// (its turns as Deck encodes them), and, when the log has more before that end, the page before it
 /// as `<log>.deck-earlier.json` (`before`: where the end starts, its `turns` and `earlier_offset`).

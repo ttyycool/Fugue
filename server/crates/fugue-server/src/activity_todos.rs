@@ -152,9 +152,9 @@ fn locate(target: &Target, title_lookup: bool) -> Option<PathBuf> {
             if let Some(h) = hint.filter(|h| h.agent == "codex" || h.agent == "traex") {
                 let sessions = PathBuf::from(&h.data_dir).join("sessions");
                 if let Some(path) =
-                    fugue_feishu::codex_lookup::find_rollout(&sessions, &h.session_id)
+                    fugue_conversations::codex_lookup::find_rollout(&sessions, &h.session_id)
                 {
-                    return Some(fugue_feishu::codex_lookup::main_rollout(path));
+                    return Some(fugue_conversations::codex_lookup::main_rollout(path));
                 }
             }
             if !title_lookup {
@@ -166,13 +166,13 @@ fn locate(target: &Target, title_lookup: bool) -> Option<PathBuf> {
                 "codex"
             };
             let data_dir =
-                fugue_feishu::codex_lookup::codex_data_dir(name, |v| std::env::var_os(v))?;
-            fugue_feishu::codex_lookup::codex_rollout_fallback(
+                fugue_conversations::codex_lookup::codex_data_dir(name, |v| std::env::var_os(v))?;
+            fugue_conversations::codex_lookup::codex_rollout_fallback(
                 &data_dir,
                 &target.title,
                 &target.cwd,
             )
-            .map(fugue_feishu::codex_lookup::main_rollout)
+            .map(fugue_conversations::codex_lookup::main_rollout)
         }
         _ => None,
     }

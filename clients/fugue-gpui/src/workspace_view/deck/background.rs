@@ -510,7 +510,7 @@ impl Agents {
         cx: &mut Context<Self>,
     ) {
         let mut snapshot = self.thread.snapshot.clone();
-        let nested = fugue_feishu::deck_log::background_view(
+        let nested = fugue_conversations::deck_log::background_view(
             &serde_json::json!(a.background),
             snapshot.source_path.as_deref().map(std::path::Path::new),
         );

@@ -2,7 +2,7 @@
 //! A prompt still awaiting delivery can share the composer's in-memory image.
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
-use fugue_feishu::turn_images;
+use fugue_conversations::turn_images;
 use std::sync::LazyLock;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

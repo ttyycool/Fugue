@@ -29,8 +29,8 @@ use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
-use crate::i18n::l;
 use crate::FeishuService;
+use fugue_conversations::i18n::l;
 
 /// The feature string.
 pub const FEATURE: &str = "feishu_registration.v1";

@@ -14,7 +14,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use crate::card20::{MarkdownElement, MAX_ENCODED_CARD_BYTES};
-use crate::named_images::{image_kind, Named};
+use fugue_conversations::named_images::{image_kind, Named};
 
 /// The largest an image shows in a card, in the card's pixels. The width is the one Feishu gives
 /// its own compact images, which a phone's card has room for; a computer's is far wider.
@@ -42,7 +42,7 @@ fn is_not_reply(line: &str) -> bool {
 
 /// The image paths `text`, an element's, names outside code blocks, in order.
 fn named_in_text(text: &str) -> Vec<Named> {
-    crate::named_images::named_in_text(text, false, |line| !is_not_reply(line))
+    fugue_conversations::named_images::named_in_text(text, false, |line| !is_not_reply(line))
 }
 
 /// The text of a card's element when it may be the agent's reply: markdown on the card itself,

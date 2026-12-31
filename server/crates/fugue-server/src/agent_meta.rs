@@ -21,7 +21,7 @@ use super::{normalize_id, BlockActor, BlockMetadata, ServerState};
 use anyhow::{anyhow, Result};
 use chrono::Utc;
 use fugue_agents::titles::{normalize, TitleDirs, TitleInput, TitleResolver};
-use fugue_feishu::codex_lookup::PtyProbe;
+use fugue_conversations::codex_lookup::PtyProbe;
 use serde_json::json;
 use std::sync::OnceLock;
 

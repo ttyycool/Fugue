@@ -12,8 +12,8 @@ use super::model::{
 use super::timezone::NamedTimeZone;
 use super::types::CalendarSourceKind;
 use crate::card20::escape_markdown_inline;
-use crate::i18n::l;
-use crate::lf;
+use fugue_conversations::i18n::l;
+use fugue_conversations::lf;
 
 pub type CardText = (String, String, &'static str, String);
 

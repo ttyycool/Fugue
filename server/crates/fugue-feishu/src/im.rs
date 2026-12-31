@@ -587,7 +587,7 @@ pub const MAX_UPLOAD_FILE_BYTES: usize = 30 * 1_048_576;
 /// `read_bounded_upload` off the async workers, given up when the file's folder does not answer.
 async fn read_upload(path: &std::path::Path, max_bytes: usize, kind: &'static str) -> Result<Vec<u8>> {
     let (folder, file) = (path.parent().unwrap_or(path).to_path_buf(), path.to_path_buf());
-    crate::folder_wait::within_async(&folder, std::time::Duration::from_secs(30), move || read_bounded_upload(&file, max_bytes, kind)).await?
+    fugue_conversations::folder_wait::within_async(&folder, std::time::Duration::from_secs(30), move || read_bounded_upload(&file, max_bytes, kind)).await?
 }
 
 /// `readBoundedUploadData`: the file, refused when empty or above `max_bytes`.

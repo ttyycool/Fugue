@@ -87,7 +87,7 @@ pub fn asked_in(text: &str) -> Option<&str> {
 
 /// The agents whose side questions are read here.
 pub fn agent_of(block: &BlockSnapshot) -> Option<&'static str> {
-    let id = crate::web_terminal::agent_id(block);
+    let id = crate::agent_screen::agent_id(block);
     ["claude", "codex", "traex", "cursor", "agy"].into_iter().find(|a| *a == id)
 }
 
@@ -451,7 +451,7 @@ fn read_panel(bridge: &dyn ServerBridge, block: &BlockSnapshot, agent: &str) -> 
         return cursor_panel(&bridge.capture_plain(&block.block_id, false).ok()?, columns);
     }
     let vt = shown(bridge, &block.block_id);
-    let (full, bright) = crate::web_terminal::vt_rows(&vt);
+    let (full, bright) = crate::agent_screen::vt_rows(&vt);
     match agent {
         "agy" => agy_card(&full, columns),
         "claude" => claude_panel(&full, &bright),

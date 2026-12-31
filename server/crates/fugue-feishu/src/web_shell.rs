@@ -16,7 +16,7 @@
 //!   Mac app's own settings (`appearance.defaults`, pushed with `webshell.set_appearance`) and
 //!   the values changed from a browser (`prefs`), which win over the desktop's.
 
-use crate::private_file;
+use fugue_conversations::private_file;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};

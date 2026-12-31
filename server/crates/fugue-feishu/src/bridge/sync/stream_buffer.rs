@@ -8,9 +8,10 @@ use std::collections::{HashMap, HashSet};
 
 use crate::bridge::segmenter::{
     count_top_level_user_prompts, is_horizontal_border_line, is_interactive_resume_picker_screen,
-    segment_with_line_ranges, trim_hws, trim_ws_nl, DEFAULT_MAX_SEGMENT_CHARACTERS,
+    segment_with_line_ranges, DEFAULT_MAX_SEGMENT_CHARACTERS,
 };
 use crate::bridge::topics::{compact_payload_hash, parse_segment_payload_signature, SHA256_PREFIX};
+use fugue_conversations::text::{trim_hws, trim_ws_nl};
 
 const MAX_ARCHIVED_LINES: usize = 16_000;
 

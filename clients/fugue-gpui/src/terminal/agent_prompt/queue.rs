@@ -7,7 +7,7 @@ pub(crate) fn claude_hint(screen: &str) -> bool {
     flat.contains("Press up to edit queued messages") || flat.contains("Enter to send them now")
 }
 pub(crate) fn cursor_first(screen: &str, text: &str) -> bool {
-    let Some(items) = fugue_feishu::dual_track::cursor_queued_messages_on_screen(screen) else {
+    let Some(items) = fugue_conversations::dual_track::cursor_queued_messages_on_screen(screen) else {
         return false;
     };
     if items.first().map(String::as_str) != Some(text) {

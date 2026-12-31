@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::state::StateBridge;
+use fugue_conversations::ServerBridge;
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger};
-use fugue_feishu::ServerBridge;
 use fugue_protocol::{FeishuConfigDto, RpcRequest};
 use std::path::PathBuf;
 

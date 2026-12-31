@@ -69,7 +69,7 @@ pub enum Word {
     /// The contents of a prompt file as one argument.
     PromptFile(PathBuf),
     /// Shell text typed as it is: the user's own command, whose alias or `~` a quote would
-    /// switch off (`fugue_feishu::schedule::agent_command` checks it).
+    /// switch off (`fugue_conversations::agent_command` checks it).
     Raw(String),
 }
 

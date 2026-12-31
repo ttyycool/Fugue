@@ -400,7 +400,7 @@ impl Keeper {
             keeper_version: env!("CARGO_PKG_VERSION").to_string(),
         };
         let record = serde_json::to_vec_pretty(&welcome).unwrap_or_default();
-        if let Err(err) = fugue_feishu::private_file::write_private_file(Path::new(&spec.record), &record) {
+        if let Err(err) = fugue_conversations::private_file::write_private_file(Path::new(&spec.record), &record) {
             // No reconnectable record exists. The shared host keeps running
             // for other workers, so this startup failure must reap its child.
             unsafe { libc::kill(app_pid, libc::SIGKILL) };
@@ -448,7 +448,7 @@ impl Keeper {
         welcome.host_fingerprint = Some(fugue_pty::holder::FINGERPRINT.to_owned());
         welcome.own_host = true;
         let record = serde_json::to_vec_pretty(&welcome)?;
-        fugue_feishu::private_file::write_private_file(&spec.record, &record).map_err(io::Error::other)?;
+        fugue_conversations::private_file::write_private_file(&spec.record, &record).map_err(io::Error::other)?;
         let conn = Conn { stream: channel, inbuf: Vec::new() };
         // If the server vanished during startup, keep serving the saved
         // record until a replacement attaches or the orphan timeout expires.

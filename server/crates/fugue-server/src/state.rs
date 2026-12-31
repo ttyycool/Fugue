@@ -202,8 +202,8 @@ pub const SERVER_FEATURES: &[&str] = &[
     // `feishu.card_footer.test`: the card footer script run once (`fugue_feishu::bridge::settings_rpc`).
     fugue_feishu::bridge::settings_rpc::CARD_FOOTER_TEST_FEATURE,
     // The web terminal's launcher offers the installed coding agents, each started with its
-    // permission prompts (`fugue_feishu::web_terminal::agents`).
-    fugue_feishu::web_terminal::agents::FEATURE,
+    // permission prompts (`fugue_web::web_terminal::agents`).
+    fugue_web::web_terminal::agents::FEATURE,
     // `fs.dir_info`, `fs.list_dirs`, `fs.recent_dirs`, `fs.make_dir` (folders on this machine for a
     // client choosing where to start), and `require_cwd` on session.create / window.new /
     // block.split / agent.launch (`fs_rpc`).
@@ -4308,7 +4308,7 @@ fn shown_program_name(process: &str, argv: &[String], executable_path: impl FnOn
         let base = a.rsplit('/').next().unwrap_or(a);
         base.trim_start_matches('-').to_string()
     });
-    let shown = fugue_feishu::web_terminal::icons::program_name(process, command.as_deref().unwrap_or(""), executable_path);
+    let shown = fugue_web::web_terminal::icons::program_name(process, command.as_deref().unwrap_or(""), executable_path);
     if shown == process { String::new() } else { shown }
 }
 

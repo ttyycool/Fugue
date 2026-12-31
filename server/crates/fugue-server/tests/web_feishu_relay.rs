@@ -8,11 +8,11 @@
 
 use fugue_feishu::bridge::messenger::{FeishuMessenger, RecordingMessenger, Sent};
 use fugue_feishu::im::FeishuDiscoveredChat;
-use fugue_feishu::web_terminal::page_id;
 use fugue_protocol::{FeishuConfigDto, RpcRequest};
 use fugue_server::rpc::handle_rpc;
 use fugue_server::server_config::CliOverrides;
 use fugue_server::ServerState;
+use fugue_web::web_terminal::page_id;
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;

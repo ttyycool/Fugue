@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shrinks fugue-server's program icon glyphs: re-encodes each PNG in
-server/crates/fugue-feishu/assets/program-icons.pack as lossless WebP (about half the size).
+server/crates/fugue-web/assets/program-icons.pack as lossless WebP (about half the size).
 
 The pack comes from the app's own drawing: run
   FUGUE_WRITE_SERVER_WEB_ASSETS=1 swift test --filter WebShellServerAssetsTests
@@ -11,7 +11,7 @@ import io, struct, sys
 from pathlib import Path
 from PIL import Image
 
-PACK = Path(__file__).resolve().parent.parent / 'server/crates/fugue-feishu/assets/program-icons.pack'
+PACK = Path(__file__).resolve().parent.parent / 'server/crates/fugue-web/assets/program-icons.pack'
 
 
 def read(data):

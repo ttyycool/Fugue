@@ -1005,12 +1005,8 @@ impl FeishuService {
     /// The directory `fugue __internal statusline` writes to in this server's terminals
     /// (`FUGUE_STATUSLINE_DIR`); card footers read the agents' status line reports from it.
     pub fn set_statusline_dir(&self, dir: Option<PathBuf>) {
+        self.web_terminal.set_statusline_dir(dir.clone());
         *self.sync.statusline_dir.write() = dir;
-    }
-
-    /// Where the terminals' status line reports are kept (`set_statusline_dir`).
-    pub fn statusline_dir(&self) -> Option<PathBuf> {
-        self.sync.statusline_dir.read().clone()
     }
 
     /// Drops a terminal's status line report: the file after `/clear`, the folder once the

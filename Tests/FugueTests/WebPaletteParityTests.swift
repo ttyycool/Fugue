@@ -297,7 +297,7 @@ final class WebPaletteParityTests: XCTestCase {
     /// Every code a request can fail with (`NavOutcome::failure`, and what is passed to it) has words
     /// on the page, so no message shows the code itself ("失败: busy").
     func testEveryFailureHasWordsInBothLanguages() throws {
-        let sources = Self.root.appendingPathComponent("server/crates/fugue-feishu/src")
+        let sources = Self.root.appendingPathComponent("server/crates/fugue-web/src")
         let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("web_terminal") && !$0.lastPathComponent.hasSuffix("_tests.rs") }
         XCTAssertGreaterThan(files.count, 8)

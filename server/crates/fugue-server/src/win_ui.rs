@@ -1506,7 +1506,7 @@ unsafe fn load_config_into_ui(hwnd: HWND) {
         need_save = true;
     }
     if cfg.node_name.trim().is_empty() && !PersistedServerConfig::config_path(&config_dir).is_file() {
-        cfg.node_name = fugue_feishu::relay_client::default_node_name();
+        cfg.node_name = fugue_web::relay_client::default_node_name();
         need_save = true;
     }
     if need_save {
@@ -1576,7 +1576,7 @@ unsafe fn read_form_config(hwnd: HWND) -> Result<PersistedServerConfig, String> 
     }
     let mut node_name = get_edit_text(hwnd, ID_EDIT_NODE).trim().to_string();
     if node_name.is_empty() {
-        node_name = fugue_feishu::relay_client::default_node_name();
+        node_name = fugue_web::relay_client::default_node_name();
     }
     let tunnel_id = get_edit_text(hwnd, ID_EDIT_TUNNEL).trim().to_string();
     // The form has no field for the relay's token, the activity switches or the hosted
@@ -1633,7 +1633,7 @@ unsafe fn refresh_runtime_state(hwnd: HWND) {
 
     let allow_lan = UI.with(|c| c.borrow().as_ref().map(|s| s.allow_lan).unwrap_or(true));
     let host_ip = if allow_lan {
-        fugue_feishu::relay_client::detect_primary_lan_ip()
+        fugue_web::relay_client::detect_primary_lan_ip()
             .unwrap_or_else(|| "127.0.0.1".to_string())
     } else {
         "127.0.0.1".to_string()

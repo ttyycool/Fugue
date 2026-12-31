@@ -1,15 +1,15 @@
-//! The saved remote hosts in the Web Shell (`remote_web`, `fugue_feishu::web_terminal::remote`):
+//! The saved remote hosts in the Web Shell (`remote_web`, `fugue_web::web_terminal::remote`):
 //! two scratch servers, a local one whose owner page lists, opens, types into and acts on the
 //! other's terminals through it; tokens never reach a page; Feishu links never reach a host;
 //! unreachable, refused, slow and SSH hosts show as the app shows them (SSH hosts that answer:
 //! `web_remote_ssh.rs`).
 #![cfg(unix)]
 
-use fugue_feishu::web_terminal::page_id;
 use fugue_protocol::RpcRequest;
 use fugue_server::rpc::handle_rpc;
 use fugue_server::server_config::CliOverrides;
 use fugue_server::ServerState;
+use fugue_web::web_terminal::page_id;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::path::PathBuf;

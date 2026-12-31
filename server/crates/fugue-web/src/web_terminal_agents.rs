@@ -4,9 +4,8 @@
 //! An agent starts with the server's `agent.launch` (contract C3), always in its default
 //! permission mode: an agent started from the web terminal asks before it acts. (The Feishu
 //! bridge setting `web_terminal_agents_skip_permissions` once started it in its `bypass` mode;
-//! the key is still accepted in the settings and never read, see
-//! `bridge::settings::RETIRED_KEYS`. The launch list keeps its `yolo` field, always false, for
-//! the page.)
+//! the key is still accepted in the settings and never read, see `RETIRED_KEYS` in fugue-feishu's
+//! `bridge::settings`. The launch list keeps its `yolo` field, always false, for the page.)
 //!
 //! The installed agents come from `agent.catalog` (without models), which can take seconds: they
 //! are kept for [`LAUNCHERS_TTL`] and read again on a background thread, so the tree never waits
@@ -280,34 +279,6 @@ mod tests {
         for entry in list.as_array().unwrap() {
             assert_eq!(entry["yolo"], json!(false), "no agent is offered without its prompts: {entry}");
         }
-    }
-
-    /// "Skip permission prompts for agents started from the web terminal" is gone and fixed off:
-    /// with the old setting stored on (an older client's patch, an older settings file read at
-    /// start), an agent with a bypass mode is still started with its prompts and offered as such.
-    #[test]
-    fn a_stored_skip_permissions_setting_starts_no_agent_without_its_prompts() {
-        let dir = std::env::temp_dir().join(format!("fugue-web-agents-{}", uuid::Uuid::new_v4().simple()));
-        let bridge = Arc::new(Bridge { launches: Mutex::new(Vec::new()), catalog_calls: Mutex::new(0) });
-        let start = || crate::FeishuService::new(dir.join("state"), bridge.clone() as Arc<dyn ServerBridge>);
-        let svc = start();
-        svc.update_config(&json!({ "bridge": { "web_terminal_agents_skip_permissions": true } })).unwrap();
-        assert_eq!(svc.get_config().bridge.unwrap()["web_terminal_agents_skip_permissions"], json!(true));
-
-        // The same after a restart, which reads the saved settings.
-        for svc in [svc, start()] {
-            let state = svc.web_terminal();
-            let before = bridge.launches.lock().len();
-            let opened = nav_perform(state, "block:a", &owner(), &json!({ "action": "newSession", "launch": "claude" }));
-            assert_eq!(opened.open.as_deref(), Some("block:agent"));
-            let launch = bridge.launches.lock()[before].clone();
-            assert_eq!(launch["agent"], json!("claude"));
-            assert!(launch.get("permission_mode").is_none(), "{launch}");
-            let list = state.launch_list();
-            assert!(list.as_array().unwrap().iter().any(|e| e["id"] == json!("claude")), "{list}");
-            assert!(list.as_array().unwrap().iter().all(|e| e["yolo"] == json!(false)), "{list}");
-        }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Relay to Agent from the page: the packet the app builds, then the target agent started

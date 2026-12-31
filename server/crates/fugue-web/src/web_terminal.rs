@@ -49,7 +49,7 @@ pub mod remote;
 #[path = "web_terminal_relay.rs"]
 mod relay;
 #[path = "web_terminal_feishu.rs"]
-mod feishu;
+pub mod feishu;
 #[path = "web_terminal_more.rs"]
 pub mod more;
 #[path = "web_terminal_deck.rs"]
@@ -182,7 +182,9 @@ pub struct WebTerminalState {
     /// The installed agents the pane picker offers (`agents`).
     launchers: Mutex<agents::LauncherCache>,
     /// The Feishu bridge this web terminal belongs to, for the menus' Feishu items (`feishu`).
-    feishu_service: std::sync::OnceLock<std::sync::Weak<crate::FeishuService>>,
+    /// Where the agents' status line reports are kept (`agent_status`).
+    statusline_dir: RwLock<Option<PathBuf>>,
+    feishu: OnceLock<std::sync::Weak<dyn feishu::FeishuItems>>,
     /// The relays the pages made and clients told of (`relay.note`), newest first (`relay`:
     /// Return Findings finds a pane's partner).
     relays: Mutex<Vec<fugue_conversations::agent_relay::AgentRelayRecord>>,
@@ -232,7 +234,8 @@ impl WebTerminalState {
             mobile_modes: Mutex::new(HashMap::new()),
             next_conn: AtomicU64::new(1),
             launchers: Mutex::new(agents::LauncherCache::default()),
-            feishu_service: std::sync::OnceLock::new(),
+            statusline_dir: RwLock::new(None),
+            feishu: OnceLock::new(),
             images: deck_images::Images::default(),
             relays: Mutex::new(Vec::new()),
             preview: preview::PreviewState::default(),
@@ -244,13 +247,18 @@ impl WebTerminalState {
         &self.preview
     }
 
-    /// The Feishu bridge that owns this web terminal (set once, as the bridge starts).
-    pub(crate) fn attach_feishu(&self, service: &Arc<crate::FeishuService>) {
-        let _ = self.feishu_service.set(Arc::downgrade(service));
+    pub fn set_statusline_dir(&self, dir: Option<PathBuf>) {
+        *self.statusline_dir.write() = dir;
     }
 
-    fn feishu_service(&self) -> Option<Arc<crate::FeishuService>> {
-        self.feishu_service.get().and_then(std::sync::Weak::upgrade)
+    /// The Feishu bot whose items the pages show (set once, as the bot's service starts; the
+    /// service owns this state).
+    pub fn attach_feishu(&self, items: std::sync::Weak<dyn feishu::FeishuItems>) {
+        let _ = self.feishu.set(items);
+    }
+
+    fn feishu(&self) -> Option<Arc<dyn feishu::FeishuItems>> {
+        self.feishu.get().and_then(std::sync::Weak::upgrade)
     }
 
     // MARK: - Feishu one-time links
@@ -3144,6 +3152,26 @@ fn encode_layout(node: &LayoutNode, live: &HashSet<&str>) -> Option<Value> {
                 (a, b) => a.or(b),
             }
         }
+    }
+}
+
+impl WebTerminalState {
+    /// A nav request of a permanent Web Shell page, as its owner sends one: the terminal it opened,
+    /// or the failure. For the tests of the crates above.
+    #[cfg(feature = "test-support")]
+    pub fn owner_nav(&self, current: &str, request: &Value) -> Result<Option<String>, &'static str> {
+        let owner = Grant {
+            token: "t".into(),
+            block_id: current.into(),
+            writable: true,
+            workspace: true,
+            one_time: false,
+            permanent: true,
+            session_token: None,
+            expires_at: i64::MAX,
+        };
+        let outcome = nav_perform(self, current, &owner, request);
+        outcome.error.map_or(Ok(outcome.open), Err)
     }
 }
 

@@ -271,7 +271,7 @@ the same mode. Every smoke run closes its owned windows, PTYs and recorder.
 
 The Web Shell page's source is `clients/fugue-web/index.html`; fugue-server and the Mac app
 serve `shared/resources/WebTerminalAssets/index.html.gz`, regenerated from it with
-`sh scripts/build-web-shell.sh` (`--check` compares them; the fugue-feishu test
+`sh scripts/build-web-shell.sh` (`--check` compares them; the fugue-web test
 `page_gz_matches_its_source` fails when they disagree).
 
 `python3 scripts/web-parity.py` puts the desktop app and its web client side by side: for each

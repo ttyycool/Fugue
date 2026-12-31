@@ -408,7 +408,7 @@ async fn the_web_shells_compose_return_submits_through_the_server() {
     );
     let session = rpc(&state, "session.create", json!({ "cwd": root.to_string_lossy(), "command": ["/bin/sh", "-c", script], "cols": 100, "rows": 30 }));
     let block_id = first_block(&session);
-    let page = fugue_feishu::web_terminal::page_id(&block_id);
+    let page = fugue_web::web_terminal::page_id(&block_id);
     wait_for("the stand-in's input line", 15, || screen(&state, &block_id).contains("› ").then_some(()));
     let url = rpc(&state, "webshell.set_enabled", json!({ "enabled": true }))["url"].as_str().unwrap().to_string();
     let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();

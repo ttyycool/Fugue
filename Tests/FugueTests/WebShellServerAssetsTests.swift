@@ -16,7 +16,7 @@ import XCTest
 /// Run with FUGUE_WRITE_SERVER_WEB_ASSETS=1 to write them again after the catalogs change.
 final class WebShellServerAssetsTests: XCTestCase {
     private static let assets: URL = Checkout.root
-        .appendingPathComponent("server/crates/fugue-feishu/assets")
+        .appendingPathComponent("server/crates/fugue-web/assets")
     private var writing: Bool { ProcessInfo.processInfo.environment["FUGUE_WRITE_SERVER_WEB_ASSETS"] == "1" }
 
     static func themesJSON() throws -> Data {
@@ -160,7 +160,7 @@ final class WebShellServerAssetsTests: XCTestCase {
         let b = try JSONSerialization.jsonObject(with: expected) as? [[String: Any]]
         XCTAssertEqual(a?.count, b?.count)
         XCTAssertGreaterThan(b?.count ?? 0, 10)
-        XCTAssertEqual(shipped, expected, "server/crates/fugue-feishu/assets/web-themes.json is out of date: run this test with FUGUE_WRITE_SERVER_WEB_ASSETS=1")
+        XCTAssertEqual(shipped, expected, "server/crates/fugue-web/assets/web-themes.json is out of date: run this test with FUGUE_WRITE_SERVER_WEB_ASSETS=1")
     }
 
     func testTheServerShipsTheAppsProgramIcons() throws {

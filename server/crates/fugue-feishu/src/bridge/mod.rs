@@ -42,6 +42,7 @@ pub mod sync;
 pub mod top_level;
 pub mod topic_inbound;
 pub mod topics;
+mod web_items;
 
 #[cfg(test)]
 mod groups_tests;

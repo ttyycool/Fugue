@@ -546,4 +546,20 @@ mod tests {
         ask("a9", "s9", Value::Null);
         assert_eq!(*asked.borrow(), vec![json!({})], "changed since: read again");
     }
+
+    /// How long a long conversation takes to hash and compare for the page (run with `--ignored
+    /// --nocapture`, best in release); reading it is timed in fugue-conversations' `deck_log`.
+    #[test]
+    #[ignore]
+    fn time_answering_a_long_conversation() {
+        let turns = (0..80).map(|i| json!({ "id": format!("a{i}"), "kind": "assistant", "text": "x".repeat(9000), "steps": [] })).collect();
+        let view = conv(Value::Array(turns));
+        let started = std::time::Instant::now();
+        let whole = answer(view.clone(), None);
+        let first = started.elapsed();
+        let hash = whole["hash"].as_str().unwrap().to_string();
+        let started = std::time::Instant::now();
+        assert_eq!(answer(view, Some(&hash))["same"], json!(true));
+        eprintln!("first answer {first:?}, the same again {:?}", started.elapsed());
+    }
 }

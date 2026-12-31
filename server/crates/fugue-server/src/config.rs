@@ -67,7 +67,7 @@ impl Default for PersistedServerConfig {
             relay_url: String::new(),
             relay_auth_token: String::new(),
             tunnel_id: String::new(),
-            node_name: fugue_feishu::relay_client::default_node_name(),
+            node_name: fugue_web::relay_client::default_node_name(),
             activity: Default::default(),
             codex_app_server: true,
             codex_hosted_app_server: false,
@@ -96,7 +96,7 @@ impl PersistedServerConfig {
             }
         }
         if cfg.node_name.trim().is_empty() {
-            cfg.node_name = fugue_feishu::relay_client::default_node_name();
+            cfg.node_name = fugue_web::relay_client::default_node_name();
         }
         cfg
     }

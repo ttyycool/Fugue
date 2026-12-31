@@ -1,6 +1,6 @@
 //! Relays between agent panes that clients other than the Web Shell start (the Mac app's Relay
 //! to Agent, Return Findings and Compare). The server keeps them with the Web Shell's own relays
-//! (`fugue_feishu::web_terminal::relay`, 20, newest first, in memory), so each pane's relay
+//! (`fugue_web::web_terminal::relay`, 20, newest first, in memory), so each pane's relay
 //! partner is the same for every client.
 //!
 //! | Method | Params | Result |

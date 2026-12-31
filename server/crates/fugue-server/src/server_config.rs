@@ -16,7 +16,7 @@ use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
 /// `--preview-port <port|auto|none>` (`FUGUE_PREVIEW_PORT`): the preview origin's listener
-/// (`fugue_feishu::web_terminal::preview`), on the HTTP listener's interface.
+/// (`fugue_web::web_terminal::preview`), on the HTTP listener's interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PreviewPort {
     /// The HTTP port + 1 when the HTTP port is a fixed one (17777 -> 17778), else (or when that
@@ -245,7 +245,7 @@ impl ServerState {
             }
             if let Some(v) = patch.get("relay_url").and_then(Value::as_str) {
                 if let Some(url) = non_empty(v) {
-                    fugue_feishu::parse_relay_endpoint(&url)?;
+                    fugue_web::relay_client::parse_relay_endpoint(&url)?;
                 }
                 cfg.relay_url = v.trim().to_string();
             }
@@ -353,7 +353,7 @@ impl ServerState {
         self.set_auth_token(token);
 
         let target = match effective.relay_endpoint() {
-            Some(url) => match fugue_feishu::parse_relay_endpoint(&url) {
+            Some(url) => match fugue_web::relay_client::parse_relay_endpoint(&url) {
                 Ok((host, port)) => Some(RelayTarget {
                     host,
                     port,
@@ -436,7 +436,7 @@ impl ServerState {
                 Ok(tcp) => {
                     let preview_addr = tcp.local_addr()?;
                     let web_terminal = std::sync::Arc::clone(self.feishu().web_terminal());
-                    listener.preview_task = Some(tokio::spawn(fugue_feishu::web_terminal::preview::serve(tcp, web_terminal)));
+                    listener.preview_task = Some(tokio::spawn(fugue_web::web_terminal::preview::serve(tcp, web_terminal)));
                     listener.preview_addr = Some(preview_addr);
                     info!(addr = %preview_addr, "fugue-server preview origin listening");
                     break;
@@ -466,15 +466,15 @@ impl ServerState {
         let mut direct_urls = Vec::new();
         if let Some(addr) = local_addr.filter(|a| !a.ip().is_loopback()) {
             if addr.ip().is_unspecified() {
-                if let Some(lan_ip) = fugue_feishu::detect_primary_lan_ip() {
+                if let Some(lan_ip) = fugue_web::relay_client::detect_primary_lan_ip() {
                     direct_urls.push(format!("http://{lan_ip}:{}", addr.port()));
                 }
             } else {
                 direct_urls.push(format!("http://{addr}"));
             }
         }
-        self.feishu().set_relay_node_meta(fugue_feishu::RelayNodeMetaDto {
-            name: non_empty(&effective.node_name).unwrap_or_else(fugue_feishu::relay_client::default_node_name),
+        self.feishu().set_relay_node_meta(fugue_web::relay_client::RelayNodeMeta {
+            name: non_empty(&effective.node_name).unwrap_or_else(fugue_web::relay_client::default_node_name),
             os: std::env::consts::OS.to_string(),
             arch: std::env::consts::ARCH.to_string(),
             server_version: SERVER_VERSION.to_string(),
@@ -492,7 +492,7 @@ impl ServerState {
         let feishu = self.feishu();
         let mut pairing = mobile_pairing_json(
             local_addr,
-            fugue_feishu::detect_primary_lan_ip,
+            fugue_web::relay_client::detect_primary_lan_ip,
             &feishu.relay_state(),
             feishu.relay_public_url().as_deref(),
             self.auth_token().as_deref(),
@@ -856,7 +856,7 @@ mod tests {
 
         let reply = state.update_server_config(&serde_json::json!({ "node_name": "" })).unwrap();
         assert_eq!(reply["config"]["node_name"], "");
-        assert_eq!(state.feishu().relay_node_meta().name, fugue_feishu::relay_client::default_node_name());
+        assert_eq!(state.feishu().relay_node_meta().name, fugue_web::relay_client::default_node_name());
 
         let pinned = ServerState::new(dir.clone(), None);
         pinned

@@ -8,11 +8,11 @@
 //! Skipped (with a note) where `/usr/sbin/sshd` or `ssh-keygen` is missing.
 #![cfg(unix)]
 
-use fugue_feishu::web_terminal::page_id;
 use fugue_protocol::RpcRequest;
 use fugue_server::rpc::handle_rpc;
 use fugue_server::server_config::CliOverrides;
 use fugue_server::ServerState;
+use fugue_web::web_terminal::page_id;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

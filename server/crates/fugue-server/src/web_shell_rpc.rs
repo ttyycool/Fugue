@@ -1,5 +1,5 @@
 //! The permanent Web Shell's RPCs (`webshell.*`) and the `fugue web` CLI op. The link and its
-//! sessions are served by the web terminal (`fugue_feishu::web_terminal`); its settings live in
+//! sessions are served by the web terminal (`fugue_web::web_terminal`); its settings live in
 //! `web-shell.json` in the persistent directory.
 //!
 //! - `webshell.status {block_id?}`: on/off, the permanent URL (through the relay when it is
@@ -24,7 +24,7 @@
 //! tab, a split or a zoom made in the app or another page shows without waiting for a poll.
 
 use crate::state::{normalize_id, ServerState};
-use fugue_feishu::web_terminal::page_id;
+use fugue_web::web_terminal::page_id;
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ pub fn status_json(state: &Arc<ServerState>, block: Option<&str>) -> anyhow::Res
         &relay_state,
         relay_url.as_deref(),
         state.http_base_url().as_deref(),
-        fugue_feishu::detect_primary_lan_ip,
+        fugue_web::relay_client::detect_primary_lan_ip,
     );
     let (url, display_url) = match (&base, &web.active_token) {
         (Some(base), Some(token)) => (Some(shell_url(base, Some(token), pane.as_deref())), Some(shell_url(base, None, pane.as_deref()))),

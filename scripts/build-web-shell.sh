@@ -14,7 +14,7 @@
 # The page has no multi-line template literals, so no such line is ever part of a string.
 # palette.js is all script: the same `//` rule applies to the whole file. The Rust tests
 # `web_terminal::tests::page_gz_matches_its_source` and `palette_gz_matches_its_source`
-# (fugue-feishu) apply the same rules and fail when a .gz and its source disagree.
+# (fugue-web) apply the same rules and fail when a .gz and its source disagree.
 #
 # `gzip -n` leaves out the name and time stamp, so the same source always gives the same bytes. For
 # a fast loop in a Debug build, FUGUE_DEBUG_WEB_SHELL_PAGE=<path to the source> makes a debug

@@ -203,7 +203,7 @@ fn parse_args() -> anyhow::Result<Config> {
     }
 
     if let Some(Some(raw)) = &relay_override {
-        fugue_feishu::parse_relay_endpoint(raw)?;
+        fugue_web::relay_client::parse_relay_endpoint(raw)?;
     }
 
     // A launch at login has no client to supply the shell integration directory.

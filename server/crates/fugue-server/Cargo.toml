@@ -27,6 +27,7 @@ fugue-feishu = { path = "../fugue-feishu" }
 fugue-protocol = { path = "../fugue-protocol" }
 fugue-pty = { path = "../fugue-pty" }
 fugue-vt = { path = "../fugue-vt" }
+fugue-web = { path = "../fugue-web" }
 futures-util.workspace = true
 parking_lot.workspace = true
 portable-pty.workspace = true

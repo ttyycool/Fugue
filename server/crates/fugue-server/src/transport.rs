@@ -659,7 +659,7 @@ pub fn build_http_router(state: Arc<ServerState>) -> Router {
         .merge(core.clone())
         .nest("/t/{tunnel_id}", core)
         // Sockets and the API refuse the preview origin's (same site, other port) requests.
-        .layer(axum::middleware::from_fn(fugue_feishu::web_terminal::refuse_same_site))
+        .layer(axum::middleware::from_fn(fugue_web::web_terminal::refuse_same_site))
 }
 
 async fn healthz(State(state): State<Arc<ServerState>>) -> impl IntoResponse {

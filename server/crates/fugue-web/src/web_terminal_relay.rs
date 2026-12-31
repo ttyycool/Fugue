@@ -1,6 +1,6 @@
 //! Relay to Agent from the Web Shell: the page's version of the app's palette page (`AgentRelay`
 //! `.swift`, `performAgentRelay`). The handoff packet is the server's port of the app's builder
-//! (`bridge::relay`, as the Feishu launcher's relay uses it): the source pane's terminal tail
+//! (`agent_relay`, as the Feishu launcher's relay uses it): the source pane's terminal tail
 //! and viewport, its agent's transcript (`dual_track`), the folder's git state, written to
 //! `.fugue/relay/` in the pane's folder. The target agent then starts with the kickoff prompt
 //! through `agent.launch`, in a split right of the source, a new tab, or (sibling pane) the

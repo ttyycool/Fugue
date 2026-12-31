@@ -1,6 +1,6 @@
 //! The Feishu bot of Fugue's server: its long connection and messages, the topics, groups and cards
 //! that show the coding agents of the terminals (`bridge`), its scheduled tasks, and the service
-//! that owns them all together with the Web Shell pages.
+//! that owns them all together with the Web Shell pages (`fugue-web`) and the tunnel to the relay.
 
 pub mod app_inbound;
 pub mod auth;
@@ -13,11 +13,7 @@ pub mod im_groups;
 pub mod inbound;
 pub mod long_conn;
 pub mod redact;
-pub mod relay_client;
 pub mod schedule;
-pub mod web_shell;
-pub mod web_terminal;
-mod web_terminal_i18n;
 
 use crate::app_inbound::{AppInboundForwarder, Forwarded, InboundKind};
 use crate::auth::FeishuAuthClient;
@@ -28,14 +24,6 @@ use crate::inbound::{
     FeishuInboundMessage, FeishuSlashCommand,
 };
 use crate::long_conn::run_long_connection_loop;
-use crate::relay_client::{
-    default_node_name, load_or_create_tunnel_identity, run_relay_loop, RelayConfig, RelayNodeMeta,
-};
-pub use crate::relay_client::{
-    detect_primary_lan_ip, parse_relay_endpoint, RelayNodeMeta as RelayNodeMetaDto,
-};
-use crate::web_terminal::{build_web_terminal_router, WebTerminalState};
-pub use crate::web_terminal::WebShellState;
 use anyhow::{anyhow, Result};
 use axum::Router;
 use fugue_conversations::agent_input::SubmitTiming;
@@ -45,6 +33,11 @@ use fugue_protocol::{
     FeishuConfigDto, FeishuStatusDto, FeishuTopicBindingDto,
     FeishuTopicRouteDto, FeishuWebTerminalLinkDto, Frame,
 };
+use fugue_web::relay_client::{
+    adopt_tunnel_identity, default_node_name, load_or_create_tunnel_identity, run_relay_loop, RelayConfig, RelayNodeMeta,
+    RelayPreviewInfo,
+};
+use fugue_web::web_terminal::{build_web_terminal_router, WebTerminalState};
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -306,7 +299,8 @@ impl FeishuService {
         let _ = service.self_ref.set(Arc::downgrade(&service));
         service.init_schedules();
         // The Web Shell's menus offer the Feishu items through this bridge.
-        service.web_terminal.attach_feishu(&service);
+        let items: std::sync::Weak<FeishuService> = Arc::downgrade(&service);
+        service.web_terminal.attach_feishu(items);
         service
     }
 
@@ -334,7 +328,7 @@ impl FeishuService {
     /// server (`relay_client::adopt_tunnel_identity`); the next `set_relay_target` uses it.
     /// Returns the tunnel ID as stored.
     pub fn adopt_tunnel_identity(&self, tunnel_id: &str, secret: &str) -> Result<String> {
-        Ok(relay_client::adopt_tunnel_identity(&self.state_dir, tunnel_id, secret)?.tunnel_id)
+        Ok(adopt_tunnel_identity(&self.state_dir, tunnel_id, secret)?.tunnel_id)
     }
 
     pub fn relay_state(&self) -> String {
@@ -1104,7 +1098,7 @@ impl FeishuService {
             svc_err.runtime.write().relay_error = err;
         });
         let svc_pv = Arc::clone(self);
-        let on_relay_preview = Arc::new(move |info: Option<relay_client::RelayPreviewInfo>| {
+        let on_relay_preview = Arc::new(move |info: Option<RelayPreviewInfo>| {
             svc_pv.web_terminal.preview().set_relay(info);
         });
         *self.relay_task.lock() = Some(tokio::spawn(async move {

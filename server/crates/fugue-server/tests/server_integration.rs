@@ -342,7 +342,7 @@ async fn uds_detach_reattach_ghostsnp_and_ws_mobile_client_and_legacy_cli() {
             .create_web_link(&block_id, true, false, &http_base)
             .unwrap();
         assert!(link.url.starts_with(&http_base));
-        let page_id = fugue_feishu::web_terminal::page_id(&block_id);
+        let page_id = fugue_web::web_terminal::page_id(&block_id);
         assert!(link.url.contains(&format!("/s/{page_id}?ticket=")), "{}", link.url);
         let client = reqwest::Client::new();
         let resp = client.get(&link.url).send().await.unwrap();

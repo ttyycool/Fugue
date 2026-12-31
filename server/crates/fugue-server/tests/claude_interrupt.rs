@@ -162,7 +162,7 @@ impl Rig {
         let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).no_proxy().build().unwrap();
         let cookie = http.get(&url).send().await.unwrap().headers().get("set-cookie").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
         let token = cookie.split(';').next().and_then(|kv| kv.split_once('=')).map(|(_, v)| v.to_string()).unwrap_or_default();
-        let nav = format!("{}/s/{}/nav", state.http_base_url().unwrap(), fugue_feishu::web_terminal::page_id(&block_id));
+        let nav = format!("{}/s/{}/nav", state.http_base_url().unwrap(), fugue_web::web_terminal::page_id(&block_id));
         let rig = Self { root, state, block_id, page: (http, nav, token), events: Default::default() };
         if let Some(first) = first {
             rig.state.feishu().web_terminal().bridge().last_prompt(&rig.block_id).unwrap().set(first);
@@ -227,7 +227,7 @@ impl Rig {
         let (http, nav, token) = &self.page;
         let mut body = body;
         body["action"] = json!("deckSend");
-        body["pane"] = json!(fugue_feishu::web_terminal::page_id(&self.block_id));
+        body["pane"] = json!(fugue_web::web_terminal::page_id(&self.block_id));
         let sent: Value = http.post(nav).header("X-Fugue-Token", token).json(&body).send().await.unwrap().json().await.unwrap();
         assert_eq!(sent["sent"], json!(true), "{sent}");
     }

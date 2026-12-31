@@ -424,7 +424,7 @@ fn codex_usage(log: &str) -> Option<Usage> {
 /// What the agy in `block` runs (`agent_status`): its status line report, else its transcript
 /// (`log`, found from its process when None).
 pub(super) fn agy_status(state: &WebTerminalState, block: &BlockSnapshot, log: Option<&Path>) -> fugue_conversations::agent_status::AgyStatus {
-    let dir = state.feishu_service().and_then(|f| f.statusline_dir());
+    let dir = state.statusline_dir.read().clone();
     let found;
     let log = match log {
         Some(log) => Some(log),

@@ -1,4 +1,4 @@
-//! The saved remote hosts' sessions for owner Web Shell pages (`fugue_feishu::web_terminal::remote`).
+//! The saved remote hosts' sessions for owner Web Shell pages (`fugue_web::web_terminal::remote`).
 //!
 //! The browser talks only to this server. [`RoutingBridge`] is the web terminal's
 //! `ServerBridge`: this machine's terminals, plus, inside the web terminal's owner scope, the
@@ -37,11 +37,11 @@ use crate::remote_hosts::{HostInput, RemoteHost};
 use crate::state::ServerState;
 use anyhow::{anyhow, Result};
 use fugue_conversations::ServerBridge;
-use fugue_feishu::web_terminal::remote::allowed;
 use fugue_protocol::{
     BlockMetaPayload, BlockSnapshot, Frame, FrameKind, PtyResizePayload, RpcResponse, ServerEvent, SessionSnapshot,
     SnapshotFormat, SubscribeBlockPayload, UnsubscribeBlockPayload,
 };
+use fugue_web::web_terminal::remote::allowed;
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -71,7 +71,7 @@ const WATCH_EVERY: Duration = Duration::from_secs(5);
 const FAILURE_LOG_EVERY: Duration = Duration::from_secs(600);
 const REFRESH_COALESCE: Duration = Duration::from_millis(60);
 /// How long a host's installed agents are trusted, and how long its `agent.catalog` may take.
-const AGENTS_TTL: Duration = fugue_feishu::web_terminal::agents::LAUNCHERS_TTL;
+const AGENTS_TTL: Duration = fugue_web::web_terminal::agents::LAUNCHERS_TTL;
 const CATALOG_TIMEOUT: Duration = Duration::from_secs(30);
 /// What a host's server must say it does for each call the web makes there.
 const FS_FEATURE: &str = "fs.dirs";
@@ -305,7 +305,7 @@ struct Stream {
 /// kept for [`AGENTS_TTL`], as the web terminal keeps this machine's.
 #[derive(Default)]
 struct AgentCache {
-    agents: Vec<fugue_feishu::web_terminal::agents::AgentLauncher>,
+    agents: Vec<fugue_web::web_terminal::agents::AgentLauncher>,
     fetched: Option<Instant>,
     refreshing: bool,
 }
@@ -1229,7 +1229,7 @@ impl RemoteHub {
             self.refresh_agents(link);
         }
         let mut list = vec![json!({ "id": "shell", "title": "Shell", "yolo": false, "icon": "terminal" })];
-        list.extend(link.agents.lock().agents.iter().map(|a| json!({ "id": a.id, "title": a.title, "yolo": false, "icon": fugue_feishu::web_terminal::icons::icon_for_launch(&a.id) })));
+        list.extend(link.agents.lock().agents.iter().map(|a| json!({ "id": a.id, "title": a.title, "yolo": false, "icon": fugue_web::web_terminal::icons::icon_for_launch(&a.id) })));
         Value::Array(list)
     }
 
@@ -1248,7 +1248,7 @@ impl RemoteHub {
         }
         let (hub, link) = (Arc::clone(self), Arc::clone(link));
         tokio::spawn(async move {
-            let params = json!({ "agents": fugue_feishu::web_terminal::agents::LAUNCHABLE_AGENTS, "models": false });
+            let params = json!({ "agents": fugue_web::web_terminal::agents::LAUNCHABLE_AGENTS, "models": false });
             let answer = link.call_within("agent.catalog", params, CATALOG_TIMEOUT).await;
             let changed = {
                 let mut cache = link.agents.lock();
@@ -1256,7 +1256,7 @@ impl RemoteHub {
                 cache.fetched = Some(Instant::now());
                 match answer {
                     Ok(catalog) => {
-                        let agents = fugue_feishu::web_terminal::agents::launchers_from_catalog(&catalog);
+                        let agents = fugue_web::web_terminal::agents::launchers_from_catalog(&catalog);
                         let changed = agents != cache.agents;
                         cache.agents = agents;
                         changed
@@ -1281,7 +1281,7 @@ impl RemoteHub {
             return Err(unsupported(&self.host_name(&link.host_id), "listing coding agents"));
         }
         let (tx, rx) = std::sync::mpsc::channel();
-        let mut params = json!({ "agents": fugue_feishu::web_terminal::agents::LAUNCHABLE_AGENTS, "models": true, "refresh": refresh });
+        let mut params = json!({ "agents": fugue_web::web_terminal::agents::LAUNCHABLE_AGENTS, "models": true, "refresh": refresh });
         if let Some((_, raw)) = block.and_then(|id| self.live(id).ok()) {
             params["block_id"] = json!(raw);
         }
@@ -1293,7 +1293,7 @@ impl RemoteHub {
             Ok(Err(message)) => return Err(anyhow!("catalog: {message}")),
             Err(_) => return Err(anyhow!("timeout: {REASON_TIMEOUT}")),
         };
-        let agents = fugue_feishu::web_terminal::agents::launchers_from_catalog(&catalog);
+        let agents = fugue_web::web_terminal::agents::launchers_from_catalog(&catalog);
         let changed = {
             let mut cache = link.agents.lock();
             cache.fetched = Some(Instant::now());
@@ -1308,7 +1308,7 @@ impl RemoteHub {
     }
 
     /// The installed agent `id` on the host (read again, blocking, when the list is stale).
-    fn host_agent(&self, link: &Link, id: &str) -> Result<fugue_feishu::web_terminal::agents::AgentLauncher> {
+    fn host_agent(&self, link: &Link, id: &str) -> Result<fugue_web::web_terminal::agents::AgentLauncher> {
         if !link.has(AGENTS_FEATURE) {
             return Err(unsupported(&self.host_name(&link.host_id), "starting coding agents"));
         }
@@ -1317,15 +1317,15 @@ impl RemoteHub {
             return Ok(found);
         }
         let stale = link.agents.lock().fetched.is_none_or(|at| at.elapsed() >= AGENTS_TTL);
-        if stale && fugue_feishu::web_terminal::agents::LAUNCHABLE_AGENTS.contains(&id) {
+        if stale && fugue_web::web_terminal::agents::LAUNCHABLE_AGENTS.contains(&id) {
             let (tx, rx) = std::sync::mpsc::channel();
-            let params = json!({ "agents": fugue_feishu::web_terminal::agents::LAUNCHABLE_AGENTS, "models": false });
+            let params = json!({ "agents": fugue_web::web_terminal::agents::LAUNCHABLE_AGENTS, "models": false });
             link.request("agent.catalog", params, Box::new(move |r| {
                 let _ = tx.send(r);
             }));
             if let Ok(Ok(catalog)) = rx.recv_timeout(CATALOG_TIMEOUT) {
                 let mut cache = link.agents.lock();
-                cache.agents = fugue_feishu::web_terminal::agents::launchers_from_catalog(&catalog);
+                cache.agents = fugue_web::web_terminal::agents::launchers_from_catalog(&catalog);
                 cache.fetched = Some(Instant::now());
             }
         }
@@ -1569,7 +1569,7 @@ impl RemoteHub {
         }
     }
 
-    /// The page's remote host actions (`fugue_feishu::web_terminal::remote`).
+    /// The page's remote host actions (`fugue_web::web_terminal::remote`).
     pub fn action(self: &Arc<Self>, action: &str, params: &Value) -> Result<Value> {
         let state = self.state.upgrade().ok_or_else(|| anyhow!("offline: the server is stopping"))?;
         let field = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
@@ -1658,7 +1658,7 @@ impl RemoteHub {
                 let id = field("host").ok_or_else(|| anyhow!("bad_request: host required"))?;
                 self.new_session(id, field("launch"), params["trust_folder"] == json!(true))
             }
-            // Owner pages' calls on a remote terminal (`fugue_feishu::web_terminal::more`): the
+            // Owner pages' calls on a remote terminal (`fugue_web::web_terminal::more`): the
             // installed agents of a remote id's host, its folders, history search in a terminal.
             "agent" => {
                 let id = field("id").ok_or_else(|| anyhow!("bad_request: id required"))?;

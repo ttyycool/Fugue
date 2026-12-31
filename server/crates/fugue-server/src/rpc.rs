@@ -848,7 +848,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
         }
         // History search for a Web Shell page's find bar (`history_search.v1`): the query in the
         // scrollback above the page's own `have` lines and, with `transcript`, in the agent's
-        // transcript (`fugue_feishu::web_terminal::more::search_history`).
+        // transcript (`fugue_web::web_terminal::more::search_history`).
         "block.search_history" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
@@ -861,11 +861,11 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             let limit = params
                 .get("limit")
                 .and_then(Value::as_u64)
-                .map(|n| (n as usize).clamp(1, fugue_feishu::web_terminal::more::HISTORY_LIMIT))
-                .unwrap_or(fugue_feishu::web_terminal::more::HISTORY_LIMIT);
+                .map(|n| (n as usize).clamp(1, fugue_web::web_terminal::more::HISTORY_LIMIT))
+                .unwrap_or(fugue_web::web_terminal::more::HISTORY_LIMIT);
             let plain = block.format_plain(true, false).unwrap_or_default();
             let viewport = block.format_viewport(false).unwrap_or_default();
-            Ok(fugue_feishu::web_terminal::more::search_history(
+            Ok(fugue_web::web_terminal::more::search_history(
                 &block.snapshot(), &plain, &viewport, query, have, transcript, limit,
             ))
         }
@@ -945,7 +945,7 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             // The relay is the server's (`server.get_config`); shown here for older Mac apps.
             let mut cfg = state.feishu().get_config();
             let server = state.server_config();
-            if let Ok((host, port)) = fugue_feishu::parse_relay_endpoint(&server.relay_url) {
+            if let Ok((host, port)) = fugue_web::relay_client::parse_relay_endpoint(&server.relay_url) {
                 cfg.web_terminal_relay_enabled = server.relay_enabled;
                 cfg.web_terminal_relay_host = host;
                 cfg.web_terminal_relay_port = port;

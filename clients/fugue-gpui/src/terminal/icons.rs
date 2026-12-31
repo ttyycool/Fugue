@@ -227,7 +227,7 @@ mod tests {
         #[cfg(windows)]
         {
             let gzip = include_bytes!(
-                "../../../../server/crates/fugue-feishu/assets/symbols-nerd-font.ttf.gz"
+                "../../../../server/crates/fugue-web/assets/symbols-nerd-font.ttf.gz"
             );
             let mut web = Vec::new();
             flate2::read::GzDecoder::new(&gzip[..])

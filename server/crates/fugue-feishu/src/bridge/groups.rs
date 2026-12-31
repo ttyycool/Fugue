@@ -910,7 +910,7 @@ impl FeishuService {
             (Some(own), _) if !own => return None,
             (Some(_), _) => {}
             (None, Some(agent @ (LauncherAgent::Claude | LauncherAgent::Codex | LauncherAgent::Traex | LauncherAgent::Antigravity))) => {
-                let elsewhere = crate::web_terminal::remote::is_remote_id(block_id);
+                let elsewhere = fugue_web::web_terminal::remote::is_remote_id(block_id);
                 if elsewhere || session_id.is_some_and(|id| self.bridge.usual_agent_folder_has(agent.launch_id(), id)) {
                     return None;
                 }

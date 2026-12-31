@@ -231,7 +231,7 @@ impl FeishuService {
     async fn show_images(&self, cfg: &FeishuConfigDto, block_id: &str, card: &Value) -> Shown {
         let names = named_in(card);
         // A path in a terminal of another host is a file of that host.
-        if names.is_empty() || crate::web_terminal::remote::is_remote_id(block_id) {
+        if names.is_empty() || fugue_web::web_terminal::remote::is_remote_id(block_id) {
             return Shown::default();
         }
         let bot = format!("{} {}", cfg.domain.api_base_url(), cfg.app_id.trim());

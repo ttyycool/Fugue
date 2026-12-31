@@ -56,7 +56,8 @@ server/
     fugue-vt/         # Safe Rust wrapper around libghostty-vt (C shim + GHOSTSNP + Formatter + Callbacks)
     fugue-pty/        # Cross-platform PTY & process/agent metadata boundary (macOS impl first; Linux/Win ready)
     fugue-conversations/ # Coding agents' conversations: read from their logs and screens, prompts typed, queues, side questions
-    fugue-feishu/     # Server-hosted Feishu Bot (Long-Conn WS + IM REST + Cards) + Schedules + Web Terminal + Relay
+    fugue-web/        # The Web Shell pages (terminals and coding agents in a browser) + the relay tunnel to them
+    fugue-feishu/     # Server-hosted Feishu Bot (Long-Conn WS + IM REST + Cards) + Schedules
     fugue-server/     # Main daemon binary (UDS + HTTP/WS + Authoritative State + Legacy Control Compat + Feishu Host)
 ```
 
@@ -69,7 +70,7 @@ server/
 
 ## 4a. Web Terminal and the Permanent Web Shell
 
-`server/crates/fugue-feishu/src/web_terminal.rs` serves the page (`shared/resources/WebTerminalAssets`, embedded in the binary; nothing from a CDN) for both kinds of link, at `/` and under `/t/<tunnel>` behind the relay:
+`server/crates/fugue-web/src/web_terminal.rs` serves the page (`shared/resources/WebTerminalAssets`, embedded in the binary; nothing from a CDN) for both kinds of link, at `/` and under `/t/<tunnel>` behind the relay:
 
 | Route | What |
 | --- | --- |

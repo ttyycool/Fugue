@@ -1,4 +1,4 @@
-//! The preview origin (`fugue_feishu::web_terminal::preview`): the Web Shell side panel's local
+//! The preview origin (`fugue_web::web_terminal::preview`): the Web Shell side panel's local
 //! pages and files, served by the server's second listener. A page asks for a preview
 //! (`deckPreview`), the listener trades the single-use ticket for a capability cookie, then
 //! proxies to a scratch local HTTP server (frame blocking stripped, Location rewritten, Fugue's
@@ -7,7 +7,7 @@
 //! another origin of the same site.
 #![cfg(unix)]
 
-use fugue_feishu::web_terminal::page_id;
+use fugue_web::web_terminal::page_id;
 use fugue_protocol::RpcRequest;
 use fugue_server::rpc::handle_rpc;
 use fugue_server::server_config::CliOverrides;
@@ -369,7 +369,7 @@ async fn through_a_relay_the_preview_uses_its_preview_port_and_routing_cookie() 
     assert_eq!((code, body["error"].as_str()), (409, Some("relay")), "{body}");
 
     let preview = shell.state.feishu().web_terminal().preview();
-    preview.set_relay(Some(fugue_feishu::relay_client::RelayPreviewInfo { port: 8766, https: true }));
+    preview.set_relay(Some(fugue_web::relay_client::RelayPreviewInfo { port: 8766, https: true }));
     let (code, body) = shell.nav(tunnel, ask, &relayed).await;
     assert_eq!(code, 200, "{body}");
     assert_eq!(body["origin"], json!("https://relay.example:8766"));

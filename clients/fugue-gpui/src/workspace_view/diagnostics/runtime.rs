@@ -115,7 +115,7 @@ impl Service {
                 Ok(mut v) => {
                     pairing::resolve_legacy(
                         &mut v,
-                        fugue_feishu::relay_client::detect_primary_lan_ip,
+                        fugue_web::relay_client::detect_primary_lan_ip,
                     );
                     snapshot.update = self.available_update(&v, false);
                     snapshot.info = v;

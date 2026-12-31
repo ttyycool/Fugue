@@ -212,6 +212,10 @@ final class LocalControlRouter {
             let args = rawArgs.mapValues(\.jsonObjectValue)
             return try await Self.dispatchFeishuControl(subcommand: subcommand, args: args, bridge: bridge)()
         }
+        if subcommand == "trigger_reply",
+           bridge.serverSendClient?.features?.contains("feishu_personal_trigger.v1") != true {
+            throw LocalControlFailure("This server does not support personal trigger replies.", code: .permissionDenied)
+        }
         if subcommand == "user_send" || (subcommand == "send" && rawArgs["as_user"] != nil) {
             guard let client = bridge.serverSendClient, client.features?.contains("feishu_send_as_user.v1") == true else {
                 throw LocalControlFailure("Update Fugue Server to send personal messages.", code: .permissionDenied)

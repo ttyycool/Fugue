@@ -160,6 +160,7 @@ public struct FeishuStatusDTO: Decodable, Equatable, Sendable {
     public var schedule_revision: UInt64?
     public var grants_revision: UInt64?
     public var user_oauth_revision: UInt64?
+    public var personal_trigger_revision: UInt64?
     public var owner_open_id: String?
     public var receive_id: String?
     public var receive_id_type: String?

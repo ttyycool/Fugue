@@ -4,6 +4,28 @@
 // item. Looked up after `ServerSettingsStrings.zhHans`.
 extension ServerSettingsStrings {
     static let zhHansParity: [String: String] = [
+        "Personal slash triggers require an installed personal delivery provider that supports resident listening.": "个人斜杠触发需要已安装并选中支持常驻监听的个人发送插件。",
+        "Personal slash trigger (/fugue, /ai)": "个人斜杠触发（/fugue、/ai）",
+        "Listen for your own /fugue or /ai messages in Feishu and reply directly to the original message with your fixed AI suffix.": "监听你在飞书任意群聊或私聊发出的 /fugue 或 /ai 指令，在独立标签页执行后带固定 AI 后缀回复原消息或原话题。",
+        "Sign in required": "需要登录",
+        "Degraded": "功能受限",
+        "Trigger prefixes": "触发前缀",
+        "Stop prefixes": "停止前缀",
+        "Reply suffix: %@": "回复后缀：%@",
+        "🤖 AI reply, for reference only": "🤖 AI 代答，仅供参考",
+        "Trigger agent": "执行 Agent",
+        "Follow Launcher": "跟随启动器",
+        "Default": "默认",
+        "Custom model": "自定义模型",
+        "Dedicated workspace": "专用工作区",
+        "Feishu Trigger": "飞书触发",
+        "Context messages (0–50)": "上下文条数（0–50）",
+        "Allow triggers in external group chats": "允许外部跨企群触发",
+        "External members may see replies sent under your name.": "外部成员可看到以你的身份发送的回复。",
+        "Allowed chat IDs": "允许的会话 ID",
+        "Blocked chat IDs": "禁止的会话 ID",
+        "Leave blank for no additional limit": "留空则不额外限制",
+        "Separate numeric or oc_ IDs with commas or new lines. Blocked IDs take priority.": "填写数字 ID 或 oc_ 开头的 ID，以逗号或换行分隔。禁止列表优先。",
         // The built-in calendar's name, as the Terminal's `FeishuWorkCalendarRegistry` names it.
         "China Statutory Work Calendar": "中国法定工作日历",
         "%@ h": "%@ 小时",

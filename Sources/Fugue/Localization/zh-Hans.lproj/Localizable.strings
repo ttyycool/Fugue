@@ -3126,3 +3126,14 @@
 "External CLI without a terminal" = "外部 CLI（未绑定终端）";
 "This confirmation is invalid, expired or already handled." = "确认单无效、已过期或已处理。";
 "Use fugue feishu user-send auth login for personal sending. Revoke any ordinary grant with send-as-user access." = "请先撤销含本人发信权限的普通授权，再用 fugue feishu user-send auth login 单独授权。";
+
+"Feishu Trigger" = "飞书触发";
+"🤖 AI reply, for reference only" = "🤖 AI 代答，仅供参考";
+"Read the full response in the Fugue terminal." = "请在 Fugue 终端查看全文。";
+"Execution failed. Check the Fugue terminal for details." = "执行出错，请在 Fugue 终端查看详情";
+"Please confirm the action in the Fugue terminal (reply /stop to stop)." = "需要你在 Fugue 终端确认操作（可回复 /stop 终止）";
+"Still working. I will reply when done (reply /stop to stop)." = "正在处理中，完成后会继续回复（可回复 /stop 终止）";
+"Stopped." = "已停止";
+"Already finished." = "已经结束了";
+"Personal slash trigger (/fugue, /ai)" = "个人斜杠触发（/fugue、/ai）";
+"Listen for your own /fugue or /ai messages in Feishu and reply directly to the original message with your fixed AI suffix." = "监听你在飞书任意群聊或私聊发出的 /fugue 或 /ai 指令，在独立标签页执行后带固定 AI 后缀回复原消息或原话题。";

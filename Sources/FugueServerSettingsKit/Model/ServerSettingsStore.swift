@@ -69,6 +69,7 @@ public final class ServerSettingsStore: ObservableObject {
     @Published public private(set) var webShell: WebShellStatusDTO?
     @Published public private(set) var feishuConfig: FeishuConfigDocument?
     @Published public private(set) var feishuStatus: FeishuStatusDTO?
+    @Published private(set) var triggerStatus: PersonalTriggerStatus?
     @Published public private(set) var schedules: ScheduleStateDTO?
     @Published public private(set) var grants: [FeishuGrantDTO] = []
     /// The Feishu user OAuth the server hosts (`fugue feishu auth status` through `feishu.cli`,
@@ -247,6 +248,7 @@ public final class ServerSettingsStore: ObservableObject {
                 let raw = try await call("feishu.get_config")
                 feishuConfig = FeishuConfigDocument(raw: ((try? JSONSerialization.jsonObject(with: raw)) as? [String: Any]) ?? [:])
                 feishuStatus = try await decode(FeishuStatusDTO.self, "feishu.status")
+                triggerStatus = try? await personalTriggerStatus()
                 await reloadUserOAuth()
             case .feishuSchedules:
                 guard supports(ServerSettingsFeature.feishuSchedules) else { return }

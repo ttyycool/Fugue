@@ -56,14 +56,14 @@ impl Target {
     }
 }
 
-pub(super) fn valid_id(s: &str, prefix: &str) -> bool {
+pub(in crate::bridge) fn valid_id(s: &str, prefix: &str) -> bool {
     s.len() > prefix.len()
         && s.len() <= 128
         && s.starts_with(prefix)
         && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
-pub(super) fn valid_numeric_id(s: &str) -> bool {
+pub(in crate::bridge) fn valid_numeric_id(s: &str) -> bool {
     (6..=25).contains(&s.len()) && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
 }
 

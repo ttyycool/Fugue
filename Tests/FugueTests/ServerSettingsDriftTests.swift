@@ -306,6 +306,7 @@ final class ServerSettingsDriftTests: XCTestCase {
             "feishu-grants": "as above, Collaborator Grants",
             "feishu-server-only": "the card of settings the Terminal's page has no row for (`FeishuServerOnlyCard`)",
         ]
+        XCTAssertEqual(terminalEntries.first { $0.id == "feishu-personal-trigger" }?.target, "feishu-bridge")
         let terminalIDs = Set(terminalEntries.map(\.id))
         let extra = ServerSettingsSearchEntry.all.filter { shared.values.contains($0.page) && !terminalIDs.contains($0.id) }.map(\.id)
         XCTAssertEqual(extra.sorted(), kitOnly.keys.sorted(),

@@ -5,7 +5,7 @@ mod executor;
 mod policy;
 mod provider;
 mod qr;
-mod resolve;
+pub(super) mod resolve;
 #[cfg(test)]
 mod tests;
 mod ticket;
@@ -38,7 +38,7 @@ pub(crate) struct SendAsUserState {
     vault: Mutex<vault::Vault>,
     plugins: Arc<fugue_plugins::PluginRegistry>,
     host: Mutex<Option<Arc<fugue_plugins::StdioJsonRpcHost>>>,
-    account: Mutex<Option<String>>,
+    pub(super) account: Mutex<Option<String>>,
     active_qr_logins: Mutex<std::collections::HashMap<String, Arc<qr::Login>>>,
     tickets: Mutex<ticket::Book>,
     generation: AtomicU64,
@@ -89,7 +89,8 @@ impl FeishuService {
             || old.domain != next.domain
             || secret_changed
             || effective_owner_open_id(&old) != effective_owner_open_id(&next)
-            || policy::owner(&next).is_err()
+            || (policy::owner(&next).is_err()
+                && (policy::owner(&old).is_ok() || !BridgeSettings::from_config(&next).personal_trigger_enabled))
         {
             self.invalidate_user_sends(&old);
         }
@@ -118,7 +119,7 @@ impl FeishuService {
         self.cancel_qr_logins(cfg);
         self.send_as_user.account.lock().take();
         if let Some(host) = self.send_as_user.host.lock().take() {
-            host.retire();
+            if !self.stop_personal_trigger(true) { host.retire(); }
         }
     }
 

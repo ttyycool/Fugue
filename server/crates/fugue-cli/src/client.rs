@@ -271,7 +271,10 @@ pub const FEISHU_REPLY_SECONDS: u64 = 30;
 
 /// How long `exchange` waits for the reply to `request`.
 pub fn reply_deadline_seconds(request: &Request) -> u64 {
-    if request.waits_for_feishu() {
+    if request.op == "feishu" && request.action.as_deref() == Some("trigger_reply") {
+        // Up to three consecutive 15-second deliveries.
+        55
+    } else if request.waits_for_feishu() {
         FEISHU_REPLY_SECONDS
     } else {
         LOCAL_REPLY_SECONDS

@@ -1,6 +1,8 @@
-//! Static discovery and on-demand, versioned stdio extensions.
+//! Static discovery and supervised, versioned stdio extensions.
 pub mod manifest;
 mod process;
+mod supervisor;
+pub use supervisor::{ResidentState, ResidentSupervisor};
 mod registry;
 
 pub use manifest::{validate_plugin_id, PluginManifest};

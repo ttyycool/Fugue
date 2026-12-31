@@ -21,6 +21,9 @@ pub async fn rpc(state: &Arc<ServerState>, params: &Value) -> anyhow::Result<Val
     let subcommand = params.get("subcommand").and_then(Value::as_str).unwrap_or("status");
     let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
     let block_id = params.get("block_id").and_then(Value::as_str);
+    if subcommand == "trigger_reply" && ["block", "chat", "chat_id", "open_id", "reply_to", "as_user"].iter().any(|key| params.get(key).is_some()) {
+        anyhow::bail!("trigger-reply does not accept a destination");
+    }
     let feishu = Arc::clone(state.feishu());
     Ok(match feishu.handle_feishu_cli(subcommand, &args, block_id).await {
         Ok(reply) => json!({ "reply": reply }),

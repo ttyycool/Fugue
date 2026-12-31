@@ -22,6 +22,30 @@ final class ServerSettingsRenderTests: XCTestCase {
         return url
     }
 
+    func testPersonalTriggerControlsAndStatusRenderInBothLanguages() async throws {
+        let (store, transport) = SettingsFixtures.store(features: SettingsFixtures.allFeatures + ["feishu_personal_trigger.v1"])
+        var cfg = try XCTUnwrap(transport.replies["feishu.get_config"] as? [String: Any])
+        cfg["bridge"] = ["send_as_user_provider": "plugin:example", "personal_trigger_enabled": true,
+                         "personal_trigger_launcher": "codex", "personal_trigger_model": "example-model"]
+        transport.replies["feishu.get_config"] = cfg
+        transport.replies["feishu.personal_trigger.status"] = ["enabled": true, "supported": true, "provider_id": "plugin:example", "state": "connected"]
+        transport.replies["agent.catalog"] = ["agents": [["id": "codex", "models": [
+            ["id": "example-model", "label": "Example", "efforts": ["low", "high"]]
+        ]]]]
+        await store.start()
+        defer { store.stop() }
+        for dark in [false, true] {
+            ServerSettingsLocalization.language = dark ? .simplifiedChinese : .english
+            let view = FeishuPersonalTriggerSection(store: store)
+                .environment(\.settingsLocalizer, .serverSettings)
+                .background(Color(nsColor: .windowBackgroundColor))
+            let data = try render(view, size: NSSize(width: 455, height: 540), dark: dark)
+            XCTAssertGreaterThan(data.count, 10_000)
+            try data.write(to: outputDirectory.appendingPathComponent(dark ? "trigger-zh.png" : "trigger-en.png"))
+        }
+        XCTAssertGreaterThan(transport.count("agent.catalog"), 0)
+    }
+
     func testPersonalFeishuConsentOnlyAppearsAfterOptIn() async throws {
         let (store, transport) = SettingsFixtures.store(features: SettingsFixtures.allFeatures + ["feishu_send_as_user.v1", "feishu_send_as_user_footer.v1"])
         transport.replies["feishu.cli/user_send"] = ["reply": ["authorized": false, "user_scopes": ["status": "complete"]]]

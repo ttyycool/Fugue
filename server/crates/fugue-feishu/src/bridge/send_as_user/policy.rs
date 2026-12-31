@@ -26,6 +26,9 @@ impl FeishuService {
 
     pub(super) fn check_source(&self, block: Option<&str>) -> Result<(), CliFailure> {
         let Some(block) = block else { return Ok(()) };
+        if self.is_personal_trigger_block(block) {
+            return Err(denied("personal_trigger_blocked", "Use trigger-reply in a personal trigger terminal."));
+        }
         if self.topics.read().binding(block).is_some_and(|b| b.is_scheduled_task_topic())
             || self.is_schedule_run_block(block)
             || self.has_pending_silent_scheduled_topic(block)

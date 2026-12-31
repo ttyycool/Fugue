@@ -30,6 +30,28 @@ for line in sys.stdin:
     q=json.loads(line)
     method=q['method']
     if q['id']==1: assert method=='plugin.initialize'
+    v=int(os.environ['FUGUE_PLUGIN_PROTOCOL'])
+    if v==2:
+        if method=='plugin.initialize':
+            assert q['params']['protocol_version']==2 and q['params']['capabilities']['notifications']
+            assert q['params']['supported_versions']==[1,2]
+        def notify(name):
+            print(json.dumps({'jsonrpc':'2.0','method':name,'params':{}}),flush=True)
+        if method=='first':
+            first=q
+            notify('inbound.trigger')
+            continue
+        if method=='second':
+            print(json.dumps({'jsonrpc':'2.0','id':q['id'],'result':'second'}),flush=True)
+            q=first
+        if method=='flood':
+            for _ in range(300): notify('inbound.status')
+        if method=='reverse': print(json.dumps(q), flush=True)
+        if method=='oversize': print('x'*524289,flush=True)
+        if method=='large_ok': assert len(q['params']['text'])==300000
+        if method=='bad': notify('inbound.send')
+        if method=='slow': time.sleep(0.15)
+        if method=='crash': sys.exit(1)
     if method=='wrong_id': q['id'] += 1
     if method=='hold':
         from pathlib import Path
@@ -38,7 +60,7 @@ for line in sys.stdin:
     if method=='stall': time.sleep(60)
     if method=='large': print('x'*262145, flush=True)
     if method=='noise': sys.stderr.write('sensitive example'*50000)
-    result={'plugin_id':'other' if q['params'].get('wrong') else 'example','protocol_version':1,'capabilities':{},'pid':os.getpid()}
+    result={'plugin_id':'other' if q['params'].get('wrong') else 'example','protocol_version':v,'capabilities':{},'pid':os.getpid()}
     print(json.dumps({'jsonrpc':'2.0','id':q['id'],'result':result}), flush=True)
 if os.path.exists('slow_exit'):
     open('closing', 'w').close()
@@ -79,7 +101,7 @@ fn static_discovery_and_validation() {
         ("id", json!("other")),
         ("name", json!("a\nb")),
         ("version", json!("01.0.0")),
-        ("protocol_version", json!(2)),
+        ("protocol_version", json!(3)),
         ("manifest_version", json!(2)),
     ] {
         fx.write(|m| m[key] = value);
@@ -203,5 +225,121 @@ async fn serializes_concurrent_requests_and_survives_capability_refusal() {
         Err(RpcError::Unsupported)
     ));
     assert_eq!(a, pid(&host).await);
+    host.shutdown().await;
+}
+
+impl Fixture {
+    fn duplex(&self) -> std::sync::Arc<StdioJsonRpcHost> {
+        self.write(|m| {
+            m["protocol_version"] = json!(2);
+            m["runtime"]["lifecycle"] = json!("resident");
+            m["contributes"] = json!({"feishu.send_as_user":{}, "feishu.personal_trigger":{}});
+        });
+        let registry = self.registry();
+        assert_eq!(registry.discover_with_contribution("feishu.personal_trigger").len(), 1);
+        registry.resolve_enabled("example", "feishu.send_as_user").unwrap().into()
+    }
+}
+
+#[tokio::test]
+async fn duplex_reentrant_notification_out_of_order_response_and_slow_consumer() {
+    let fx = Fixture::new();
+    let host = fx.duplex();
+    let mut rx = host.notifications();
+    let budget = Duration::from_secs(3);
+    let first = host.call("first", json!({}), budget, |_| true);
+    let nested = async {
+        assert_eq!(rx.recv().await.unwrap()["method"], "inbound.trigger");
+        host.call("second", json!({}), budget, |_| true).await.unwrap()
+    };
+    let (first, second) = tokio::time::timeout(budget, async { tokio::join!(first, nested) }).await.unwrap();
+    assert_eq!(second.0, "second");
+    let child = first.unwrap().0["pid"].as_u64().unwrap();
+    host.call("flood", json!({}), budget, |_| true).await.unwrap();
+    assert_eq!(rx.len(), 256);
+    assert!(matches!(host.call("slow", json!({}), Duration::from_millis(25), |_| true).await, Err(RpcError::Timeout)));
+    assert_eq!(pid(&host).await, child);
+    host.call("large_ok", json!({"text":"a".repeat(300000)}), budget, |_| true).await.unwrap();
+    for method in ["reverse", "bad", "wrong_id", "oversize"] {
+        assert!(matches!(host.call(method, json!({}), budget, |_| true).await, Err(RpcError::Protocol)));
+    }
+    assert_ne!(pid(&host).await, child);
+    host.shutdown().await;
+}
+
+#[tokio::test]
+async fn resident_waits_for_login_and_restarts_after_crash() {
+    use std::sync::Arc;
+    let fx = Fixture::new();
+    let host = fx.duplex();
+    let sup = Arc::new(ResidentSupervisor::new(host.clone()));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let callback = host.clone();
+    let runner = sup.clone();
+    let task = tokio::spawn(async move {
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        runner
+            .run(
+                || async {
+                    if calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+                        return Err(RpcError::Remote { code: "not_authorized".into(), message: String::new() });
+                    }
+                    pid(&callback).await;
+                    Ok(())
+                },
+                |s| tx.send(s).unwrap(),
+                "stop",
+                json!({}),
+            )
+            .await;
+    });
+    use ResidentState::*;
+    assert_eq!(rx.recv().await, Some(Starting));
+    assert_eq!(rx.recv().await, Some(WaitingForAuth));
+    assert!(tokio::time::timeout(Duration::from_millis(1300), rx.recv()).await.is_err());
+    sup.login();
+    assert_eq!(rx.recv().await, Some(Starting));
+    assert_eq!(rx.recv().await, Some(Running));
+    let first = pid(&host).await;
+    assert!(host.call("crash", json!({}), Duration::from_secs(3), |_| true).await.is_err());
+    assert_eq!(rx.recv().await, Some(Backoff { attempt: 0 }));
+    assert_eq!(rx.recv().await, Some(Starting));
+    assert_eq!(rx.recv().await, Some(Running));
+    assert_ne!(first, pid(&host).await);
+    sup.stop(true);
+    task.await.unwrap();
+    assert_eq!(rx.recv().await, Some(Retired));
+}
+
+#[tokio::test]
+async fn v2_rechecks_the_lifecycle_and_protocol_before_spawn() {
+    let fx = Fixture::new();
+    for version in [1, 2] {
+        let host = fx.duplex();
+        fx.write(|m| {
+            m["protocol_version"] = json!(version);
+            m["contributes"] = json!({"feishu.send_as_user":{},"feishu.personal_trigger":{}});
+        });
+        assert!(matches!(
+            host.call("read", json!({}), Duration::from_secs(1), |_| true).await,
+            Err(RpcError::Unavailable)
+        ));
+    }
+}
+
+#[tokio::test]
+async fn reverse_request_fails_all_in_flight_calls() {
+    let fx = Fixture::new();
+    let host = fx.duplex();
+    let mut events = host.notifications();
+    let budget = Duration::from_secs(3);
+    let first = host.call("first", json!({}), budget, |_| true);
+    let bad = async {
+        events.recv().await.unwrap();
+        host.call("reverse", json!({}), budget, |_| true).await
+    };
+    let (a, b) = tokio::time::timeout(budget, async { tokio::join!(first, bad) }).await.unwrap();
+    assert!(matches!(a, Err(RpcError::Protocol)));
+    assert!(matches!(b, Err(RpcError::Protocol)));
     host.shutdown().await;
 }

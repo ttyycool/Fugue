@@ -511,6 +511,7 @@ pub struct FeishuService {
     /// The hosted user OAuth: tokens, pending authorizations, callback listener, keepalive
     /// (`bridge::user_oauth`).
     pub(crate) user_oauth: bridge::user_oauth::UserOAuthState,
+    pub(crate) personal_trigger: bridge::personal_trigger::PersonalTriggerState,
     pub(crate) send_as_user: bridge::send_as_user::SendAsUserState,
     /// Each topic's last segment text, for its exit card after a restart (`bridge::exit_cache`).
     pub(crate) exit_cache: Arc<bridge::exit_cache::ExitCacheStore>,
@@ -623,6 +624,7 @@ impl FeishuService {
             card_pump_task: Mutex::new(None),
             group_renames: bridge::group_rename::GroupRenameState::default(),
             media: bridge::media::MediaState::default(),
+            personal_trigger: bridge::personal_trigger::PersonalTriggerState::new(&oauth_state_dir),
             send_as_user: bridge::send_as_user::SendAsUserState::new(&oauth_state_dir, plugins_dir),
             user_oauth: bridge::user_oauth::UserOAuthState::new(&oauth_state_dir, oauth_http),
             exit_cache: Arc::new(bridge::exit_cache::ExitCacheStore::new(Some(&oauth_state_dir))),
@@ -805,6 +807,7 @@ impl FeishuService {
             }
             current.app_id.trim() != next.app_id.trim()
         };
+        if let Some(raw) = next.bridge.as_mut() { bridge::settings::validate_personal_trigger(raw)?; }
         if let Some(value) = next.bridge.as_mut().and_then(|bridge| bridge.get_mut("send_as_user_footer")) {
             let raw = value.as_str().ok_or_else(|| anyhow!("send_as_user_footer must be a string"))?;
             *value = bridge::settings::normalize_send_as_user_footer(raw).map_err(|e| anyhow!(e))?.into();
@@ -892,6 +895,7 @@ impl FeishuService {
             receive_id_type: Some(cfg.receive_id_type.clone()),
             pairing_revision: self.pairing_revision(),
             user_oauth_revision: self.user_oauth.revision(),
+            personal_trigger_revision: self.personal_trigger.revision(),
         }
     }
 
@@ -1326,6 +1330,7 @@ impl FeishuService {
 
         // The user OAuth keepalive follows the settings (`bridge::user_oauth`).
         self.reconcile_oauth_keepalive();
+        self.reconcile_personal_trigger();
         if !cfg.enabled || cfg.app_id.trim().is_empty() || cfg.app_secret.trim().is_empty() {
             self.stop_schedules();
             let mut rt = self.runtime.write();
@@ -1458,7 +1463,7 @@ impl FeishuService {
             h.abort();
         }
         self.user_oauth.stop_all();
-        self.stop_user_send();
+        self.shutdown_personal_trigger();
         self.exit_cache.flush();
         self.wait_for_topic_saves();
     }

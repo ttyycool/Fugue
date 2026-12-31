@@ -293,7 +293,13 @@ impl FeishuService {
     pub async fn handle_feishu_cli(self: &Arc<Self>, subcommand: &str, args: &Value, block_id: Option<&str>) -> Result<Value, CliFailure> {
         let sub = subcommand.trim().to_lowercase();
         let block_id = block_id.map(str::trim).filter(|b| !b.is_empty()).map(normalize_block_id);
+        let origin = args["origin_block"].as_str().map(str::trim).map(normalize_block_id);
+        if matches!(sub.as_str(), "send" | "route" | "user_send")
+            && block_id.iter().chain(origin.iter()).any(|id| self.is_personal_trigger_block(id)) {
+            return Err(CliFailure::new("Only trigger-reply is available for personal trigger delivery.", "permission_denied"));
+        }
         match sub.as_str() {
+            "trigger_reply" => self.trigger_reply(args, block_id.as_deref()).await,
             "status" => Ok(self.cli_status(block_id.as_deref())),
             "chats" => self.cli_chats().await,
             "user_send" => self.user_send_cli(args, block_id.as_deref()).await,

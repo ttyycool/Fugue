@@ -1,0 +1,227 @@
+use super::*;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{collections::HashMap, path::PathBuf};
+
+const TTL: i64 = 72 * 60 * 60 * 1000;
+const LIMIT: usize = 2000;
+
+pub(super) fn digest(token: &str) -> String {
+    format!("{:x}", Sha256::digest(token.as_bytes()))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub(super) enum Status {
+    Preparing,
+    Running,
+    Completed,
+    Stopped,
+    Failed,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct TriggerRun {
+    pub run_id: String,
+    pub block_id: String,
+    pub session_id: String,
+    pub provider_id: String,
+    pub domain: String,
+    pub account_id: String,
+    pub chat_id: String,
+    pub open_chat_id: String,
+    #[serde(default)]
+    pub external: Option<bool>,
+    pub chat_type: String,
+    pub is_thread_chat: bool,
+    pub anchor_root_id: String,
+    pub thread_id: String,
+    pub session_token_sha256: String,
+    pub sent_reply_ids: Vec<String>,
+    pub turns: Vec<TriggerTurn>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct TriggerTurn {
+    pub trigger_id: String,
+    pub trigger_message_id: String,
+    pub provider_reply_ref: Value,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+    pub status: Status,
+    pub baseline_own_turn: u64,
+    pub baseline_transcript_turns: usize,
+    pub explicit_reply_count: u32,
+    pub reply_count: u32,
+    pub final_reply_sent: bool,
+    // A crash after a provider accepts a chunk must never cause a second fallback.
+    #[serde(default)]
+    pub delivery_pending: bool,
+    pub working_notice_sent: bool,
+    pub blocked_notice_sent: bool,
+    pub in_thread: bool,
+    #[serde(skip)]
+    pub delivery: Arc<tokio::sync::Mutex<()>>,
+    #[serde(skip)]
+    pub preparing: Option<tokio::task::AbortHandle>,
+}
+
+impl TriggerTurn {
+    pub fn active(&self) -> bool {
+        matches!(self.status, Status::Preparing | Status::Running)
+    }
+    pub fn new(msg: &Value, target: Value, now: i64) -> Self {
+        Self {
+            trigger_id: format!("trg_{}", uuid::Uuid::new_v4().simple()),
+            trigger_message_id: field(msg, "message_id").into(),
+            provider_reply_ref: target,
+            created_at_ms: now,
+            updated_at_ms: now,
+            status: Status::Preparing,
+            baseline_own_turn: 0,
+            baseline_transcript_turns: 0,
+            explicit_reply_count: 0,
+            reply_count: 0,
+            final_reply_sent: false,
+            delivery_pending: false,
+            working_notice_sent: false,
+            blocked_notice_sent: false,
+            in_thread: msg["scope"] == "topic"
+                || ["root_id", "thread_id", "parent_id"].iter().any(|k| !field(msg, k).is_empty()),
+            delivery: Arc::default(),
+            preparing: None,
+        }
+    }
+}
+
+impl TriggerRun {
+    pub fn contains(&self, id: &str) -> bool {
+        !id.is_empty()
+            && (self.anchor_root_id == id
+                || self.sent_reply_ids.iter().any(|s| s == id)
+                || self.turns.iter().any(|t| t.trigger_message_id == id))
+    }
+    pub fn current(&self) -> Option<&TriggerTurn> {
+        self.turns.last()
+    }
+    pub fn valid(&self, now: i64) -> bool {
+        self.current().is_some_and(|t| t.created_at_ms > now - TTL)
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+pub(super) struct Ledger {
+    pub runs: Vec<TriggerRun>,
+    pub seen_trigger_message_ids: HashMap<String, i64>,
+    pub sent_reply_ids: HashMap<String, i64>,
+    pub managed_blocks: HashMap<String, i64>,
+    #[serde(skip)]
+    file: PathBuf,
+    #[serde(skip)]
+    unreadable: bool,
+}
+
+impl Ledger {
+    pub fn load(dir: &Path) -> Self {
+        let file = dir.join("feishu-personal-trigger-ledger.json");
+        let mut ledger: Self = match std::fs::read(&file) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            data => data
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_else(|| Self { unreadable: true, ..Self::default() }),
+        };
+        ledger.file = file;
+        ledger.prune(now_ms());
+        for run in &mut ledger.runs {
+            for t in &mut run.turns {
+                if t.status == Status::Preparing || t.status == Status::Running && t.delivery_pending {
+                    t.status = Status::Failed;
+                }
+            }
+        }
+        ledger
+    }
+
+    pub fn save(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(!self.unreadable, "Trigger ledger is unavailable");
+        crate::private_file::write_private_file(&self.file, &serde_json::to_vec(self)?)?;
+        Ok(())
+    }
+
+    pub fn prune(&mut self, now: i64) {
+        for map in [&mut self.seen_trigger_message_ids, &mut self.sent_reply_ids, &mut self.managed_blocks] {
+            map.retain(|_, at| *at > now - TTL);
+            if map.len() > LIMIT {
+                let mut times = map.values().copied().collect::<Vec<_>>();
+                times.sort_unstable();
+                let first = times[times.len() - LIMIT];
+                map.retain(|_, at| *at >= first);
+                let mut excess = map.len().saturating_sub(LIMIT);
+                map.retain(|_, at| {
+                    if excess > 0 && *at == first {
+                        excess -= 1;
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+        }
+        for run in &mut self.runs {
+            run.turns.retain(|t| {
+                t.created_at_ms > now - TTL && self.seen_trigger_message_ids.contains_key(&t.trigger_message_id)
+            });
+            run.sent_reply_ids.retain(|id| self.sent_reply_ids.contains_key(id));
+        }
+        self.runs.retain(|r| !r.turns.is_empty());
+    }
+
+    pub fn find(&self, id: &str) -> Option<&TriggerRun> {
+        self.runs.iter().rev().find(|r| r.current().is_some_and(|t| t.trigger_id == id))
+    }
+    pub fn find_mut(&mut self, id: &str) -> Option<&mut TriggerRun> {
+        self.runs.iter_mut().rev().find(|r| r.current().is_some_and(|t| t.trigger_id == id))
+    }
+    pub fn turn_mut(&mut self, id: &str) -> Option<&mut TriggerTurn> {
+        self.find_mut(id)?.turns.last_mut()
+    }
+    pub fn locate(&self, provider: &str, params: &Value) -> Option<usize> {
+        let m = &params["message"];
+        let root = field(m, "root_id");
+        let thread = field(m, "thread_id");
+        let parent = field(m, "parent_id");
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                r.provider_id == provider
+                    && params["domain"] == r.domain
+                    && params["account_id"] == r.account_id
+                    && m["chat_id"] == r.chat_id
+            })
+            .filter_map(|(index, r)| {
+                let rank = if !root.is_empty() && root == r.anchor_root_id {
+                    3
+                } else if !thread.is_empty() && thread == r.thread_id {
+                    2
+                } else if r.contains(parent) {
+                    1
+                } else {
+                    return None;
+                };
+                Some((rank, r.current()?.created_at_ms, index))
+            })
+            .max()
+            .map(|(_, _, index)| index)
+    }
+    pub fn rate_limited(&self, chat: &str, now: i64) -> bool {
+        self.runs
+            .iter()
+            .filter(|r| r.chat_id == chat)
+            .flat_map(|r| &r.turns)
+            .filter(|t| t.created_at_ms > now - 60_000)
+            .take(5)
+            .count()
+            >= 5
+    }
+}

@@ -168,6 +168,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     // scheduled runs' topics included (`feishu_cli`, `fugue_feishu::bridge::proactive`).
     fugue_feishu::bridge::proactive::FEATURE,
     fugue_feishu::bridge::send_as_user::FEATURE,
+    "feishu_personal_trigger.v1",
     "feishu_send_as_user_plugins.v1",
     "feishu_send_as_user_footer.v1",
     // The user OAuth hosted by the server: `/auth`, `fugue feishu auth` (`feishu.cli`), the
@@ -568,6 +569,12 @@ pub struct BlockActor {
     pub(crate) folder_trust: crate::agent_launch::folder_trust::FolderTrust,
 }
 
+// These two variables belong to a single new PTY. Keeping them out of the typed
+// command prevents both shell history and terminal capture from recording a grant.
+tokio::task_local! {
+    pub(crate) static TRIGGER_ENV: (String, String);
+}
+
 impl BlockActor {
     pub fn spawn(
         state: Arc<ServerState>,
@@ -594,6 +601,11 @@ impl BlockActor {
                 env.insert(key, value);
             }
         }
+        let _ = TRIGGER_ENV.try_with(|(id, token)| {
+            state.feishu().register_trigger_pane(&block_id);
+            env.insert("FUGUE_TRIGGER_ID".into(), id.clone());
+            env.insert("FUGUE_TRIGGER_SESSION_TOKEN".into(), token.clone());
+        });
         env.insert("FUGUE_PANE".to_string(), block_id.clone());
         env.insert("FUGUE_BLOCK".to_string(), block_id.clone());
         env.insert("FUGUE_SESSION".to_string(), session_id.clone());
@@ -4016,6 +4028,13 @@ impl ServerBridge for StateBridge {
     }
 
     fn launch_agent(&self, params: &serde_json::Value) -> Result<serde_json::Value> {
+        if let (Some(id), Some(token)) = (params["env"]["FUGUE_TRIGGER_ID"].as_str(), params["env"]["FUGUE_TRIGGER_SESSION_TOKEN"].as_str()) {
+            let mut launch = params.clone();
+            let env = launch["env"].as_object_mut().unwrap();
+            env.remove("FUGUE_TRIGGER_ID");
+            env.remove("FUGUE_TRIGGER_SESSION_TOKEN");
+            return TRIGGER_ENV.sync_scope((id.into(), token.into()), || crate::agent_launch::rpc::launch(&self.0, &launch));
+        }
         crate::agent_launch::rpc::launch(&self.0, params)
     }
 

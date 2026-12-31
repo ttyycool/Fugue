@@ -14,6 +14,20 @@ final class ServerSettingsParityTests: XCTestCase {
         super.tearDown()
     }
 
+    func testPersonalTriggerStatusRequiresTheFeatureAndUsesCatalogEfforts() async throws {
+        let (store, transport) = SettingsFixtures.store(features: [])
+        await store.start()
+        defer { store.stop() }
+        let status = try await store.personalTriggerStatus()
+        XCTAssertNil(status)
+        XCTAssertEqual(transport.count("feishu.personal_trigger.status"), 0)
+        XCTAssertEqual(PersonalTriggerStatus.entries("/fugue, /ai\n/help"), ["/fugue", "/ai", "/help"])
+        let agent = TriggerAgent(id: "agy", models: [.init(id: "example-high", label: nil, efforts: ["low"])],
+                                 capabilities: ["default": .init(efforts: ["low", "medium", "high", "max"])])
+        XCTAssertTrue(agent.efforts(for: "example-high").isEmpty)
+        XCTAssertEqual(agent.efforts(for: ""), ["low", "medium", "high", "max"])
+    }
+
     // MARK: Feishu writes
 
     func testAPatchMergesIntoTheCurrentSettingsLikeTheServer() {
@@ -348,6 +362,14 @@ final class ServerSettingsParityTests: XCTestCase {
             throw XCTSkip("fugue-server predates feishu_config_patch.v1: rebuild it")
         }
 
+        XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuPersonalTrigger))
+        let trigger = try await editor.personalTriggerStatus()
+        XCTAssertEqual(trigger?.enabled, false)
+        XCTAssertEqual(trigger?.supported, false)
+        await editor.setFeishuBridge("personal_trigger_context_messages", 62)
+        try await waitUntil("trigger context clamped by the server") {
+            viewer.feishuConfig?.bridge["personal_trigger_context_messages"] as? Int == 50
+        }
         XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUser))
         XCTAssertTrue(editor.supports(ServerSettingsFeature.feishuSendAsUserPlugins))
         let providers = try await editor.loadSendAsUserProviders()

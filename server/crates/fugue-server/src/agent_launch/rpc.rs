@@ -526,6 +526,9 @@ fn given_cwd(params: &Value) -> Option<String> {
 /// The hosted app-server endpoint Codex or TRAE runs on (for the data directory `env` names,
 /// e.g. `CODEX_HOME`); None for other agents and when the server hosts none.
 fn hosted_url(state: &Arc<ServerState>, agent: Agent, params: &Value) -> Option<String> {
+    // A shared app-server runs tools in its own environment without the
+    // originating pane or its scoped grant. Keep these tools in the PTY.
+    if crate::state::TRIGGER_ENV.try_with(|_| ()).is_ok() { return None; }
     let provider = crate::app_server::Provider::parse(agent.id())?;
     let home = provider
         .home_env()

@@ -32,10 +32,12 @@ pub enum TransportKind {
     Incompatible,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 pub enum Lifecycle {
     #[serde(rename = "on_demand")]
     OnDemand,
+    #[serde(rename = "resident")]
+    Resident,
     #[serde(other)]
     Incompatible,
 }
@@ -94,7 +96,10 @@ fn read_manifest(root: &Path, id: &str) -> Result<PluginManifest> {
 impl PluginManifest {
     pub fn compatible(&self) -> bool {
         matches!(self.runtime.transport, TransportKind::StdioJsonRpc)
-            && matches!(self.runtime.lifecycle, Lifecycle::OnDemand)
+            && matches!(
+                (&self.runtime.lifecycle, self.protocol_version),
+                (Lifecycle::OnDemand, 1 | 2) | (Lifecycle::Resident, 2)
+            )
     }
 }
 
@@ -106,7 +111,10 @@ pub fn load_manifest(root: &Path, id: &str) -> Result<PluginManifest> {
 
 pub(crate) fn inspect_manifest(root: &Path, id: &str) -> Result<PluginManifest> {
     let mut manifest = read_manifest(root, id)?;
-    ensure!(manifest.protocol_version == 1 && manifest.manifest_version == 1, "Incompatible plugin version");
+    ensure!(
+        matches!(manifest.protocol_version, 1 | 2) && manifest.manifest_version == 1,
+        "Incompatible plugin version"
+    );
     ensure!(
         !manifest.name.trim().is_empty()
             && manifest.name.chars().count() <= 80

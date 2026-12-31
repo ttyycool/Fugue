@@ -76,6 +76,8 @@ web [url|qr|status|rotate|on|off] [-b BLOCK] [--json]
                        Print, show QR for, inspect, rotate, turn on or off the permanent Web Shell URL
 feishu status|chats|send [TEXT | --content-file PATH] [--title TITLE] [--card|--text] [--chat CHAT_ID|--open-id OPEN_ID] [--reply-to MSG_ID] [--top-level] [--no-quote] [--mention OPEN_ID]... [--image PATH]... [--file PATH]... [-b BLOCK] [--json]
                        Inspect Feishu bridge, list group chats, or proactively send messages and attachments
+feishu trigger-reply [--trigger-id ID] [--post] [--title TITLE] [--progress|--final] [TEXT | --content-file PATH | -]
+    Reply only to the original message from its trigger terminal. Defaults to --final.
 feishu send --as-user [TEXT | --content-file PATH] (--chat ID | --open-id ID | --reply-to ID [--reply-in-thread])
                        [--text | --post] [--title TITLE] [--dry-run | --wait [--timeout SEC]] [-b BLOCK] [--json]
                        Request personal delivery after confirmation in the paired owner’s bot DM

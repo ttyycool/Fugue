@@ -157,7 +157,9 @@ fn fingerprint(state: &ServerState, area: &str) -> Option<u64> {
             let web = state.feishu().web_terminal().web_shell_state();
             Some(hash_of(&(web.enabled, web.has_token, web.active_token)))
         }
-        FEISHU => Some(hash_json(&(state.feishu().get_config(), state.feishu().user_oauth().revision()))),
+        FEISHU => Some(hash_json(&(
+            state.feishu().get_config(), state.feishu().user_oauth().revision(), state.feishu().personal_trigger_revision(),
+        ))),
         FEISHU_SCHEDULES => Some(state.feishu().schedule_revision()),
         FEISHU_GRANTS => Some(state.feishu().grants_revision()),
         // The routes with their states, the flat group bindings and the session defaults.

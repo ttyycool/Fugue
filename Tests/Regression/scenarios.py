@@ -9075,6 +9075,8 @@ def settings_page(page, dark=False):
         if page == 'integrations':
             server_window = d.window()['settingsWindow']['id']
             d.expect(lambda w: w['serverSettings']['personalSendingAvailable']
+                     and w['serverSettings']['personalTriggerAvailable']
+                     and not w['serverSettings']['personalTriggerEnabled']
                      and w['serverSettings']['personalSendingPluginsAvailable']
                      and w['serverSettings']['personalSendingFooterAvailable']
                      and not w['serverSettings']['personalSendingFooterEnabled']
@@ -9097,7 +9099,7 @@ def settings_page(page, dark=False):
             for query in ('Integrate with available agents', 'Let agents name tabs',
                           'Reset tab name on new session', 'Lark', 'Target Chat ID',
                           'Custom card footer script', 'App ID', 'App Secret', 'Bot Permissions',
-                          'Auto-sync desktop agent sessions', 'User OAuth for Agents', 'Collaborator Grants',
+                          'Auto-sync desktop agent sessions', 'Personal slash trigger', 'User OAuth for Agents', 'Collaborator Grants',
                           'Scan QR to Connect', 'Test Script', 'Scheduled Tasks'):
                 d.op('toggle', value='settingsSearch:' + query)
                 d.expect(lambda w: w['settingsWindow']['searching'], 'search for ' + query)

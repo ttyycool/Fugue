@@ -20,7 +20,7 @@ pub(super) const BOT: &str = "ou_bot_fugue";
 
 pub(super) struct Bridge {
     pub(super) writes: Mutex<Vec<(String, String)>>,
-    sessions: Mutex<Vec<SessionSnapshot>>,
+    pub(super) sessions: Mutex<Vec<SessionSnapshot>>,
     pub(super) launches: Mutex<Vec<Value>>,
     catalog_calls: Mutex<usize>,
 }

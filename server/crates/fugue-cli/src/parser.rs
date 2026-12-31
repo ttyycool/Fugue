@@ -1243,6 +1243,13 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             return parse_feishu_auth(arguments, raw_socket, state_dir);
         }
     }
+    let scoped = arguments.get(1).is_some_and(|s| s.eq_ignore_ascii_case("trigger-reply"));
+    if scoped && arguments.iter().take_while(|s| s.as_str() != "--").any(|s|
+        matches!(split_inline(s).0.as_str(), "--chat" | "--open-id" | "--reply-to" | "--as-user" | "-b" | "--block"))
+    {
+        return Err(bad("trigger-reply cannot change its destination or terminal."));
+    }
+    let (mut trigger_id, mut progress) = (None, None);
     let (mut personal, mut post, mut thread, mut dry, mut wait, mut force) = (false,false,false,false,false,false);
     let mut timeout = None;
     let (mut dm, mut import) = (false, false);
@@ -1280,8 +1287,21 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
                 Ok(())
             }
         };
+        if scoped && flag.starts_with('-') && !matches!(flag.as_str(),
+            "-" | "--json" | "--trigger-id" | "--content-file" | "--title" | "--post" | "--progress" | "--final") {
+            return Err(bad("trigger-reply only accepts message content and trigger options."));
+        }
         if matches!(flag.as_str(), "--chat" | "--open-id" | "--reply-to") { target_flags += 1; }
         match flag.as_str() {
+            "--trigger-id" if scoped && trigger_id.is_none() => {
+                let id = value(inline)?;
+                if id.trim().is_empty() || id.starts_with('-') { return Err(bad("Provide a trigger ID.")); }
+                trigger_id = Some(id);
+            }
+            "--progress" | "--final" if scoped && progress.is_none() => {
+                no_value(&inline, &flag)?;
+                progress = Some(flag == "--progress");
+            }
             "--query" => query = Some(value(inline)?),
             "--limit" => limit = Some(value(inline)?.parse::<u64>().ok().filter(|n| (1..=100).contains(n))
                 .ok_or_else(|| bad("--limit needs a number from 1 to 100"))?),
@@ -1359,7 +1379,7 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
     }
     let mut sub = words.first().cloned().unwrap_or_else(|| "status".into()).to_lowercase();
     let rest: Vec<String> = words.iter().skip(1).cloned().collect();
-    if !["status", "chats", "send", "title", "route", "user-send"].contains(&sub.as_str()) {
+    if !scoped && !["status", "chats", "send", "title", "route", "user-send"].contains(&sub.as_str()) {
         return Err(bad("Use fugue feishu status|chats|send|title|route|auth|schedule [OPTIONS]"));
     }
     if clear_route && sub != "route" {
@@ -1386,7 +1406,7 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
     if (query.is_some() || limit.is_some()) && (sub != "user-send" || rest != ["targets"]) {
         return Err(bad("Use --query and --limit only with user-send targets."));
     }
-    if (!personal && (post || thread || dry))
+    if (!personal && !scoped && (post || thread || dry))
         || (personal && sub != "send")
         || (dry && wait)
         || (timeout.is_some() && !wait)
@@ -1438,7 +1458,21 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
         if force { payload.insert("force".into(), true.into()); }
         payload.insert("action".into(), action.into());
         sub = "user_send".into();
-    } else if sub == "send" {
+    } else if sub == "send" || scoped {
+        if scoped {
+            let pane = env.get(PANE_ENV).filter(|s| !s.trim().is_empty() && Some(*s) == block.as_ref());
+            let token = env.get("FUGUE_TRIGGER_SESSION_TOKEN").filter(|s| !s.trim().is_empty());
+            let (Some(_), Some(token)) = (pane, token) else {
+                return Err(bad("Run trigger-reply in its original Fugue terminal."));
+            };
+            payload.insert("session_token".into(), token.clone().into());
+            if let Some(id) = trigger_id { payload.insert("trigger_id".into(), id.into()); }
+            payload.insert("progress".into(), progress.unwrap_or(false).into());
+            mode = Some(if post || title.is_some() { "post" } else { "text" }.into());
+            sub = "trigger_reply".into();
+        } else if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
+            payload.insert("origin_block".into(), origin.clone().into());
+        }
         if personal {
             let valid = |id: &Option<String>, prefix: &str| {
                 id.as_deref().is_some_and(|s| {
@@ -1459,10 +1493,6 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
             }
             mode = Some(if post || title.is_some() { "post" } else { "text" }.into());
             payload.insert("as_user".into(), true.into());
-            // An explicit -b must not hide a scheduled or collaborator-controlled source.
-            if let Some(origin) = env.get(PANE_ENV).filter(|s| !s.is_empty() && block.as_ref() != Some(s)) {
-                payload.insert("origin_block".into(), origin.clone().into());
-            }
             if thread { payload.insert("reply_in_thread".into(), true.into()); }
             if dry { payload.insert("dry_run".into(), true.into()); }
             // Older bot-only servers ignore unknown flags on "send". They must reject this action.
@@ -1494,6 +1524,7 @@ fn parse_feishu_command(arguments: &[String], raw_socket: Option<String>, state_
                 serde_json::json!({"status": "error", "reason": "payload_too_large"}).as_object().cloned(),
             ));
         }
+        if scoped && body.trim().is_empty() { return Err(bad("Provide reply text.")); }
         if personal && body.trim().is_empty() {
             return Err(bad("Provide personal message text within 8,000 UTF-8 bytes including the title."));
         }
@@ -2459,6 +2490,27 @@ mod tests {
             refusal(&["window", "new", "a", "b", "--feishu-chat", "oc_dispatch"]),
             "Use fugue window new [LABEL] [--feishu-chat CHAT_ID | --no-feishu-route] [-- COMMAND...]"
         );
+    }
+
+    #[test]
+    fn feishu_trigger_reply_is_bound_to_the_environment() {
+        let env = [PANE, ("FUGUE_TRIGGER_SESSION_TOKEN", "test-only")];
+        for flag in ["--chat", "--open-id", "--reply-to", "--as-user", "-b", "--block", "--image", "--socket"] {
+            assert!(parse_with(&["feishu","trigger-reply",flag,"other","text"], &env).is_err());
+        }
+        for vars in [&env[..1], &env[1..], &[]] {
+            assert!(parse_with(&["feishu","trigger-reply","hello"],vars).is_err());
+        }
+        assert!(parse_with(&["feishu","trigger-reply","--final","--progress","x"],&env).is_err());
+        let req = parse_with(&["feishu","trigger-reply","--trigger-id","trg_example","--progress","--post","body"],&env).unwrap().request;
+        assert_eq!(req.block.as_deref(),Some(PANE.1));
+        assert_eq!(req.action.as_deref(),Some("trigger_reply"));
+        let args = req.args.unwrap();
+        assert_eq!(args["trigger_id"],"trg_example");
+        assert_eq!(args["progress"],true);
+        assert_eq!(args["mode"],"post");
+        let req = parse_with(&["feishu","send","-b","other","--chat","oc_example","x"],&env).unwrap().request;
+        assert_eq!(req.args.unwrap()["origin_block"], PANE.1);
     }
 
     #[test]

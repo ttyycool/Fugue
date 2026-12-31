@@ -175,6 +175,7 @@ struct FeishuSendAsUserProviderDTO: Decodable, Identifiable, Sendable {
     let warning: String?
     let auth_methods: [String]?
     let supports_idempotency: Bool?
+    let supports_personal_trigger: Bool?
     let valid: Bool
     let error: String?
 }
@@ -203,6 +204,17 @@ struct PersonalSendLogin: Identifiable, Sendable {
 }
 
 extension ServerSettingsStore {
+    func personalTriggerStatus() async throws -> PersonalTriggerStatus? {
+        guard supports(ServerSettingsFeature.feishuPersonalTrigger) else { return nil }
+        return try JSONDecoder().decode(PersonalTriggerStatus.self, from: await call("feishu.personal_trigger.status"))
+    }
+
+    func triggerAgentCatalog(_ agent: String) async throws -> TriggerAgent? {
+        struct Reply: Decodable { let agents: [TriggerAgent] }
+        let data = try await call("agent.catalog", ["agents": [agent], "models": true], timeout: 30)
+        return try JSONDecoder().decode(Reply.self, from: data).agents.first { $0.id == agent }
+    }
+
     func loadSendAsUserProviders() async throws -> [FeishuSendAsUserProviderDTO] {
         guard supports(ServerSettingsFeature.feishuSendAsUserPlugins) else { return [] }
         struct ListReply: Decodable { let providers: [FeishuSendAsUserProviderDTO] }
@@ -466,5 +478,41 @@ public struct ScheduleRunDTO: Equatable, Sendable, Identifiable {
         completedAt = date("completed_at", "completedAt")
         detail = text("detail") ?? ""
         id = text("id") ?? "\(runNumber ?? 0)-\(outcome)-\(startedAt?.timeIntervalSince1970 ?? 0)"
+    }
+}
+
+struct PersonalTriggerStatus: Decodable, Sendable {
+    let enabled: Bool
+    let supported: Bool
+    let state: String
+    let provider_id: String
+    let account_id: String?
+    let error_code: String?
+    let detail: String?
+    let active_runs: Int?
+    let last_trigger_at: Int64?
+
+    static func entries(_ input: String) -> [String] {
+        input.split { $0.isWhitespace || $0 == "," || $0 == "，" }.map(String.init)
+    }
+}
+
+struct TriggerAgent: Decodable, Sendable {
+    struct Model: Decodable, Identifiable, Sendable {
+        let id: String
+        let label: String?
+        let efforts: [String]?
+    }
+    struct Capability: Decodable, Sendable { let efforts: [String] }
+    let id: String
+    let models: [Model]?
+    let capabilities: [String: Capability]?
+
+    func efforts(for model: String) -> [String] {
+        let values = ["low", "medium", "high", "xhigh", "max"]
+        if id == "agy", model.lowercased().contains("orchestrator") || values.contains(where: { model.lowercased().hasSuffix("-" + $0) }) { return [] }
+        let allowed = models?.first(where: { $0.id == model })?.efforts
+            ?? capabilities?[model.isEmpty ? "default" : "custom"]?.efforts ?? []
+        return values.filter(allowed.contains)
     }
 }

@@ -420,6 +420,11 @@ struct SettingsSearchEntry: Identifiable {
             detail: "When a turn ends, its final card is sent again as a new message and the card that showed the turn's progress is recalled. Feishu shows no unread badge or @mention alert for a card that is only updated; the chat shows that the bot recalled a message.",
             keywords: "feishu lark unread notification notify mention alert repost resend recall final reply card turn 飞书 未读 提醒 通知 重发 撤回 回复 卡片 回合 完成"),
         .init(
+            id: "feishu-personal-trigger", target: "feishu-bridge", title: "Personal slash trigger (/fugue, /ai)",
+            page: .integrations, section: "Feishu",
+            detail: "Listen for your own /fugue or /ai messages in Feishu and reply directly to the original message with your fixed AI suffix.",
+            keywords: "feishu lark personal trigger prefix agent model effort slash /fugue /ai 飞书 个人 斜杠 触发 前缀"),
+        .init(
             id: "feishu-group-mention-free", target: "feishu-bridge", title: "Mention-free group messages",
             page: .integrations, section: "Feishu",
             detail: "Replies inside a session's topic and messages in a bound flat group reach the agent without @mentioning the bot. Only you and granted collaborators count; starting a session still needs an @mention.",

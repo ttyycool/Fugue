@@ -36,6 +36,7 @@ pub mod screen_chrome;
 pub mod segment_card;
 pub mod segmenter;
 pub mod send_as_user;
+pub(crate) mod personal_trigger;
 pub mod settings;
 pub mod settings_rpc;
 pub mod share;

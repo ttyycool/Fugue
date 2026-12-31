@@ -280,7 +280,7 @@ impl Request {
             }
             "feishu" => {
                 let sub = self.action.clone().unwrap_or_else(|| "status".into()).to_lowercase();
-                let valid = ["send", "title", "route", "chats", "status", "auth", "user_send"].contains(&sub.as_str())
+                let valid = ["send", "title", "route", "chats", "status", "auth", "user_send", "trigger_reply"].contains(&sub.as_str())
                     || (sub.starts_with("schedule.") && sub.chars().count() > "schedule.".len());
                 if !valid {
                     return bad("Use fugue feishu status|chats|send|title|route|auth|schedule [OPTIONS]");

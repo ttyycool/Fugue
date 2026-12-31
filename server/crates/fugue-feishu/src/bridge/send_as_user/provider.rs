@@ -184,15 +184,34 @@ struct ExternalPluginProvider<'a> {
 }
 
 impl FeishuService {
+    // Both extension points use this one slot under config_update.
+    pub(in crate::bridge) fn plugin_host(&self, cfg: &FeishuConfigDto, id: &str) -> Result<Arc<StdioJsonRpcHost>, CliFailure> {
+        let mut slot = self.send_as_user.host.lock();
+        if slot.is_none() {
+            let mut init = json!({"protocol_version":1,"host_version":env!("CARGO_PKG_VERSION"),
+                "domain":cfg.domain,"locale":crate::i18n::language().code()});
+            let host = self.send_as_user.plugins.resolve_enabled(id, POINT).map_err(|_| {
+                failure("not_found", "provider_unavailable", "Selected provider missing or incompatible.")
+            })?;
+            if host.manifest().protocol_version == 2 && init["locale"] == "zh-Hans" {
+                init["locale"] = "zh-CN".into();
+            }
+            *slot = Some(Arc::new(host.with_initialize(init)));
+        }
+        let host = slot.as_ref().filter(|h| h.manifest().id == id).ok_or_else(changed)?.clone();
+        Ok(host)
+    }
+
     pub(in crate::bridge) fn user_send_providers(&self) -> Value {
         let mut rows = vec![json!({"id":BUILTIN,"name":"Feishu OpenAPI (Built-in)","valid":true,
-            "version":env!("CARGO_PKG_VERSION"),"description":"","auth_methods":["oauth"],"supports_idempotency":true,"warning":null})];
+            "version":env!("CARGO_PKG_VERSION"),"description":"","auth_methods":["oauth"],"supports_idempotency":true,"supports_personal_trigger":false,"warning":null})];
         for m in self.send_as_user.plugins.discover_with_contribution(POINT) {
             let c = &m.contributes[POINT];
             let methods: Vec<_> =
                 c["auth_methods"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             let mut row = json!({"id":format!("plugin:{}",m.id),"name":m.name,"description":m.description,
                 "version":m.version,"auth_methods":methods,"supports_idempotency":c["supports_idempotency"]==true,
+                "supports_personal_trigger":crate::bridge::personal_trigger::supported(&m),
                 "warning":safe_text(&c["warning"]),"valid":m.compatible()});
             if !m.compatible() {
                 row["error"] = "incompatible".into();
@@ -217,16 +236,7 @@ impl FeishuService {
             ProviderSelection::Invalid => Err(bad("Invalid personal delivery provider.")),
             ProviderSelection::ExternalPlugin(id) => {
                 policy::owner(cfg)?;
-                let mut slot = state.host.lock();
-                if slot.is_none() {
-                    let init = json!({"protocol_version":1,"host_version":env!("CARGO_PKG_VERSION"),
-                        "domain":cfg.domain,"locale":crate::i18n::language().code()});
-                    let host = state.plugins.resolve_enabled(&id, POINT).map_err(|_| {
-                        failure("not_found", "provider_unavailable", "Selected provider missing or incompatible.")
-                    })?;
-                    *slot = Some(Arc::new(host.with_initialize(init)));
-                }
-                let host = slot.as_ref().filter(|h| h.manifest().id == id).ok_or_else(changed)?.clone();
+                let host = self.plugin_host(cfg, &id)?;
                 Ok(Box::new(ExternalPluginProvider { svc: self, cfg, generation, host }))
             }
         }
@@ -351,14 +361,17 @@ impl ExternalPluginProvider<'_> {
         }
         *state.account.lock() = id.map(str::to_owned);
         if revoked || old.as_deref() != id {
-            self.svc.user_oauth.bump()
+            self.svc.user_oauth.bump();
+            if id.is_some() { self.svc.trigger_login(); }
         }
         Ok(())
     }
 
     fn signed_in(&self, raw: &Value, status: &str, login: Option<&str>) -> Result<Value, CliFailure> {
         let acct = account(&raw["account"])?;
+        let same_account = self.svc.send_as_user.account.lock().as_deref() == acct["account_id"].as_str();
         self.remember(acct["account_id"].as_str(), false, login)?;
+        if same_account { self.svc.trigger_login(); }
         Ok(json!({"status":status,"authorized":true,"account":acct}))
     }
 

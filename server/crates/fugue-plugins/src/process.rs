@@ -18,6 +18,9 @@ use tokio::{
     time::{sleep, timeout},
 };
 
+mod duplex;
+use duplex::Duplex;
+
 const MAX_LINE: usize = 256 * 1024;
 const ENV: &[&str] = &[
     "PATH",
@@ -36,7 +39,7 @@ const ENV: &[&str] = &[
     "no_proxy",
 ];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum RpcError {
     Unavailable,
     Protocol,
@@ -55,7 +58,8 @@ type Result<T> = std::result::Result<T, RpcError>;
 
 struct Session {
     child: Child,
-    output: BufReader<ChildStdout>,
+    output: Option<BufReader<ChildStdout>>,
+    v2: bool,
     stderr: JoinHandle<()>,
     diagnostics: Arc<std::sync::Mutex<VecDeque<u8>>>,
     initialized: Value,
@@ -91,6 +95,8 @@ impl Session {
             || current.runtime.args != manifest.runtime.args
             || current.contributes != manifest.contributes
             || current.version != manifest.version
+            || current.protocol_version != manifest.protocol_version
+            || current.runtime.lifecycle != manifest.runtime.lifecycle
         {
             return Err(RpcError::Unavailable);
         }
@@ -124,7 +130,7 @@ impl Session {
             .env("FUGUE_PLUGIN_ID", &manifest.id)
             .env("FUGUE_PLUGIN_DIR", &manifest.directory)
             .env("FUGUE_PLUGIN_DATA_DIR", data.canonicalize()?)
-            .env("FUGUE_PLUGIN_PROTOCOL", "1")
+            .env("FUGUE_PLUGIN_PROTOCOL", manifest.protocol_version.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -146,7 +152,8 @@ impl Session {
             }
         });
         Ok(Self {
-            output: BufReader::new(child.stdout.take().unwrap()),
+            output: Some(BufReader::new(child.stdout.take().unwrap())),
+            v2: manifest.protocol_version == 2,
             child,
             stderr,
             diagnostics,
@@ -173,19 +180,22 @@ impl Session {
             serde_json::to_vec(&json!({"jsonrpc":"2.0","id":self.sequence,"method":method,"params":params}))
                 .map_err(|_| RpcError::Protocol)?;
         bytes.push(b'\n');
-        if bytes.len() > MAX_LINE {
+        let limit = if self.v2 { duplex::MAX_LINE } else { MAX_LINE };
+        if bytes.len() > limit {
             return Err(RpcError::Protocol);
         }
         let input = self.child.stdin.as_mut().ok_or(RpcError::Unavailable)?;
         input.write_all(&bytes).await?;
         input.flush().await?;
         bytes.clear();
-        let n = (&mut self.output).take(MAX_LINE as u64).read_until(b'\n', &mut bytes).await?;
-        if n == 0 || bytes.last() != Some(&b'\n') || !self.output.buffer().is_empty() {
+        let output = self.output.as_mut().unwrap();
+        let n = (&mut *output).take(limit as u64).read_until(b'\n', &mut bytes).await?;
+        if n == 0 || bytes.last() != Some(&b'\n') || (!self.v2 && !output.buffer().is_empty()) {
             return Err(RpcError::Protocol);
         }
         let mut reply: Value = serde_json::from_slice(&bytes).map_err(|_| RpcError::Protocol)?;
         if reply["jsonrpc"] != "2.0"
+            || reply.get("method").is_some()
             || reply["id"] != self.sequence
             || reply.get("result").is_some() == reply.get("error").is_some()
         {
@@ -255,15 +265,29 @@ pub struct StdioJsonRpcHost {
     initialize: Value,
     slot: Arc<Mutex<Slot>>,
     closed: AtomicBool,
+    duplex: Duplex,
 }
 
 impl StdioJsonRpcHost {
-    pub(crate) fn new(manifest: PluginManifest, data_root: PathBuf) -> Self {
+    pub(crate) fn new(manifest: PluginManifest, data_root: PathBuf, gate: Arc<Mutex<()>>) -> Self {
         let initialize = json!({"protocol_version":1,"host_version":env!("CARGO_PKG_VERSION")});
-        Self { manifest, data_root, initialize, slot: Arc::default(), closed: AtomicBool::new(false) }
+        Self {
+            manifest,
+            data_root,
+            initialize: Value::Null,
+            slot: Arc::default(),
+            closed: AtomicBool::new(false),
+            duplex: Duplex::new(gate),
+        }
+        .with_initialize(initialize)
     }
     pub fn with_initialize(mut self, params: Value) -> Self {
         self.initialize = params;
+        if self.manifest.protocol_version == 2 {
+            self.initialize["protocol_version"] = json!(2);
+            self.initialize["supported_versions"] = json!([1, 2]);
+            self.initialize["capabilities"] = json!({"notifications":true});
+        }
         self
     }
 
@@ -281,6 +305,9 @@ impl StdioJsonRpcHost {
         budget: Duration,
         allowed: impl FnOnce(&Value) -> bool,
     ) -> Result<(Value, Value)> {
+        if self.manifest.protocol_version == 2 {
+            return self.duplex_call(method, params, budget, allowed, true).await;
+        }
         let mut slot = self.slot.lock().await;
         if self.closed.load(Ordering::Acquire) {
             return Err(RpcError::Unavailable);
@@ -348,6 +375,7 @@ impl StdioJsonRpcHost {
 
     pub async fn shutdown(&self) {
         self.closed.store(true, Ordering::Release);
+        self.duplex.close().await;
         let mut slot = self.slot.lock().await;
         if let Some(timer) = slot.idle.take() {
             timer.abort()

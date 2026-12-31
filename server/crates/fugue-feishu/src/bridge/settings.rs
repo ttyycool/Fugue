@@ -44,6 +44,19 @@ pub struct BridgeSettings {
     pub send_as_user_footer: String,
     pub send_as_user_allow_external: bool,
     pub send_as_user_allowed_targets: Vec<String>,
+    pub personal_trigger_enabled: bool,
+    pub personal_trigger_prefixes: Vec<String>,
+    pub personal_trigger_stop_prefixes: Vec<String>,
+    pub personal_trigger_launcher: String,
+    pub personal_trigger_model: String,
+    pub personal_trigger_effort: String,
+    pub personal_trigger_workspace: String,
+    pub personal_trigger_cwd: String,
+    pub personal_trigger_permission_mode: String,
+    pub personal_trigger_allow_external: bool,
+    pub personal_trigger_allowed_chats: Vec<String>,
+    pub personal_trigger_blocked_chats: Vec<String>,
+    pub personal_trigger_context_messages: u32,
     pub auto_bind_agent_panes: bool,
     pub allow_inbound_control: bool,
     /// The launcher's preselected agent (`FeishuLauncherAgent` raw value).
@@ -66,6 +79,19 @@ impl Default for BridgeSettings {
             send_as_user_footer: String::new(),
             send_as_user_allow_external: false,
             send_as_user_allowed_targets: Vec::new(),
+            personal_trigger_enabled: false,
+            personal_trigger_prefixes: vec!["/fugue".into(), "/ai".into()],
+            personal_trigger_stop_prefixes: vec!["/stop".into(), "/停止".into(), "/停".into()],
+            personal_trigger_launcher: String::new(),
+            personal_trigger_model: String::new(),
+            personal_trigger_effort: String::new(),
+            personal_trigger_workspace: String::new(),
+            personal_trigger_cwd: String::new(),
+            personal_trigger_permission_mode: String::new(),
+            personal_trigger_allow_external: false,
+            personal_trigger_allowed_chats: Vec::new(),
+            personal_trigger_blocked_chats: Vec::new(),
+            personal_trigger_context_messages: 20,
             auto_bind_agent_panes: true,
             allow_inbound_control: true,
             default_launcher_agent: "codex".into(),
@@ -94,6 +120,36 @@ pub(crate) fn normalize_send_as_user_footer(raw: &str) -> Result<&str, &'static 
         return Err("The fixed message suffix must fit in 200 UTF-8 bytes and contain no control characters.");
     }
     Ok(footer)
+}
+
+pub(crate) fn validate_personal_trigger(raw: &mut serde_json::Value) -> anyhow::Result<()> {
+    use anyhow::ensure;
+    if !raw.as_object().is_some_and(|m| m.keys().any(|k| k.starts_with("personal_trigger_"))) {
+        return Ok(());
+    }
+    if let Some(v) = raw.get_mut("personal_trigger_context_messages") {
+        *v = v.as_i64().ok_or_else(|| anyhow::anyhow!("Expected a message count"))?.clamp(0, 50).into();
+    }
+    let settings: BridgeSettings = serde_json::from_value(raw.clone())?;
+    let s = &settings;
+    for prefixes in [&s.personal_trigger_prefixes, &s.personal_trigger_stop_prefixes] {
+        ensure!((1..=10).contains(&prefixes.len()) && prefixes.iter().all(|p|
+            p.starts_with('/') && (2..=32).contains(&p.chars().count())
+            && !p.chars().any(|c| c.is_whitespace() || c.is_control())), "Invalid personal trigger prefixes");
+    }
+    let agent = &s.personal_trigger_launcher;
+    ensure!(agent.is_empty() || crate::schedule::types::LauncherAgent::parse(agent).is_some()
+        || agent.strip_prefix("cmd:").is_some_and(|id| !id.is_empty() && id.len() <= 128
+            && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))), "Invalid trigger agent");
+    ensure!(s.personal_trigger_model.is_empty() || super::launcher::is_safe_model_id(&s.personal_trigger_model), "Invalid trigger model");
+    ensure!(s.personal_trigger_effort.is_empty() || super::launcher::is_safe_effort(&s.personal_trigger_effort), "Invalid trigger effort");
+    ensure!(matches!(s.personal_trigger_permission_mode.as_str(), ""|"default"|"bypass"|"auto"|"acceptEdits"|"plan"|"manual"),
+        "Invalid trigger permission mode");
+    ensure!(!s.personal_trigger_workspace.chars().chain(s.personal_trigger_cwd.chars()).any(char::is_control), "Invalid trigger workspace or folder");
+    for id in s.personal_trigger_allowed_chats.iter().chain(&s.personal_trigger_blocked_chats) {
+        ensure!(super::send_as_user::resolve::valid_id(id, "oc_") || super::send_as_user::resolve::valid_numeric_id(id), "Invalid trigger chat ID");
+    }
+    Ok(())
 }
 
 impl BridgeSettings {

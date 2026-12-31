@@ -489,6 +489,8 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
         Some(cfg.control_socket.to_string_lossy().into_owned()),
         state.http_base_url(),
     );
+    // An outbound-only listener also runs with --http-bind none.
+    state.feishu().reconcile_personal_trigger();
     if let Some(relay_url) = state.feishu().relay_public_url() {
         info!(
             relay_url = %relay_url,
@@ -617,6 +619,7 @@ async fn async_main(ready: Option<std::sync::mpsc::Sender<()>>) -> anyhow::Resul
         tokio::time::sleep(fugue_server::state::STOPPING_GRACE).await;
     }
     state.feishu().shutdown();
+    state.feishu().wait_for_trigger_shutdown().await;
     info_task.abort();
     ipc_task.abort();
     ctrl_task.abort();

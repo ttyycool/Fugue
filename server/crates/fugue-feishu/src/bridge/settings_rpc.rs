@@ -18,12 +18,13 @@ use crate::FeishuService;
 pub const CARD_FOOTER_TEST_FEATURE: &str = "feishu_card_footer_test.v1";
 
 pub fn handles(method: &str) -> bool {
-    matches!(method, "feishu.send_as_user.providers" | "feishu.send_as_user.status" | "feishu.permissions.audit" | "feishu.card_footer.test")
+    matches!(method, "feishu.personal_trigger.status" | "feishu.send_as_user.providers" | "feishu.send_as_user.status" | "feishu.permissions.audit" | "feishu.card_footer.test")
 }
 
 impl FeishuService {
     pub async fn handle_settings_rpc(self: &Arc<Self>, method: &str, params: &Value) -> Result<Value> {
         match method {
+            "feishu.personal_trigger.status" => Ok(self.personal_trigger_status()),
             "feishu.send_as_user.providers" => Ok(self.user_send_providers()),
             "feishu.send_as_user.status" => self.user_send_cli(&json!({"action":"auth_status","probe":false}), None).await
                 .map_err(|e| anyhow!(e.message)),

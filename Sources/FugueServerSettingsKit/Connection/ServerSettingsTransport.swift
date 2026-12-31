@@ -55,6 +55,7 @@ public enum ServerSettingsFeature {
     public static let feishuConfigPatch = "feishu_config_patch.v1"
     /// The Feishu user OAuth hosted by the server (`feishu.cli` `auth`).
     public static let feishuOAuth = "feishu_oauth.v1"
+    public static let feishuPersonalTrigger = "feishu_personal_trigger.v1"
     public static let feishuSendAsUser = "feishu_send_as_user.v1"
     public static let feishuSendAsUserFooter = "feishu_send_as_user_footer.v1"
     public static let feishuSendAsUserPlugins = "feishu_send_as_user_plugins.v1"

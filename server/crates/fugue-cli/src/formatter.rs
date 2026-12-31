@@ -349,6 +349,9 @@ pub fn format_feishu_route(value: &Value) -> String {
 }
 
 pub fn format_feishu(value: &Value, subcommand: &str) -> String {
+    if subcommand == "trigger_reply" {
+        return format!("{} {}", s(value, "status"), s(value, "message_id")).trim().to_string();
+    }
     if subcommand == "user_send" {
         if let Some(url) = non_empty(value, "auth_url") {
             return format!("Authorize personal sending in your browser:\n{url}");

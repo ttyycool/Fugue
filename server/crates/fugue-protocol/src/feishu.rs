@@ -194,6 +194,8 @@ pub struct FeishuStatusDto {
     /// Moves when the hosted user OAuth tokens change (`feishu_oauth.v1`).
     #[serde(default)]
     pub user_oauth_revision: u64,
+    #[serde(default)]
+    pub personal_trigger_revision: u64,
 }
 
 /// A flat group bound to one terminal (`feishu.groups.*`, `feishu.status`).

@@ -568,3 +568,163 @@ struct FeishuSendAsUserSection: View {
         }
     }
 }
+
+// MARK: - Personal slash triggers
+
+struct FeishuPersonalTriggerSection: View {
+    @ObservedObject var store: ServerSettingsStore
+    private var status: PersonalTriggerStatus? { store.triggerStatus }
+    @State private var catalog: TriggerAgent?
+    @State private var drafts: [String: String] = [:]
+    @State private var custom = false
+    private var bridge: [String: Any] { store.feishuConfig?.bridge ?? [:] }
+    private var enabled: Bool { bridge["personal_trigger_enabled"] as? Bool == true }
+    private var provider: String { bridge["send_as_user_provider"] as? String ?? "" }
+    private var launcher: String { bridge["personal_trigger_launcher"] as? String ?? "" }
+    private var model: String { bridge["personal_trigger_model"] as? String ?? "" }
+    private var agent: String {
+        let selected = launcher.isEmpty ? bridge["default_launcher_agent"] as? String ?? "codex" : launcher
+        if let command = store.agentCommands.first(where: { "cmd:" + $0.id == selected }) { return command.agent }
+        return selected == "antigravity" ? "agy" : selected
+    }
+
+    private var indicator: (Color, String) {
+        guard enabled else { return (.secondary, "Paused") }
+        switch status?.state {
+        case "connected": return (.green, "Connected")
+        case "connecting", "reconnecting": return (.orange, "Reconnecting…")
+        case "not_authorized": return (.red, "Sign in required")
+        case "error", "degraded": return (.orange, "Degraded")
+        default: return (.secondary, "Paused")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if status?.supported == true && status?.provider_id == provider {
+                HStack {
+                    Toggle(SL("Personal slash trigger (/fugue, /ai)"), isOn: flag("personal_trigger_enabled"))
+                        .toggleStyle(.switch)
+                        .accessibilityIdentifier("fugue-feishu-trigger-enabled")
+                    Spacer()
+                    SettingsStatusDot(color: indicator.0, text: SL(indicator.1))
+                }
+                Text(SL("Listen for your own /fugue or /ai messages in Feishu and reply directly to the original message with your fixed AI suffix."))
+                    .ssDetail().fixedSize(horizontal: false, vertical: true)
+                if enabled { options }
+            } else {
+                Text(SL("Personal slash triggers require an installed personal delivery provider that supports resident listening."))
+                    .ssDetail().fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .controlSize(.small)
+        .padding(10)
+        .disabled(store.busy.contains(.feishu))
+    }
+
+    @ViewBuilder private var options: some View {
+        let footer = (bridge["send_as_user_footer"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        field("Trigger prefixes", "prefixes", "/fugue, /ai")
+        Text(SL(format: "Reply suffix: %@", footer.isEmpty ? SL("🤖 AI reply, for reference only") : footer))
+            .ssDetail().fixedSize(horizontal: false, vertical: true)
+        field("Stop prefixes", "stop_prefixes", "/stop, /停止, /停")
+        VStack(alignment: .leading, spacing: 8) { agentOptions }
+            .task { await store.reload(.agentCommands) }
+            .task(id: agent) {
+                catalog = nil
+                guard !agent.hasPrefix("cmd:") else { return }
+                let loaded = try? await store.triggerAgentCatalog(agent)
+                if !Task.isCancelled { catalog = loaded }
+            }
+        field("Dedicated workspace", "workspace", "", hint: SL("Feishu Trigger"))
+        field("Context messages (0–50)", "context_messages", "20")
+        Toggle(SL("Allow triggers in external group chats"), isOn: flag("personal_trigger_allow_external"))
+            .toggleStyle(.switch)
+        Text(SL("External members may see replies sent under your name."))
+            .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        field("Allowed chat IDs", "allowed_chats", "", hint: SL("Leave blank for no additional limit"))
+        field("Blocked chat IDs", "blocked_chats", "")
+        Text(SL("Separate numeric or oc_ IDs with commas or new lines. Blocked IDs take priority."))
+            .ssDetail().fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var agentOptions: some View {
+        let models = catalog?.models ?? []
+        let customModel = custom || (!model.isEmpty && !models.contains { $0.id == model })
+        let efforts = catalog?.efforts(for: model) ?? []
+        Picker(SL("Trigger agent"), selection: Binding(get: { launcher == "antigravity" ? "agy" : launcher }, set: { value in
+            custom = false
+            drafts["model"] = nil
+            Task { await store.patchFeishu(["bridge": ["personal_trigger_launcher": value, "personal_trigger_model": "", "personal_trigger_effort": ""]]) }
+        })) {
+            Text(SL("Follow Launcher")).tag("")
+            ForEach(FeishuPage.launcherAgents, id: \.id) { item in
+                Text(verbatim: item.label).tag(item.id == "antigravity" ? "agy" : item.id)
+            }
+            ForEach(store.agentCommands) { item in Text(verbatim: item.display_name).tag("cmd:" + item.id) }
+            if launcher.hasPrefix("cmd:") && !store.agentCommands.contains(where: { "cmd:" + $0.id == launcher }) {
+                Text(SL("Unavailable")).tag(launcher)
+            }
+        }
+        Picker(SL("Model"), selection: Binding(get: { customModel ? "__custom__" : model }, set: { value in
+            custom = value == "__custom__"
+            if !custom { saveModel(value) }
+        })) {
+            Text(SL("Default")).tag("")
+            ForEach(models) { item in Text(verbatim: item.label ?? item.id).tag(item.id) }
+            Text(SL("Custom model")).tag("__custom__")
+        }
+        if customModel { field("Custom model", "model", "") }
+        let effort = bridge["personal_trigger_effort"] as? String ?? ""
+        Picker(SL("Effort"), selection: Binding(get: { efforts.contains(effort) ? effort : "" }, set: { value in
+            Task { await store.setFeishuBridge("personal_trigger_effort", value) }
+        })) {
+            Text(SL("Default")).tag("")
+            ForEach(efforts, id: \.self) { value in Text(verbatim: value).tag(value) }
+        }
+        .disabled(efforts.isEmpty)
+    }
+
+    private func flag(_ key: String) -> Binding<Bool> {
+        Binding(get: { bridge[key] as? Bool == true }, set: { value in Task { await store.setFeishuBridge(key, value) } })
+    }
+
+    private func saveModel(_ value: String) {
+        Task {
+            if await store.patchFeishu(["bridge": ["personal_trigger_model": value, "personal_trigger_effort": ""]]) {
+                drafts["model"] = nil
+            }
+        }
+    }
+
+    private func field(_ title: String, _ name: String, _ fallback: String, hint: String = "") -> some View {
+        let key = "personal_trigger_" + name
+        let value = bridge[key]
+        let saved = (value as? [String])?.joined(separator: ", ") ?? (value as? Int).map(String.init) ?? value as? String ?? fallback
+        let input = Binding(get: { drafts[name] ?? saved }, set: { drafts[name] = $0 == saved ? nil : $0 })
+        let valid = name != "context_messages" || Int(input.wrappedValue).map { (0...50).contains($0) } == true
+        return HStack {
+            Text(SL(title))
+            TextField(hint, text: input, axis: name.hasSuffix("_chats") ? .vertical : .horizontal)
+                .lineLimit(1...3)
+                .accessibilityLabel(SL(title))
+                .accessibilityIdentifier("fugue-feishu-trigger-" + name)
+            Button(SL("Apply")) {
+                guard let text = drafts[name]?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                if name == "model" { saveModel(text); return }
+                Task {
+                    let parsed: Any
+                    if name.hasSuffix("_chats") || name.hasSuffix("prefixes") {
+                        parsed = PersonalTriggerStatus.entries(text)
+                    } else if name == "context_messages", let count = Int(text) {
+                        parsed = count
+                    } else {
+                        parsed = text
+                    }
+                    if await store.setFeishuBridge(key, parsed) { drafts[name] = nil }
+                }
+            }
+            .disabled(drafts[name] == nil || !valid)
+        }
+    }
+}

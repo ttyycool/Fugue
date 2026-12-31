@@ -496,7 +496,7 @@ fn left_running(block: &BlockSnapshot) -> bool {
 }
 
 /// Which turn the agent is at, or ended last (`BlockActivity::own_turn`).
-fn own_turn(block: &BlockSnapshot) -> u64 {
+pub(super) fn own_turn(block: &BlockSnapshot) -> u64 {
     block.activity.as_ref().map(|a| a.own_turn).unwrap_or(0)
 }
 
@@ -1112,6 +1112,7 @@ impl FeishuService {
     /// Opens a topic for `block` in the thread of `reply_to` (`/new`, the six-button card): its root
     /// card there, the stream after it.
     pub(crate) async fn open_topic_in_thread(&self, block: &BlockSnapshot, reply_to: &str, chat_id: &str, chat_type: Option<&str>) {
+        if self.is_personal_trigger_block(&block.block_id) { return; }
         let cfg = self.get_config();
         let ctx = self.block_context(&block.block_id).unwrap_or(BlockContext {
             block: block.clone(),
@@ -1348,6 +1349,7 @@ impl FeishuService {
     /// topic is the scheduler's) or a silent one; a block bound to a flat group or routed to a
     /// group, whether or not auto-binding is on; else when the default target hosts topics.
     pub(crate) fn may_create_topic(&self, block_id: &str, cfg: &FeishuConfigDto, settings: &BridgeSettings) -> bool {
+        if self.is_personal_trigger_block(block_id) { return false; }
         if let Some(rt) = self.schedules.get() {
             if rt.host.silent_run_blocks().iter().any(|b| b == block_id)
                 || rt.engine.active_runs().iter().any(|r| r.pane_id.as_deref() == Some(block_id))
@@ -1390,6 +1392,7 @@ impl FeishuService {
     /// (`allow_create`). Holds the block for the pass.
     pub(crate) async fn sync_block(&self, ctx: &BlockContext, force: bool, allow_create: bool) -> Result<Option<TopicBinding>> {
         let block_id = ctx.block.block_id.clone();
+        if self.is_personal_trigger_block(&block_id) { return Ok(None); }
         if self.sync.locks.is_locked(&block_id) {
             return Ok(self.topics.read().binding(&block_id).cloned());
         }

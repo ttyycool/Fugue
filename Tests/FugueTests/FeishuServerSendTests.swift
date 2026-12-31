@@ -74,6 +74,15 @@ final class FeishuServerSendTests: XCTestCase {
         XCTAssertTrue(client.supportsFeishuSend)
         XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("send"))
         XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("user_send"))
+        XCTAssertTrue(FeishuBridgeCoordinator.serverAnswersFeishuCLI("trigger_reply"))
+        XCTAssertTrue(client.features?.contains("feishu_personal_trigger.v1") == true)
+        do {
+            _ = try await FeishuBridgeCoordinator.forwardFeishuCLI(
+                subcommand: "trigger_reply", args: ["text": .string("Example")], blockID: nil, client: client)
+            XCTFail("An unrelated terminal cannot reply to a trigger")
+        } catch let failure as LocalControlFailure {
+            XCTAssertEqual(failure.code, .permissionDenied)
+        }
         XCTAssertTrue(client.features?.contains("feishu_send_as_user.v1") == true)
         let personal = try await FeishuBridgeCoordinator.forwardFeishuCLI(
             subcommand: "user_send", args: ["action": .string("auth_status")], blockID: nil, client: client)

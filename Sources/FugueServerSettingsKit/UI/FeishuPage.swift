@@ -328,6 +328,11 @@ struct FeishuPage: View {
                                      "fugue-feishu-user-send-external")
                     }
                 }
+                if store.supports(ServerSettingsFeature.feishuPersonalTrigger) {
+                    SSCardRule()
+                    FeishuPersonalTriggerSection(store: store)
+                        .id(config?.bridge["send_as_user_provider"] as? String)
+                }
                 SSCardRule()
                 relayMovedRow
                 SSCardRule()

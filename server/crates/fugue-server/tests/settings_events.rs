@@ -253,6 +253,7 @@ async fn a_feishu_patch_announces_once_merges_into_the_servers_copy_and_is_kept(
         "feishu_permissions.v1",
         "feishu_card_footer_test.v1",
         "feishu_send_as_user_footer.v1",
+        "feishu_personal_trigger.v1",
         "web_terminal_agents.v1",
     ] {
         assert!(features.as_array().unwrap().contains(&json!(feature)), "{feature}");

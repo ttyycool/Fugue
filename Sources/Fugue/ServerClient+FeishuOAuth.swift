@@ -2,9 +2,9 @@ import Foundation
 
 /// fugue-server hosts the Feishu user OAuth (`feishu_oauth.v1`): it keeps the tokens, refreshes
 /// them, answers `/auth` in Feishu and `fugue feishu auth`, and takes the browser's callback on its
-/// loopback listener. With such a server this app hands over its token vault once
-/// (`feishu.oauth.import`) and Settings shows and acts on the server's tokens through
-/// `feishu.cli`'s `auth`; with an older server (or none) `FeishuUserOAuthService` runs as before.
+/// loopback listener. This app hands over the token vault of its earlier versions once
+/// (`feishu.oauth.import`); Settings and the command line act on the server's tokens through
+/// `feishu.cli`'s `auth`.
 let serverFeishuOAuthFeature = "feishu_oauth.v1"
 
 extension FugueServerClient {

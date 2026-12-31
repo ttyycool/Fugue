@@ -1257,7 +1257,11 @@ extension FeishuBridgeTests {
             XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "")
 
             // The user pins themselves in Settings while the question is still open, then clicks Allow.
-            XCTAssertNil(coordinator.updateTargetID("ou_set_in_settings"))
+            coordinator.updatePreferences {
+                $0.ownerOpenID = "ou_set_in_settings"
+                $0.targetID = "ou_set_in_settings"
+                $0.receiveIDType = .openID
+            }
             try XCTUnwrap(answer).resume(returning: true)
             await pending.value
             XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_set_in_settings")
@@ -1452,13 +1456,9 @@ extension FeishuBridgeTests {
         let shared = FeishuURLSessions.sharedHTTP
         let authSession = FeishuAuthClient.shared.urlSessionForTesting
         let imSession = FeishuIMClient.shared.urlSessionForTesting
-        let regSessionA = URLSessionFeishuRegistrationHTTPClient().urlSessionForTesting
-        let regSessionB = URLSessionFeishuRegistrationHTTPClient().urlSessionForTesting
 
         XCTAssertTrue(authSession === shared, "FeishuAuthClient must reuse shared Feishu HTTP URLSession")
         XCTAssertTrue(imSession === shared, "FeishuIMClient must reuse shared Feishu HTTP URLSession")
-        XCTAssertTrue(regSessionA === shared, "URLSessionFeishuRegistrationHTTPClient must reuse shared HTTP URLSession instead of leaking per call")
-        XCTAssertTrue(regSessionB === shared)
 
         let httpConfig = shared.configuration
         XCTAssertNil(httpConfig.urlCache, "Shared Feishu HTTP URLSession must disable implicit 4 MB ephemeral URLCache")

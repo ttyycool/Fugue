@@ -13,8 +13,6 @@ private final class MockRelayFeishuMessaging: FeishuBridgeMessaging, @unchecked 
     var nextMessageID = "om_root_relay_1"
     var nextReplyID = "om_reply_relay_1"
 
-    func validateCredentials(preferences: FeishuBridgePreferences) async throws {}
-
     func postCard(
         cardData: Data,
         preferences: FeishuBridgePreferences,

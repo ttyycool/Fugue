@@ -73,7 +73,6 @@ final class FeishuBridgeInboundRouter {
     let slashHandlers: FeishuBridgeSlashHandlers
     let topicSharing: FeishuBridgeTopicSharing
     let messaging: FeishuBridgeMessaging
-    var userOAuthHandler: FeishuUserOAuthCommandHandler?
     var askCoordinator: FeishuBridgeAskCoordinator?
     private struct MentionRequiredNoticeKey: Equatable {
         let paneID: UUID
@@ -295,22 +294,6 @@ final class FeishuBridgeInboundRouter {
             } else if await isForThisBot(msg) {
                 // Another bot's `/primary` is left to that bot.
                 await handlePrimaryBotCommand(command, msg: msg)
-            }
-            return
-        }
-
-        if let authArgs = FeishuSlashCommand.parseAuthCommandArgs(from: trimmed), let userOAuthHandler {
-            if await isForThisBot(msg) {
-                let binding = topicStore.findBinding(forMessage: msg)
-                await userOAuthHandler.handleAuthCommand(args: authArgs, msg: msg, binding: binding)
-            }
-            return
-        }
-
-        if FeishuUserOAuthService.isCallbackURL(trimmed), let userOAuthHandler {
-            if await isForThisBot(msg) {
-                let binding = topicStore.findBinding(forMessage: msg)
-                await userOAuthHandler.handleCallbackURLPaste(trimmed, msg: msg, binding: binding)
             }
             return
         }

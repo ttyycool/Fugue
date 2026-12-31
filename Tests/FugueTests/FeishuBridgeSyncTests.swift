@@ -1052,24 +1052,6 @@ extension FeishuBridgeTests {
         )))
         XCTAssertEqual((guestWebBlocked?["toast"] as? [String: Any])?["type"] as? String, "warning")
 
-        // Enabling `allowGuestReadOnlyWebTerminal` lets L0 guest get ONLY a read-only `?viewToken=` link
-        coordinator.updatePreferences { $0.allowGuestReadOnlyWebTerminal = true }
-        let guestWebRO = await coordinator.handleInboundEvent(.cardAction(FeishuInboundCardAction(
-            eventID: "evt_guest_web_ro",
-            openMessageID: binding.rootMessageID,
-            openChatID: "oc_group_perm",
-            operatorOpenID: "ou_bob_guest",
-            value: ["op": "open_web_terminal", "block": binding.blockID]
-        )))
-        XCTAssertEqual((guestWebRO?["toast"] as? [String: Any])?["type"] as? String, "success")
-        XCTAssertEqual(mockMessaging.postedCards.last?.receiveID, "ou_bob_guest")
-        let bobCardStr = String(decoding: mockMessaging.postedCards.last?.data ?? Data(), as: UTF8.self)
-        XCTAssertTrue(bobCardStr.contains("?viewToken="), "Guest web terminal link must be strictly read-only (?viewToken=)")
-        XCTAssertFalse(bobCardStr.contains("?ticket="))
-        XCTAssertFalse(bobCardStr.contains("?token="))
-        coordinator.updatePreferences { $0.allowGuestReadOnlyWebTerminal = false }
-        mockMessaging.postedCards.removeAll()
-
         // 3. Owner grants Alice L1 collaborator access with quota = 2 messages and duration = 1h (`/grant @Alice 2 1h`)
         _ = await coordinator.handleInboundEvent(.message(FeishuInboundMessage(
             eventID: "evt_owner_grant_alice",
@@ -1086,20 +1068,6 @@ extension FeishuBridgeTests {
         XCTAssertEqual(coordinator.preferences.collaboratorGrants.first?.granteeOpenID, "ou_alice")
         XCTAssertEqual(coordinator.preferences.collaboratorGrants.first?.remainingMessages, 2)
         XCTAssertEqual(coordinator.preferences.collaboratorGrants.first?.scope, .topic)
-
-        // Alice (L1 Collaborator) clicking `🖥 网页终端` gets a read-only `?viewToken=` link in her DM (never writable!)
-        let aliceWebResp = await coordinator.handleInboundEvent(.cardAction(FeishuInboundCardAction(
-            eventID: "evt_alice_web_ro",
-            openMessageID: binding.rootMessageID,
-            openChatID: "oc_group_perm",
-            operatorOpenID: "ou_alice",
-            value: ["op": "open_web_terminal", "block": binding.blockID]
-        )))
-        XCTAssertEqual((aliceWebResp?["toast"] as? [String: Any])?["type"] as? String, "success")
-        XCTAssertEqual(mockMessaging.postedCards.last?.receiveID, "ou_alice")
-        let aliceWebStr = String(decoding: mockMessaging.postedCards.last?.data ?? Data(), as: UTF8.self)
-        XCTAssertTrue(aliceWebStr.contains("?viewToken="), "L1 collaborator must receive read-only ?viewToken=, never shell write")
-        XCTAssertFalse(aliceWebStr.contains("?ticket="))
 
         // Alice (L1 Collaborator) is still forbidden from Agent Relay card button & top-level `@bot` session creation & `/grant`
         let aliceRelayAttempt = await coordinator.handleInboundEvent(.cardAction(FeishuInboundCardAction(
@@ -1682,7 +1650,6 @@ extension FeishuBridgeTests {
     func testSharedGroupTopicPostMentionStrippingDualRootRoutingAndReadOnlyNotice() async throws {
         defaults.set(AppLanguage.simplifiedChinese.rawValue, forKey: AppLanguage.defaultsKey)
         Localization.shared.set(.simplifiedChinese)
-        XCTAssertTrue(FeishuSetupPlan.requiredScopes.contains("im:message.group_msg"))
 
         // 1. Desktop Feishu rich-text (`post`) thread reply with `@Fugue` must strip `@_user_1` cleanly without leaking `@Fugue` into prompt text.
         let postContentString = #"{"title":"","content":[[{"tag":"at","user_id":"@_user_1","user_name":"Fugue"},{"tag":"text","text":" 检查当前分支状态"}]]}"#

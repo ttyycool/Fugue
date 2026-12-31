@@ -141,8 +141,6 @@ final class FeishuScheduleReviewFixesTests: XCTestCase {
         var postedCardIDs: [String] = []
         var sentTextIDs: [String] = []
 
-        func validateCredentials(preferences: FeishuBridgePreferences) async throws {}
-
         func postCard(
             cardData: Data,
             preferences: FeishuBridgePreferences,

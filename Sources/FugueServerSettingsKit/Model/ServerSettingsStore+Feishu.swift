@@ -90,8 +90,7 @@ public struct FeishuPermissionAudit: Equatable, Sendable {
     public var scopesToRequest: [String]? { status == "missing" && !missing.isEmpty ? missing : nil }
 }
 
-/// The Feishu console pages a missing permission links to, and what each permission is for
-/// (`FeishuSetupPlan.scopeDescription` / `scopeDeepLinkURL` in the Terminal).
+/// The Feishu console pages a missing permission links to, and what each permission is for.
 public enum FeishuScopes {
     public static func description(_ scope: String) -> String {
         switch scope {

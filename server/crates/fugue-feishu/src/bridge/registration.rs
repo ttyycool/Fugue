@@ -39,7 +39,7 @@ pub const FEISHU_ACCOUNTS: &str = "https://accounts.feishu.cn";
 pub const LARK_ACCOUNTS: &str = "https://accounts.larksuite.com";
 pub const REGISTRATION_PATH: &str = "/oauth/v1/app/registration";
 
-/// `FeishuSetupPlan.requiredScopes`.
+/// `shared/contracts/feishu-scopes.json`, which the clients' settings pages show.
 pub const REQUIRED_SCOPES: [&str; 14] = [
     "application:application:self_manage",
     "im:message",

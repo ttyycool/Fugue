@@ -27,8 +27,6 @@ final class FeishuSendAndAttachmentsTests: XCTestCase {
             return "\(prefix)_\(seq)"
         }
 
-        func validateCredentials(preferences: FeishuBridgePreferences) async throws {}
-
         func postCard(cardData: Data, preferences: FeishuBridgePreferences, receiveIDOverride: String?, receiveIDTypeOverride: String?) async throws -> String {
             let id = nextID("om_card")
             postedCards.append((id, cardData, receiveIDOverride ?? preferences.trimmedTargetID, receiveIDTypeOverride ?? preferences.effectiveReceiveIDType.rawValue))

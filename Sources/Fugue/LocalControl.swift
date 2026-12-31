@@ -201,12 +201,12 @@ final class LocalControlRouter {
         guard let bridge = delegate.feishuBridge else {
             throw LocalControlFailure("Feishu bridge is unavailable", code: .internalError)
         }
-        if subcommand.lowercased() == "auth", let client = bridge.serverOAuthClient {
-            // fugue-server hosts the user OAuth (`feishu_oauth.v1`).
-            return try await FeishuBridgeCoordinator.forwardFeishuCLI(subcommand: "auth", args: rawArgs, blockID: nil, client: client)
-        }
         if subcommand.lowercased() == "auth" {
-            return try await bridge.userOAuthService.handleCLI(args: rawArgs, preferences: bridge.preferences)
+            // fugue-server hosts the user OAuth (`feishu_oauth.v1`).
+            guard let client = bridge.serverOAuthClient else {
+                throw LocalControlFailure("Not connected to fugue-server, which keeps the Feishu user authorization", code: .internalError)
+            }
+            return try await FeishuBridgeCoordinator.forwardFeishuCLI(subcommand: "auth", args: rawArgs, blockID: nil, client: client)
         }
         if subcommand.lowercased().hasPrefix("schedule.") {
             // fugue-server runs the scheduled tasks (`feishu_schedules.v1`) and answers these.

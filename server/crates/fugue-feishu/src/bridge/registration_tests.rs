@@ -12,6 +12,13 @@ use serde_json::{json, Value};
 use super::*;
 use crate::bridge::launcher_flow_tests::fixture;
 
+/// The settings pages of every client list these scopes.
+#[test]
+fn the_bot_asks_for_the_shared_list_of_scopes() {
+    let shared: Vec<String> = serde_json::from_str(include_str!("../../../../../shared/contracts/feishu-scopes.json")).unwrap();
+    assert_eq!(REQUIRED_SCOPES.to_vec(), shared);
+}
+
 fn decode_addons(encoded: &str) -> Value {
     let raw = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(encoded).unwrap();
     let mut out = String::new();

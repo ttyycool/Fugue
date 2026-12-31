@@ -21,11 +21,6 @@ final class MockFeishuMessaging: FeishuBridgeMessaging, @unchecked Sendable {
     var imageDownloadHandler: ((String, String) async throws -> FeishuDownloadedImage)?
     var identityToReturn = FeishuBotIdentity()
     var groupAllMessageScopeToReturn: Bool? = nil
-    var appScopesFetchResults: [FeishuAppScopesFetchResult] = []
-    var defaultAppScopesFetchResult: FeishuAppScopesFetchResult = .unavailable("Mock")
-    var fetchAppScopesCallCount = 0
-    var ensureWebSocketConfigResult = true
-    var ensureWebSocketConfigCallCount = 0
     var onPostCard: ((Data) async -> Void)?
     var onReplyCardInThread: ((String) async -> Void)?
     var postCounter = 0
@@ -101,8 +96,6 @@ final class MockFeishuMessaging: FeishuBridgeMessaging, @unchecked Sendable {
             throw rule.error
         }
     }
-
-    func validateCredentials(preferences: FeishuBridgePreferences) async throws {}
 
     func postCard(
         cardData: Data,
@@ -279,65 +272,6 @@ final class MockFeishuMessaging: FeishuBridgeMessaging, @unchecked Sendable {
     // The account service asks for scopes from more than one task. Two calls that both saw a queued
     // result and both removed it crashed the test run on the CI runner, so the queue is locked.
     private let scopeLock = NSLock()
-    func fetchAppScopes(preferences: FeishuBridgePreferences) async -> FeishuAppScopesFetchResult {
-        scopeLock.withLock {
-            fetchAppScopesCallCount += 1
-            if !appScopesFetchResults.isEmpty {
-                return appScopesFetchResults.removeFirst()
-            }
-            return defaultAppScopesFetchResult
-        }
-    }
-
-    func ensureWebSocketAppConfig(preferences: FeishuBridgePreferences) async -> Bool {
-        scopeLock.withLock {
-            ensureWebSocketConfigCallCount += 1
-            return ensureWebSocketConfigResult
-        }
-    }
-}
-
-final class MockRegistrationHTTPClient: FeishuRegistrationHTTPClient, @unchecked Sendable {
-    var requests: [(url: URL, params: [String: String])] = []
-    var pollResponses: [[String: Any]] = []
-    private let lock = NSLock()
-
-    func postForm(url: URL, parameters: [(String, String)]) async throws -> (statusCode: Int, data: Data) {
-        let dict = Dictionary(parameters, uniquingKeysWith: { _, last in last })
-        lock.withLock { requests.append((url, dict)) }
-        let action = dict["action"] ?? ""
-        switch action {
-        case "init":
-            let data = try JSONSerialization.data(withJSONObject: ["supported_auth_methods": ["client_secret"]])
-            return (200, data)
-        case "begin":
-            let data = try JSONSerialization.data(withJSONObject: [
-                "device_code": "dc_fugue_001",
-                "verification_uri_complete": "https://accounts.feishu.cn/oauth/v1/app/registration?user_code=ABCD",
-                "interval": 1,
-                "expire_in": 300
-            ])
-            return (200, data)
-        case "poll":
-            let nextObj: [String: Any]
-            if let queued = lock.withLock({ pollResponses.isEmpty ? nil : pollResponses.removeFirst() }) {
-                nextObj = queued
-            } else {
-                nextObj = [
-                    "client_id": "cli_oneclick_888",
-                    "client_secret": "sec_oneclick_999",
-                    "user_info": [
-                        "open_id": "ou_owner_777",
-                        "tenant_brand": "feishu"
-                    ]
-                ]
-            }
-            let data = try JSONSerialization.data(withJSONObject: nextObj)
-            return (200, data)
-        default:
-            return (400, Data())
-        }
-    }
 }
 
 final class FeishuBridgeTests: XCTestCase {
@@ -660,61 +594,6 @@ final class FeishuBridgeTests: XCTestCase {
     }
 
     @MainActor
-    func testOneClickBotRegistrationFlowAndQRCodeGeneration() async throws {
-        let qrImage = FeishuQRCodeGenerator.generateImage(from: "https://accounts.feishu.cn/oauth/v1/app/registration?user_code=ABCD")
-        XCTAssertNotNil(qrImage)
-
-        let permData = try XCTUnwrap(FeishuSetupPlan.permissionImportJSON.data(using: .utf8))
-        let permObj = try XCTUnwrap(JSONSerialization.jsonObject(with: permData) as? [String: Any])
-        let scopes = try XCTUnwrap((permObj["scopes"] as? [String: Any])?["tenant"] as? [String])
-        XCTAssertTrue(scopes.contains("im:message"))
-        XCTAssertTrue(scopes.contains("im:chat:read"))
-
-        let mockMessaging = MockFeishuMessaging()
-        let mockRegHTTP = MockRegistrationHTTPClient()
-        mockRegHTTP.pollResponses = [
-            [
-                "error": "authorization_pending",
-                "user_info": ["tenant_brand": "lark"]
-            ],
-            [
-                "client_id": "cli_oneclick_888",
-                "client_secret": "sec_oneclick_999",
-                "user_info": [
-                    "open_id": "ou_owner_777",
-                    "tenant_brand": "lark"
-                ]
-            ]
-        ]
-
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: mockMessaging,
-            registrationHTTPClient: mockRegHTTP,
-            modelsProvider: { [] }
-        )
-
-        coordinator.startOneClickBotRegistration(preferredDomain: .feishu)
-
-        let deadline = Date().addingTimeInterval(4.0)
-        while Date() < deadline {
-            if case .succeeded = coordinator.registrationState { break }
-            try? await Task.sleep(nanoseconds: 50_000_000)
-        }
-
-        XCTAssertEqual(
-            coordinator.registrationState,
-            .succeeded(appID: "cli_oneclick_888", openID: "ou_owner_777", tenantBrand: "lark")
-        )
-        XCTAssertTrue(coordinator.preferences.enabled)
-        XCTAssertEqual(coordinator.preferences.trimmedAppID, "cli_oneclick_888")
-        XCTAssertEqual(coordinator.preferences.trimmedAppSecret, "sec_oneclick_999")
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_owner_777")
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
-        XCTAssertEqual(coordinator.preferences.domain, .lark)
-    }
-
-    @MainActor
     func testCodexRolloutSummaryFollowsAppendsAndInboundSecurityScope() async throws {
         let tempHome = FileManager.default.temporaryDirectory.appendingPathComponent("fugue-home-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempHome) }
@@ -799,154 +678,6 @@ final class FeishuBridgeTests: XCTestCase {
             text: "rm -rf /"
         )))
         XCTAssertTrue(delivered.isEmpty, "Unauthorized chat must not deliver prompts")
-    }
-
-    @MainActor
-    func testZeroConfigAutoPairingIdentityAndDisconnect() async throws {
-        let mockMessaging = MockFeishuMessaging()
-        mockMessaging.identityToReturn = FeishuBotIdentity(
-            botName: "Fugue 助手",
-            avatarURL: nil,
-            chatName: "研发协作群",
-            chatMode: "group"
-        )
-
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: mockMessaging,
-            modelsProvider: { [] }
-        )
-
-        var connectedCallbackCalled = false
-        coordinator.connectManualBot(
-            domain: .feishu,
-            appID: "cli_manual_01",
-            appSecret: "sec_manual_01"
-        ) {
-            connectedCallbackCalled = true
-        }
-        try await Task.sleep(nanoseconds: 100_000_000)
-
-        XCTAssertTrue(connectedCallbackCalled)
-        XCTAssertTrue(coordinator.preferences.enabled)
-        XCTAssertTrue(coordinator.preferences.trimmedTargetID.isEmpty)
-        XCTAssertEqual(coordinator.botDisplayName, "Fugue 助手")
-        XCTAssertEqual(coordinator.humanTargetDescription, L("Send any message to the bot in Feishu to pair automatically"))
-
-        // First message in Feishu DM pairs `open_id` once the Mac's user allows it, and posts the
-        // read-only connection ready card
-        var pairingRequests: [FeishuOwnerPairingRequest] = []
-        coordinator.ownerPairingConfirmation = { request in
-            pairingRequests.append(request)
-            return true
-        }
-        _ = await coordinator.handleInboundEvent(.message(FeishuInboundMessage(
-            eventID: "evt_first_dm_pair",
-            messageID: "om_first_dm_1",
-            rootID: nil,
-            parentID: nil,
-            chatID: "oc_p2p_chat_9",
-            chatType: "p2p",
-            senderOpenID: "ou_human_owner_9",
-            text: "你好"
-        )))
-        try await Task.sleep(nanoseconds: 60_000_000)
-        XCTAssertEqual(pairingRequests, [
-            FeishuOwnerPairingRequest(openID: "ou_human_owner_9", isDirectMessage: true, chatID: "", messagePreview: "你好")
-        ])
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_human_owner_9")
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
-        XCTAssertEqual(coordinator.humanTargetDescription, L("Direct Message"))
-        XCTAssertEqual(mockMessaging.postedCards.count, 1)
-
-        coordinator.disconnectBot()
-        XCTAssertFalse(coordinator.preferences.hasCredentials)
-        XCTAssertFalse(coordinator.preferences.enabled)
-        XCTAssertNil(coordinator.botDisplayName)
-    }
-
-    @MainActor
-    func testConnectManualBotDefaultsToDMWhenSingleGroupExistsAndAllowsEditingChatID() async throws {
-        let mockMessaging = MockFeishuMessaging()
-        mockMessaging.discoveredChatsToReturn = [
-            FeishuDiscoveredChat(id: "oc_only_group_1", name: "测试联调群")
-        ]
-        mockMessaging.identityToReturn = FeishuBotIdentity(
-            botName: "Fugue 已有机器人",
-            avatarURL: nil,
-            chatName: "测试联调群",
-            chatMode: "group"
-        )
-
-        let coordinator = FeishuBridgeCoordinator(
-            defaults: defaults,
-            messaging: mockMessaging,
-            modelsProvider: { [] }
-        )
-        defer { coordinator.stop() }
-
-        coordinator.connectManualBot(
-            domain: .feishu,
-            appID: "cli_existing_01",
-            appSecret: "sec_existing_01"
-        )
-        try await Task.sleep(nanoseconds: 100_000_000)
-
-        // Must NOT auto-hijack the single group chat; stays unpaired in DM mode while keeping discoveredChats.
-        XCTAssertTrue(coordinator.preferences.trimmedTargetID.isEmpty)
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
-        XCTAssertEqual(coordinator.discoveredChats.map(\.id), ["oc_only_group_1"])
-        XCTAssertTrue(mockMessaging.postedCards.isEmpty, "Must not send welcome card into an unrequested group chat")
-
-        // Stray group message while unpaired must NOT hijack target into the group, nor ask to.
-        var pairingRequests: [String] = []
-        coordinator.ownerPairingConfirmation = { request in
-            pairingRequests.append(request.openID)
-            return true
-        }
-        _ = await coordinator.handleInboundEvent(.message(FeishuInboundMessage(
-            eventID: "evt_stray_group",
-            messageID: "om_stray_group",
-            rootID: nil,
-            parentID: nil,
-            chatID: "oc_only_group_1",
-            chatType: "group",
-            senderOpenID: "ou_someone_in_group",
-            text: "群里随便聊一句"
-        )))
-        XCTAssertTrue(coordinator.preferences.trimmedTargetID.isEmpty)
-        XCTAssertTrue(pairingRequests.isEmpty)
-
-        // First DM pairs owner's Direct Message once confirmed on the Mac.
-        _ = await coordinator.handleInboundEvent(.message(FeishuInboundMessage(
-            eventID: "evt_owner_dm",
-            messageID: "om_owner_dm",
-            rootID: nil,
-            parentID: nil,
-            chatID: "oc_p2p_owner",
-            chatType: "p2p",
-            senderOpenID: "ou_owner_real",
-            text: "hi"
-        )))
-        try await Task.sleep(nanoseconds: 60_000_000)
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_owner_real")
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
-        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_owner_real")
-
-        // User can explicitly override chat_id to a group while preserving ownerOpenID.
-        XCTAssertNil(coordinator.updateTargetID("oc_only_group_1"))
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "oc_only_group_1")
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .chatID)
-        XCTAssertEqual(coordinator.preferences.trimmedOwnerOpenID, "ou_owner_real")
-
-        // Invalid chat_id is rejected without mutating preferences.
-        XCTAssertNotNil(coordinator.updateTargetID("not-a-chat-id"))
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "oc_only_group_1")
-
-        // Switching back to DM restores ownerOpenID immediately.
-        coordinator.switchTargetToDirectMessage()
-        XCTAssertEqual(coordinator.preferences.trimmedTargetID, "ou_owner_real")
-        XCTAssertEqual(coordinator.preferences.effectiveReceiveIDType, .openID)
     }
 
     @MainActor

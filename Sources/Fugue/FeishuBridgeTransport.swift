@@ -154,7 +154,6 @@ struct FeishuQuotedMessageSnapshot: Equatable, Sendable {
 }
 
 protocol FeishuBridgeMessaging: Sendable {
-    func validateCredentials(preferences: FeishuBridgePreferences) async throws
     func postCard(cardData: Data, preferences: FeishuBridgePreferences, receiveIDOverride: String?, receiveIDTypeOverride: String?) async throws -> String
     func replyCardInThread(rootMessageID: String, cardData: Data, preferences: FeishuBridgePreferences) async throws -> String
     /// Replies to `messageID` with a card: inside its thread when `inThread` is true, otherwise as a
@@ -184,8 +183,6 @@ protocol FeishuBridgeMessaging: Sendable {
     func downloadMessageFile(messageID: String, fileKey: String, fileName: String?, kind: FeishuInboundAttachmentKind, durationMs: Int?, preferences: FeishuBridgePreferences) async throws -> FeishuDownloadedAttachment
     func fetchMessageSnapshot(messageID: String, preferences: FeishuBridgePreferences) async -> FeishuQuotedMessageSnapshot?
     func probeGroupAllMessageScope(chatID: String, preferences: FeishuBridgePreferences) async -> Bool?
-    func fetchAppScopes(preferences: FeishuBridgePreferences) async -> FeishuAppScopesFetchResult
-    func ensureWebSocketAppConfig(preferences: FeishuBridgePreferences) async -> Bool
     /// Adds an emoji reaction (e.g. `Typing`, `DONE`) to a message; returns the reaction ID, or nil on failure.
     func addReaction(messageID: String, emojiType: String, preferences: FeishuBridgePreferences) async -> String?
     func removeReaction(messageID: String, reactionID: String, preferences: FeishuBridgePreferences) async -> Bool
@@ -245,10 +242,6 @@ extension FeishuBridgeMessaging {
     }
     func fetchMessageSnapshot(messageID: String, preferences: FeishuBridgePreferences) async -> FeishuQuotedMessageSnapshot? { nil }
     func probeGroupAllMessageScope(chatID: String, preferences: FeishuBridgePreferences) async -> Bool? { nil }
-    func fetchAppScopes(preferences: FeishuBridgePreferences) async -> FeishuAppScopesFetchResult {
-        .unavailable("Unsupported")
-    }
-    func ensureWebSocketAppConfig(preferences: FeishuBridgePreferences) async -> Bool { false }
 }
 
 extension FeishuIMClient: FeishuBridgeMessaging {}
@@ -274,15 +267,6 @@ final class FeishuIMClient: Sendable {
         self.session = session ?? FeishuURLSessions.sharedHTTP
         self.imageDownloader = imageDownloader ?? FeishuInboundImageDownloader(session: session)
         self.attachmentDownloader = attachmentDownloader ?? FeishuInboundAttachmentDownloader(session: session)
-    }
-
-    func validateCredentials(preferences: FeishuBridgePreferences) async throws {
-        guard preferences.hasCredentials else { throw FeishuBridgeError.notConfigured }
-        _ = try await auth.token(
-            appID: preferences.trimmedAppID,
-            appSecret: preferences.trimmedAppSecret,
-            apiBase: preferences.domain.rawValue
-        )
     }
 
     func postCard(cardData: Data, preferences: FeishuBridgePreferences, receiveIDOverride: String? = nil, receiveIDTypeOverride: String? = nil) async throws -> String {
@@ -981,69 +965,6 @@ final class FeishuIMClient: Sendable {
             return nil
         } catch {
             return nil
-        }
-    }
-
-    func fetchAppScopes(preferences: FeishuBridgePreferences) async -> FeishuAppScopesFetchResult {
-        guard preferences.hasCredentials else {
-            return .unavailable(FeishuBridgeError.notConfigured.localizedDescription)
-        }
-        guard let url = try? FeishuEndpoint.appScopes(domain: preferences.domain) else {
-            return .unavailable("Invalid scopes endpoint")
-        }
-        do {
-            let json = try await performAuthenticatedRequest(url: url, method: "GET", body: nil, preferences: preferences)
-            guard let dataObj = json["data"] as? [String: Any],
-                  let rows = dataObj["scopes"] as? [[String: Any]] else {
-                return .unavailable("Missing scopes list in response")
-            }
-            var grantedTenant = Set<String>()
-            var grantedUser = Set<String>()
-            for row in rows {
-                guard let status = row["grant_status"] as? Int, status == 1,
-                      let name = (row["scope_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !name.isEmpty else {
-                    continue
-                }
-                let scopeType = (row["scope_type"] as? String)?.lowercased() ?? ""
-                if scopeType == "tenant" {
-                    grantedTenant.insert(name)
-                } else if scopeType == "user" {
-                    grantedUser.insert(name)
-                }
-            }
-            return .granted(tenant: grantedTenant, user: grantedUser)
-        } catch let FeishuBridgeError.apiError(code, msg) {
-            if code == 99991672 || msg.contains(FeishuSetupPlan.selfManageScope) {
-                return .missingSelfManageScope
-            }
-            return .unavailable(msg)
-        } catch let FeishuBridgeError.httpFailure(_, detail) {
-            if detail.contains("99991672") || detail.contains(FeishuSetupPlan.selfManageScope) {
-                return .missingSelfManageScope
-            }
-            return .unavailable(detail)
-        } catch {
-            return .unavailable(error.localizedDescription)
-        }
-    }
-
-    func ensureWebSocketAppConfig(preferences: FeishuBridgePreferences) async -> Bool {
-        let appID = preferences.trimmedAppID
-        guard preferences.hasCredentials, !appID.isEmpty,
-              let url = try? FeishuEndpoint.appConfig(domain: preferences.domain, appID: appID),
-              let body = try? JSONSerialization.data(withJSONObject: [
-                  "event": ["subscription_type": "websocket"],
-                  "callback": ["callback_type": "websocket"]
-              ]) else {
-            return false
-        }
-        do {
-            _ = try await performAuthenticatedRequest(url: url, method: "PATCH", body: body, preferences: preferences)
-            return true
-        } catch {
-            FeishuBridgeLogger.transport.debug("ensureWebSocketAppConfig skipped/failed: \(error.localizedDescription, privacy: .public)")
-            return false
         }
     }
 

@@ -132,36 +132,4 @@ final class FeishuServerSendTests: XCTestCase {
         let file = stateDir.appendingPathComponent("feishu-exit-cache/block_X.txt")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "last words")
     }
-
-    private struct RecordingRegistrationClient: FeishuRegistrationHTTPClient {
-        let calls: NSMutableArray
-        func postForm(url: URL, parameters: [(String, String)]) async throws -> (statusCode: Int, data: Data) {
-            calls.add(url.absoluteString)
-            return (200, Data("{}".utf8))
-        }
-    }
-
-    /// The Settings registration goes through a server that runs it (`feishu_registration.v1`),
-    /// straight to Feishu without one. Nothing here reaches Feishu: the server refuses a URL that
-    /// is not a registration endpoint, and the fallback is a recorder.
-    func testTheSettingsRegistrationGoesThroughTheServer() async throws {
-        let calls = NSMutableArray()
-        let http = ServerAwareRegistrationHTTPClient(fallback: RecordingRegistrationClient(calls: calls))
-        FugueServerRuntime.shared = nil
-        let url = try XCTUnwrap(URL(string: "https://example.invalid/oauth/v1/app/registration"))
-        _ = try await http.postForm(url: url, parameters: [("action", "init")])
-        XCTAssertEqual(calls.count, 1, "no server: the app's own client")
-
-        let client = try startServer()
-        defer { client.disconnect() }
-        XCTAssertTrue(client.supportsFeishuRegistration)
-        FugueServerRuntime.shared = client
-        do {
-            _ = try await http.postForm(url: url, parameters: [("action", "init")])
-            XCTFail("the server only posts to Feishu's registration endpoints")
-        } catch {
-            XCTAssertTrue(error.localizedDescription.contains("not a Feishu registration endpoint"), error.localizedDescription)
-        }
-        XCTAssertEqual(calls.count, 1, "the request went to the server, not the fallback")
-    }
 }

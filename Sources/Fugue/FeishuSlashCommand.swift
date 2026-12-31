@@ -371,26 +371,7 @@ enum FeishuEndpoint {
         try url(domain: domain, path: "/open-apis/bot/v3/info")
     }
 
-    static func appScopes(domain: FeishuBridgeDomain) throws -> URL {
-        try url(domain: domain, path: "/open-apis/application/v6/scopes")
-    }
-
-    static func appConfig(domain: FeishuBridgeDomain, appID: String) throws -> URL {
-        let cleanAppID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanAppID.isEmpty else {
-            throw FeishuBridgeError.invalidEndpoint("Empty app_id")
-        }
-        return try url(
-            domain: domain,
-            path: "/open-apis/application/v7/applications/\(escapedPathSegment(cleanAppID))/config"
-        )
-    }
-
     static func wsEndpoint(domain: FeishuBridgeDomain) throws -> URL {
         try url(domain: domain, path: "/callback/ws/endpoint")
-    }
-
-    static func appRegistration(accountsBase: String) throws -> URL {
-        try url(base: accountsBase, path: "/oauth/v1/app/registration")
     }
 }

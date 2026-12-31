@@ -1170,7 +1170,7 @@ final class ParityWorld {
             shim.merge("feishu.status", status)
             shim.merge("feishu.set_config", status)
             shim.merge("feishu.update_config", status)
-            let required = FeishuSetupPlan.requiredScopes
+            let required = FeishuScopes.required
             let missing = seed.missingScopes
             shim.rewrite("feishu.permissions.audit") { _, _ in
                 ["status": missing.isEmpty ? "complete" : "missing", "required_count": required.count,

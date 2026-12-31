@@ -79,10 +79,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
     @Published var isRefreshingRoutableChats = false
     @Published private(set) var topicRoutingRevision: UInt64 = 0
     @Published var statusBanner: (message: String, isError: Bool)?
-    @Published var isTestingConnection = false
-    @Published var isConnectingManualBot = false
     @Published var isSyncingPane = false
-    @Published var registrationState: FeishuBotRegistrationState = .idle
     @Published var discoveredChats: [FeishuDiscoveredChat] = []
     @Published private(set) var webShellActiveSessionCount: Int = 0
     @Published private(set) var webShellURLRevision: UInt64 = 0
@@ -92,17 +89,9 @@ final class FeishuBridgeCoordinator: ObservableObject {
     @Published var boundChatName: String?
     @Published var boundChatMode: String?
     @Published var hasGroupAllMessageScope: Bool? = nil
-    @Published var permissionAudit = FeishuBotPermissionAudit()
-    @Published var permissionTopUpState: FeishuBotRegistrationState = .idle
     @Published var scheduledTasks: [FeishuScheduledTask] = []
     @Published var scheduleRuns: [FeishuScheduleRunRecord] = []
     @Published private(set) var scheduleDedicatedWorkspaceID: UUID? = nil
-    @Published private(set) var userOAuthRevision: UInt64 = 0
-    @Published var userOAuthFeedback: (message: String, isError: Bool)? = nil
-    @Published var isRefreshingUserOAuth = false
-    /// The server's `fugue feishu auth status` while it hosts the user OAuth (`feishu_oauth.v1`).
-    @Published var serverUserOAuthStatus: [String: Any]?
-    var lastServerUserOAuthRevision: UInt64?
 
     // MARK: - Collaborators
 
@@ -118,13 +107,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
     let scheduleStore: FeishuScheduleStore
     /// The work calendars of the user's own, read for the title previews.
     var workCalendarFileURL: URL? = FeishuWorkCalendarRegistry.defaultLocalCalendarsURL
-    let userOAuthService: FeishuUserOAuthService
-    let userOAuthCommandHandler: FeishuUserOAuthCommandHandler
+    /// The Feishu user tokens an earlier version of this app kept (`attachServerOAuthIfNeeded`).
+    let userOAuthVaultURL: URL?
     let askCoordinator: FeishuBridgeAskCoordinator
 
     let defaults: UserDefaults
     let messaging: FeishuBridgeMessaging
-    let registrationHTTPClient: FeishuRegistrationHTTPClient
     let wsClient: FeishuLongConnectionTransport
 
     private var modelsProvider: () -> [WorkspaceModel]
@@ -382,10 +370,8 @@ final class FeishuBridgeCoordinator: ObservableObject {
     init(
         defaults: UserDefaults = .app,
         messaging: FeishuBridgeMessaging = FeishuIMClient.shared,
-        registrationHTTPClient: FeishuRegistrationHTTPClient = ServerAwareRegistrationHTTPClient(),
         transport: FeishuLongConnectionTransport = FeishuLongConnectionClient(),
-        userOAuthTransport: FeishuUserOAuthTransport = FeishuUserOAuthHTTPTransport.shared,
-        userOAuthStore: FeishuUserOAuthStore? = nil,
+        userOAuthVaultURL: URL? = nil,
         exitCacheDirectory: URL? = nil,
         modelsProvider: @escaping () -> [WorkspaceModel] = { [] }
     ) {
@@ -394,8 +380,8 @@ final class FeishuBridgeCoordinator: ObservableObject {
 
         self.defaults = defaults
         self.messaging = messaging
-        self.registrationHTTPClient = registrationHTTPClient
         self.wsClient = transport
+        self.userOAuthVaultURL = userOAuthVaultURL ?? (defaults === UserDefaults.standard ? Self.defaultUserOAuthVaultURL : nil)
         self.modelsProvider = modelsProvider
         self.preferences = loadedPreferences
         self.botDisplayName = defaults.string(forKey: Self.botNameDefaultsKey)
@@ -546,51 +532,16 @@ final class FeishuBridgeCoordinator: ObservableObject {
         let accountService = FeishuBotAccountService(
             defaults: defaults,
             messaging: messaging,
-            registrationHTTPClient: registrationHTTPClient,
             callbacks: FeishuBotAccountService.Callbacks(
                 preferences: { weakBox.coordinator?.preferences ?? .standard },
-                setPreferences: { weakBox.coordinator?.setPreferences($0) },
-                updatePreferences: { weakBox.coordinator?.updatePreferences($0) },
-                setStatusBanner: { weakBox.coordinator?.statusBanner = $0 },
-                setIsTestingConnection: { weakBox.coordinator?.isTestingConnection = $0 },
-                isTestingConnection: { weakBox.coordinator?.isTestingConnection ?? false },
-                setIsConnectingManualBot: { weakBox.coordinator?.isConnectingManualBot = $0 },
-                isConnectingManualBot: { weakBox.coordinator?.isConnectingManualBot ?? false },
-                setRegistrationState: { weakBox.coordinator?.registrationState = $0 },
-                registrationState: { weakBox.coordinator?.registrationState ?? .idle },
                 setDiscoveredChats: { weakBox.coordinator?.discoveredChats = $0 },
                 discoveredChats: { weakBox.coordinator?.discoveredChats ?? [] },
                 setBotDisplayName: { weakBox.coordinator?.botDisplayName = $0 },
                 setBotOpenID: { weakBox.coordinator?.botOpenID = $0 },
                 setBotAvatarImage: { weakBox.coordinator?.botAvatarImage = $0 },
                 setBoundChatName: { weakBox.coordinator?.boundChatName = $0 },
-                setBoundChatMode: { weakBox.coordinator?.boundChatMode = $0 },
-                hasGroupAllMessageScope: { weakBox.coordinator?.hasGroupAllMessageScope },
-                setHasGroupAllMessageScope: { weakBox.coordinator?.hasGroupAllMessageScope = $0 },
-                permissionAudit: { weakBox.coordinator?.permissionAudit ?? FeishuBotPermissionAudit() },
-                setPermissionAudit: { weakBox.coordinator?.permissionAudit = $0 },
-                permissionTopUpState: { weakBox.coordinator?.permissionTopUpState ?? .idle },
-                setPermissionTopUpState: { weakBox.coordinator?.permissionTopUpState = $0 },
-                invalidateAuthCache: { await FeishuAuthClient.shared.invalidate() },
-                startTransport: { weakBox.coordinator?.wsClient.start(preferences: $0) },
-                sendWelcomeCard: { weakBox.coordinator?.sendWelcomeCard() },
-                refreshBoundCards: { await weakBox.coordinator?.syncEngine.refreshBoundTopicCardsForControlToggle() }
+                setBoundChatMode: { weakBox.coordinator?.boundChatMode = $0 }
             )
-        )
-
-        let resolvedOAuthStore = userOAuthStore ?? FeishuUserOAuthStore(
-            vaultURL: defaults === UserDefaults.standard ? FeishuUserOAuthStore.defaultVaultURL : nil
-        )
-        let oauthService = FeishuUserOAuthService(
-            store: resolvedOAuthStore,
-            transport: userOAuthTransport
-        )
-        let oauthCommandHandler = FeishuUserOAuthCommandHandler(
-            oauthService: oauthService,
-            messaging: messaging,
-            syncEngine: syncEngine,
-            slashHandlers: slashHandlers,
-            preferences: { weakBox.coordinator?.preferences ?? .standard }
         )
         let askCoordinator = FeishuBridgeAskCoordinator(
             topicStore: topicStore,
@@ -612,7 +563,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
                 }
             )
         )
-        inboundRouter.userOAuthHandler = oauthCommandHandler
         inboundRouter.askCoordinator = askCoordinator
 
         self.topicStore = topicStore
@@ -624,8 +574,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         self.topicSharing = topicSharing
         self.inboundRouter = inboundRouter
         self.scheduleStore = scheduleStore
-        self.userOAuthService = oauthService
-        self.userOAuthCommandHandler = oauthCommandHandler
         self.askCoordinator = askCoordinator
         self.boundTopics = topicStore.boundTopics
         self.paneRoutes = topicStore.paneRoutes
@@ -639,10 +587,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         self.scheduleRuns = scheduleStore.runs
 
         weakBox.coordinator = self
-
-        oauthService.onRecordsChanged = { [weak self] in
-            self?.userOAuthRevision &+= 1
-        }
 
         topicStore.onBoundTopicsChanged = { [weak self] updated in
             guard let self else { return }
@@ -1321,7 +1265,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
         noteServerGroups(status)
         attachServerSyncIfNeeded()
         attachServerRoutesIfNeeded()
-        attachServerOAuthIfNeeded(revision: status.user_oauth_revision)
+        attachServerOAuthIfNeeded()
         attachServerExitCacheIfNeeded()
         // A restarted server (or a new connection) has no app taking its events: take them again.
         if status.app_inbound_connected == false, let client = serverInboundClient, client.isConnected {
@@ -1427,22 +1371,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
         if !(FugueServerRuntime.shared?.features?.contains(Self.serverLauncherFeature) ?? false) {
             slashHandlers.prewarmModelCatalogsIfNeeded()
         }
-        // The hosted user OAuth token is always kept fresh: by fugue-server when it hosts the
-        // token, else by this app.
-        if serverOAuthClient == nil {
-            userOAuthService.startKeepaliveTimer { [weak self] in
-                self?.preferences ?? .standard
-            }
-        } else {
-            userOAuthService.stopKeepaliveTimer()
-        }
     }
 
     private func stopAppFeishuEngines() {
         syncEngine.stop()
         askCoordinator.resetAll()
         slashHandlers.cancelPrewarm()
-        userOAuthService.stopAll()
     }
 
     // MARK: - Inbound events from fugue-server
@@ -1521,7 +1455,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
         slashHandlers.cancelPrewarm()
         topicStore.flushForStop()
         wsClient.stop()
-        userOAuthService.stopAll()
         connectionState = .disconnected
         webTerminalRelayState = .disconnected
         webShellActiveSessionCount = 0
@@ -1689,8 +1622,6 @@ final class FeishuBridgeCoordinator: ObservableObject {
     }
 
     func disconnectBot() {
-        cancelOneClickBotRegistration()
-        cancelPermissionTopUp()
         syncEngine.stop()
         topicSharing.cancelAllLaunchConfirmations()
         topicSharing.cancelAllPendingLocalClears()
@@ -1726,14 +1657,9 @@ final class FeishuBridgeCoordinator: ObservableObject {
         boundChatName = nil
         boundChatMode = nil
         hasGroupAllMessageScope = nil
-        permissionAudit = FeishuBotPermissionAudit()
-        permissionTopUpState = .idle
         discoveredChats = []
         syncEngine.resetForDisconnect()
         askCoordinator.resetAll()
-        userOAuthService.stopAll()
-        userOAuthFeedback = nil
-        userOAuthRevision &+= 1
         authPolicy.resetCaches()
         inboundRouter.resetCaches()
         let modelGen = slashHandlers.resetForDisconnect()
@@ -1765,113 +1691,7 @@ final class FeishuBridgeCoordinator: ObservableObject {
         }
     }
 
-    func testCardFooterExtensionCommand(_ rawCommand: String) async -> [String]? {
-        guard let config = FeishuCardFooterExtensionConfig(
-            command: rawCommand,
-            refreshSeconds: preferences.cardFooterExtensionRefreshSeconds
-        ) else {
-            return nil
-        }
-        let context = FeishuCardFooterContext(
-            appID: preferences.trimmedAppID,
-            agentName: "Agent"
-        )
-        return await syncEngine.cardFooterCache.refreshNow(config: config, context: context)
-    }
-
-    // MARK: - Hosted User OAuth Actions (Settings UI)
-
-    var currentUserOAuthRecord: FeishuUserOAuthRecord? {
-        _ = userOAuthRevision
-        guard preferences.hasCredentials else { return nil }
-        if serverOAuthClient != nil {
-            return Self.serverUserOAuthRecord(fromStatus: serverUserOAuthStatus)
-        }
-        let openID = userOAuthService.resolvedOpenID(explicit: nil, preferences: preferences)
-        if !openID.isEmpty,
-           let direct = userOAuthService.store.record(appID: preferences.trimmedAppID, domain: preferences.domain, openID: openID) {
-            return direct
-        }
-        return userOAuthService.store.listRecords(appID: preferences.trimmedAppID, domain: preferences.domain).first
-    }
-
-    var userOAuthRedirectURI: String {
-        FeishuUserOAuthService.redirectURI(port: preferences.userOAuthCallbackPort)
-    }
-
-    func startUserOAuthFromSettings(forceReauth: Bool = false) {
-        if let client = serverOAuthClient {
-            startServerUserOAuth(client: client, forceReauth: forceReauth)
-            return
-        }
-        let snapshotPrefs = preferences
-        userOAuthFeedback = nil
-        Task {
-            do {
-                let result = try await userOAuthService.ensureAuthorized(
-                    requestedScopes: [],
-                    openID: nil,
-                    preferences: snapshotPrefs,
-                    forceReauth: forceReauth
-                )
-                switch result {
-                case .reused(let rec):
-                    userOAuthFeedback = (L(format: "Reusing valid user OAuth for %@ (%d scopes).", rec.userName ?? rec.openID, rec.grantedScopes.count), false)
-                case .refreshed(let rec):
-                    userOAuthFeedback = (L(format: "Refreshed user OAuth for %@ (%d scopes).", rec.userName ?? rec.openID, rec.grantedScopes.count), false)
-                case .authorizationRequired(let authURL, _, _, _, _, _):
-                    if let url = URL(string: authURL) {
-                        NSWorkspace.shared.open(url)
-                        userOAuthFeedback = (L("Opened Feishu authorization in your browser. Complete consent to finish."), false)
-                    }
-                }
-            } catch {
-                userOAuthFeedback = (error.localizedDescription, true)
-            }
-        }
-    }
-
-    func refreshUserOAuthFromSettings() {
-        if let client = serverOAuthClient {
-            refreshServerUserOAuthToken(client: client)
-            return
-        }
-        guard let record = currentUserOAuthRecord else {
-            userOAuthFeedback = (FeishuUserOAuthError.notAuthorized.localizedDescription, true)
-            return
-        }
-        let secret = preferences.trimmedAppSecret
-        isRefreshingUserOAuth = true
-        userOAuthFeedback = nil
-        Task {
-            defer { isRefreshingUserOAuth = false }
-            do {
-                let refreshed = try await userOAuthService.refreshRecord(record, appSecret: secret)
-                userOAuthFeedback = (L(format: "Refreshed user OAuth for %@ (%d scopes).", refreshed.userName ?? refreshed.openID, refreshed.grantedScopes.count), false)
-            } catch {
-                userOAuthFeedback = (error.localizedDescription, true)
-            }
-        }
-    }
-
-    func revokeUserOAuthFromSettings() {
-        if let client = serverOAuthClient {
-            revokeServerUserOAuth(client: client)
-            return
-        }
-        let openID = currentUserOAuthRecord?.openID
-        let removed = userOAuthService.revoke(openID: openID, preferences: preferences)
-        userOAuthFeedback = (
-            removed ? L("Revoked your stored Feishu user OAuth token.") : L("No stored Feishu user OAuth token was found."),
-            false
-        )
-    }
-
     // MARK: - Account, Sync & Authorization Facade
-
-    func connectManualBot(domain: FeishuBridgeDomain, appID: String, appSecret: String, onSuccess: (() -> Void)? = nil) {
-        accountService.connectManualBot(domain: domain, appID: appID, appSecret: appSecret, onSuccess: onSuccess)
-    }
 
     func refreshDiscoveredChats() {
         accountService.refreshDiscoveredChats()
@@ -1937,95 +1757,12 @@ final class FeishuBridgeCoordinator: ObservableObject {
         await topicSharing.unbindGroup(chatID: chatID, announce: true)
     }
 
-    /// Updates the bot's target conversation (`oc_...` group chat_id or `ou_...` DM open_id).
-    /// Passing an empty string clears the target and returns to automatic DM pairing.
-    /// Preserves any established `ownerOpenID` when switching away from a DM target.
-    @discardableResult
-    func updateTargetID(_ rawValue: String) -> String? {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            let preservedOwner = preferences.trimmedOwnerOpenID
-            updatePreferences { next in
-                if next.ownerOpenID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !preservedOwner.isEmpty {
-                    next.ownerOpenID = preservedOwner
-                }
-                next.targetID = ""
-                next.receiveIDType = .openID
-            }
-            statusBanner = (L("Cleared target conversation. Send a direct message to the bot in Feishu to pair automatically."), false)
-            return nil
-        }
-
-        let isValidFormat = trimmed.count >= 4
-            && trimmed.count <= 128
-            && trimmed.allSatisfy { $0.isASCII && !$0.isWhitespace && !$0.isNewline }
-            && (trimmed.hasPrefix("oc_") || trimmed.hasPrefix("ou_"))
-        guard isValidFormat else {
-            return L("Enter a valid Feishu Chat ID (oc_…) or Open ID (ou_…), or leave empty to pair via DM.")
-        }
-
-        let preservedOwner = preferences.trimmedOwnerOpenID
-        let nextReceiveType: FeishuReceiveIDType = trimmed.hasPrefix("oc_") ? .chatID : .openID
-        updatePreferences { next in
-            if next.ownerOpenID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if !preservedOwner.isEmpty {
-                    next.ownerOpenID = preservedOwner
-                } else if nextReceiveType == .openID {
-                    next.ownerOpenID = trimmed
-                }
-            }
-            next.targetID = trimmed
-            next.receiveIDType = nextReceiveType
-        }
-        statusBanner = (
-            nextReceiveType == .openID
-                ? L("Switched target to Direct Message.")
-                : L(format: "Switched target Chat ID to %@.", trimmed),
-            false
-        )
-        return nil
-    }
-
-    /// Switches target back to the owner's Direct Message when known, or enters DM auto-pairing mode.
-    func switchTargetToDirectMessage() {
-        let owner = preferences.trimmedOwnerOpenID
-        if !owner.isEmpty {
-            _ = updateTargetID(owner)
-        } else {
-            _ = updateTargetID("")
-        }
-    }
-
     func refreshBotIdentity() {
         accountService.refreshBotIdentity()
     }
 
     static func avatarCacheURL() -> URL {
         FeishuBotAccountService.avatarCacheURL()
-    }
-
-    func testConnection() {
-        accountService.testConnection()
-    }
-
-    func startOneClickBotRegistration(preferredDomain: FeishuBridgeDomain? = nil) {
-        accountService.startOneClickBotRegistration(preferredDomain: preferredDomain)
-    }
-
-    func cancelOneClickBotRegistration() {
-        accountService.cancelOneClickBotRegistration()
-    }
-
-    func auditBotPermissions(userInitiated: Bool = true) {
-        accountService.auditBotPermissions(userInitiated: userInitiated)
-    }
-
-    func startPermissionTopUp() {
-        accountService.startPermissionTopUp()
-    }
-
-    func cancelPermissionTopUp() {
-        accountService.cancelPermissionTopUp()
     }
 
     func syncSpecificPane(_ pane: TerminalPane, in model: WorkspaceModel) {

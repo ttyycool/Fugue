@@ -88,11 +88,9 @@ final class ServerSettingsDriftTests: XCTestCase {
         }
     }
 
-    func testTheBotsRequiredScopesAreTheTerminals() {
-        XCTAssertEqual(FeishuScopes.required, FeishuSetupPlan.requiredScopes)
-        XCTAssertEqual(FeishuScopes.permissionImportJSON, FeishuSetupPlan.permissionImportJSON)
-        XCTAssertEqual(FeishuScopes.manageAppURL(domain: "feishu", appID: "cli_1"), FeishuSetupPlan.manageAppURL(domain: .feishu, appID: "cli_1"))
-        XCTAssertEqual(FeishuScopes.manageAppURL(domain: "lark", appID: ""), FeishuSetupPlan.manageAppURL(domain: .lark, appID: ""))
+    func testTheBotsPageIsOpenedOnItsPermissions() {
+        XCTAssertEqual(FeishuScopes.manageAppURL(domain: "feishu", appID: "cli_1")?.absoluteString, "https://open.feishu.cn/app/cli_1/auth")
+        XCTAssertEqual(FeishuScopes.manageAppURL(domain: "lark", appID: "")?.absoluteString, "https://open.larksuite.com/app")
     }
 
     // MARK: What the pages do and refuse

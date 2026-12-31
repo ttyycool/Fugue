@@ -352,6 +352,7 @@ extension DeckStore {
     func noteDirectServerFeatures(hostID: String, client: DeckServerClient) async {
         guard let features = await client.fetchFeatures() else { return }
         directServerFeatures[hostID] = features
+        reportSelectedWindow(reconnected: client)
         // A remote host's home (for `~`) and recent folders, for the folders a new session offers.
         refreshHostFoldersSoon(hostID: hostID)
     }

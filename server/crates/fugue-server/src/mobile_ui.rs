@@ -95,14 +95,17 @@ function rpc(method, params = {{}}) {{
 
 function subscribeBlock(blockId) {{
   if (!blockId || !ws || ws.readyState !== WebSocket.OPEN) return;
-  if (activeBlock && activeStream) {{
-    sendJson(K.UNSUB, 0, {{ block_id: activeBlock, stream_id: activeStream }});
-  }}
+  // The server protects the current stream for this connection. Subscribe the
+  // replacement before releasing the previous tab, including after reconnect.
+  const previousBlock = activeBlock, previousStream = activeStream;
   activeBlock = blockId;
   activeStream = streamSeq++;
+  sendJson(K.SUB, 0, {{ block_id: blockId, stream_id: activeStream, format: 'vt' }});
+  if (previousBlock && previousStream) {{
+    sendJson(K.UNSUB, 0, {{ block_id: previousBlock, stream_id: previousStream }});
+  }}
   snapChunks = [];
   term.reset();
-  sendJson(K.SUB, 0, {{ block_id: blockId, stream_id: activeStream, format: 'vt' }});
   sendJson(K.PTY_RESIZE, 0, {{ block_id: blockId, cols: term.cols, rows: term.rows, cell_width: 9, cell_height: 20 }});
   const opt = [...picker.options].find(o => o.value === blockId);
   if (opt) opt.textContent = optionText(blockId, false);
@@ -152,6 +155,7 @@ async function refreshSessions() {{
     subscribeBlock(blocks[0].id);
   }} else {{
     picker.value = activeBlock;
+    if (!activeStream) subscribeBlock(activeBlock);
   }}
 }}
 
@@ -161,7 +165,7 @@ function connect() {{
   const q = token ? `?token=${{encodeURIComponent(token)}}` : '';
   ws = new WebSocket(`${{proto}}//${{location.host}}${{basePath}}/v1/ws${{q}}`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => {{ dot.classList.add('ok'); refreshSessions(); }};
+  ws.onopen = () => {{ activeStream = 0; dot.classList.add('ok'); refreshSessions(); }};
   ws.onclose = () => {{ dot.classList.remove('ok'); setTimeout(connect, 2000); }};
   ws.onmessage = (ev) => {{
     if (!(ev.data instanceof ArrayBuffer) || ev.data.byteLength < 12) return;

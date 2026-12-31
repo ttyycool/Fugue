@@ -24,6 +24,8 @@ pub(super) struct TriggerRun {
     pub run_id: String,
     pub block_id: String,
     pub session_id: String,
+    #[serde(default)]
+    pub window_id: String,
     pub provider_id: String,
     pub domain: String,
     pub account_id: String,
@@ -42,6 +44,10 @@ pub(super) struct TriggerRun {
     pub idle_since_ms: Option<i64>,
     #[serde(default)]
     pub finished_own_turn: Option<u64>,
+    #[serde(default)]
+    pub awaiting_idle: bool,
+    #[serde(skip)]
+    pub closing: Arc<tokio::sync::Mutex<()>>,
     #[serde(default)]
     pub taken_over: bool,
     #[serde(skip)]
@@ -108,6 +114,19 @@ impl TriggerTurn {
 }
 
 impl TriggerRun {
+    pub fn fail_current(&mut self) {
+        let Some(t) = self.turns.last_mut() else { return };
+        t.delivery_pending = false;
+        if t.status != Status::Stopped {
+            t.preparing = None;
+            t.status = Status::Failed;
+            t.updated_at_ms = now_ms();
+            self.idle_since_ms = None;
+            self.finished_own_turn = None;
+            self.awaiting_idle = true;
+        }
+    }
+
     pub fn contains(&self, id: &str) -> bool {
         !id.is_empty()
             && (self.anchor_root_id == id
@@ -122,7 +141,7 @@ impl TriggerRun {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub(super) struct Ledger {
     pub runs: Vec<TriggerRun>,
     pub seen_trigger_message_ids: HashMap<String, i64>,
@@ -132,6 +151,29 @@ pub(super) struct Ledger {
     file: PathBuf,
     #[serde(skip)]
     unreadable: bool,
+    #[serde(skip)]
+    version: u64,
+    #[serde(skip)]
+    written: Arc<Mutex<u64>>,
+}
+
+/// Ordered snapshots let the owner drop the ledger lock before serialization,
+/// fsync and rename. A late writer cannot replace a newer durable reservation.
+pub(super) struct Save(Ledger);
+
+impl Save {
+    pub fn write(self) -> anyhow::Result<()> {
+        let mut written = self.0.written.lock();
+        if *written < self.0.version {
+            self.0.save()?;
+            *written = self.0.version;
+        }
+        Ok(())
+    }
+
+    pub async fn commit(self) -> anyhow::Result<()> {
+        tokio::task::spawn_blocking(move || self.write()).await?
+    }
 }
 
 impl Ledger {
@@ -147,6 +189,15 @@ impl Ledger {
         ledger.file = file;
         ledger.prune(now_ms());
         for run in &mut ledger.runs {
+            if run
+                .current()
+                .is_some_and(|t| t.status == Status::Preparing || t.status == Status::Running && t.delivery_pending)
+                || run.idle_since_ms.is_none() && run.finished_own_turn.is_some()
+            {
+                run.awaiting_idle = true;
+                run.finished_own_turn = None;
+                run.idle_since_ms = None;
+            }
             for t in &mut run.turns {
                 if t.status == Status::Preparing || t.status == Status::Running && t.delivery_pending {
                     t.status = Status::Failed;
@@ -156,6 +207,11 @@ impl Ledger {
             }
         }
         ledger
+    }
+
+    pub fn snapshot(&mut self) -> Save {
+        self.version += 1;
+        Save(self.clone())
     }
 
     pub fn save(&self) -> anyhow::Result<()> {

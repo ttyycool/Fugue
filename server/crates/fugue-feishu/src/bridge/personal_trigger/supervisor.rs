@@ -85,6 +85,9 @@ impl FeishuService {
 
     pub(in crate::bridge) fn stop_personal_trigger(&self, retire: bool) -> bool {
         let state = &self.personal_trigger;
+        if let Some(task) = state.watcher.lock().take() {
+            task.abort();
+        }
         if let Some(l) = state.listener.lock().take() {
             l.supervisor.stop(retire);
             state.bump();

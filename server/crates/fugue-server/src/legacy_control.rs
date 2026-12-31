@@ -181,7 +181,9 @@ where
         return;
     }
 
-    let handled = handle_legacy_op(&state, req);
+    let source = state.next_subscriber_id();
+    state.open_window_views(source);
+    let handled = crate::state::FOCUS_SOURCE.sync_scope(source, || handle_legacy_op(&state, req));
     let response = match handled {
         Ok(mut obj) => {
             if let Some(map) = obj.as_object_mut() {
@@ -199,6 +201,7 @@ where
     if let Err(err) = write_json_line(&mut writer, &response).await {
         debug!(error = %err, "failed to write legacy control reply");
     }
+    state.forget_window_views(source);
 }
 
 async fn write_json_line<W: AsyncWriteExt + Unpin>(writer: &mut W, value: &Value) -> std::io::Result<()> {

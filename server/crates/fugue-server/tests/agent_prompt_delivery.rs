@@ -507,7 +507,9 @@ async fn a_codex_not_on_the_hosted_app_server_gets_prompts_through_its_queue() {
         let (b, s) = (Arc::clone(&bridge), snap.clone());
         tokio::task::spawn_blocking(move || agent_input::deliver_prompt(b.as_ref(), &s, text))
     };
+    assert!(bridge.block_last_user_input_ms(&block_id).is_none());
     assert_eq!(send("fix the build").await.unwrap().unwrap(), Delivered::Queued);
+    assert!(bridge.block_last_user_input_ms(&block_id).is_some());
     assert_eq!(send("--help is a prompt here").await.unwrap().unwrap(), Delivered::Queued);
     let args: Vec<String> = std::fs::read_to_string(&rec).unwrap().lines().map(String::from).collect();
     assert_eq!(

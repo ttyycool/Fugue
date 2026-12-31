@@ -226,9 +226,15 @@ pub fn run(target: &QueueTarget, text: &str, timeout: Duration) -> Result<()> {
 /// its queue, Ok(true) once queued.
 pub fn queue_prompt(state: &ServerState, block_id: &str, text: &str) -> Result<bool> {
     let Some(target) = target(state, block_id) else { return Ok(false) };
-    run(&target, text, QUEUE_TIMEOUT)?;
-    tracing::info!(block = %block_id, provider = target.provider.id(), "a prompt went to the agent's own queue");
+    send_to_queue(state, block_id, &target, text)?;
     Ok(true)
+}
+
+fn send_to_queue(state: &ServerState, block_id: &str, target: &QueueTarget, text: &str) -> Result<()> {
+    state.note_client_input(block_id)?;
+    run(target, text, QUEUE_TIMEOUT)?;
+    tracing::info!(block = %block_id, provider = target.provider.id(), "a prompt went to the agent's own queue");
+    Ok(())
 }
 
 /// `ServerBridge::take_queued_prompt`: from the queue of a Codex TUI that runs its own app-server.
@@ -362,6 +368,22 @@ mod tests {
         // Another program (a shell script, opencodex) is no Codex.
         let other = [view(7, Some("/bin/zsh"), &["-zsh"]), view(9, Some("/x/opencodex"), &["opencodex"])];
         assert_eq!(pick_cli(&other), None);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_queue_submission_marks_input_even_if_the_cli_cannot_start() {
+        let dir = std::env::temp_dir().join(format!("fg-queue-{}", uuid::Uuid::new_v4()));
+        let state = ServerState::new(dir.clone(), None);
+        let s = state.create_session(None, None, Some(vec!["/bin/cat".into()]), 80, 24).unwrap();
+        let id = &s.windows[0].blocks[0].block_id;
+        let input = || state.feishu().web_terminal().bridge().block_last_user_input_ms(id);
+        assert!(input().is_none());
+        let target = QueueTarget { provider: Provider::Traex, executable: dir.join("missing"), thread_id: "one".into(), folder: vec![] };
+        assert!(send_to_queue(&state, id, &target, "go").is_err());
+        assert!(input().is_some());
+        state.shutdown_all();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

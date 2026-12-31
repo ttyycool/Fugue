@@ -65,12 +65,8 @@ fn in_thread(run: &TriggerRun) -> bool {
 }
 
 fn turn_failed(book: &mut Ledger, id: &str) {
-    if let Some(t) = book.turn_mut(id) {
-        t.delivery_pending = false;
-        if t.status != Status::Stopped {
-            t.status = Status::Failed;
-            t.updated_at_ms = now_ms();
-        }
+    if let Some(r) = book.find_mut(id) {
+        r.fail_current();
     }
 }
 
@@ -152,7 +148,7 @@ impl FeishuService {
         let thread = in_thread(&run);
         let count = pieces.len();
         for (index, body) in pieces.into_iter().enumerate() {
-            let request = {
+            let (request, reservation) = {
                 let mut book = state.ledger.lock();
                 let turn = book.turn_mut(id).ok_or_else(refused)?;
                 if turn.reply_count >= 20 || (index == 0 && turn.reply_count as usize + count > 20) {
@@ -187,14 +183,24 @@ impl FeishuService {
                 if kind.ends() {
                     turn.delivery_pending = true;
                 }
-                if book.save().is_err() {
-                    if kind != Kind::Stop {
-                        turn_failed(&mut book, id);
-                    }
-                    return Err(refused());
-                }
-                params
+                (params, book.snapshot())
             };
+            if reservation.commit().await.is_err() {
+                if kind != Kind::Stop {
+                    turn_failed(&mut state.ledger.lock(), id);
+                    state.reclaim.notify_one();
+                }
+                return Err(refused());
+            }
+            if !state
+                .ledger
+                .lock()
+                .find(id)
+                .and_then(TriggerRun::current)
+                .is_some_and(|t| kind == Kind::Stop || t.active())
+            {
+                return Err(refused());
+            }
             let result = self.trigger_call(&run, "reply", request, 15).await.ok();
             // A confirmed quote (used_thread=false) is also a successful delivery.
             let sent = result
@@ -202,39 +208,43 @@ impl FeishuService {
                 .filter(|r| r["status"] == "sent")
                 .map(|r| field(r, "message_id"))
                 .filter(|v| !v.is_empty());
-            let mut book = state.ledger.lock();
             let Some(msg) = sent else {
                 if kind.ends() {
-                    turn_failed(&mut book, id);
+                    turn_failed(&mut state.ledger.lock(), id);
                     state.reclaim.notify_one();
                     self.reactions(run.clone(), false);
                 }
-                let _ = book.save();
+                let save = state.ledger.lock().snapshot();
+                let _ = save.commit().await;
                 state.bump();
                 return Err(CliFailure::new("Reply delivery could not be confirmed.", "internal_error"));
             };
             last = msg.into();
-            book.sent_reply_ids.insert(last.clone(), now_ms());
-            if let Some(r) = book.runs.iter_mut().find(|r| r.run_id == run.run_id) {
-                r.sent_reply_ids.push(last.clone());
-                if let Some(t) = r.turns.iter_mut().find(|t| t.trigger_id == id) {
-                    if kind.ends() && index + 1 == count {
-                        t.delivery_pending = false;
-                        t.final_reply_sent = true;
-                        if t.status != Status::Stopped {
-                            t.status = if kind == Kind::Failure { Status::Failed } else { Status::Completed };
-                            t.updated_at_ms = now_ms();
+            let save = {
+                let mut book = state.ledger.lock();
+                book.sent_reply_ids.insert(last.clone(), now_ms());
+                if let Some(r) = book.runs.iter_mut().find(|r| r.run_id == run.run_id) {
+                    r.sent_reply_ids.push(last.clone());
+                    if let Some(t) = r.turns.iter_mut().find(|t| t.trigger_id == id) {
+                        if kind.ends() && index + 1 == count {
+                            t.delivery_pending = false;
+                            t.final_reply_sent = true;
+                            if t.status != Status::Stopped {
+                                t.status = if kind == Kind::Failure { Status::Failed } else { Status::Completed };
+                                t.updated_at_ms = now_ms();
+                            }
                         }
                     }
                 }
-            }
-            if kind.ends() && index + 1 == count {
-                if let Some(r) = book.find_mut(id) {
-                    self.finish_trigger_tab(r);
+                if kind.ends() && index + 1 == count {
+                    if let Some(r) = book.find_mut(id) {
+                        self.finish_trigger_tab(r);
+                    }
                 }
-            }
-            book.prune(now_ms());
-            book.save().map_err(|_| refused())?;
+                book.prune(now_ms());
+                book.snapshot()
+            };
+            save.commit().await.map_err(|_| refused())?;
         }
         if kind.ends()
             && state.ledger.lock().find(id).and_then(TriggerRun::current).is_some_and(|t| t.status != Status::Stopped)
@@ -271,11 +281,13 @@ impl FeishuService {
             let bridge = self.bridge.clone();
             let block = run.block_id.clone();
             let _ = tokio::task::spawn_blocking(move || {
-                if bridge.app_server_thread(&block).is_some() {
-                    let _ = bridge.app_server_interrupt(&block);
-                } else if bridge.get_block(&block).is_some_and(|b| b.exited.is_none()) {
-                    let _ = crate::interrupt::interrupt(bridge, &block, b"\x03");
-                }
+                crate::agent_input::with_trigger_input(&block, || {
+                    if bridge.app_server_thread(&block).is_some() {
+                        let _ = bridge.app_server_interrupt(&block);
+                    } else if bridge.get_block(&block).is_some_and(|b| b.exited.is_none()) {
+                        let _ = crate::interrupt::interrupt(bridge, &block, b"\x03");
+                    }
+                });
             })
             .await;
         }

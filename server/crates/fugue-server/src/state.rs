@@ -1826,15 +1826,54 @@ impl SessionRecord {
 struct Registry {
     sessions: Vec<SessionRecord>,
     blocks: HashMap<String, Arc<BlockActor>>,
-    /// Selection belongs to a view on one connection. Mirrors may show different tabs.
-    views: HashMap<(u64, Uuid), String>,
-    /// A session's first background window is active by default, even when nobody sees it.
+    viewers: HashMap<u64, ConnectionViews>,
+}
+
+tokio::task_local! {
+    // Also follows a framed control call into its nested legacy RPC on the blocking pool.
+    pub(crate) static FOCUS_SOURCE: u64;
+}
+
+#[derive(Default)]
+struct ConnectionViews {
+    windows: HashMap<Uuid, String>,
     explicit_focus: HashMap<String, String>,
+    // Until this connection declares its actual views, protect all its subscriptions.
+    streams: HashMap<u32, String>,
+    reports_views: bool,
 }
 
 impl Registry {
-    fn viewed(&self, window: &str) -> bool {
-        self.views.values().any(|id| id == window) || self.explicit_focus.values().any(|id| id == window)
+    fn viewed(&self, window: &str, block: &str) -> bool {
+        self.viewers.values().any(|v| {
+            v.windows.values().any(|id| id == window)
+                || v.explicit_focus.values().any(|id| id == window)
+                || v.streams.values().any(|id| id == block)
+        })
+    }
+
+    fn single_pane(&self, session: &str, window: &str, block: &str) -> bool {
+        self.sessions.iter().find(|s| s.id == session)
+            .and_then(|s| s.windows.iter().find(|w| w.id == window))
+            .is_some_and(|w| w.all_block_ids().as_slice() == [block])
+    }
+
+    fn record_focus(&mut self, session: &str, window: &str) {
+        let owner = match FOCUS_SOURCE.try_with(|id| *id) {
+            Ok(id) => self.viewers.get_mut(&id),
+            Err(_) => Some(self.viewers.entry(0).or_default()),
+        };
+        if let Some(view) = owner {
+            view.explicit_focus.insert(session.into(), window.into());
+        }
+    }
+
+    fn forget_focus(&mut self, session: &str, window: Option<&str>) {
+        for view in self.viewers.values_mut() {
+            if window.is_none_or(|id| view.explicit_focus.get(session).is_some_and(|focus| focus == id)) {
+                view.explicit_focus.remove(session);
+            }
+        }
     }
 }
 
@@ -2529,6 +2568,14 @@ impl ServerState {
         fugue_agents::rollup(activities.iter().map(|(id, a)| (id.as_str(), a)))
     }
 
+    pub(crate) fn note_client_input(&self, block_id: &str) -> Result<()> {
+        // Serialize with the final removal check. A stale request cannot reach a closed tab.
+        let reg = self.registry.read();
+        let actor = reg.blocks.get(&normalize_id(block_id, "block")).ok_or_else(|| anyhow!("terminal closed"))?;
+        actor.note_client_input();
+        Ok(())
+    }
+
     pub fn get_block(&self, block_id: &str) -> Option<Arc<BlockActor>> {
         let normalized = normalize_id(block_id, "block");
         self.registry.read().blocks.get(&normalized).cloned()
@@ -2808,21 +2855,45 @@ impl ServerState {
 
     pub(crate) fn note_window_view(&self, connection: u64, view: Uuid, window: Option<&str>) -> Result<()> {
         let mut reg = self.registry.write();
-        let key = (connection, view);
-        if let Some(window) = window {
+        let selected = if let Some(window) = window {
             let id = normalize_id(window, "window");
             let session = reg.sessions.iter().find(|s| s.windows.iter().any(|w| w.id == id))
                 .ok_or_else(|| anyhow!("window no longer exists"))?.id.clone();
-            reg.explicit_focus.remove(&session);
-            reg.views.insert(key, id);
+            Some((session, id))
         } else {
-            reg.views.remove(&key);
+            None
+        };
+        let views = reg.viewers.entry(connection).or_default();
+        views.reports_views = true;
+        views.streams.clear();
+        if let Some((session, id)) = selected {
+            views.explicit_focus.remove(&session);
+            views.windows.insert(view, id);
+        } else {
+            views.windows.remove(&view);
         }
         Ok(())
     }
 
+    pub(crate) fn open_window_views(&self, connection: u64) {
+        self.registry.write().viewers.entry(connection).or_default();
+    }
+
+    pub(crate) fn note_stream_view(&self, connection: u64, stream: u32, block: Option<&str>) {
+        let mut reg = self.registry.write();
+        let views = reg.viewers.entry(connection).or_default();
+        if views.reports_views {
+            return;
+        }
+        if let Some(id) = block {
+            views.streams.insert(stream, id.into());
+        } else {
+            views.streams.remove(&stream);
+        }
+    }
+
     pub(crate) fn forget_window_views(&self, connection: u64) {
-        self.registry.write().views.retain(|(id, _), _| *id != connection);
+        self.registry.write().viewers.remove(&connection);
     }
 
     pub fn close_block(&self, block_id: &str) -> Result<()> {
@@ -2854,7 +2925,9 @@ impl ServerState {
                 // Neither a focus change nor an input/activity update may slip between
                 // the idle check and removal. Ordinary output alone does not imply input.
                 if let Some((expected, input)) = idle {
-                    if reg.viewed(&meta.window_id) || meta.last_user_input_ms != input
+                    if reg.viewed(&meta.window_id, &target)
+                        || !reg.single_pane(&meta.session_id, &meta.window_id, &target)
+                        || meta.last_user_input_ms != input
                         || meta.to_snapshot(expected.output_seq) != *expected
                     {
                         return Ok(false);
@@ -2884,7 +2957,7 @@ impl ServerState {
             }
             if let Some(idx) = remove_session {
                 reg.sessions.remove(idx);
-                reg.explicit_focus.remove(&session_id);
+                reg.forget_focus(&session_id, None);
             }
             (
                 actor,
@@ -2936,9 +3009,7 @@ impl ServerState {
                 }
             }
             let sid = found_session.ok_or_else(|| anyhow!("window not found: {target}"))?;
-            if session_ended {
-                reg.explicit_focus.remove(&sid);
-            }
+            reg.forget_focus(&sid, (!session_ended).then_some(target.as_str()));
             let actors: Vec<Arc<BlockActor>> = block_ids
                 .into_iter()
                 .filter_map(|id| reg.blocks.remove(&id))
@@ -2974,7 +3045,7 @@ impl ServerState {
                 .position(|s| s.id == target)
                 .ok_or_else(|| anyhow!("session not found: {target}"))?;
             let session = reg.sessions.remove(idx);
-            reg.explicit_focus.remove(&target);
+            reg.forget_focus(&target, None);
             let mut actors = Vec::new();
             for win in session.windows {
                 for bid in win.all_block_ids() {
@@ -3070,7 +3141,7 @@ impl ServerState {
                 }
             }
             let pair = found.ok_or_else(|| anyhow!("block not found: {target}"))?;
-            reg.explicit_focus.insert(pair.0.clone(), pair.1.clone());
+            reg.record_focus(&pair.0, &pair.1);
             pair
         };
         self.emit_event(
@@ -3122,7 +3193,7 @@ impl ServerState {
                 }
             }
             let id = found.ok_or_else(|| anyhow!("window not found: {target}"))?;
-            reg.explicit_focus.insert(id.clone(), target.clone());
+            reg.record_focus(&id, &target);
             id
         };
         self.emit_event(
@@ -3449,6 +3520,7 @@ impl ServerState {
             if source_ended {
                 reg.sessions.remove(s_idx);
             }
+            reg.forget_focus(&source_id, (!source_ended).then_some(target.as_str()));
 
             if !exists {
                 let existing_labels: HashSet<String> = reg
@@ -3964,7 +4036,11 @@ impl ServerBridge for StateBridge {
     }
 
     fn trigger_tab_viewed(&self, block: &BlockSnapshot) -> bool {
-        self.0.registry.read().viewed(&block.window_id)
+        self.0.registry.read().viewed(&block.window_id, &block.block_id)
+    }
+
+    fn trigger_tab_is_single(&self, block: &BlockSnapshot) -> bool {
+        self.0.registry.read().single_pane(&block.session_id, &block.window_id, &block.block_id)
     }
 
     fn close_idle_trigger_block(&self, block: &BlockSnapshot, last_input: Option<i64>) -> Result<bool> {
@@ -4008,10 +4084,16 @@ impl ServerBridge for StateBridge {
             .0
             .get_block(block_id)
             .ok_or_else(|| anyhow!("block not found: {block_id}"))?;
-        block.subscribe_framed(sub_id, 1, SnapshotFormat::Vt, tx)
+        self.0.note_stream_view(sub_id, 1, Some(&block.id));
+        let result = block.subscribe_framed(sub_id, 1, SnapshotFormat::Vt, tx);
+        if result.is_err() {
+            self.0.forget_window_views(sub_id);
+        }
+        result
     }
 
     fn unsubscribe_frames(&self, block_id: &str, sub_id: u64) {
+        self.0.forget_window_views(sub_id);
         if let Some(block) = self.0.get_block(block_id) {
             block.unsubscribe_subscriber(sub_id);
         }

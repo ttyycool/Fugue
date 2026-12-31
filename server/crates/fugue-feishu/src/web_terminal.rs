@@ -2125,6 +2125,15 @@ async fn run_terminal_socket(
         let _ = sink.send(close_message(CLOSE_TERMINAL_GONE)).await;
         return;
     }
+    // A subscription protects this tab even for read-only Web Shell pages. Drop it
+    // on task cancellation too, when the normal disconnect path cannot run.
+    struct PageView<'a>(&'a dyn crate::ServerBridge, &'a str, u64);
+    impl Drop for PageView<'_> {
+        fn drop(&mut self) {
+            self.0.unsubscribe_frames(self.1, self.2);
+        }
+    }
+    let view = PageView(state.bridge.as_ref(), &block_id, sub_id);
     let (ctl_tx, mut ctl_rx) = mpsc::unbounded_channel::<ConnCommand>();
     let web_subs: HashSet<u64> = {
         let mut conns = state.conns.lock();
@@ -2290,7 +2299,7 @@ async fn run_terminal_socket(
         }
     }
 
-    state.bridge.unsubscribe_frames(&block_id, sub_id);
+    drop(view);
     state.conns.lock().remove(&conn_id);
     if writable {
         state.grid_disconnect(&block_id, conn_id);

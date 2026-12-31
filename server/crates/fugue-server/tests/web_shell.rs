@@ -450,6 +450,9 @@ async fn a_page_follows_the_grid_until_its_user_types_and_a_closed_terminal_ends
     let entry = http().get(&url).send().await.unwrap();
     let token = cookie_value(&header(&entry, "set-cookie"));
 
+    let bridge = Arc::clone(state.feishu().web_terminal().bridge());
+    let snapshot = bridge.get_block(&block).unwrap();
+    assert!(!bridge.trigger_tab_viewed(&snapshot));
     // Nothing else shows the terminal: the page takes the grid on connect and sizes the PTY.
     let mut ws = open_ws(&base, &page, &format!("?token={token}"), None).await.unwrap();
     let mut texts = Vec::new();
@@ -459,6 +462,7 @@ async fn a_page_follows_the_grid_until_its_user_types_and_a_closed_terminal_ends
         }
     }
     assert_eq!(texts[2], r#"{"fugue":"wt.control","type":"grid_owner"}"#);
+    assert!(bridge.trigger_tab_viewed(&snapshot), "reading a page protects it before typing");
     ws.send(Message::Text(json!({ "type": "resize", "cols": 120, "rows": 40 }).to_string().into())).await.unwrap();
     for _ in 0..100 {
         if rpc(&state, "block.inspect", json!({ "block_id": block }))["cols"] == 120 {
@@ -499,6 +503,11 @@ async fn a_page_follows_the_grid_until_its_user_types_and_a_closed_terminal_ends
     // The terminal closes: the page is told it is gone.
     rpc(&state, "block.close", json!({ "block_id": block }));
     assert_eq!(wait_close_code(&mut ws).await, Some(4410));
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while bridge.trigger_tab_viewed(&snapshot) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
     // A permanent session asking for it again goes back to the link.
     let gone = http().get(format!("{base}/s/{page}")).header("Cookie", format!("fugue_wt_ws={token}")).send().await.unwrap();
     assert_eq!(gone.status(), 302);

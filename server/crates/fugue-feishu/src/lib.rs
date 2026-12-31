@@ -111,6 +111,12 @@ pub trait ServerBridge: Send + Sync + 'static {
         self.list_sessions().iter().any(|s| s.session_id == block.session_id
             && s.active_window_id.as_ref() == Some(&block.window_id))
     }
+    /// Trigger-owned tabs are born with exactly one pane, including floating layers.
+    fn trigger_tab_is_single(&self, block: &BlockSnapshot) -> bool {
+        self.list_sessions().iter().filter(|s| s.session_id == block.session_id)
+            .flat_map(|s| &s.windows).any(|w| w.window_id == block.window_id
+                && w.blocks.len() == 1 && w.blocks[0].block_id == block.block_id)
+    }
     /// Recheck the observed activity, input and view while removing the block. Bridges
     /// without an atomic close must leave the terminal alone.
     fn close_idle_trigger_block(&self, _block: &BlockSnapshot, _last_input: Option<i64>) -> Result<bool> {

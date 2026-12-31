@@ -10291,6 +10291,10 @@ def settings_trigger_tab_limits(d):
     d.expect(lambda w: w['serverSettings']['triggerLimitsApplied']
              and not w['serverSettings']['personalTriggerEnabled'],
              'disable timed closing and keep three idle trigger tabs without starting a listener')
+    d.op('toggle', value='settingsTriggerLimits:max')
+    d.expect(lambda w: w['serverSettings']['triggerLimitsAtMaximum']
+             and not w['serverSettings']['personalTriggerEnabled'],
+             'accept both upper bounds shown in the settings labels')
 
 
 @scenario('settings-feishu-topic-routing', 'settings')

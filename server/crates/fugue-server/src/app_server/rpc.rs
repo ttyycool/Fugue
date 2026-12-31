@@ -91,6 +91,11 @@ pub fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value, local: b
     }
 }
 
+// Shared by local RPC, Deck and Web Deck, including steer and approval responses.
+fn note_input(hub: &AppServerHub, block_id: &str) -> Result<()> {
+    hub.state().ok_or_else(|| anyhow!("server stopped"))?.note_client_input(block_id)
+}
+
 fn attached(hub: &AppServerHub, block_id: &str) -> Result<(Arc<super::proxy::Connection>, String)> {
     let conn = hub
         .connection(block_id)
@@ -228,6 +233,7 @@ fn prompt_checked(
             ("turn/start", params)
         }
     };
+    note_input(hub, block_id)?;
     let result = conn.request(method, params)?;
     let turn_id = result
         .get("turn")
@@ -406,6 +412,7 @@ pub fn respond(hub: &AppServerHub, block_id: &str, params: &Value) -> Result<Val
         Some(raw) => raw.clone(),
         None => response_for(&request, str_arg(params, "decision"), params.get("answers"))?,
     };
+    note_input(hub, block_id)?;
     conn.respond(&thread, request.instance, request.id.clone(), result.clone())?;
     Ok(json!({ "block_id": block_id, "request_id": request.id, "result": result }))
 }
@@ -419,6 +426,7 @@ fn interrupt_checked(hub: &AppServerHub, block_id: &str, expected: Option<&Value
     let (conn, thread) = attached(hub, block_id)?;
     check_thread(expected, Some(&thread))?;
     let turn = conn.tracker.lock().active_turn().map(String::from).ok_or_else(|| anyhow!("no turn runs"))?;
+    note_input(hub, block_id)?;
     conn.request("turn/interrupt", json!({ "threadId": thread, "turnId": turn }))?;
     Ok(json!({ "block_id": block_id, "thread_id": thread, "turn_id": turn }))
 }

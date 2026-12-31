@@ -194,6 +194,20 @@ pub(crate) fn rests(block: &BlockSnapshot) -> bool {
     })
 }
 
+tokio::task_local! {
+    static TRIGGER_INPUT: String;
+}
+
+/// Scoped to a single synchronous delivery, never to the terminal itself. Other
+/// clients typing into the same terminal concurrently are still user input.
+pub(crate) fn with_trigger_input<T>(block: &str, send: impl FnOnce() -> T) -> T {
+    TRIGGER_INPUT.sync_scope(block.to_owned(), send)
+}
+
+pub fn is_trigger_input(block: &str) -> bool {
+    TRIGGER_INPUT.try_with(|id| id == block).unwrap_or(false)
+}
+
 /// `text` to the agent in `block`: its queue when it has one that can take the text, else typed
 /// with Enter once the TUI shows it. Blocking (waits on a subprocess or the screen): call it off
 /// the async runtime.

@@ -222,6 +222,19 @@ impl FeishuService {
             return;
         }
         let index = book.locate(&s.send_as_user_provider, params);
+        // A close already committed to removing this particular tab. Wait for
+        // that close, then resolve the message afresh, including policy and dedup.
+        if let Some(i) = index {
+            let gate = book.runs[i].closing.clone();
+            if gate.try_lock().is_err() {
+                let (svc, request, expected) = (self.clone(), params.clone(), expected.map(str::to_owned));
+                tokio::spawn(async move {
+                    drop(gate.lock().await);
+                    svc.accept_trigger(&request, stop, expected.as_deref());
+                });
+                return;
+            }
+        }
         let mut turn = TriggerTurn::new(m, target, now);
         let svc = self.clone();
         if stop {
@@ -247,10 +260,11 @@ impl FeishuService {
             run.stopping += 1;
             let run = run.clone();
             book.seen_trigger_message_ids.insert(msg.into(), now);
-            let _ = book.save();
+            let save = book.snapshot();
             state.bump();
             drop(book);
             tokio::spawn(async move {
+                let _ = save.commit().await;
                 svc.stop_turn(run, turn, previous).await;
             });
             return;
@@ -259,20 +273,16 @@ impl FeishuService {
         if book.rate_limited(chat, now) {
             return;
         }
-        let reuse = index.filter(|&i| {
-            let run = &book.runs[i];
-            !run.block_id.is_empty()
-                && self.bridge.get_block(&run.block_id).as_ref().is_some_and(sync::block_runs_agent)
+        let live = index.and_then(|i| {
+            let block = &book.runs[i].block_id;
+            (!block.is_empty()).then(|| self.bridge.get_block(block)).flatten()
         });
+        let reuse = live.as_ref().filter(|b| sync::block_runs_agent(b));
         let root = field(m, "root_id");
-        let i = reuse.unwrap_or_else(|| {
-            // A reclaimed thread can return with only its thread ID. Retain its
-            // original root for later lookups, but always fetch fresh context.
-            let anchor = if root.is_empty() {
-                index.map(|i| book.runs[i].anchor_root_id.clone()).unwrap_or_else(|| msg.into())
-            } else {
-                root.into()
-            };
+        // Retain one conversation record after a close. In particular a private
+        // chat may identify it solely by the parent of any earlier reply.
+        let i = index.filter(|_| live.is_none() || reuse.is_some()).unwrap_or_else(|| {
+            let anchor = if root.is_empty() { msg } else { root };
             book.runs.push(TriggerRun {
                 run_id: uuid::Uuid::new_v4().to_string(),
                 domain: field(params, "domain").into(),
@@ -282,25 +292,35 @@ impl FeishuService {
                 open_chat_id: field(m, "open_chat_id").into(),
                 chat_type: field(m, "chat_type").into(),
                 is_thread_chat: m["is_thread_chat"] == true,
-                anchor_root_id: anchor,
+                anchor_root_id: anchor.into(),
                 thread_id: field(m, "thread_id").into(),
                 ..Default::default()
             });
             book.runs.len() - 1
         });
+        if live.is_none() && !book.runs[i].block_id.is_empty() {
+            let old = std::mem::take(&mut book.runs[i].block_id);
+            book.managed_blocks.remove(&old);
+            state.managed_blocks.write().remove(&old);
+        }
         let run = &mut book.runs[i];
         run.external = m["external"].as_bool();
         if !field(m, "open_chat_id").is_empty() {
             run.open_chat_id = field(m, "open_chat_id").into();
         }
         let follow_up = reuse.is_some();
-        if follow_up {
-            // A manual turn could have arrived between sweeps. Preserve the exemption
-            // before this trigger types its own follow-up into the same terminal.
-            self.observe_trigger_owner(run);
-            run.idle_since_ms = None;
-            run.finished_own_turn = None;
+        if let Some(block) = reuse {
+            turn.baseline_own_turn = sync::own_turn(block);
+            self.observe_trigger_owner(run, block);
+        } else {
+            run.session_token_sha256.clear();
+            run.window_id.clear();
+            run.session_id.clear();
+            run.taken_over = false;
         }
+        run.idle_since_ms = None;
+        run.finished_own_turn = None;
+        run.awaiting_idle = true;
         let parent = field(m, "parent_id");
         let fetch = !follow_up
             || !parent.is_empty() && !run.contains(parent)
@@ -323,13 +343,19 @@ impl FeishuService {
             }
             self.reactions(run.clone(), false);
         }
-        let turn_id = turn.trigger_id.clone();
-        let id = turn_id.clone();
+        let id = turn.trigger_id.clone();
         let message = m.clone();
-        let (ready, wait) = tokio::sync::oneshot::channel();
+        let (ready, wait) = tokio::sync::oneshot::channel::<ledger::Save>();
         turn.preparing = Some(
             tokio::spawn(async move {
-                if wait.await.is_err() {
+                let Ok(save) = wait.await else { return };
+                if save.commit().await.is_err() {
+                    tracing::warn!("Could not persist personal trigger reservation");
+                    let mut book = svc.personal_trigger.ledger.lock();
+                    if let Some(r) = book.find_mut(&id) {
+                        r.fail_current();
+                    }
+                    svc.personal_trigger.reclaim.notify_one();
                     return;
                 }
                 if svc.prepare(&id, message, follow_up, fetch).await.is_err() {
@@ -341,17 +367,8 @@ impl FeishuService {
         run.turns.push(turn);
         book.seen_trigger_message_ids.insert(msg.into(), now);
         book.prune(now);
-        if book.save().is_ok() {
-            state.bump();
-            let _ = ready.send(());
-        } else {
-            // Fail closed if this message cannot be durably reserved.
-            tracing::warn!("Could not persist personal trigger reservation");
-            if let Some(t) = book.turn_mut(&turn_id) {
-                t.status = Status::Failed;
-                t.preparing = None;
-            }
-        }
+        state.bump();
+        let _ = ready.send(book.snapshot());
     }
 
     async fn prepare(self: &Arc<Self>, id: &str, m: Value, follow_up: bool, fetch: bool) -> anyhow::Result<()> {
@@ -459,19 +476,32 @@ impl FeishuService {
                 crate::dual_track::extract_structured_transcript(&block, "").turns.len()
             })
             .await?;
-            self.mark_running(id, &run, baseline, count)?;
+            let (svc, id) = (self.clone(), id.to_owned());
             let bridge = self.bridge.clone();
             tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+                svc.mark_running(&id, &run, baseline, count)?;
+                if !svc
+                    .personal_trigger
+                    .ledger
+                    .lock()
+                    .find(&id)
+                    .and_then(TriggerRun::current)
+                    .is_some_and(|t| t.status == Status::Running)
+                {
+                    return Ok(());
+                }
                 let block = bridge
                     .get_block(&run.block_id)
                     .filter(sync::block_runs_agent)
                     .ok_or_else(|| anyhow::anyhow!("Pane ended"))?;
-                if bridge.app_server_thread(&run.block_id).is_some() {
-                    bridge.app_server_prompt(&run.block_id, &prompt)?;
-                } else {
-                    crate::agent_input::deliver_prompt(bridge.as_ref(), &block, &prompt)?;
-                }
-                Ok(())
+                crate::agent_input::with_trigger_input(&run.block_id, || {
+                    if bridge.app_server_thread(&run.block_id).is_some() {
+                        bridge.app_server_prompt(&run.block_id, &prompt)?;
+                    } else {
+                        crate::agent_input::deliver_prompt(bridge.as_ref(), &block, &prompt)?;
+                    }
+                    Ok(())
+                })
             })
             .await??;
         } else {
@@ -491,6 +521,7 @@ impl FeishuService {
                 let mut new_run = run;
                 new_run.block_id = field(&launched, "block_id").into();
                 new_run.session_id = field(&launched, "session_id").into();
+                new_run.window_id = field(&launched, "window_id").into();
                 new_run.session_token_sha256 = ledger::digest(&token);
                 svc.register_trigger_pane(&new_run.block_id);
                 if svc.mark_running(&id, &new_run, 0, 0).is_err() {
@@ -505,11 +536,14 @@ impl FeishuService {
 
     fn cancel_preparation(self: &Arc<Self>, run: &TriggerRun) {
         let mut book = self.personal_trigger.ledger.lock();
-        if let Some(t) = book.turn_mut(&run.current().unwrap().trigger_id).filter(|t| t.status == Status::Preparing) {
-            t.status = Status::Failed;
-            t.updated_at_ms = now_ms();
-            t.preparing = None;
-            let _ = book.save();
+        if let Some(r) = book
+            .find_mut(&run.current().unwrap().trigger_id)
+            .filter(|r| r.current().unwrap().status == Status::Preparing)
+        {
+            r.fail_current();
+            let save = book.snapshot();
+            drop(book);
+            tokio::task::spawn_blocking(move || save.write());
             self.personal_trigger.bump();
             self.reactions(run.clone(), false);
             self.personal_trigger.reclaim.notify_one();
@@ -526,6 +560,7 @@ impl FeishuService {
         r.open_chat_id = run.open_chat_id.clone();
         r.block_id = run.block_id.clone();
         r.session_id = run.session_id.clone();
+        r.window_id = run.window_id.clone();
         r.session_token_sha256 = run.session_token_sha256.clone();
         t.status = Status::Running;
         t.preparing = None;
@@ -533,7 +568,16 @@ impl FeishuService {
         t.baseline_own_turn = baseline;
         t.baseline_transcript_turns = count;
         book.managed_blocks.insert(run.block_id.clone(), now_ms());
-        book.save()
+        let save = book.snapshot();
+        drop(book);
+        if let Err(err) = save.write() {
+            if let Some(r) = self.personal_trigger.ledger.lock().find_mut(id) {
+                r.fail_current();
+            }
+            self.personal_trigger.reclaim.notify_one();
+            return Err(err);
+        }
+        Ok(())
     }
 
     fn launch_trigger(

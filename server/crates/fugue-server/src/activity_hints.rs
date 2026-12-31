@@ -86,6 +86,14 @@ impl BlockActor {
         changed
     }
 
+    /// Record intent before handing a request to a hosted agent or external queue.
+    /// Activity reports may arrive much later, or not at all for a decision.
+    pub(crate) fn note_client_input(&self) {
+        if !fugue_feishu::agent_input::is_trigger_input(&self.id) {
+            self.meta.write().last_user_input_ms = Some(Utc::now().timestamp_millis());
+        }
+    }
+
     /// Input a user's client sends (keys, pastes, a prompt a client types for the user): Ctrl+C
     /// interrupts and anything typed acknowledges, then it is written to the PTY. In that order,
     /// so what the input makes the program report (its echo, a new turn) is published after the
@@ -96,7 +104,7 @@ impl BlockActor {
             let facts = classify_input(data);
             if facts.typed {
                 self.last_prompt.note_input();
-                self.meta.write().last_user_input_ms = Some(Utc::now().timestamp_millis());
+                self.note_client_input();
             }
             let signals = if facts.interrupt {
                 vec![Signal::Interrupt]

@@ -118,32 +118,41 @@ pub fn interrupt(bridge: Arc<dyn ServerBridge>, block_id: &str, key: &[u8]) -> a
     };
     let (id, key) = (block_id.to_string(), key.to_vec());
     let (written, answer) = mpsc::channel();
+    // The cleanup thread can outlive both the stop receipt and the caller.
+    let internal = crate::agent_input::is_trigger_input(block_id);
     std::thread::spawn(move || {
-        let until = Instant::now() + WATCH;
-        // Before the key, so that no prompt sent after it comes first, and `recent` ends with the
-        // one it stops. While another is being typed, the key is written and nothing else.
-        let turn = last.turn.try_lock();
-        let alone = last.typing.try_write();
-        let recent = last.recent();
-        let inputs = last.inputs.load(Ordering::SeqCst) + 1;
-        let wrote = bridge.write_block(&id, &key);
-        let watching = turn.is_some() && alone.is_some() && wrote.is_ok();
-        let _ = written.send(wrote);
-        if !watching {
-            return;
-        }
-        let only = |own: u64| last.inputs.load(Ordering::SeqCst) == inputs + own;
-        match watch {
-            Watch::Stop { bar } => {
-                crate::typed_queue::wait_for_stop(bridge.as_ref(), &id);
-                // The prompt may come back into the bar later still: that holds no other one up.
-                drop(alone);
-                drop(turn);
-                if bar {
-                    crate::typed_queue::delete_returned_from_bar(bridge.as_ref(), &id, &recent, &only);
-                }
+        let send = || {
+            let until = Instant::now() + WATCH;
+            // Before the key, so that no prompt sent after it comes first, and `recent` ends with the
+            // one it stops. While another is being typed, the key is written and nothing else.
+            let turn = last.turn.try_lock();
+            let alone = last.typing.try_write();
+            let recent = last.recent();
+            let inputs = last.inputs.load(Ordering::SeqCst) + 1;
+            let wrote = bridge.write_block(&id, &key);
+            let watching = turn.is_some() && alone.is_some() && wrote.is_ok();
+            let _ = written.send(wrote);
+            if !watching {
+                return;
             }
-            Watch::Claude => delete_returned(bridge.as_ref(), &id, &recent, until, &only),
+            let only = |own: u64| last.inputs.load(Ordering::SeqCst) == inputs + own;
+            match watch {
+                Watch::Stop { bar } => {
+                    crate::typed_queue::wait_for_stop(bridge.as_ref(), &id);
+                    // The prompt may come back into the bar later still: that holds no other one up.
+                    drop(alone);
+                    drop(turn);
+                    if bar {
+                        crate::typed_queue::delete_returned_from_bar(bridge.as_ref(), &id, &recent, &only);
+                    }
+                }
+                Watch::Claude => delete_returned(bridge.as_ref(), &id, &recent, until, &only),
+            }
+        };
+        if internal {
+            crate::agent_input::with_trigger_input(&id, send);
+        } else {
+            send();
         }
     });
     answer.recv()?
@@ -243,6 +252,19 @@ mod tests {
     fn watched(term: &ClaudeTerminal) {
         std::thread::sleep(Duration::from_millis(20));
         drop(term.last.typing.read());
+    }
+
+    #[test]
+    fn trigger_stop_keeps_the_internal_origin_on_the_delayed_delete() {
+        let term = Arc::new(ClaudeTerminal { returns_after: Duration::from_millis(60), ..Default::default() });
+        term.sent("check the build", None);
+        term.trigger_writes.lock().clear();
+        crate::agent_input::with_trigger_input(ID, || stop(&term, b"\x03"));
+        watched(&term);
+        assert_eq!(*term.trigger_writes.lock(), [true, true]);
+        assert!(term.input().is_empty());
+        term.write_block(ID, b"hello").unwrap();
+        assert_eq!(term.trigger_writes.lock().last(), Some(&false));
     }
 
     #[test]

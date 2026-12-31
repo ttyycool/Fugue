@@ -28,6 +28,7 @@ pub(crate) struct Inside {
 pub(crate) struct ClaudeTerminal {
     pub inside: Mutex<Inside>,
     pub last: Arc<LastPrompt>,
+    pub trigger_writes: Mutex<Vec<bool>>,
     /// How long after the interrupt the prompt is back.
     pub returns_after: Duration,
     /// Backspaces do nothing.
@@ -151,6 +152,7 @@ impl ServerBridge for ClaudeTerminal {
     fn write_block(&self, _: &str, data: &[u8]) -> anyhow::Result<()> {
         self.settle();
         self.last.note_input();
+        self.trigger_writes.lock().push(crate::agent_input::is_trigger_input(ID));
         let data = String::from_utf8_lossy(data).into_owned();
         let mut inside = self.inside.lock();
         inside.writes.push(data.clone());

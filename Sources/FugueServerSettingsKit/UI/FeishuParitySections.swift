@@ -638,8 +638,8 @@ struct FeishuPersonalTriggerSection: View {
             }
         field("Dedicated workspace", "workspace", "", hint: SL("Feishu Trigger"))
         field("Context messages (0–50)", "context_messages", "20", range: 0...50)
-        field("Close idle tabs after (minutes)", "idle_close_minutes", "60", range: 0...4320)
-        field("Maximum idle tabs", "max_idle_tabs", "5", range: 0...50)
+        field("Close idle tabs after (0–4320 min)", "idle_close_minutes", "60", range: 0...4320)
+        field("Maximum idle tabs (0–50)", "max_idle_tabs", "5", range: 0...50)
         Text(SL("Set minutes to 0 to turn off timed closing. Set the tab limit to 0 to keep unlimited idle tabs."))
             .ssDetail().fixedSize(horizontal: false, vertical: true)
         Toggle(SL("Allow triggers in external group chats"), isOn: flag("personal_trigger_allow_external"))

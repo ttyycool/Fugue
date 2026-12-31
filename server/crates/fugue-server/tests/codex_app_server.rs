@@ -123,6 +123,9 @@ async fn fake_connection(ws: tokio_tungstenite::WebSocketStream<tokio::net::TcpS
                 send!(json!({ "id": id, "result": { "turn": { "id": tid, "status": "inProgress" } } }));
                 send!(json!({ "method": "turn/started", "params": { "threadId": "th-1", "turn": { "id": tid, "status": "inProgress", "items": [] } } }));
                 send!(json!({ "method": "item/completed", "params": { "threadId": "th-1", "turnId": tid, "item": { "type": "userMessage", "id": format!("u{turn}"), "content": [{ "type": "text", "text": text }] } } }));
+                if text == "wait for interrupt" {
+                    continue;
+                }
                 if text.contains("approve") {
                     send!(json!({ "id": 100 + turn, "method": "item/commandExecution/requestApproval", "params": {
                         "threadId": "th-1", "turnId": tid, "itemId": "exec-1", "command": "touch approved.txt", "reason": "needs approval",
@@ -351,7 +354,10 @@ async fn a_codex_tab_runs_on_the_hosted_app_server_and_clients_act_on_its_thread
 
     // A prompt from a client goes in as `turn/start` on the CLI's connection; the CLI sees the
     // turn live, the block goes working then done from the events.
+    let last_input = || state.feishu().web_terminal().bridge().block_last_user_input_ms(&block_id);
+    let before = last_input();
     let sent = rpc_blocking(&state, "app_server.prompt", json!({ "block_id": block_id, "text": "say hi" })).await;
+    assert!(last_input() > before);
     assert_eq!(sent["mode"], json!("start"));
     assert_eq!(sent["turn_id"], json!("tu-1"));
     tui.until("turn/started", |v| v["method"] == json!("turn/started")).await;
@@ -405,7 +411,10 @@ async fn a_codex_tab_runs_on_the_hosted_app_server_and_clients_act_on_its_thread
     assert_eq!(blocked["blocked"]["message"], json!("touch approved.txt"), "{blocked}");
     let view = rpc(&state, "app_server.block", json!({ "block_id": block_id }));
     assert_eq!(view["thread"]["pending_requests"][0]["kind"], json!("command"));
+    let before = last_input();
+    tokio::time::sleep(Duration::from_millis(2)).await;
     let answered = rpc_blocking(&state, "app_server.respond", json!({ "block_id": block_id, "decision": "accept" })).await;
+    assert!(last_input() > before);
     assert_eq!(answered["result"], json!({ "decision": "accept" }));
     tui.until("resolved", |v| v["method"] == json!("serverRequest/resolved")).await;
     tui.until("turn/completed", |v| v["method"] == json!("turn/completed")).await;
@@ -563,11 +572,33 @@ async fn a_picked_speed_goes_with_new_turns_and_the_thread_reports_it() {
         b["thread"]["active_turn_id"].as_str().map(String::from)
     })
     .await;
+    let last_input = || state.feishu().web_terminal().bridge().block_last_user_input_ms(&block_id);
+    let before = last_input();
+    tokio::time::sleep(Duration::from_millis(2)).await;
     let steered = rpc_blocking(&state, "app_server.prompt", json!({ "block_id": block_id, "text": "and this", "mode": "auto", "speed": "priority" })).await;
     assert_eq!(steered["mode"], json!("steer"));
+    assert!(last_input() > before);
     let note = tui.until("the steer", |v| v["method"] == json!("item/completed") && v["params"]["item"]["id"] == json!("steer")).await;
     assert_eq!(note["params"]["item"]["text"], json!("steered, tier none"));
     assert_eq!(tier(&state), json!("priority"));
+    // Web Deck uses the routing bridge directly. It must record intent before
+    // the proxy applies any activity reports, just like the RPC above.
+    let before = last_input();
+    tokio::time::sleep(Duration::from_millis(2)).await;
+    let web = Arc::clone(state.feishu().web_terminal().bridge());
+    let bid = block_id.clone();
+    tokio::task::spawn_blocking(move || {
+        web.app_server_prompt_with(&bid, &json!({ "text":"wait for interrupt", "mode":"start" })).unwrap();
+    }).await.unwrap();
+    assert!(last_input() > before);
+    wait_for("the interruptible turn", 5, || {
+        let b = rpc(&state, "app_server.block", json!({ "block_id": block_id }));
+        b["thread"]["active_turn_id"].as_str().map(String::from)
+    }).await;
+    let before = last_input();
+    tokio::time::sleep(Duration::from_millis(2)).await;
+    rpc_blocking(&state, "app_server.interrupt", json!({ "block_id": block_id })).await;
+    assert!(last_input() > before);
     // A tier that is no word is refused before anything is sent.
     let bad = handle_rpc(&state, RpcRequest { id: "t".into(), method: "app_server.prompt".into(), params: json!({ "block_id": block_id, "text": "x", "speed": "fast; rm" }) });
     assert!(!bad.ok);

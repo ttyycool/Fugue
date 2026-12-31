@@ -1884,6 +1884,10 @@ impl ServerBridge for RoutingBridge {
         }
     }
 
+    fn trigger_tab_viewed(&self, block: &BlockSnapshot) -> bool {
+        block.block_id.contains('@') || self.local.trigger_tab_viewed(block)
+    }
+
     fn block_last_user_input_ms(&self, block_id: &str) -> Option<i64> {
         match self.remote(block_id) {
             None => self.local.block_last_user_input_ms(block_id),

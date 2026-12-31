@@ -1012,6 +1012,39 @@ final class FugueDeckTests: XCTestCase {
     // MARK: - Terminal <-> Deck Linkage & Track A Tests
 
     @MainActor
+    func testLocalTranscriptViewFollowsSelectionWithoutSubscribingToThePTY() async throws {
+        let server = try MockLocalControlServer()
+        defer { server.stop() }
+        server.setListedFeatures(MockLocalControlServer.serverFeatures + ["window_view.v1"])
+        server.serverReplies["window.note_view"] = { _ in .success([:]) }
+        let session = "session:" + UUID().uuidString
+        server.seedSession(id: session, label: "Work", windows: ["one", "two"].map { name in
+            .init(id: "window:" + name, label: name, blockID: "block:" + name, programName: "agy",
+                  title: "Antigravity", cwd: "/tmp", statusState: nil)
+        })
+        let store = DeckStore(autoStart: false, localControlDirectory: server.dir)
+        defer { store.shutdownAllTransports() }
+        let host = DeckHostConfig.localMac.id
+        await store.connectHost(id: host)
+        for id in ["window:one", "window:two"] {
+            store.selectThread(hostID: host, sessionID: session, windowID: id)
+            for _ in 0..<100 {
+                if server.serverCalls("window.note_view").last?["window_id"] as? String == id { break }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            XCTAssertEqual(server.serverCalls("window.note_view").last?["window_id"] as? String, id)
+        }
+        store.beginDraft()
+        for _ in 0..<100 {
+            if server.serverCalls("window.note_view").last?["window_id"] == nil { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let calls = server.serverCalls("window.note_view")
+        XCTAssertNil(calls.last?["window_id"])
+        XCTAssertEqual(Set(calls.compactMap { $0["view_id"] as? String }).count, 1)
+    }
+
+    @MainActor
     func testLocalControlDiscoveryAndAgentFiltering() async throws {
         let server = try MockLocalControlServer()
         defer { server.stop() }

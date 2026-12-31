@@ -36,6 +36,8 @@ final class ServerSettingsRenderTests: XCTestCase {
         defer { store.stop() }
         for dark in [false, true] {
             ServerSettingsLocalization.language = dark ? .simplifiedChinese : .english
+            XCTAssertEqual(SL("Close idle tabs after (0–4320 min)"), dark ? "空闲自动关闭（0–4320 分钟）" : "Close idle tabs after (0–4320 min)")
+            XCTAssertEqual(SL("Maximum idle tabs (0–50)"), dark ? "最多保留空闲标签页（0–50）" : "Maximum idle tabs (0–50)")
             let view = FeishuPersonalTriggerSection(store: store)
                 .environment(\.settingsLocalizer, .serverSettings)
                 .background(Color(nsColor: .windowBackgroundColor))

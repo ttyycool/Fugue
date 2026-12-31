@@ -5447,7 +5447,37 @@ public final class DeckStore {
         return .scrollToBottom
     }
 
+    @ObservationIgnored private let serverViewID = UUID()
+    @ObservationIgnored private weak var viewingClient: DeckServerClient?
+    @ObservationIgnored private var viewedWindowID: String?
+
+    /// Local transcripts and linked app-server threads can be visible without a PTY stream.
+    func reportSelectedWindow(reconnected: DeckServerClient? = nil) {
+        guard !isDemoShowcase else { return }
+        var window: String?
+        var client: DeckServerClient?
+        if let link = activeLinkedTerminalLink {
+            window = DeckWindowSnapshot.fugueWindowID(fromDeckID: link.windowID)
+            client = terminalRoute(link: link)
+        } else if selectedAppServerThreadKey == nil, activeDraft == nil, selectedPendingTabID == nil,
+                  selectedWindowID != nil, let selected = selectedWindow {
+            window = selected.fugueWindowID
+            client = terminalRoute(window: selected.window_id) ?? connectedClient(hostID: selectedHostID)
+        }
+        if let route = client, let host = hostID(of: route),
+           directServerFeatures[host]?.contains("window_view.v1") != true {
+            client = nil
+        }
+        guard client !== viewingClient || window != viewedWindowID
+                || (client != nil && client === reconnected) else { return }
+        client?.noteWindowView(window, viewID: serverViewID)
+        if client !== viewingClient { viewingClient?.noteWindowView(nil, viewID: serverViewID) }
+        viewingClient = client
+        viewedWindowID = window
+    }
+
     private func subscribeToSelectedBlock() {
+        reportSelectedWindow()
         guard !isDemoShowcase, selectedAppServerThreadKey == nil else { return }
         guard let blk = selectedBlock else {
             unsubscribeCurrentBlock()
@@ -5513,6 +5543,7 @@ public final class DeckStore {
     }
 
     private func unsubscribeCurrentBlock() {
+        reportSelectedWindow()
         if let hid = activeSubscribedHostID,
            let bid = activeSubscribedBlockID,
            let sid = activeSubscribedStreamID,
@@ -5550,6 +5581,7 @@ public final class DeckStore {
     /// - Parameter background: true for the periodic refresh, which may reuse a recent git status;
     ///   a refresh the user asked for always takes a new one.
     public func refreshActiveBlockDetails(silent: Bool = false, background: Bool = false) async {
+        reportSelectedWindow()
         if isDemoShowcase {
             showToast("已刷新当前线程")
             return

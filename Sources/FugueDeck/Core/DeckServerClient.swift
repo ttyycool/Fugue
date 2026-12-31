@@ -688,6 +688,15 @@ public final class DeckServerClient: @unchecked Sendable {
         return reply.output ?? reply.content ?? reply.text ?? ""
     }
 
+    /// Selection changes are posted in order, like subscriptions. No reply is needed.
+    func noteWindowView(_ windowID: String?, viewID: UUID) {
+        var params = ["view_id": viewID.uuidString]
+        params["window_id"] = windowID
+        let request: [String: Any] = ["id": "view-" + UUID().uuidString, "method": "window.note_view", "params": params]
+        guard let data = try? JSONSerialization.data(withJSONObject: request) else { return }
+        sendFrame(DeckWireFrame(kind: .rpcRequest, streamID: 0, payload: data))
+    }
+
     public func subscribeBlock(
         blockID: String,
         onSnapshot: @escaping (String) -> Void,

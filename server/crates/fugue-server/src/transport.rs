@@ -34,8 +34,10 @@ struct ClientSession {
 
 impl ClientSession {
     fn new(state: &ServerState, tx: mpsc::Sender<Frame>, local: bool) -> Self {
+        let sub_id = state.next_subscriber_id();
+        state.open_window_views(sub_id);
         Self {
-            sub_id: state.next_subscriber_id(),
+            sub_id,
             tx,
             streams: HashMap::new(),
             local,
@@ -254,9 +256,10 @@ impl ClientSession {
                         let state = Arc::clone(state);
                         let tx = self.tx.clone();
                         let stream_id = frame.stream_id;
+                        let source = self.sub_id;
                         tokio::spawn(async move {
                             let resp = match tokio::task::spawn_blocking(move || {
-                                handle_rpc(&state, req)
+                                crate::state::FOCUS_SOURCE.sync_scope(source, || handle_rpc(&state, req))
                             })
                             .await
                             {
@@ -272,7 +275,7 @@ impl ClientSession {
                         });
                         return;
                     }
-                    Ok(req) => handle_rpc(state, req),
+                    Ok(req) => crate::state::FOCUS_SOURCE.sync_scope(self.sub_id, || handle_rpc(state, req)),
                     Err(err) => {
                         fugue_protocol::RpcResponse::err("", format!("invalid rpc json: {err}"))
                     }
@@ -298,6 +301,7 @@ impl ClientSession {
             FrameKind::SubscribeBlock => {
                 if let Ok(req) = serde_json::from_slice::<SubscribeBlockPayload>(&frame.payload) {
                     if let Some(block) = state.get_block(&req.block_id) {
+                        state.note_stream_view(self.sub_id, req.stream_id, Some(&block.id));
                         self.streams.insert(req.stream_id, block.id.clone());
                         if let Err(err) = block.subscribe_framed(
                             self.sub_id,
@@ -305,6 +309,8 @@ impl ClientSession {
                             req.format,
                             self.tx.clone(),
                         ) {
+                            self.streams.remove(&req.stream_id);
+                            state.note_stream_view(self.sub_id, req.stream_id, None);
                             warn!(block_id = %req.block_id, error = %err, "subscribe_framed failed");
                         }
                     } else {
@@ -314,6 +320,7 @@ impl ClientSession {
             }
             FrameKind::UnsubscribeBlock => {
                 if let Ok(req) = serde_json::from_slice::<UnsubscribeBlockPayload>(&frame.payload) {
+                    state.note_stream_view(self.sub_id, req.stream_id, None);
                     self.streams.remove(&req.stream_id);
                     if let Some(block) = state.get_block(&req.block_id) {
                         block.unsubscribe_framed(self.sub_id, req.stream_id);
@@ -838,6 +845,91 @@ mod tests {
         assert_eq!(remaining.windows[0].window_id, other.window_id);
         state.shutdown_all();
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn web_mobile_legacy_and_explicit_views_are_independent_and_disconnect_releases_them() {
+        use crate::state::StateBridge;
+        use fugue_feishu::ServerBridge;
+        let dir = std::env::temp_dir().join(format!("fg-views-{}", uuid::Uuid::new_v4()));
+        let state = ServerState::new(dir.clone(), None);
+        let bridge = StateBridge(state.clone());
+        let cmd = Some(vec!["/bin/cat".to_string()]);
+        let s = state.create_session(None, None, cmd.clone(), 80, 24).unwrap();
+        let first = &s.windows[0].blocks[0];
+        let second = state.new_window(Some(&s.session_id), None, None, cmd, false, 80, 24).unwrap();
+        let (tx, _rx) = mpsc::channel(128);
+        let web = bridge.next_subscriber_id();
+        bridge.subscribe_frames(&second.block_id, web, tx.clone()).unwrap();
+        assert!(bridge.trigger_tab_viewed(&second));
+        bridge.unsubscribe_frames(&second.block_id, web);
+        assert!(!bridge.trigger_tab_viewed(&second));
+
+        // Mobile switches streams. An older desktop may keep both subscribed.
+        let mut mobile = ClientSession::new(&state, tx.clone(), false);
+        let mut desktop = ClientSession::new(&state, tx.clone(), true);
+        let stream = |client: &mut ClientSession, kind, block: &str, sid| {
+            let body = json!({"block_id":block, "stream_id":sid});
+            client.handle_incoming(&state, Frame::json(kind, 0, &body).unwrap());
+        };
+        stream(&mut mobile, FrameKind::SubscribeBlock, &first.block_id, 1);
+        stream(&mut mobile, FrameKind::SubscribeBlock, &second.block_id, 2);
+        stream(&mut mobile, FrameKind::UnsubscribeBlock, &first.block_id, 1);
+        assert!(bridge.trigger_tab_viewed(&second) && !bridge.trigger_tab_viewed(first));
+        mobile.cleanup(&state);
+        assert!(!bridge.trigger_tab_viewed(&second));
+        stream(&mut desktop, FrameKind::SubscribeBlock, &first.block_id, 1);
+        stream(&mut desktop, FrameKind::SubscribeBlock, &second.block_id, 2);
+        assert!(bridge.trigger_tab_viewed(first) && bridge.trigger_tab_viewed(&second));
+        let view = uuid::Uuid::new_v4();
+        state.note_window_view(desktop.sub_id, view, Some(&first.window_id)).unwrap();
+        assert!(!bridge.trigger_tab_viewed(&second));
+
+        let mut cli = ClientSession::new(&state, tx, true);
+        let focus = json!({"id":"f", "method":"window.focus", "params":{"window_id":second.window_id}});
+        cli.handle_incoming(&state, Frame::json(FrameKind::RpcRequest, 0, &focus).unwrap());
+        state.note_window_view(desktop.sub_id, view, Some(&first.window_id)).unwrap();
+        assert!(bridge.trigger_tab_viewed(first) && bridge.trigger_tab_viewed(&second));
+        cli.cleanup(&state);
+        assert!(bridge.trigger_tab_viewed(first) && !bridge.trigger_tab_viewed(&second));
+        desktop.cleanup(&state);
+        assert!(!bridge.trigger_tab_viewed(first));
+        state.shutdown_all();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn trigger_close_rechecks_siblings_and_moving_the_window_releases_source_focus() {
+        use crate::state::StateBridge;
+        use fugue_feishu::ServerBridge;
+        let dir = std::env::temp_dir().join(format!("fg-layout-{}", uuid::Uuid::new_v4()));
+        let state = ServerState::new(dir.clone(), None);
+        let bridge = StateBridge(state.clone());
+        let cmd = Some(vec!["/bin/cat".to_string()]);
+        let s = state.create_session(None, None, cmd.clone(), 80, 24).unwrap();
+        let tab = &s.windows[0].blocks[0];
+        let split = state.split_block(&tab.block_id, "right", 0.5, None, cmd.clone(), None, false).unwrap();
+        let current = || bridge.get_block(&tab.block_id).unwrap();
+        assert!(!bridge.trigger_tab_is_single(&current()));
+        assert!(!bridge.close_idle_trigger_block(&current(), None).unwrap());
+        state.close_block(&split.block_id).unwrap();
+        assert!(bridge.trigger_tab_is_single(&current()));
+        let float = state.new_floating_block(&tab.block_id, None, None, cmd.clone(), None).unwrap();
+        assert!(!bridge.trigger_tab_is_single(&current()));
+        assert!(!bridge.close_idle_trigger_block(&current(), None).unwrap());
+        state.close_block(&float.block_id).unwrap();
+        let other = state.new_window(Some(&s.session_id), None, None, cmd.clone(), false, 80, 24).unwrap();
+        let dest = state.create_session(None, None, cmd, 80, 24).unwrap();
+        for moved in [tab, &other] {
+            state.focus_window(&moved.window_id).unwrap();
+            assert!(bridge.trigger_tab_viewed(moved));
+            state.move_window(&moved.window_id, &dest.session_id, false, None, None, false).unwrap();
+            assert!(!bridge.trigger_tab_viewed(moved));
+        }
+        state.shutdown_all();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// A reply to a client whose queue is full (a burst of events it has not read yet) reaches

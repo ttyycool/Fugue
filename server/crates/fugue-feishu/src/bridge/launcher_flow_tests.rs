@@ -22,6 +22,8 @@ pub(super) struct Bridge {
     pub(super) writes: Mutex<Vec<(String, String)>>,
     pub(super) sessions: Mutex<Vec<SessionSnapshot>>,
     pub(super) last_input: Mutex<std::collections::HashMap<String, i64>>,
+    pub(super) on_close: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub(super) on_probe: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     pub(super) launches: Mutex<Vec<Value>>,
     catalog_calls: Mutex<usize>,
 }
@@ -84,6 +86,9 @@ impl ServerBridge for Bridge {
         Err(anyhow!("not in these tests"))
     }
     fn write_block(&self, block_id: &str, data: &[u8]) -> Result<()> {
+        if !crate::agent_input::is_trigger_input(block_id) && fugue_agents::input::classify_input(data).typed {
+            self.last_input.lock().insert(block_id.into(), chrono::Utc::now().timestamp_millis());
+        }
         self.writes.lock().push((block_id.into(), String::from_utf8_lossy(data).into_owned()));
         Ok(())
     }
@@ -105,7 +110,12 @@ impl ServerBridge for Bridge {
     fn block_last_user_input_ms(&self, block_id: &str) -> Option<i64> {
         self.last_input.lock().get(block_id).copied()
     }
+    fn block_is_interactive_shell(&self, _: &str) -> Option<bool> {
+        if let Some(check) = self.on_probe.lock().take() { check(); }
+        None
+    }
     fn close_idle_trigger_block(&self, block: &BlockSnapshot, input: Option<i64>) -> Result<bool> {
+        if let Some(check) = self.on_close.lock().take() { check(); }
         if self.trigger_tab_viewed(block) || self.block_last_user_input_ms(&block.block_id) != input {
             return Ok(false);
         }
@@ -174,6 +184,8 @@ pub(super) fn fixture() -> Fixture {
             "Work",
             vec![block("block:w1", "session:work", &repo.to_string_lossy())],
         )]),
+        on_close: Default::default(),
+        on_probe: Default::default(),
         last_input: Default::default(),
         launches: Mutex::new(Vec::new()),
         catalog_calls: Mutex::new(0),

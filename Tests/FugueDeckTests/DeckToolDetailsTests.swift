@@ -881,10 +881,16 @@ final class DeckToolClusterFoldTests: XCTestCase {
         let singleLine = height()
         host.rootView = cluster([read, read])
         let twoLines = height()
-        for name in ["edit_file", "replace_file_content", "multi_replace_file_content", "MultiEdit", "Edit"] {
+        for name in ["edit_file", "replace_file_content", "multi_replace_file_content", "MultiEdit", "Edit", "write_file", "Create", "Write", "apply_patch"] {
             host.rootView = cluster([DeckToolSummary(name: name, detail: path, fileChanges: [change])])
             XCTAssertEqual(height(), singleLine, accuracy: 1, name)
+            try toggleFirstEdit()
+            XCTAssertGreaterThan(height(), singleLine * 2, "\(name) expands on click")
+            try toggleFirstEdit()
+            XCTAssertEqual(height(), singleLine, accuracy: 1, "\(name) collapses on second click")
         }
+        host.rootView = cluster([edit])
+        XCTAssertEqual(height(), singleLine, accuracy: 1)
         try toggleFirstEdit()
         let expanded = height()
         XCTAssertGreaterThan(expanded, singleLine * 2)

@@ -266,8 +266,8 @@ struct DeckInlineToolClusterView: View {
     private func row(_ item: DeckWorkItem) -> some View {
         switch item.kind {
         case .tool(let tool):
-            // Edit stays collapsed by default even when its diff arrives on a later refresh.
-            let opensByDefault = !(tool.fileChanges ?? []).isEmpty && tool.displayName != "Edit"
+            // Inline tool rows stay collapsed by default even when file changes arrive on a later refresh.
+            let opensByDefault = false
             let isExpanded = toggledToolKeys.contains(item.key) != opensByDefault
             DeckInlineToolRowView(tool: tool, isExpanded: isExpanded, palette: palette) { opensAt in
                 toggleTool(item.key, collapsing: isExpanded, opensAt: opensAt)

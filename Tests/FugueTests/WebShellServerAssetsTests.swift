@@ -173,7 +173,9 @@ final class WebShellServerAssetsTests: XCTestCase {
             try pack.write(to: packFile)
         }
         let stale = "is out of date: run this test with FUGUE_WRITE_SERVER_WEB_ASSETS=1, then scripts/web-program-icons.py"
-        XCTAssertEqual(try Data(contentsOf: namesFile), json, "program-icons.json " + stale)
+        // The content, not the bytes: how JSONSerialization prints 10.889 depends on the system.
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: namesFile)) as? NSDictionary,
+                       try JSONSerialization.jsonObject(with: json) as? NSDictionary, "program-icons.json " + stale)
         // The pack's glyphs are re-encoded (lossless WebP, scripts/web-program-icons.py): the same
         // glyphs at the same pixel sizes, in any image format ImageIO reads.
         let expected = Dictionary(uniqueKeysWithValues: Self.unpack(pack).map { ($0.0, Self.pixelSize($0.1)) })

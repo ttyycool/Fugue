@@ -1,0 +1,53 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "Fix the issues in the background.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 120,
+      "id" : "claude-a-122",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-121",
+          "itemID" : "toolu_agent",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "Deck background-wait states",
+            "hint" : "Look into it.",
+            "name" : "Agent",
+            "resultSummary" : "general-purpose · 后台运行中",
+            "subagentLog" : "$DIR/00000000-0000-4000-8000-000000000001/subagents/agent-a04b8b6ac2e4becff.jsonl"
+          }
+        },
+        {
+          "id" : "claude-step-976",
+          "kind" : "text",
+          "text" : "Two subagents are working on it in the background."
+        }
+      ],
+      "text" : "Two subagents are working on it in the background.",
+      "tools" : [
+        {
+          "detail" : "Deck background-wait states",
+          "hint" : "Look into it.",
+          "name" : "Agent",
+          "resultSummary" : "general-purpose · 后台运行中",
+          "subagentLog" : "$DIR/00000000-0000-4000-8000-000000000001/subagents/agent-a04b8b6ac2e4becff.jsonl"
+        }
+      ]
+    }
+  ]
+}

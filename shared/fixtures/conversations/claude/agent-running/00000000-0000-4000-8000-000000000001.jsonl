@@ -1,0 +1,9 @@
+{"isSidechain":false,"message":{"content":"Fix the issues in the background.","role":"user"},"type":"user","uuid":"u0"}
+{"isSidechain":false,"message":{"content":[{"id":"toolu_agent","input":{"description":"Deck background-wait states","prompt":"Look into it.","run_in_background":"true","subagent_type":"general-purpose"},"name":"Agent","type":"tool_use"}],"id":"msg_1","model":"claude-opus-5-5","role":"assistant","stop_reason":"tool_use","type":"message"},"parentUuid":"p1","timestamp":"2026-12-07T08:14:29.000Z","type":"assistant","uuid":"u1"}
+{"isSidechain":false,"message":{"content":[{"content":[{"text":"Async agent launched successfully.\nagentId: a04b8b6ac2e4becff","type":"text"}],"tool_use_id":"toolu_agent","type":"tool_result"}],"role":"user"},"parentUuid":"u1","timestamp":"2026-12-07T08:14:30.054Z","toolUseResult":{"agentId":"a04b8b6ac2e4becff","description":"Deck background-wait states","isAsync":true,"status":"async_launched"},"type":"user","uuid":"u2"}
+{"isSidechain":false,"message":{"content":[{"text":"Two subagents are working on it in the background.","type":"text"}],"id":"msg_2","model":"claude-opus-5-5","role":"assistant","stop_reason":"end_turn","type":"message"},"parentUuid":"u2","timestamp":"2026-12-07T08:14:55.000Z","type":"assistant","uuid":"u3"}
+{"hookCount":1,"isSidechain":false,"parentUuid":"u3","subtype":"stop_hook_summary","type":"system","uuid":"u4"}
+{"durationMs":44774,"isMeta":false,"isSidechain":false,"messageCount":2258,"parentUuid":"u4","pendingBackgroundAgentCount":2,"subtype":"turn_duration","type":"system","uuid":"u5"}
+{"records":[{"listed":["msg_2"],"response_id":"msg_3"}],"type":"data-flow-records","v":1}
+{"content":"<task-notification>\n<task-id>b5226ewwf</task-id>\n<status>completed</status>\n</task-notification>","operation":"enqueue","timestamp":"2026-12-07T08:18:22.000Z","type":"queue-operation"}
+{"title":"Deck issues","type":"ai-title"}

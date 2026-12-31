@@ -1,0 +1,43 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 80,
+      "id" : "codex-u-81",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "FIRSTCONV",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 157,
+      "id" : "codex-a-159",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "codex-step-158",
+          "itemID" : "call_q",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "Rebase or merge?",
+            "name" : "AskUserQuestion",
+            "output" : "Rebase or merge?"
+          }
+        }
+      ],
+      "text" : "",
+      "tools" : [
+        {
+          "detail" : "Rebase or merge?",
+          "name" : "AskUserQuestion",
+          "output" : "Rebase or merge?"
+        }
+      ]
+    }
+  ]
+}

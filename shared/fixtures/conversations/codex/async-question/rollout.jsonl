@@ -1,0 +1,4 @@
+{"payload":{"arguments":"{\"questions\":[{\"title\":\"Which region should the demo run in?\",\"options\":[\"us-east\",\"eu-west\"]}]}","call_id":"call_ask1","name":"request_user_input_async","type":"function_call"},"type":"response_item"}
+{"payload":{"call_id":"call_ask1","output":"{\"accepted\":true}","type":"function_call_output"},"type":"response_item"}
+{"payload":{"arguments":"{\"message\":\"Provisioning takes about 5 minutes.\"}","call_id":"call_msg1","name":"send_message_to_user_async","type":"function_call"},"type":"response_item"}
+{"payload":{"call_id":"call_msg1","output":"{\"accepted\":true}","type":"function_call_output"},"type":"response_item"}

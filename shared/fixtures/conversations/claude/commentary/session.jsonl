@@ -1,0 +1,7 @@
+{"message":{"content":"why is it broken?","role":"user"},"type":"user","uuid":"u1"}
+{"message":{"content":[{"signature":"s","thinking":"","type":"thinking"}],"id":"m1","role":"assistant"},"parentUuid":"u1","type":"assistant","uuid":"a1"}
+{"message":{"content":[{"signature":"s","thinking":"The server is four days old; next I read its lookup.\n\n","type":"thinking"}],"id":"m1","role":"assistant"},"parentUuid":"a1","type":"assistant","uuid":"a2"}
+{"message":{"content":[{"id":"t1","input":{"command":"ls"},"name":"Bash","type":"tool_use"}],"id":"m1","role":"assistant"},"parentUuid":"a2","type":"assistant","uuid":"a3"}
+{"message":{"content":[{"content":"ok","tool_use_id":"t1","type":"tool_result"}],"role":"user"},"parentUuid":"a3","type":"user","uuid":"r1"}
+{"message":{"content":[{"signature":"s","thinking":"a real thought","type":"thinking"}],"id":"m2","role":"assistant"},"parentUuid":"r1","type":"assistant","uuid":"a4"}
+{"message":{"content":[{"text":"Found it.","type":"text"}],"id":"m3","role":"assistant"},"parentUuid":"a4","type":"assistant","uuid":"a5"}

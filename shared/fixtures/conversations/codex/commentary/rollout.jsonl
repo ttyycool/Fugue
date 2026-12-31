@@ -1,0 +1,5 @@
+{"payload":{"item":{"content":[{"text":"查一下当前分支状态","type":"text"}],"type":"UserMessage"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"id":"r1","summary_text":["检查 git status 与最近提交"],"type":"Reasoning"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"content":[{"text":"我先跑一条 git status。","type":"Text"}],"id":"m1","phase":"commentary","type":"AgentMessage"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"aggregated_output":"## main","command":["/bin/zsh","-lc","git status -sb"],"duration_ms":42,"exit_code":0,"id":"c1","type":"CommandExecution"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"content":[{"text":"当前位于 main 分支。","type":"Text"}],"id":"m2","type":"AgentMessage"},"type":"item_completed"},"type":"event_msg"}

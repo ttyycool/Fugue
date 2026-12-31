@@ -26,3 +26,9 @@ platform: a file only one of them uses stays with that one.
   `Sources/FugueDeck/Shared`, `Sources/CLua`), and packs them into `Fugue_Fugue.bundle`. A new
   folder in `resources` is added to `sharedResources` in `Package.swift`.
 - The server and the Windows client embed them when they are built.
+- `fixtures/conversations/<agent>/<case>` holds an agent's log and the conversation it reads as
+  (`deck.json`). The server's readers and the Mac's both have to give that conversation
+  (`every_shared_conversation_reads_the_same_here`, `SharedConversationTests`). After an intended
+  change write the files again with `FUGUE_WRITE_CONVERSATIONS=1 swift test --filter
+  SharedConversationTests`, look at the difference, and run the server's test. The logs are made
+  up: never put a real one here.

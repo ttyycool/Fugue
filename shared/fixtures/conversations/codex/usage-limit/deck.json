@@ -1,0 +1,30 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 70,
+      "id" : "codex-u-71",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "Reply with exactly: CX-PONG",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 264,
+      "id" : "codex-err-t1",
+      "kind" : "system",
+      "steps" : [
+
+      ],
+      "text" : "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 4:45 PM.",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

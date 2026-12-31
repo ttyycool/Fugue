@@ -1,0 +1,101 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 644,
+      "id" : "claude-c-645",
+      "kind" : "command",
+      "steps" : [
+
+      ],
+      "text" : "/init",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1274,
+      "id" : "claude-c-1275",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "/review PR 12",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1653,
+      "id" : "claude-a-1655",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-1654",
+          "kind" : "text",
+          "text" : "Reviewing PR 12."
+        }
+      ],
+      "text" : "Reviewing PR 12.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1815,
+      "id" : "claude-c-1816",
+      "kind" : "command",
+      "output" : "Compacted (ctrl+o to see full summary)",
+      "steps" : [
+
+      ],
+      "text" : "/compact",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 2230,
+      "id" : "claude-c-2231",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "/demo:poster make a poster for the spring fair",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 2732,
+      "id" : "claude-a-2734",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-2733",
+          "kind" : "text",
+          "text" : "The poster is ready."
+        }
+      ],
+      "text" : "The poster is ready.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 2900,
+      "id" : "claude-c-2901",
+      "kind" : "command",
+      "steps" : [
+
+      ],
+      "text" : "/add-dir ../other",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

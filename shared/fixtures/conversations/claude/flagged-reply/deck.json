@@ -1,0 +1,100 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "rename the tab",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 99,
+      "id" : "claude-a-101",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-100",
+          "kind" : "text",
+          "text" : "Now rename and close."
+        }
+      ],
+      "text" : "Now rename and close.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 363,
+      "id" : "claude-sys-364",
+      "kind" : "notice",
+      "steps" : [
+
+      ],
+      "text" : "安全防护拦下了上面的回复 · 已继续",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 718,
+      "id" : "claude-sys-719",
+      "kind" : "system",
+      "steps" : [
+
+      ],
+      "text" : "Opus 5.5's safeguards flagged this session. You may be seeing this for the first time: Opus 5.5 is more capable and has stronger safeguards as a result. We're improving these safeguards to reduce the amount of incorrectly flagged messages. Opus 5 is answering instead, or you can edit and retry with Opus 5.5. Send feedback with /feedback or learn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[frontier_llm]`",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1312,
+      "id" : "claude-a-1314",
+      "kind" : "assistant",
+      "model" : "claude-opus-5",
+      "steps" : [
+        {
+          "id" : "claude-step-1313",
+          "kind" : "text",
+          "text" : "Renamed."
+        }
+      ],
+      "text" : "Renamed.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1594,
+      "id" : "claude-u-1595",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "and close it",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1691,
+      "id" : "claude-err-1692",
+      "kind" : "system",
+      "steps" : [
+
+      ],
+      "text" : "API Error: Opus 5.5's safeguards flagged this session (https://www.anthropic.com/legal/aup). You may be seeing this for the first time: Opus 5.5 is more capable and has stronger safeguards as a result. We're improving these safeguards to reduce the amount of incorrectly flagged messages. Claude Code can't respond to your last message with Opus 5.5.\n\nDouble press esc to edit your last message, or try a different model with /model.\n\nDetails: `[frontier_llm]`",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

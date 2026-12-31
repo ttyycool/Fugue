@@ -1,0 +1,59 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "why is it broken?",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 238,
+      "id" : "claude-a-240",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "claude-step-239",
+          "kind" : "commentary",
+          "text" : "The server is four days old; next I read its lookup."
+        },
+        {
+          "id" : "claude-step-449",
+          "itemID" : "t1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "ls",
+            "name" : "Bash",
+            "output" : "ok"
+          }
+        },
+        {
+          "id" : "claude-step-763",
+          "kind" : "thinking",
+          "text" : "a real thought"
+        },
+        {
+          "id" : "claude-step-931",
+          "kind" : "text",
+          "text" : "Found it."
+        }
+      ],
+      "text" : "Found it.",
+      "thinking" : "a real thought",
+      "tools" : [
+        {
+          "detail" : "ls",
+          "name" : "Bash",
+          "output" : "ok"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : {
+    "answer" : "",
+    "count" : 1,
+    "followed" : false,
+    "question" : "q"
+  },
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "build it",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

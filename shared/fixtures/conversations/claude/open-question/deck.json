@@ -1,0 +1,49 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "set it up",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 64,
+      "id" : "claude-a-66",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "claude-step-65",
+          "kind" : "thinking",
+          "text" : "ask"
+        },
+        {
+          "id" : "claude-step-211",
+          "itemID" : "toolu_ask",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "Pick a database?",
+            "name" : "AskUserQuestion",
+            "output" : "Pick a database?\n  · SQLite\n  · Postgres\n  · MySQL\n\nPick features?\n  · Auth\n  · Search\n  · Audit"
+          }
+        }
+      ],
+      "text" : "",
+      "thinking" : "ask",
+      "tools" : [
+        {
+          "detail" : "Pick a database?",
+          "name" : "AskUserQuestion",
+          "output" : "Pick a database?\n  · SQLite\n  · Postgres\n  · MySQL\n\nPick features?\n  · Auth\n  · Search\n  · Audit"
+        }
+      ]
+    }
+  ]
+}

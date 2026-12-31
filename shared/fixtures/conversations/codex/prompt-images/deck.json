@@ -1,0 +1,62 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 498,
+      "effort" : "high",
+      "id" : "codex-u-499",
+      "images" : [
+        {
+          "bytes" : 73,
+          "hash" : "6018048a95d61454",
+          "height" : 4,
+          "media_type" : "image/png",
+          "width" : 4
+        }
+      ],
+      "kind" : "user",
+      "model" : "gpt-5.2-codex",
+      "steps" : [
+
+      ],
+      "text" : "[Image #1]what is this",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 762,
+      "effort" : "high",
+      "id" : "codex-a-764",
+      "kind" : "assistant",
+      "model" : "gpt-5.2-codex",
+      "steps" : [
+        {
+          "id" : "codex-step-763",
+          "itemID" : "a1",
+          "kind" : "text",
+          "text" : "An orange square."
+        }
+      ],
+      "text" : "An orange square.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 970,
+      "effort" : "high",
+      "id" : "codex-u-971",
+      "kind" : "user",
+      "model" : "gpt-5.2-codex",
+      "steps" : [
+
+      ],
+      "text" : "no image this time",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

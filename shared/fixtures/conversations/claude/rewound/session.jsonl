@@ -1,0 +1,6 @@
+{"message":{"content":"add a list","role":"user"},"parentUuid":null,"type":"user","uuid":"r1"}
+{"message":{"content":[{"text":"Added a list.","type":"text"}],"model":"claude-opus-5-5","role":"assistant"},"parentUuid":"r1","type":"assistant","uuid":"r2"}
+{"message":{"content":"make it a table","role":"user"},"parentUuid":"r2","type":"user","uuid":"r3"}
+{"message":{"content":[{"text":"It is a table now.","type":"text"}],"model":"claude-opus-5-5","role":"assistant"},"parentUuid":"r3","type":"assistant","uuid":"r4"}
+{"message":{"content":"make it a tree","role":"user"},"parentUuid":"r2","type":"user","uuid":"r5"}
+{"message":{"content":[{"text":"It is a tree now.","type":"text"}],"model":"claude-opus-5-5","role":"assistant"},"parentUuid":"r5","type":"assistant","uuid":"r6"}

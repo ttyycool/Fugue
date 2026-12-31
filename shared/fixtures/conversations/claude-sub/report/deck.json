@@ -1,0 +1,53 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "Read-only…",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 101,
+      "id" : "claude-a-104",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "claude-step-102",
+          "kind" : "commentary",
+          "text" : "Checking the logs."
+        },
+        {
+          "id" : "claude-step-103",
+          "itemID" : "s1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "ls logs",
+            "name" : "Bash",
+            "output" : "a.log"
+          }
+        },
+        {
+          "id" : "claude-step-466",
+          "kind" : "text",
+          "text" : "Report: one log."
+        }
+      ],
+      "text" : "Report: one log.",
+      "tools" : [
+        {
+          "detail" : "ls logs",
+          "name" : "Bash",
+          "output" : "a.log"
+        }
+      ]
+    }
+  ]
+}

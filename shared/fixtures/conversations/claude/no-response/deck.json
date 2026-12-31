@@ -1,0 +1,70 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "hi",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 57,
+      "id" : "claude-a-59",
+      "kind" : "assistant",
+      "model" : "claude-sonnet-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-58",
+          "kind" : "text",
+          "text" : "Hello."
+        }
+      ],
+      "text" : "Hello.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 181,
+      "id" : "claude-u-182",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "again",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 241,
+      "effort" : "xhigh",
+      "id" : "claude-a-243",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-242",
+          "kind" : "text",
+          "text" : "Hi again."
+        },
+        {
+          "id" : "claude-step-384",
+          "kind" : "text",
+          "text" : "No response requested."
+        }
+      ],
+      "text" : "Hi again.\n\nNo response requested.",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

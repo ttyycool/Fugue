@@ -1,0 +1,62 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "agy-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "检查日志排序",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 86,
+      "id" : "agy-a-90",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "agy-step-87",
+          "kind" : "thinking",
+          "text" : "阶段1思考"
+        },
+        {
+          "id" : "agy-step-88",
+          "kind" : "commentary",
+          "text" : "先检查完整日志"
+        },
+        {
+          "id" : "agy-step-89",
+          "itemID" : "agy-call-89",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "transcript_full.jsonl",
+            "name" : "read_file"
+          }
+        },
+        {
+          "id" : "agy-step-266",
+          "kind" : "thinking",
+          "text" : "阶段2思考"
+        },
+        {
+          "id" : "agy-step-267",
+          "kind" : "text",
+          "text" : "全部顺序正常。"
+        }
+      ],
+      "text" : "全部顺序正常。",
+      "thinking" : "阶段1思考\n\n阶段2思考",
+      "tools" : [
+        {
+          "detail" : "transcript_full.jsonl",
+          "name" : "read_file"
+        }
+      ]
+    }
+  ]
+}

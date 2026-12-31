@@ -1,0 +1,66 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "codex-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "查一下当前分支状态",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 152,
+      "id" : "codex-a-154",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "codex-step-153",
+          "itemID" : "r1",
+          "kind" : "thinking",
+          "text" : "检查 git status 与最近提交"
+        },
+        {
+          "id" : "codex-step-301",
+          "itemID" : "m1",
+          "kind" : "commentary",
+          "text" : "我先跑一条 git status。"
+        },
+        {
+          "id" : "codex-step-487",
+          "itemID" : "c1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "git status -sb",
+            "durationMs" : 42,
+            "exitCode" : 0,
+            "name" : "Bash",
+            "output" : "## main"
+          }
+        },
+        {
+          "id" : "codex-step-696",
+          "itemID" : "m2",
+          "kind" : "text",
+          "text" : "当前位于 main 分支。"
+        }
+      ],
+      "text" : "当前位于 main 分支。",
+      "thinking" : "检查 git status 与最近提交",
+      "tools" : [
+        {
+          "detail" : "git status -sb",
+          "durationMs" : 42,
+          "exitCode" : 0,
+          "name" : "Bash",
+          "output" : "## main"
+        }
+      ]
+    }
+  ]
+}

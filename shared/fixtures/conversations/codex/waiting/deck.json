@@ -1,0 +1,53 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 135,
+      "effort" : "medium",
+      "id" : "codex-u-136",
+      "kind" : "user",
+      "model" : "gpt-6.2-sol",
+      "steps" : [
+
+      ],
+      "text" : "hi",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 306,
+      "effort" : "medium",
+      "id" : "codex-a-308",
+      "kind" : "assistant",
+      "model" : "gpt-6.2-sol",
+      "steps" : [
+        {
+          "id" : "codex-step-307",
+          "itemID" : "22876694-10A7-49CD-A0CB-E1114306E1FC",
+          "kind" : "text",
+          "text" : "hello"
+        }
+      ],
+      "text" : "hello",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 578,
+      "effort" : "high",
+      "id" : "codex-u-579",
+      "kind" : "user",
+      "model" : "qa-nonexistent-model",
+      "steps" : [
+
+      ],
+      "text" : "again",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

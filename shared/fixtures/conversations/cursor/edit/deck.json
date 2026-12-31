@@ -1,0 +1,114 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 2,
+      "id" : "cursor-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "列出文件",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 3,
+      "id" : "cursor-a-5",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "cursor-step-2",
+          "kind" : "commentary",
+          "text" : "我先看看目录。"
+        },
+        {
+          "id" : "cursor-step-3",
+          "itemID" : "c1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "ls",
+            "durationMs" : 12,
+            "exitCode" : 0,
+            "hint" : "List",
+            "name" : "Bash",
+            "output" : "a.txt\nb.txt"
+          }
+        },
+        {
+          "id" : "cursor-step-4",
+          "itemID" : "c2",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "/w/a.txt",
+            "fileChanges" : [
+              {
+                "additions" : 1,
+                "deletions" : 1,
+                "hunks" : [
+                  {
+                    "lines" : [
+                      "-a",
+                      "+b"
+                    ]
+                  }
+                ],
+                "omittedLines" : 0,
+                "path" : "/w/a.txt",
+                "status" : "modified"
+              }
+            ],
+            "filePaths" : [
+              "/w/a.txt"
+            ],
+            "name" : "Edit",
+            "output" : "The file /w/a.txt has been updated."
+          }
+        },
+        {
+          "id" : "cursor-step-6",
+          "kind" : "text",
+          "text" : "有两个文件。"
+        }
+      ],
+      "text" : "有两个文件。",
+      "tools" : [
+        {
+          "detail" : "ls",
+          "durationMs" : 12,
+          "exitCode" : 0,
+          "hint" : "List",
+          "name" : "Bash",
+          "output" : "a.txt\nb.txt"
+        },
+        {
+          "detail" : "/w/a.txt",
+          "fileChanges" : [
+            {
+              "additions" : 1,
+              "deletions" : 1,
+              "hunks" : [
+                {
+                  "lines" : [
+                    "-a",
+                    "+b"
+                  ]
+                }
+              ],
+              "omittedLines" : 0,
+              "path" : "/w/a.txt",
+              "status" : "modified"
+            }
+          ],
+          "filePaths" : [
+            "/w/a.txt"
+          ],
+          "name" : "Edit",
+          "output" : "The file /w/a.txt has been updated."
+        }
+      ]
+    }
+  ]
+}

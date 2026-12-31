@@ -1,0 +1,159 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "fix it",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 75,
+      "id" : "claude-a-81",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "claude-step-76",
+          "itemID" : "e1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "src/a.swift",
+            "fileChanges" : [
+              {
+                "additions" : 1,
+                "deletions" : 1,
+                "hunks" : [
+                  {
+                    "lines" : [
+                      " let x = 1",
+                      "-old()",
+                      "+new()"
+                    ]
+                  }
+                ],
+                "omittedLines" : 0,
+                "path" : "src/a.swift",
+                "status" : "modified"
+              }
+            ],
+            "filePaths" : [
+              "src/a.swift"
+            ],
+            "name" : "Edit"
+          }
+        },
+        {
+          "id" : "claude-step-77",
+          "itemID" : "b1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "swift build",
+            "hint" : "Build the app",
+            "name" : "Bash"
+          }
+        },
+        {
+          "id" : "claude-step-78",
+          "itemID" : "r1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "README.md",
+            "name" : "Read"
+          }
+        },
+        {
+          "id" : "claude-step-79",
+          "itemID" : "g1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "TODO · src",
+            "name" : "Grep"
+          }
+        },
+        {
+          "id" : "claude-step-80",
+          "itemID" : "t1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "Ship it",
+            "name" : "TodoWrite",
+            "resultSummary" : "1/2",
+            "todos" : [
+              {
+                "status" : "completed",
+                "text" : "Write tests"
+              },
+              {
+                "status" : "in_progress",
+                "text" : "Ship it"
+              }
+            ]
+          }
+        }
+      ],
+      "text" : "",
+      "tools" : [
+        {
+          "detail" : "src/a.swift",
+          "fileChanges" : [
+            {
+              "additions" : 1,
+              "deletions" : 1,
+              "hunks" : [
+                {
+                  "lines" : [
+                    " let x = 1",
+                    "-old()",
+                    "+new()"
+                  ]
+                }
+              ],
+              "omittedLines" : 0,
+              "path" : "src/a.swift",
+              "status" : "modified"
+            }
+          ],
+          "filePaths" : [
+            "src/a.swift"
+          ],
+          "name" : "Edit"
+        },
+        {
+          "detail" : "swift build",
+          "hint" : "Build the app",
+          "name" : "Bash"
+        },
+        {
+          "detail" : "README.md",
+          "name" : "Read"
+        },
+        {
+          "detail" : "TODO · src",
+          "name" : "Grep"
+        },
+        {
+          "detail" : "Ship it",
+          "name" : "TodoWrite",
+          "resultSummary" : "1/2",
+          "todos" : [
+            {
+              "status" : "completed",
+              "text" : "Write tests"
+            },
+            {
+              "status" : "in_progress",
+              "text" : "Ship it"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

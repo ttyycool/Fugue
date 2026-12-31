@@ -1,0 +1,5 @@
+{"payload":{"effort":"high","model":"gpt-5.2-codex"},"type":"turn_context"}
+{"payload":{"content":[{"text":"<image name=[Image #1] path=\"/tmp/gone/clipboard.png\">","type":"input_text"},{"image_url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP40KAARwzEcQCXUhkBQmzLvAAAAABJRU5ErkJggg==","type":"input_image"},{"text":"</image>","type":"input_text"},{"text":"[Image #1]what is this","type":"input_text"}],"role":"user","type":"message"},"type":"response_item"}
+{"payload":{"item":{"content":[{"path":"/tmp/gone/clipboard.png","type":"local_image"},{"text":"[Image #1]what is this","text_elements":[],"type":"text"}],"id":"m1","type":"UserMessage"},"thread_id":"th","turn_id":"T1","type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"content":[{"text":"An orange square.","type":"Text"}],"id":"a1","phase":"final_answer","type":"AgentMessage"},"thread_id":"th","turn_id":"T1","type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"content":[{"text":"no image this time","text_elements":[],"type":"text"}],"id":"m2","type":"UserMessage"},"thread_id":"th","turn_id":"T2","type":"item_completed"},"type":"event_msg"}

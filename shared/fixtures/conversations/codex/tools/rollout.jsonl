@@ -1,0 +1,10 @@
+{"payload":{"item":{"content":[{"text":"build it","type":"text"}],"id":"u1","type":"UserMessage"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"call_id":"call_A","input":"await tools.exec_command({cmd: 'make'})","name":"exec","type":"custom_tool_call"},"type":"response_item"}
+{"payload":{"item":{"command":["/bin/zsh","-lc","make"],"duration":{"nanos":500000000,"secs":3},"exit_code":"2","formatted_output":"make: *** [all] Error 2","id":"code-mode-nested:29:call_A:exec-1","status":"failed","type":"CommandExecution"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"call_id":"call_A","output":"Script completed","type":"custom_tool_call_output"},"type":"response_item"}
+{"payload":{"item":{"command":["/bin/zsh","-lc","swift build"],"exit_code":"0","id":"code-mode-nested:29:call_B:exec-2","status":"backgrounded","type":"CommandExecution"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"id":"img","path":"/tmp/shot.png","type":"ImageView"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"action":{"type":"openPage","url":"https://example.com"},"id":"w1","kind":"web.search","query":"x","type":"Extension"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"arguments":{"intention":"import"},"id":"m1","result":{"content":[{"text":"step 2 failed","type":"text"}]},"server":"design","status":"failed","tool":"ui","type":"McpToolCall"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"item":{"id":"c1","type":"ContextCompaction"},"type":"item_completed"},"type":"event_msg"}
+{"payload":{"reason":"interrupted","type":"turn_aborted"},"type":"event_msg"}

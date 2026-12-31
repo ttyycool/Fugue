@@ -2601,3 +2601,7 @@ pub mod agy;
 #[cfg(test)]
 #[path = "deck_log_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "deck_log_shared_tests.rs"]
+mod shared_tests;

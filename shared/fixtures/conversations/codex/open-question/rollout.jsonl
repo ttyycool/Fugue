@@ -1,0 +1,3 @@
+{"payload":{"id":"01a24fa6-ad76-7830-962c-c8fe4122d377"},"type":"session_meta"}
+{"payload":{"message":"FIRSTCONV","type":"user_message"},"type":"event_msg"}
+{"payload":{"arguments":"{\"questions\":[{\"title\":\"Rebase or merge?\"}]}","call_id":"call_q","name":"request_user_input_async","type":"function_call"},"type":"response_item"}

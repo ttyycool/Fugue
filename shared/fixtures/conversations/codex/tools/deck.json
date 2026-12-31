@@ -1,0 +1,117 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "codex-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "build it",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 289,
+      "id" : "codex-a-291",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "codex-step-290",
+          "itemID" : "code-mode-nested:29:call_A:exec-1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "make",
+            "durationMs" : 3500,
+            "exitCode" : 2,
+            "name" : "Bash",
+            "output" : "make: *** [all] Error 2"
+          }
+        },
+        {
+          "id" : "codex-step-695",
+          "itemID" : "code-mode-nested:29:call_B:exec-2",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "swift build",
+            "name" : "Bash",
+            "resultSummary" : "后台运行"
+          }
+        },
+        {
+          "id" : "codex-step-911",
+          "itemID" : "img",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "/tmp/shot.png",
+            "name" : "ImageView"
+          }
+        },
+        {
+          "id" : "codex-step-1030",
+          "itemID" : "w1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "https://example.com",
+            "name" : "WebFetch"
+          }
+        },
+        {
+          "id" : "codex-step-1214",
+          "itemID" : "m1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "import",
+            "isError" : true,
+            "name" : "design.ui",
+            "output" : "step 2 failed"
+          }
+        }
+      ],
+      "text" : "",
+      "tools" : [
+        {
+          "detail" : "make",
+          "durationMs" : 3500,
+          "exitCode" : 2,
+          "name" : "Bash",
+          "output" : "make: *** [all] Error 2"
+        },
+        {
+          "detail" : "swift build",
+          "name" : "Bash",
+          "resultSummary" : "后台运行"
+        },
+        {
+          "detail" : "/tmp/shot.png",
+          "name" : "ImageView"
+        },
+        {
+          "detail" : "https://example.com",
+          "name" : "WebFetch"
+        },
+        {
+          "detail" : "import",
+          "isError" : true,
+          "name" : "design.ui",
+          "output" : "step 2 failed"
+        }
+      ]
+    },
+    {
+      "at" : 1558,
+      "id" : "codex-n-1559",
+      "kind" : "notice",
+      "steps" : [
+
+      ],
+      "text" : "已中断",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

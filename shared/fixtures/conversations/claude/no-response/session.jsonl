@@ -1,0 +1,5 @@
+{"message":{"content":"hi","role":"user"},"type":"user"}
+{"message":{"content":[{"text":"Hello.","type":"text"}],"model":"claude-sonnet-5-5","role":"assistant"},"type":"assistant"}
+{"message":{"content":"again","role":"user"},"type":"user"}
+{"effort":"xhigh","message":{"content":[{"text":"Hi again.","type":"text"}],"model":"claude-opus-5-5","role":"assistant"},"type":"assistant"}
+{"message":{"content":[{"text":"No response requested.","type":"text"}],"model":"<synthetic>","role":"assistant"},"type":"assistant"}

@@ -1,0 +1,89 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "audit the logs",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 69,
+      "id" : "claude-a-73",
+      "kind" : "assistant",
+      "steps" : [
+        {
+          "id" : "claude-step-70",
+          "itemID" : "t-agent",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "Audit logs",
+            "durationMs" : 610972,
+            "hint" : "Read-only…",
+            "name" : "Agent",
+            "output" : "# Report\nall good",
+            "resultSummary" : "73 次工具 · 212k tok",
+            "subagentLog" : "$DIR/session/subagents/agent-a1.jsonl"
+          }
+        },
+        {
+          "id" : "claude-step-71",
+          "itemID" : "t-bash",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "make",
+            "exitCode" : 1,
+            "isError" : true,
+            "name" : "Bash"
+          }
+        },
+        {
+          "id" : "claude-step-72",
+          "itemID" : "t-repl",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "await sh('ls')",
+            "name" : "REPL"
+          }
+        }
+      ],
+      "text" : "",
+      "tools" : [
+        {
+          "detail" : "Audit logs",
+          "hint" : "Read-only…",
+          "name" : "Agent",
+          "resultSummary" : "general-purpose"
+        },
+        {
+          "detail" : "make",
+          "name" : "Bash"
+        },
+        {
+          "detail" : "await sh('ls')",
+          "name" : "REPL",
+          "output" : "Command running in background with ID: b1"
+        }
+      ]
+    },
+    {
+      "at" : 940,
+      "id" : "claude-n-940",
+      "kind" : "notice",
+      "steps" : [
+
+      ],
+      "text" : "已中断",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

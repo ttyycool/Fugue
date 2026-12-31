@@ -1,0 +1,5 @@
+{"payload":{"turn_id":"t1","type":"task_started"},"type":"event_msg"}
+{"payload":{"item":{"content":[{"text":"Reply with exactly: CX-PONG","type":"text"}],"id":"u1","type":"UserMessage"},"thread_id":"th","turn_id":"t1","type":"item_completed"},"type":"event_msg"}
+{"payload":{"error":{"codex_error_info":"usage_limit_exceeded","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 4:45 PM."},"last_agent_message":null,"turn_id":"t1","type":"task_complete"},"type":"event_msg"}
+{"payload":{"turn_id":"t2","type":"task_started"},"type":"event_msg"}
+{"payload":{"error":null,"last_agent_message":"fine","turn_id":"t2","type":"task_complete"},"type":"event_msg"}

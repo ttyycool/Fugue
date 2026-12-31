@@ -1,0 +1,123 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "keep the picker as it is; only the keys change",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 131,
+      "id" : "claude-a-133",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-132",
+          "kind" : "text",
+          "text" : "The picker stays."
+        }
+      ],
+      "text" : "The picker stays.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 524,
+      "id" : "claude-u-525",
+      "images" : [
+        {
+          "bytes" : 73,
+          "hash" : "6018048a95d61454",
+          "height" : 4,
+          "media_type" : "image/png",
+          "width" : 4
+        }
+      ],
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "[Image #1] the first line is missing here",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1020,
+      "id" : "claude-a-1022",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-1021",
+          "itemID" : "t1",
+          "kind" : "tool",
+          "tool" : {
+            "detail" : "git log -1",
+            "hint" : "See the last commit",
+            "name" : "Bash"
+          }
+        }
+      ],
+      "text" : "",
+      "tools" : [
+        {
+          "detail" : "git log -1",
+          "hint" : "See the last commit",
+          "name" : "Bash"
+        }
+      ]
+    },
+    {
+      "at" : 1253,
+      "id" : "claude-u-1253",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "and check the tests too",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1555,
+      "id" : "claude-a-1557",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-1556",
+          "kind" : "text",
+          "text" : "Both are fixed."
+        }
+      ],
+      "text" : "Both are fixed.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 1716,
+      "id" : "claude-n-1716",
+      "kind" : "notice",
+      "steps" : [
+
+      ],
+      "text" : "已中断",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

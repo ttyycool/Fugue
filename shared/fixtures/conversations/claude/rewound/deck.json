@@ -1,0 +1,64 @@
+{
+  "earlier_offset" : null,
+  "side_chat" : null,
+  "turns" : [
+    {
+      "at" : 0,
+      "id" : "claude-u-1",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "add a list",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 95,
+      "id" : "claude-a-97",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-96",
+          "kind" : "text",
+          "text" : "Added a list."
+        }
+      ],
+      "text" : "Added a list.",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 518,
+      "id" : "claude-u-519",
+      "kind" : "user",
+      "steps" : [
+
+      ],
+      "text" : "make it a tree",
+      "tools" : [
+
+      ]
+    },
+    {
+      "at" : 617,
+      "id" : "claude-a-619",
+      "kind" : "assistant",
+      "model" : "claude-opus-5-5",
+      "steps" : [
+        {
+          "id" : "claude-step-618",
+          "kind" : "text",
+          "text" : "It is a tree now."
+        }
+      ],
+      "text" : "It is a tree now.",
+      "tools" : [
+
+      ]
+    }
+  ]
+}

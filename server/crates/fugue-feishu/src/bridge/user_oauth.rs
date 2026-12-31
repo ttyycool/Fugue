@@ -1285,8 +1285,8 @@ impl FeishuService {
     }
 
     /// The owner's `/auth …` (or a pasted callback link) in a direct message, or a group message
-    /// that mentions the bot: its arguments (`None` for a callback link).
-    pub(crate) fn auth_command(&self, msg: &FeishuInboundMessage) -> Option<AuthCommand> {
+    /// for this bot: its arguments (`None` for a callback link).
+    pub(crate) async fn auth_command(self: &Arc<Self>, msg: &FeishuInboundMessage) -> Option<AuthCommand> {
         if !msg.sender_type.is_empty() && msg.sender_type != "user" {
             return None;
         }
@@ -1305,7 +1305,7 @@ impl FeishuService {
             return None;
         };
         let direct = msg.chat_type.trim().is_empty() || msg.chat_type == "p2p";
-        (direct || super::auth::is_bot_mentioned(msg, &bot)).then_some(command)
+        (direct || super::auth::is_bot_mentioned(msg, &bot) || self.takes_unmentioned_command(msg).await).then_some(command)
     }
 
     /// `FeishuUserOAuthCommandHandler`.

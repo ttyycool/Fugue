@@ -2628,19 +2628,13 @@ private struct PaneCard: View {
                 workspace.selectNotificationPane(partnerID)
             }
         }
-        if let feishu = workspace.feishuBridge, feishu.preferences.enabled && feishu.preferences.isConfigured {
-            let isBoundToFeishu = feishu.boundTopics[pane.id] != nil
-            let isAgentPane = FeishuBridgeCoordinator.isAgentCandidatePane(pane)
-            if isAgentPane {
-                add(isBoundToFeishu ? "Sync Card to Feishu" : "Bind & Stream to Feishu", "paperplane") { [pane, workspace] in
-                    workspace.feishuBridge?.syncSpecificPane(pane, in: workspace)
-                }
+        for action in workspace.feishuBridge?.paneTopicActions(for: pane) ?? [] {
+            let (title, symbol) = switch action {
+            case .bind: ("Bind & Stream to Feishu", "paperplane")
+            case .sync: ("Sync Card to Feishu", "paperplane")
+            case .unbind: ("Unbind from Feishu", "link.badge.plus")
             }
-            if isBoundToFeishu {
-                add("Unbind from Feishu", "link.badge.plus") { [paneID = pane.id, workspace] in
-                    workspace.feishuBridge?.unbindPane(paneID)
-                }
-            }
+            add(title, symbol) { [pane, workspace] in workspace.feishuBridge?.runPaneTopicAction(action, for: pane) }
         }
         add("Reset Terminal", "arrow.counterclockwise", reset)
         menu.addItem(.separator())

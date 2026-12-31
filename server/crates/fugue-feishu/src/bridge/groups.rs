@@ -365,6 +365,12 @@ impl FeishuService {
         self.takes_unmentioned_group_message(msg).await
     }
 
+    /// Whether the mention-free rules give the bot a command (`/schedule`, `/auth`) sent in a group
+    /// without an @mention.
+    pub(crate) async fn takes_unmentioned_command(self: &Arc<Self>, msg: &FeishuInboundMessage) -> bool {
+        BridgeSettings::from_config(&self.get_config()).allow_inbound_control && self.is_for_this_bot(msg).await
+    }
+
     // MARK: - Inbound
 
     /// The group messages the server answers before anything else: `/primary` (anyone's), and

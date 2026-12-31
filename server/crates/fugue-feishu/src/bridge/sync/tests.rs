@@ -1614,6 +1614,13 @@ async fn a_live_question_shows_on_the_card_and_its_buttons_answer_the_picker() {
         ..Default::default()
     };
     assert!(fx.svc.answer_question_card(&foreign).await.is_none(), "another topic's card is not the server's");
+
+    // The topic went (unbound) while the question stayed: the card still answers its terminal.
+    fx.bridge.writes.lock().clear();
+    fx.svc.unbind_block(BLOCK);
+    let answer = fx.svc.answer_question_card(&action).await.expect("the terminal the card names");
+    assert_eq!(answer["toast"]["type"], json!("success"), "{answer}");
+    assert_eq!(fx.bridge.writes.lock().iter().flat_map(|w| w.1.clone()).collect::<Vec<u8>>(), expected);
 }
 
 // MARK: - The app's hand-over

@@ -3072,8 +3072,8 @@ impl FeishuService {
     // MARK: - Question cards
 
     /// A button or form of a question card the sync posted (`cursor_question_pick`,
-    /// `cursor_question_submit`) for one of the server's topics: the answer is typed into the
-    /// picker still on screen. `None` when the card is not one of the server's topics.
+    /// `cursor_question_submit`) for one of the server's terminals: the answer is typed into the
+    /// picker still on screen. `None` when the card names none of them.
     pub(crate) async fn answer_question_card(&self, action: &crate::inbound::FeishuInboundCardAction) -> Option<Value> {
         let op = action.value.get("op").and_then(Value::as_str)?;
         if op != "cursor_question_pick" && op != "cursor_question_submit" {
@@ -3082,7 +3082,8 @@ impl FeishuService {
         let named = action.value_map.get("block_id").map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
         let block_id = {
             let topics = self.topics.read();
-            match named.as_deref().filter(|b| topics.binding(b).is_some()) {
+            // A question can outlive its topic (unbound, or moved): its terminal still answers it.
+            match named.as_deref().filter(|b| topics.binding(b).is_some() || self.bridge.get_block(b).is_some()) {
                 Some(b) => b.to_string(),
                 None => topics.find_binding_for_card_action(action)?.block_id.clone(),
             }

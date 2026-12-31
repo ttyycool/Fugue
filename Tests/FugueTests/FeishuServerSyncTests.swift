@@ -283,6 +283,33 @@ final class FeishuServerSyncTests: XCTestCase {
         XCTAssertEqual(try client.feishuStatus().topic_route_count, 0)
     }
 
+    /// The pane menu's Feishu items ask the server, which streams the terminal: the app opens no
+    /// second topic of its own for it.
+    func testThePaneMenusFeishuItemsGoToTheServer() async throws {
+        let client = try startServer()
+        defer { client.disconnect() }
+        let (model, pane) = try serverPane(client)
+        let messaging = MockFeishuMessaging()
+        let coordinator = makeCoordinator(models: [model], enabled: true, messaging: messaging)
+        XCTAssertEqual(coordinator.paneTopicActions(for: pane), [], "no server is the runtime yet")
+        FugueServerRuntime.shared = client
+
+        XCTAssertEqual(coordinator.paneTopicActions(for: pane), [], "cat is no coding agent")
+        var status = try client.feishuStatus()
+        status.server_owned_blocks = [try XCTUnwrap(pane.serverBlockID)]
+        coordinator.applyServerFeishuStatus(status)
+        XCTAssertEqual(coordinator.paneTopicActions(for: pane), [.unbind], "a topic can be ended whatever runs now")
+
+        // The scratch server's bridge is off, and its answer says so.
+        coordinator.runPaneTopicAction(.unbind, for: pane)
+        let answered = await poll(until: 5) { coordinator.statusBanner != nil }
+        XCTAssertTrue(answered)
+        XCTAssertEqual(coordinator.statusBanner?.message, "Feishu is disabled or not configured")
+        XCTAssertEqual(coordinator.statusBanner?.isError, true)
+        XCTAssertEqual(coordinator.paneTopicActions(for: pane), [], "the status read after it is the server's own")
+        XCTAssertTrue(messaging.postedCards.isEmpty)
+    }
+
     func testWithoutTheFeatureTheAppStreamsAndRoutesAsBefore() throws {
         // No server at all: the bridge starts the app's tick in applyLifecycle.
         let localModel = WorkspaceModel(cwd: "/tmp", defaults: defaults, startShell: false)

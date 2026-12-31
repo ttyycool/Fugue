@@ -1156,6 +1156,26 @@ async fn restarted_single_bot_group_rebinds_and_delivers_unmentioned_message_aft
     assert!(!fx.svc.group_scope_missing(), "receiving an unmentioned group message proves group_scope");
 }
 
+/// In a group where the bot takes messages without an @mention, so it does the owner's commands.
+#[tokio::test]
+async fn an_unmentioned_auth_command_is_answered_where_the_bot_needs_no_mention() {
+    let fx = fixture_with(vec![], "topic");
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    fx.svc.subscribe_app_inbound(44, tx);
+    deliver(&fx, group_msg("ev1", "om_1", OWNER, "/auth status", false)).await;
+    assert!(cards(&fx).iter().any(|c| c.contains("User OAuth")), "{:?}", fx.feishu.sent());
+    assert!(rx.try_recv().is_err(), "offered to the app too");
+
+    // Mention-free turned off: the command is not for this bot.
+    let mut cfg = fx.svc.get_config();
+    cfg.bridge = Some(json!({ "group_session_layout": "topic", "group_mention_free": false }));
+    fx.svc.replace_config_quietly(cfg);
+    fx.feishu.clear();
+    let msg = group_msg("ev2", "om_2", OWNER, "/auth status", false).to_string();
+    let Some(crate::inbound::FeishuInboundEvent::Message(msg)) = crate::inbound::parse_inbound_payload(msg.as_bytes()) else { panic!("a message") };
+    assert!(!fx.svc.takes_unmentioned_command(&msg).await);
+}
+
 #[tokio::test]
 async fn mention_free_disabled_stays_silent_and_still_accepts_mentions() {
     let fx = flat(vec![block("block:c", "codex", Some("codex"))]);

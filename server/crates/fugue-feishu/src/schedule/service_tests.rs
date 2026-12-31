@@ -576,6 +576,15 @@ async fn the_owners_schedule_command_is_the_servers_even_with_the_app_connected(
     assert_eq!(posts[0].1, "chat_id");
     assert!(serde_json::to_string(&posts[0].2).unwrap().contains("Listed"));
 
+    // In a group whose messages need no @mention the command needs none either.
+    let mut in_group = dm_payload("ev_sched_3", "om_sched_3", OWNER, "/schedule list");
+    in_group["event"]["message"]["chat_type"] = json!("group");
+    in_group["event"]["message"]["chat_id"] = json!("oc_team");
+    fx.service.handle_inbound_payload(in_group.to_string().as_bytes()).await;
+    assert!(app.try_recv().is_err(), "the app is never offered /schedule");
+    let posts = fx.recorder.posts.lock().clone();
+    assert_eq!(posts.len(), 2, "one more list card");
+
     // Someone else's `/schedule` is not the scheduler's: it goes the usual way (to the app).
     let stranger = dm_payload("ev_sched_2", "om_sched_2", "ou_stranger", "/schedule delete Listed");
     let handled = tokio::spawn({
@@ -585,7 +594,7 @@ async fn the_owners_schedule_command_is_the_servers_even_with_the_app_connected(
     let offered = tokio::time::timeout(std::time::Duration::from_secs(2), app.recv()).await;
     assert!(matches!(offered, Ok(Some(_))), "the stranger's message is offered to the app");
     handled.abort();
-    assert_eq!(fx.recorder.posts.lock().len(), 1);
+    assert_eq!(fx.recorder.posts.lock().len(), 2);
     assert!(fx.service.schedule_runtime().unwrap().engine.find_task("Listed").is_some());
 }
 

@@ -255,6 +255,23 @@ async fn a_new_message_gets_the_launcher_card_with_the_agents_models() {
     assert_eq!(*fx.bridge.catalog_calls.lock(), 1);
 }
 
+/// The drafts live in memory: a launcher card posted before the server restarted is the server's all
+/// the same, with a fresh draft, and never the app's.
+#[tokio::test]
+async fn a_launcher_card_the_server_no_longer_remembers_is_still_its_own() {
+    let fx = fixture();
+    let (tx, mut rx) = mpsc::channel::<Frame>(8);
+    fx.svc.subscribe_app_inbound(41, tx);
+
+    let pick = card_action("ev1", "om_old_card", json!({ "op": "launcher_select_agent", "option": "claude" }), None);
+    let answer = deliver(&fx, pick).await.unwrap();
+    assert_eq!(answer["toast"]["content"], json!("Updated Agent selection."), "{answer}");
+    let cancel = card_action("ev2", "om_other_old_card", json!({ "op": "launcher_cancel" }), None);
+    let answer = deliver(&fx, cancel).await.unwrap();
+    assert_eq!(answer["toast"]["content"], json!("Cancelled"), "{answer}");
+    assert!(rx.try_recv().is_err(), "offered to the app too");
+}
+
 #[tokio::test]
 async fn with_the_app_connected_the_owners_new_message_is_still_the_servers() {
     let fx = fixture();

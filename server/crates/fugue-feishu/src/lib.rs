@@ -1179,14 +1179,14 @@ impl FeishuService {
                     bridge::pairing::PairOutcome::NotNeeded => {}
                 }
                 // `/schedule` is the server's own: its scheduler answers it, app or no app.
-                if let Some(args) = self.schedule_command_args(&msg) {
+                if let Some(args) = self.schedule_command_args(&msg).await {
                     self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
                     self.handle_schedule_message(msg, args).await;
                     return None;
                 }
                 // The owner's `/auth` (and a pasted OAuth callback link): the server hosts the
                 // user OAuth (`bridge::user_oauth`), app or no app.
-                if let Some(command) = self.auth_command(&msg) {
+                if let Some(command) = self.auth_command(&msg).await {
                     self.inbound_server_handled.fetch_add(1, Ordering::Relaxed);
                     self.handle_auth_command(&msg, command).await;
                     return None;
@@ -1357,8 +1357,8 @@ impl FeishuService {
     }
 
     /// The arguments of a `/schedule` (or `/schedules`) command the owner sent this bot: a
-    /// direct message, or a group message that mentions it. Anyone else's goes the usual way.
-    fn schedule_command_args(&self, msg: &FeishuInboundMessage) -> Option<String> {
+    /// direct message, or a group message for this bot. Anyone else's goes the usual way.
+    async fn schedule_command_args(self: &Arc<Self>, msg: &FeishuInboundMessage) -> Option<String> {
         self.schedules.get()?;
         if !msg.sender_type.is_empty() && msg.sender_type != "user" {
             return None;
@@ -1368,8 +1368,7 @@ impl FeishuService {
             return None;
         }
         let args = schedule::service::parse_schedule_args(&msg.text)?;
-        let direct = msg.chat_type.trim().is_empty() || msg.chat_type == "p2p";
-        (direct || self.addressed_to_bot(msg)).then_some(args)
+        (self.addressed_to_bot(msg) || self.takes_unmentioned_command(msg).await).then_some(args)
     }
 
     /// The server's own topic a message replies in, if any.
@@ -2763,9 +2762,9 @@ mod forwarding_tests {
     async fn the_apps_card_buttons_go_to_the_app_and_its_answer_is_the_callback_answer() {
         let fx = fixture();
         let offered = fx.connect_app();
-        let toast = json!({ "toast": { "type": "success", "content": "Starting Claude Code…" } });
+        let toast = json!({ "toast": { "type": "success", "content": "Sent to your direct messages." } });
         let app = app_takes_next(&fx.svc, offered, Some(toast.clone()));
-        let press = card_action("ev_c1", "om_launcher", json!({ "op": "launcher_submit", "draft": "d1" }));
+        let press = card_action("ev_c1", "om_launcher", json!({ "op": "open_web_terminal", "block": "block:pane" }));
 
         let answer = deliver(&fx, &press).await;
 
@@ -2832,7 +2831,7 @@ mod forwarding_tests {
         let fx = fixture();
         let mut offered = fx.connect_app();
         let svc = Arc::clone(&fx.svc);
-        let press = card_action("ev_c1", "om_launcher", json!({ "op": "launcher_submit" })).to_string();
+        let press = card_action("ev_c1", "om_launcher", json!({ "op": "open_web_terminal" })).to_string();
         let delivery = tokio::spawn(async move { svc.handle_inbound_payload(press.as_bytes()).await });
         let frame = offered.recv().await.unwrap();
         let event: Value = serde_json::from_slice(&frame.payload).unwrap();

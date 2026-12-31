@@ -757,13 +757,10 @@ impl FeishuService {
         Some(posted)
     }
 
-    /// Whether the server answers this card action as the launcher's: one of its ops on a card
-    /// it posted, or on any launcher card while the app does not take events (the app's own
-    /// cards, posted before, then get a fresh draft as the app gave them).
+    /// Whether this card action is the launcher's: the server answers all of them. A card it no
+    /// longer remembers (posted before it restarted) gets a fresh draft.
     pub(crate) fn launcher_takes_action(&self, action: &FeishuInboundCardAction) -> bool {
-        let op = action.value_map.get("op").map(String::as_str).unwrap_or("");
-        is_launcher_op(op)
-            && (self.launcher.draft(&action.open_message_id).is_some() || !self.app_inbound.is_subscribed())
+        is_launcher_op(action.value_map.get("op").map(String::as_str).unwrap_or(""))
     }
 
     /// A launcher card's callback (`handleLauncher*`).

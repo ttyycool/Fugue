@@ -6,6 +6,18 @@ import Foundation
 /// (`feishu.topics.import`); with an older server (or none) the app's `FeishuBridgeSyncEngine`
 /// streams as before.
 let serverFeishuSyncFeature = "feishu_sync.v1"
+/// The pane menu's Feishu items (`feishu.pane.bind`, `.sync`, `.unbind`).
+let serverFeishuPaneFeature = "feishu_pane.v1"
+
+/// What the pane menu asks for (`feishu.pane.*`).
+enum ServerFeishuPaneAction: String {
+    /// Opens a topic for the terminal and streams into it.
+    case bind = "feishu.pane.bind"
+    /// Brings the terminal's topic up to date now.
+    case sync = "feishu.pane.sync"
+    /// Ends the terminal's topic; the terminal keeps running.
+    case unbind = "feishu.pane.unbind"
+}
 
 extension FugueServerClient {
     /// Whether this server streams the Feishu topics itself (`feishu_sync.v1`).
@@ -17,5 +29,9 @@ extension FugueServerClient {
     func feishuTopicsImport(_ payload: [String: Any]) throws -> [String: Any] {
         let raw = try callRaw(method: "feishu.topics.import", params: payload, timeout: 30)
         return (try JSONSerialization.jsonObject(with: raw) as? [String: Any]) ?? [:]
+    }
+
+    func feishuPane(_ action: ServerFeishuPaneAction, blockID: String) throws {
+        _ = try callRaw(method: action.rawValue, params: ["block_id": blockID], timeout: 60)
     }
 }

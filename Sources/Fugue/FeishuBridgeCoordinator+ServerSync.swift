@@ -60,6 +60,52 @@ extension FeishuBridgeCoordinator {
         attachServerSync(client: client)
     }
 
+    // MARK: - The pane menu's Feishu items
+
+    /// The server that gives `pane`'s terminal a Feishu topic; nil for another host's terminal.
+    private func paneTopicServer(for pane: TerminalPane) -> (client: FugueServerClient, blockID: String)? {
+        guard preferences.enabled, preferences.isConfigured, !pane.isClosed,
+              let client = serverSyncClient, client.features?.contains(serverFeishuPaneFeature) == true,
+              pane.serverClient === client, let blockID = pane.serverBlockID else { return nil }
+        return (client, blockID)
+    }
+
+    /// The Feishu items `pane`'s menu offers: a topic for a coding agent without one, else
+    /// bringing it up to date and ending it.
+    func paneTopicActions(for pane: TerminalPane) -> [ServerFeishuPaneAction] {
+        guard paneTopicServer(for: pane) != nil else { return [] }
+        let bound = isServerOwnedPane(pane.id)
+        let agent: [ServerFeishuPaneAction] = Self.isAgentCandidatePane(pane) ? [bound ? .sync : .bind] : []
+        return agent + (bound ? [.unbind] : [])
+    }
+
+    /// Runs one of `pane`'s Feishu items on the server; the outcome shows in the settings banner.
+    func runPaneTopicAction(_ action: ServerFeishuPaneAction, for pane: TerminalPane) {
+        guard let (client, blockID) = paneTopicServer(for: pane) else { return }
+        statusBanner = nil
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let failure: String?
+            do {
+                try client.feishuPane(action, blockID: blockID)
+                failure = nil
+            } catch {
+                failure = error.localizedDescription
+            }
+            let status = try? client.feishuStatus()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let status { self.applyServerFeishuStatus(status) }
+                if let failure {
+                    self.statusBanner = (failure, true)
+                } else if action != .unbind {
+                    self.statusBanner = (L("Synced active pane to Feishu streaming card."), false)
+                }
+            }
+        }
+    }
+
+    // MARK: - Hand-over
+
     /// Where a pane named by this app's stored state lives on `client`: the pane itself, or the
     /// pane restored in its place. A session restore gives every terminal a new id and records
     /// the saved one (`restoredFromPaneID`), and what an earlier launch stored (group bindings,

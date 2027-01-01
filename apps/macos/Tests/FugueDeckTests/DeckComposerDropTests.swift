@@ -263,7 +263,7 @@ final class DeckComposerDropTests: XCTestCase {
         XCTAssertEqual(store.activeContextChips.map(\.path), [path])
     }
 
-    func testAConversationOnAnotherHostGetsThePathAsTextAsTheEditorDoes() throws {
+    func testAHostThatIsNotConnectedGetsThePathAsTextAsTheEditorDoes() throws {
         let (store, window) = deck { store in
             let remote = DeckHostConfig(id: "devbox", name: "Devbox", isLocal: false, url: "http://10.0.0.2:7777", token: "t")
             store.hosts.append(DeckHostRuntime(config: remote))
@@ -274,8 +274,8 @@ final class DeckComposerDropTests: XCTestCase {
         let result = try drop(fileDrag(path), at: s.padding, in: window)
         XCTAssertTrue(result.view is DeckComposerDropView)
         XCTAssertTrue(result.took)
-        XCTAssertTrue(store.activeContextChips.isEmpty, "a conversation on another host takes no attachments")
-        XCTAssertEqual(store.toastMessage, "远端主机上的对话暂不支持附件")
+        XCTAssertTrue(store.activeContextChips.isEmpty, "the file cannot go there")
+        XCTAssertEqual(store.toastMessage, "未连接到 Devbox，附件没有传过去")
         XCTAssertEqual(store.draftText(for: store.activeComposerKey), path, "the path goes in as text, as the editor's own drop does")
     }
 

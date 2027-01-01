@@ -9,7 +9,8 @@
 //!   dialogs on the screen).
 //! - Writing: [`agent_input`] (a prompt typed and submitted), [`agent_queue`], [`typed_queue`],
 //!   [`interrupt`], [`queue_after_interrupt`], the side questions ([`side_question`],
-//!   [`side_chats`], [`claude_side_chat`]), and [`agent_relay`] (a handoff to another agent).
+//!   [`side_chats`], [`claude_side_chat`]), [`attachments`] (files given to an agent on this
+//!   machine), and [`agent_relay`] (a handoff to another agent).
 //! - What the crates above need too: [`ServerBridge`], the texts in the user's language ([`i18n`]),
 //!   files only the user may read ([`private_file`]) and folders that may not answer
 //!   ([`folder_wait`]).
@@ -20,6 +21,7 @@ pub mod agent_queue;
 pub mod agent_relay;
 pub mod agent_screen;
 pub mod agent_status;
+pub mod attachments;
 pub mod claude_side_chat;
 #[cfg(any(test, feature = "test-support"))]
 pub mod claude_terminal_stand_in;

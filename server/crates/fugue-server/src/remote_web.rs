@@ -36,7 +36,7 @@ use crate::remote_hosts::address::{self, AddressKind};
 use crate::remote_hosts::{HostInput, RemoteHost};
 use crate::state::ServerState;
 use anyhow::{anyhow, Result};
-use fugue_conversations::ServerBridge;
+use fugue_conversations::{attachments, ServerBridge};
 use fugue_protocol::{
     BlockMetaPayload, BlockSnapshot, Frame, FrameKind, PtyResizePayload, RpcResponse, ServerEvent, SessionSnapshot,
     SnapshotFormat, SubscribeBlockPayload, UnsubscribeBlockPayload,
@@ -1197,6 +1197,10 @@ impl RemoteHub {
                         if link.has(fugue_protocol::AGENT_META_FEATURE) {
                             v["names_agents"] = json!(true);
                         }
+                        // The page's composer takes files for its agents.
+                        if link.has(attachments::FEATURE) {
+                            v["attachments"] = json!(true);
+                        }
                     }
                     LinkStatus::Reconnecting(n) => {
                         v["state"] = json!("reconnecting");
@@ -2201,6 +2205,31 @@ impl ServerBridge for RoutingBridge {
                 link.call_blocking("block.turn_image", json!({ "block_id": raw, "hash": hash }))
             }
         }
+    }
+
+    fn agent_status(&self, block_id: &str) -> Result<Value> {
+        match self.remote(block_id) {
+            None => self.local.agent_status(block_id),
+            Some(id) => {
+                let (link, raw) = self.hub.live(id?)?;
+                if !link.has("agent_status.v1") {
+                    return Err(unsupported(&self.hub.host_name(&link.host_id), "what an agent runs"));
+                }
+                link.call_blocking("agent.status", json!({ "block_id": raw }))
+            }
+        }
+    }
+
+    fn save_attachment(&self, host: Option<&str>, name: &str, bytes: &[u8]) -> Result<String> {
+        let Some(host) = host else { return self.local.save_attachment(None, name, bytes) };
+        let link = self.hub.link(host).filter(|_| allowed()).ok_or_else(|| anyhow!("not_found: no saved remote host {host}"))?;
+        if !link.connected() {
+            anyhow::bail!("offline: the host is not connected");
+        }
+        if !link.has(attachments::FEATURE) {
+            return Err(unsupported(&self.hub.host_name(host), "attachments"));
+        }
+        attachments::send(name, bytes, |piece| link.call_blocking(attachments::METHOD, piece))
     }
 
     fn agent_catalog(&self, params: &Value) -> Result<Value> {

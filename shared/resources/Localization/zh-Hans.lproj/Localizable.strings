@@ -3376,3 +3376,8 @@
 "Could not update discovery. Try again." = "无法更新发现列表，请重试。";
 "This device · %@    %d discovered" = "本机 · %@    已发现 %d 台";
 "%d hops" = "%d 跳";
+"Could not paste the picture" = "无法粘贴图片";
+"the remote host" = "远端主机";
+"Update Fugue Server on %@ to paste pictures there." = "更新 %@ 上的 Fugue Server 后，才能在那里粘贴图片。";
+"Pictures for a remote host can be 12 MB at most." = "发往远端主机的图片不能超过 12 MB。";
+"The picture could not be sent to %@. Try again." = "图片没能传到 %@，请重试。";

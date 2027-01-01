@@ -515,6 +515,7 @@ fn is_blocking_rpc(method: &str) -> bool {
             | "fs.list_dirs"
             | "fs.recent_dirs"
             | "fs.make_dir"
+            | "attachment.save"
             | "block.turn_image"
             | "block.capture"
             | "block.format"

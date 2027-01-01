@@ -7452,6 +7452,22 @@ if(paneStage){
   });
 }
 
+// A picture alone on the clipboard, pasted into a terminal: the terminal's machine keeps it and its
+// path there is pasted, which the agents take as the picture (their own key for it reads that
+// machine's clipboard, not this browser's).
+document.addEventListener('paste',function(e){
+  var at=e.target,cd=e.clipboardData;
+  if(!cd||!at||!at.closest||!at.closest('.xterm,#mobile-input')||cd.getData('text/plain'))return;
+  var file=Array.prototype.find.call(cd.files||[],function(f){return /^image\//.test(f.type);});
+  var id=cardPaneAt(at)||focusedPaneId,en=pool[id];
+  if(!file||!en||!en.session||!en.session.term)return;
+  e.preventDefault();e.stopPropagation();
+  var rd=new FileReader();rd.onload=function(){
+    api('POST',{action:'deckUpload',pane:id,name:file.name||'pasted.png',data:String(rd.result).replace(/^data:[^,]*,/,'')})
+      .then(function(j){if(pool[id]===en)en.session.term.paste(j.path);}).catch(fail);
+  };rd.readAsDataURL(file);
+},true);
+
 // ── Keyboard: what the app's menus map that the browser lets a page have ──
 // ⌘+ / ⌘- / ⌘0 change the shared font size (the desktop layout's; the phone sizes its own).
 function setFontSize(n,persist){

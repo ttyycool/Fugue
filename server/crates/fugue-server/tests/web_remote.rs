@@ -5,6 +5,7 @@
 //! `web_remote_ssh.rs`).
 #![cfg(unix)]
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use fugue_protocol::RpcRequest;
 use fugue_server::rpc::handle_rpc;
 use fugue_server::server_config::CliOverrides;
@@ -569,6 +570,11 @@ async fn fake_host(dir: &std::path::Path, name: &str, features: &[&str], session
                             { "id": "codex", "installed": false, "display_name": "Codex" }
                         ] })),
                         "agent.launch" => Some(json!({ "block_id": first["block_id"], "window_id": first["window_id"], "session_id": first["session_id"] })),
+                        "agent.status" => Some(json!({ "agent": "claude", "model": "claude-opus-5-6", "model_label": "Opus 5.6", "effort": "xhigh", "source": "transcript", "context": { "used": 1000, "window": 1000000 } })),
+                        "attachment.save" => {
+                            let (at, piece) = (params["offset"].as_u64().unwrap_or(0), STANDARD.decode(params["data"].as_str().unwrap()).unwrap());
+                            Some(json!({ "path": "/tmp/far/shot.png", "size": at + piece.len() as u64 }))
+                        }
                         "block.search_history" => Some(json!({ "matches": [{ "text": "far needle", "source": "Scrollback" }], "total": 1 })),
                         _ => None,
                     };
@@ -660,7 +666,7 @@ async fn floating_panes_folders_agents_and_history_reach_a_remote_host() {
     // Two stand-in hosts: one whose server does everything, one too old for any of it.
     let dir = temp_dir();
     let new_host =
-        fake_host(&dir, "new", &["floating.v1", "fs.dirs", "agent_launch.v1", "history_search.v1", "agent_meta.v1"], far_sessions.clone()).await;
+        fake_host(&dir, "new", &["floating.v1", "fs.dirs", "agent_launch.v1", "history_search.v1", "agent_meta.v1", "agent_status.v1", "attachments.v1"], far_sessions.clone()).await;
     let old_host = fake_host(&dir, "old", &["activity.v1"], far_sessions.clone()).await;
     let new_id = rpc(&p.local, "remote_hosts.add", json!({ "name": "devbox-new", "address": new_host.path.to_str().unwrap() }))["host"]["id"]
         .as_str()
@@ -718,8 +724,32 @@ async fn floating_panes_folders_agents_and_history_reach_a_remote_host() {
     let asked = new_host.calls("block.search_history");
     assert_eq!((asked[0]["block_id"].as_str(), asked[0]["have"].as_u64()), (far_sessions[0]["windows"][0]["blocks"][0]["block_id"].as_str(), Some(5)));
 
+    // What the agent there runs, as its own server reads it.
+    let (status, body) = nav_post(&seen, &base, &here, &owner, json!({ "action": "deckInfo", "pane": new_pane })).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!((body["model"].as_str(), body["model_label"].as_str(), body["effort"].as_str()), (Some("claude-opus-5-6"), Some("Opus 5.6"), Some("xhigh")));
+    assert_eq!(body["context"], json!({ "used": 1000, "window": 1000000 }));
+    assert_eq!(new_host.calls("agent.status")[0]["block_id"], far_sessions[0]["windows"][0]["blocks"][0]["block_id"]);
+    // A file for it is kept on its machine, sent in pieces: for a conversation, and for a new one.
+    assert_eq!(host_named(&tree, "devbox-new")["attachments"], json!(true));
+    assert_eq!(host_named(&tree, "devbox-old").get("attachments"), None);
+    let file = vec![7u8; 600 * 1024];
+    for to in [json!({ "pane": new_pane }), json!({ "host": new_id })] {
+        let before = new_host.calls("attachment.save").len();
+        let mut upload = json!({ "action": "deckUpload", "name": "shot.png", "data": STANDARD.encode(&file) });
+        upload.as_object_mut().unwrap().extend(to.as_object().unwrap().clone());
+        let (status, body) = nav_post(&seen, &base, &here, &owner, upload).await;
+        assert_eq!((status, body["path"].as_str()), (200, Some("/tmp/far/shot.png")), "{body}");
+        let sent = new_host.calls("attachment.save")[before..].to_vec();
+        assert_eq!((sent.len(), sent[0]["name"].as_str(), sent[1]["offset"].as_u64()), (3, Some("shot.png"), Some(256 * 1024)));
+        let whole: Vec<u8> = sent.iter().flat_map(|p| STANDARD.decode(p["data"].as_str().unwrap()).unwrap()).collect();
+        assert_eq!(whole, file);
+    }
+
     // The old host refuses each with the reason, and is never sent the call.
     for body in [
+        json!({ "action": "deckUpload", "pane": old_pane, "name": "a.png", "data": "YWJj" }),
+        json!({ "action": "deckUpload", "host": old_id, "name": "a.png", "data": "YWJj" }),
         json!({ "action": "floatPane", "pane": old_pane }),
         json!({ "action": "newFloatingPane", "pane": old_pane }),
         json!({ "action": "listDirs", "pane": old_pane, "path": "~" }),

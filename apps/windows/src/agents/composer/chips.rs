@@ -1,6 +1,8 @@
-//! References belong to the draft. Only local destinations may name files
-//! from the Windows picker, clipboard or Explorer.
+//! References belong to the draft. A file from the Windows picker, clipboard or
+//! Explorer is named by its path here for an agent on this computer; for one on
+//! a remote host it goes there first, and the chip then names its path there.
 use super::*;
+use crate::terminal::remote_attachment::{self, UploadError};
 use crate::terminal::transcript::photo::Photo;
 use crate::workspace_view::deck::conversation::photos::PhotoInput;
 use crate::workspace_view::deck::inspector::preview::{
@@ -49,6 +51,10 @@ pub(super) struct Chip {
     preview: Option<PictureView>,
     paste: Option<Arc<Paste>>,
     loading: bool,
+    /// The remote host the file is for; None: this computer.
+    host: Option<Uuid>,
+    /// Still on its way to `host`; `path` is the one on this computer until then.
+    sending: bool,
 }
 
 struct Paste {
@@ -118,7 +124,16 @@ impl Chip {
             preview: None,
             paste: None,
             loading: matches!(kind, Kind::Paste | Kind::Image),
+            host: None,
+            sending: false,
         }
+    }
+    /// An agent on `host` can read the file (or the reference) now.
+    fn ready(&self, host: Option<Uuid>) -> bool {
+        self.kind == Kind::Reference
+            || self.host == host
+                && !self.sending
+                && (self.kind != Kind::Paste || host.is_some() || self.paste.is_some())
     }
     fn local(path: &Path) -> Option<Self> {
         if !path.is_absolute() {
@@ -177,20 +192,21 @@ impl Chip {
     fn help(&self, label: &str) -> Option<String> {
         match self.kind {
             Kind::Reference => None,
-            Kind::File => Some(self.path.clone()),
+            Kind::File if self.host.is_none() => Some(self.path.clone()),
+            Kind::File => Some(short_name(&self.path).to_owned()),
             Kind::Image | Kind::Paste => Some(label.to_owned()),
         }
     }
 }
 impl Draft {
-    pub(super) fn has_local_attachments(&self) -> bool {
-        self.chips.iter().any(|c| c.kind != Kind::Reference)
+    /// An attachment was added for an agent on another computer than `host`:
+    /// the draft of a new conversation has changed its host since.
+    pub(super) fn has_attachments_elsewhere(&self, host: Option<Uuid>) -> bool {
+        self.chips.iter().any(|c| c.kind != Kind::Reference && c.host != host)
     }
-    pub(super) fn has_content(&self, local: bool) -> bool {
+    pub(super) fn has_content(&self, host: Option<Uuid>) -> bool {
         (!self.text.trim().is_empty() || !self.chips.is_empty())
-            && self.chips.iter().all(|c| {
-                (local || c.kind == Kind::Reference) && (c.kind != Kind::Paste || c.paste.is_some())
-            })
+            && self.chips.iter().all(|c| c.ready(host))
     }
     pub(super) fn referenced_text(&self) -> String {
         let text = self.text.trim();
@@ -250,6 +266,22 @@ impl Composer {
             .values_mut()
             .flat_map(|d| d.chips.iter_mut())
             .find(|c| c.id == id && c.loading)
+    }
+    /// The file of a chip has reached its host as `path`, or did not (the chip
+    /// goes). False for a chip the user has removed meanwhile.
+    fn sent_chip(&mut self, id: Uuid, path: Option<String>) -> bool {
+        let Some(d) = self.drafts.values_mut().find(|d| d.chips.iter().any(|c| c.id == id && c.sending)) else {
+            return false;
+        };
+        match path {
+            Some(path) => {
+                let chip = d.chips.iter_mut().find(|c| c.id == id).unwrap();
+                chip.path = path;
+                chip.sending = false;
+            }
+            None => d.chips.retain(|c| c.id != id),
+        }
+        true
     }
     pub(in crate::workspace_view::deck) fn pending_images(&self) -> Images {
         self.draft().map(Draft::images).unwrap_or_default()
@@ -312,11 +344,39 @@ impl Agents {
         cx.notify();
     }
     pub(super) fn can_attach(&self) -> bool {
-        self.composer
-            .active
-            .as_ref()
-            .is_some_and(|d| d.key.host.is_none())
-            && self.composer.draft().is_some_and(|d| !d.pending)
+        self.composer.draft().is_some_and(|d| !d.pending)
+    }
+    /// The connection to the remote host the draft's agent is on, or starts on.
+    fn attachment_client(&self, host: Uuid) -> Option<Arc<crate::remote::FugueClient>> {
+        let draft = self.pending_tab().and_then(|tab| tab.client.upgrade());
+        draft
+            .or_else(|| self.current()?.pane.upgrade()?.agent_client())
+            .filter(|client| client.host_id == Some(host))
+    }
+    /// Sends the file of a chip to its host: `bytes` of a pasted picture, else
+    /// the file the chip names on this computer.
+    fn send_chip(&mut self, id: Uuid, host: Uuid, name: String, bytes: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        let client = self.attachment_client(host);
+        let job = crate::remote::runtime().spawn_blocking(move || {
+            let client = client.ok_or(UploadError::Disconnected)?;
+            match bytes {
+                Some(bytes) => remote_attachment::upload(&client, "pasted.png", &bytes),
+                None => remote_attachment::upload_file(&client, Path::new(&name)),
+            }
+        });
+        cx.spawn(async move |weak, cx| {
+            let sent = job.await.unwrap_or(Err(UploadError::Failed));
+            let _ = weak.update(cx, |v, cx| {
+                let error = sent.as_ref().err().copied();
+                if v.composer.sent_chip(id, sent.ok()) {
+                    if let Some(error) = error {
+                        v.attachment_failed(error, cx);
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
     pub(super) fn add_paths(&mut self, _w: &Window, cx: &mut Context<Self>) {
         if !self.can_attach() {
@@ -391,7 +451,6 @@ impl Agents {
             return false;
         };
         if !self.can_attach() {
-            self.remote_drop_notice(cx);
             return false;
         }
         self.attach_image(bytes, cx);
@@ -405,10 +464,17 @@ impl Agents {
             cx,
         );
     }
-    fn attach_chip(&mut self, chip: Chip, bytes: Option<Vec<u8>>, cx: &mut Context<Self>) {
+    fn attach_chip(&mut self, mut chip: Chip, bytes: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        let host = self.composer.active.as_ref().and_then(|d| d.key.host);
+        (chip.host, chip.sending) = (host, host.is_some());
         let (id, path, load) = (chip.id, PathBuf::from(&chip.path), chip.loading);
+        let (name, pasted) = (chip.path.clone(), chip.kind == Kind::Paste);
         if !self.composer.draft_mut().is_some_and(|d| d.add(chip)) {
             return;
+        }
+        // A pasted picture goes once it is decoded, as the PNG made of it.
+        if let Some(host) = host.filter(|_| !pasted) {
+            self.send_chip(id, host, name, None, cx);
         }
         self.inspector.blur();
         self.drawer.blur();
@@ -435,9 +501,13 @@ impl Agents {
                     return;
                 };
                 c.loading = false;
+                // Of a picture that cannot be decoded nothing goes: its chip stays
+                // as it is for an agent on this computer, and blocks sending.
+                let mut upload = None;
                 if let Some((png, w, h, hash, source_bytes, thumb)) = decoded {
+                    upload = c.host.filter(|_| c.kind == Kind::Paste).map(|host| (host, png.clone()));
                     let image = Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, png));
-                    if c.kind == Kind::Paste {
+                    if c.kind == Kind::Paste && c.host.is_none() {
                         c.paste = Some(Arc::new(Paste {
                             path,
                             image: image.clone(),
@@ -459,6 +529,9 @@ impl Agents {
                     .as_ref()
                     .map(|pic| (pic.photo(None), pic.source_bytes));
                 v.finish_chip_photo(id, result, cx);
+                if let Some((host, png)) = upload {
+                    v.send_chip(id, host, String::new(), Some(png), cx);
+                }
                 cx.notify();
             });
         })
@@ -526,8 +599,9 @@ impl Agents {
             None if c.loading => PhotoInput::Pending(id),
             None => PhotoInput::Unavailable,
         };
-        // A clipboard attachment has only a temporary write destination.
-        let file = (c.kind == Kind::Image).then(|| {
+        // A clipboard attachment has only a temporary write destination, and a
+        // remote one is not on this computer.
+        let file = (c.kind == Kind::Image && c.host.is_none()).then(|| {
             (
                 PathBuf::from(c.path.as_str()),
                 c.preview.as_ref().map(|p| p.source_bytes),
@@ -810,7 +884,7 @@ mod tests {
         assert!(!d.add(line()));
         assert_eq!(d.chips[0].label(false), "@状态.rs:L2");
         assert_eq!(d.outgoing(), "@app/状态.rs:L2");
-        assert!(d.has_content(false));
+        assert!(d.has_content(Some(Uuid::new_v4())));
         d.add(Chip::new("D:/work files/notes.md".into(), Kind::File, None));
         d.add(Chip::new("D:/work/app/".into(), Kind::File, None));
         d.text = "  Explain @app/状态.rs:L2  ".into();
@@ -818,8 +892,8 @@ mod tests {
             d.outgoing(),
             "@\"D:/work files/notes.md\" @D:/work/app/\nExplain @app/状态.rs:L2"
         );
-        assert!(!d.has_content(false));
-        assert!(d.has_content(true));
+        assert!(!d.has_content(Some(Uuid::new_v4())));
+        assert!(d.has_content(None));
         assert_eq!(d.chips[2].label(false), "app/");
         assert_eq!(d.chips[0].help("@状态.rs:L2"), None);
         assert_eq!(d.chips[1].help("notes.md").as_deref(), Some("D:/work files/notes.md"));
@@ -841,7 +915,7 @@ mod tests {
         c.draft_mut().unwrap().add(image);
         c.move_pending(source, target);
         c.bind_pending(target);
-        assert!(c.draft().unwrap().has_local_attachments());
+        assert!(c.draft().unwrap().has_attachments_elsewhere(target.host));
         assert!(c.pending_input().is_none());
         assert!(c.loading_chip(id).is_some());
         c.draft_mut().unwrap().chips.clear();
@@ -853,8 +927,41 @@ mod tests {
         c.draft_mut()
             .unwrap()
             .add(Chip::new("src/app.rs".into(), Kind::Reference, None));
-        assert!(!c.draft().unwrap().has_local_attachments());
+        assert!(!c.draft().unwrap().has_attachments_elsewhere(target.host));
         assert!(c.pending_input().is_some());
+    }
+    #[test]
+    fn a_remote_agent_gets_the_path_its_host_keeps_the_file_at() {
+        let host = Some(Uuid::new_v4());
+        let mut c = Composer::default();
+        c.bind_pending(Key { host, pane: Uuid::new_v4() });
+        let mut add = |kind, path: &str| {
+            let mut chip = Chip::new(path.into(), kind, None);
+            (chip.host, chip.sending) = (host, true);
+            let id = chip.id;
+            c.draft_mut().unwrap().add(chip);
+            id
+        };
+        let picture = add(Kind::Paste, "D:/temp/FugueDeck-1.png");
+        let (file, gone) = (add(Kind::File, "D:/work/notes.md"), add(Kind::File, "D:/work/big.zip"));
+        // Nothing goes while a file is on its way: its path here means nothing there.
+        assert!(!c.draft().unwrap().has_content(host));
+        assert!(c.sent_chip(picture, Some("/tmp/kept/1/pasted.png".into())));
+        assert!(c.sent_chip(file, Some("/tmp/kept/2/notes.md".into())));
+        assert!(c.pending_input().is_none());
+        assert!(c.sent_chip(gone, None));
+        let d = c.draft().unwrap();
+        assert!(d.has_content(host) && !d.has_attachments_elsewhere(host));
+        assert_eq!(c.pending_input().as_deref(), Some("@/tmp/kept/1/pasted.png @/tmp/kept/2/notes.md"));
+        // Codex on the app-server takes the picture by its path there; nothing is written here.
+        let images = d.images();
+        assert_eq!(images.paths, ["/tmp/kept/1/pasted.png"]);
+        assert!(images.pasted.is_empty());
+        // Chosen for another host, or for this computer, it has to be added again.
+        assert!(!d.has_content(None) && d.has_attachments_elsewhere(None));
+        // Removed while it was on its way.
+        c.draft_mut().unwrap().chips.clear();
+        assert!(!c.sent_chip(picture, Some("/tmp/kept/3/pasted.png".into())));
     }
     #[test]
     fn pending_launch_waits_for_pasted_image_decoding() {

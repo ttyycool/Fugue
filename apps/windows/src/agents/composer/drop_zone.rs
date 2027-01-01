@@ -5,16 +5,10 @@ use crate::workspace_view::paste_ui::drop_target::{Area, Format, Payload};
 use gpui::{point, PathBuilder};
 use std::path::PathBuf;
 
-fn paths_text(paths: &[PathBuf]) -> Option<String> {
-    let mut names = Vec::with_capacity(paths.len());
-    for path in paths {
-        let s = path.to_str()?;
-        if !path.is_absolute() || s.chars().any(char::is_control) {
-            return None;
-        }
-        names.push(s);
-    }
-    (!names.is_empty()).then(|| names.join("\n"))
+/// Every path can stand in a prompt.
+fn readable(paths: &[PathBuf]) -> bool {
+    !paths.is_empty()
+        && paths.iter().all(|path| path.is_absolute() && path.to_str().is_some_and(|s| !s.chars().any(char::is_control)))
 }
 
 impl Agents {
@@ -89,7 +83,6 @@ impl Agents {
             Payload::Files(paths) => self.receive_files(&paths, cx),
             Payload::Image(bytes) => {
                 if !self.can_attach() {
-                    self.remote_drop_notice(cx);
                     return false;
                 }
                 self.attach_image(bytes, cx);
@@ -108,21 +101,10 @@ impl Agents {
     }
 
     pub(super) fn receive_files(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) -> bool {
-        let Some(text) = paths_text(paths) else {
+        if !readable(paths) || !self.can_attach() {
             return false;
-        };
-        if self.can_attach() {
-            self.attach_paths(paths, cx);
-        } else {
-            // Match the text fallback for a remote draft. Do not stat, load,
-            // or otherwise access the local files on behalf of another host.
-            let Some(d) = self.composer.editor().filter(|d| !d.pending) else {
-                return false;
-            };
-            d.line.commit(&mut d.text, None, &text, false);
-            d.edited();
-            self.remote_drop_notice(cx);
         }
+        self.attach_paths(paths, cx);
         cx.notify();
         true
     }
@@ -314,17 +296,12 @@ impl Agents {
 mod tests {
     use super::*;
     #[test]
-    fn remote_fallback_keeps_unicode_and_rejects_partial_file_lists() {
-        let files = [
-            PathBuf::from(r"C:\notes\草稿 1.txt"),
-            PathBuf::from(r"D:\logs\2.txt"),
-        ];
-        assert_eq!(
-            paths_text(&files).unwrap(),
-            "C:\\notes\\草稿 1.txt\nD:\\logs\\2.txt"
-        );
-        assert!(paths_text(&[files[0].clone(), PathBuf::from("relative")]).is_none());
-        assert!(paths_text(&[PathBuf::from("C:\\folder\nline")]).is_none());
-        assert!(paths_text(&[]).is_none());
+    fn a_partly_unreadable_file_list_is_refused_whole() {
+        let root = std::env::temp_dir();
+        let files = [root.join("草稿 1.txt"), root.join("2.txt")];
+        assert!(readable(&files));
+        assert!(!readable(&[files[0].clone(), PathBuf::from("relative")]));
+        assert!(!readable(&[root.join("folder\nline")]));
+        assert!(!readable(&[]));
     }
 }

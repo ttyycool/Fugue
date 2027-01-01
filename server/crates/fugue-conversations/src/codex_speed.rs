@@ -89,7 +89,8 @@ struct Seen {
     tier: Option<String>,
 }
 
-fn log_service_tier(log: &Path) -> Option<String> {
+/// The speed the thread of `log` runs on, as its last settings record says.
+pub(crate) fn log_service_tier(log: &Path) -> Option<String> {
     static SEEN: OnceLock<Mutex<HashMap<PathBuf, Seen>>> = OnceLock::new();
     let seen = SEEN.get_or_init(Default::default);
     let before = seen.lock().get(log).cloned().unwrap_or_default();

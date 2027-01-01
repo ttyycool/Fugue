@@ -15,6 +15,8 @@ pub(crate) struct Snapshot {
     pub background: Option<background::Roster>,
     pub conversation_id: Option<String>,
     pub model: Option<String>,
+    /// The model's name for people, where `model` is an id.
+    pub model_label: Option<String>,
     pub effort: Option<String>,
     pub git_branch: Option<String>,
     pub tier: Option<String>,
@@ -101,6 +103,7 @@ impl Snapshot {
                 field(&meta["gitInfo"]["branch"]).or_else(|| field(&meta["git_branch"]));
         }
         result.model = field(&meta["model"]);
+        result.model_label = field(&meta["model_label"]);
         result.effort = field(&meta["reasoning_effort"]);
         if hosted {
             result.approval = id

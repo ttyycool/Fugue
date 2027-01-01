@@ -42,7 +42,8 @@ final class LocalControlRemoteHostTests: XCTestCase {
 
     /// A fugue-server standing in for a remote host, reached as RemoteHostManager reaches one
     /// (a client carrying the host's id and name), next to a session on this Mac.
-    private func withFixture(_ body: (Fixture) throws -> Void) throws {
+    /// `inWindows`: false for a test that shows a pane in a view of its own.
+    private func withFixture(inWindows: Bool = true, _ body: (Fixture) throws -> Void) throws {
         guard let serverBin = resolveServerBinary() else { throw XCTSkip("fugue-server binary not built yet") }
         let stateDir = URL(fileURLWithPath: "/tmp/fg-rh-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -77,7 +78,7 @@ final class LocalControlRemoteHostTests: XCTestCase {
         localModel.newTab(command: TerminalLaunchCommand(arguments: ["/usr/bin/tail", "-f", "/dev/null"]))
         let localPane = try XCTUnwrap(localModel.focusedPane)
 
-        let windows = [WorkspaceWindow(model: localModel), WorkspaceWindow(model: remoteModel)]
+        let windows = inWindows ? [WorkspaceWindow(model: localModel), WorkspaceWindow(model: remoteModel)] : []
         defer { windows.forEach { $0.close() } }
         let delegate = AppDelegate()
         delegate.windows = windows
@@ -118,6 +119,76 @@ final class LocalControlRemoteHostTests: XCTestCase {
             f.remoteModel.remoteHostName = "Devbox Linux"
             let whoami = try router.handle(LocalControlRequest(op: "whoami", block: f.remoteBlockID))
             XCTAssertEqual(whoami["host_name"] as? String, "Devbox Linux")
+        }
+    }
+
+    /// A picture alone on the clipboard, pasted into a terminal on a remote host: the host keeps
+    /// it and the terminal gets its path there. Its agent cannot see this Mac's clipboard.
+    func testAPicturePastedIntoARemoteTerminalGoesToItsHost() throws {
+        try withFixture(inWindows: false) { f in
+            let pane = try XCTUnwrap(f.remoteModel.panes.values.first)
+            let server = try XCTUnwrap(pane.serverClient)
+            XCTAssertTrue(runLoop(until: 5) { server.features?.contains("attachments.v1") == true })
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            let view = TerminalView(pane: pane, pasteboard: board)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            defer { window.close() }
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 6, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+            board.setData(png, forType: .png)
+            var typed = Data()
+            let token = pane.addInputObserver { typed.append($0) }
+            defer { pane.removeInputObserver(token) }
+            let item = NSMenuItem(title: "Paste", action: #selector(TerminalView.paste(_:)), keyEquivalent: "")
+            XCTAssertTrue(view.validateUserInterfaceItem(item))
+
+            view.paste(nil)
+            XCTAssertTrue(runLoop(until: 10) { !typed.isEmpty })
+            let path = String(decoding: typed, as: UTF8.self)
+            XCTAssertTrue(path.hasPrefix("/") && path.hasSuffix("pasted.png"), path)
+            XCTAssertEqual(FileManager.default.contents(atPath: path), png, "kept on the host")
+            try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent())
+
+            // A shell there has its own use for Ctrl+V.
+            XCTAssertFalse(MainActor.assumeIsolated { AgentForeground.isRemoteAgent(pane) })
+            let ctrlV = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .control, timestamp: 1,
+                                                       windowNumber: 0, context: nil, characters: "\u{16}",
+                                                       charactersIgnoringModifiers: "v", isARepeat: false, keyCode: 9))
+            typed = Data()
+            view.keyDown(with: ctrlV)
+            XCTAssertEqual(typed, Data([0x16]))
+            // An agent's own key for the same.
+            pane.statuses = ["agent": ProgramStatus(id: "agent", state: 1, kind: 0, progress: -1, app: "claude", message: "", title: "")]
+            typed = Data()
+            view.keyDown(with: ctrlV)
+            XCTAssertTrue(runLoop(until: 10) { !typed.isEmpty })
+            let second = String(decoding: typed, as: UTF8.self)
+            XCTAssertTrue(second.hasSuffix("pasted.png") && second != path, second)
+            try? FileManager.default.removeItem(at: URL(fileURLWithPath: second).deletingLastPathComponent())
+            pane.statuses = [:]
+            // Text goes as text, as before.
+            typed = Data()
+            board.clearContents()
+            board.setString("copied", forType: .string)
+            view.paste(nil)
+            XCTAssertEqual(String(decoding: typed, as: UTF8.self), "copied")
+
+            // A host whose server cannot take it: told, nothing typed.
+            server.setFeaturesForTesting(["activity.v1"])
+            let report = TerminalInputController.reportUnsentPicture
+            defer { TerminalInputController.reportUnsentPicture = report }
+            var told = ""
+            TerminalInputController.reportUnsentPicture = { told = $1 }
+            typed = Data()
+            board.clearContents()
+            board.setData(png, forType: .png)
+            view.paste(nil)
+            XCTAssertTrue(told.contains("DevBox"), told)
+            XCTAssertTrue(typed.isEmpty)
         }
     }
 

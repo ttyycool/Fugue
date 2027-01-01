@@ -17,8 +17,8 @@ enum Notice {
     Download(String, bool),
     DownloadFailed(&'static str),
     Copied(Copied),
-    LocalAttachments,
-    RemoteDrop,
+    AttachmentsElsewhere,
+    AttachmentFailed(crate::terminal::remote_attachment::UploadError),
     MoveFailed,
     PinFailed,
     Side(&'static str),
@@ -33,7 +33,7 @@ impl Toast {
         let interval = match kind {
             Notice::Download(_, true) => Duration::from_secs(60),
             Notice::Download(_, false) => Duration::from_secs(4),
-            Notice::DownloadFailed(_) => Duration::from_secs(5),
+            Notice::DownloadFailed(_) | Notice::AttachmentFailed(_) => Duration::from_secs(5),
             _ => HOLD,
         };
         let start = previous.filter(|t| {
@@ -81,14 +81,18 @@ impl Agents {
         }
         self.notify_deck(Notice::Copied(kind), cx);
     }
-    pub(in crate::workspace_view::deck) fn local_attachment_notice(
+    pub(in crate::workspace_view::deck) fn attachments_elsewhere_notice(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.notify_deck(Notice::LocalAttachments, cx);
+        self.notify_deck(Notice::AttachmentsElsewhere, cx);
     }
-    pub(in crate::workspace_view::deck) fn remote_drop_notice(&mut self, cx: &mut Context<Self>) {
-        self.notify_deck(Notice::RemoteDrop, cx);
+    pub(in crate::workspace_view::deck) fn attachment_failed(
+        &mut self,
+        error: crate::terminal::remote_attachment::UploadError,
+        cx: &mut Context<Self>,
+    ) {
+        self.notify_deck(Notice::AttachmentFailed(error), cx);
     }
     pub(in crate::workspace_view::deck) fn pin_failed(&mut self, cx: &mut Context<Self>) {
         self.notify_deck(Notice::PinFailed, cx);
@@ -146,10 +150,9 @@ impl Agents {
             Notice::PinFailed => "Could not save pinned tabs.",
             Notice::MoveFailed if zh => "标签页移动失败，请重试",
             Notice::MoveFailed => "Could not move the tab. Try again.",
-            Notice::RemoteDrop if zh => "远端主机上的对话暂不支持附件",
-            Notice::RemoteDrop => "Remote conversations don’t support attachments yet.",
-            Notice::LocalAttachments if zh => "附件只能发给本机上的对话，请先移除附件",
-            Notice::LocalAttachments => "Remove local attachments before sending to a remote host.",
+            Notice::AttachmentFailed(error) => error.message(zh),
+            Notice::AttachmentsElsewhere if zh => "附件是为另一台电脑添加的，请移除后重新添加",
+            Notice::AttachmentsElsewhere => "These attachments were added for another computer. Remove them and add them again.",
             Notice::Copied(kind) => match (*kind, zh) {
                 (Copied::Picture, true) => "已复制图片",
                 (Copied::Picture, false) => "Image copied",
@@ -165,7 +168,7 @@ impl Agents {
                 (Copied::Link, false) => "Link copied",
             },
         };
-        let local_only = matches!(toast.kind, Notice::DownloadFailed(_) | Notice::Side(_) | Notice::LocalAttachments | Notice::RemoteDrop | Notice::MoveFailed | Notice::PinFailed);
+        let local_only = matches!(toast.kind, Notice::DownloadFailed(_) | Notice::Side(_) | Notice::AttachmentsElsewhere | Notice::AttachmentFailed(_) | Notice::MoveFailed | Notice::PinFailed);
         let dark = self.theme.dark;
         let c = colors(dark);
         Some(

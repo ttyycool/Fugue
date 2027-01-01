@@ -40,6 +40,13 @@ enum AgentForeground {
         return !pane.isForegroundInteractiveShell() && foregroundGroupRunsAgent(pane)
     }
 
+    /// The same for a pane on a remote host, whose processes are not this Mac's to look at: what
+    /// its server names the program, and the agent's own reports.
+    static func isRemoteAgent(_ pane: TerminalPane) -> Bool {
+        guard !pane.isClosed, pane.exited == nil else { return false }
+        return isAgentProgramName(pane.programName) || pane.statuses.values.contains { $0.state != 0 && matchesAgentHeading($0.app) }
+    }
+
     /// Whether the pane's most pressing status is a working agent: one that waits for an answer or
     /// failed comes before one that works.
     static func isAgentWorking(in pane: TerminalPane) -> Bool {

@@ -835,7 +835,7 @@ final class TerminalInputController {
     static var reportRefusedPaste: () -> Void = { NSSound.beep() }
 
     func pasteFromPasteboard() {
-        guard let host, let text = pasteboard.string(forType: .string), !text.isEmpty else { return }
+        guard let host, let text = pasteboard.string(forType: .string), !text.isEmpty else { pasteRemotePicture(); return }
         host.pane.markDesktopInteraction()
         confirmAndSendPastedText(text)
     }
@@ -991,6 +991,9 @@ final class TerminalInputController {
             }
             return
         }
+        // The agents' own key for a picture on the clipboard.
+        if !hasMarkedText(), shortcutModifiers == .control, !event.isARepeat, event.charactersIgnoringModifiers == "v",
+           canPasteRemotePicture, MainActor.assumeIsolated({ AgentForeground.isRemoteAgent(host.pane) }), pasteRemotePicture() { return }
         if !hasMarkedText() && (event.modifierFlags.contains(.control) || special.contains(event.keyCode)) {
             sendKey(event, text: event.charactersIgnoringModifiers ?? "")
             return

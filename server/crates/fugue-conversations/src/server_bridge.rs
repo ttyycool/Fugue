@@ -138,6 +138,19 @@ pub trait ServerBridge: Send + Sync + 'static {
         let (media_type, data) = crate::turn_images::fetch_base64(hash).ok_or_else(|| anyhow!("image not found: {hash}"))?;
         Ok(json!({ "hash": hash, "media_type": media_type, "data": data }))
     }
+    /// What the agent in a terminal runs, as `agent.status` answers it (`agent_status`); a remote
+    /// host's terminal is asked of its host. Blocking, as `block_transcript`.
+    fn agent_status(&self, _block_id: &str) -> Result<Value> {
+        Err(anyhow!("agent status is not supported"))
+    }
+    /// Gives a file to the agents of a machine, and returns its path there (`attachments`): of this
+    /// one, or of the remote `host` (its id). Blocking.
+    fn save_attachment(&self, host: Option<&str>, name: &str, bytes: &[u8]) -> Result<String> {
+        match host {
+            None => Ok(crate::attachments::save(name, bytes)?.to_string_lossy().into_owned()),
+            Some(host) => Err(anyhow!("not_found: no saved remote host {host}")),
+        }
+    }
     /// The remote hosts this server keeps (`remote_hosts.v1`), in their saved order, as
     /// `{id, name, kind}` (never a token or an address).
     fn remote_hosts(&self) -> Vec<Value> {

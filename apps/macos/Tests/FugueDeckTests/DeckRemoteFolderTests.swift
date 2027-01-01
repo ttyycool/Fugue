@@ -319,6 +319,73 @@ final class DeckRemoteFolderTests: XCTestCase {
         }
     }
 
+    /// What the prompt carries goes to the host first: its agent is given the paths there.
+    func testAttachmentsForARemoteAgentGoToItsHost() async throws {
+        let (server, home) = try startRemote()
+        defer { server.stop(); try? FileManager.default.removeItem(atPath: home) }
+        let (store, remote) = try await attachedStore(server)
+        defer { store.shutdownAllTransports() }
+        let notes = home + "/my notes.md"
+        // More than one request's worth.
+        let text = Data(String(repeating: "0123456789abcde\n", count: 40_000).utf8)
+        try text.write(to: URL(fileURLWithPath: notes))
+        let png = DeckTestImages.png(width: 12, height: 9)
+        let pb = NSPasteboard(name: NSPasteboard.Name("deck-remote-attach-\(UUID().uuidString)"))
+        defer { pb.releaseGlobally() }
+
+        store.beginDraft(hostID: remote, cwd: home + "/projects/web", agent: .claude)
+        XCTAssertTrue(store.composerTakesAttachments)
+        XCTAssertTrue(store.attachFiles([DeckAttachments.chip(forFile: notes)]))
+        pb.clearContents()
+        pb.setData(png, forType: .png)
+        XCTAssertTrue(store.attachFromPasteboard(pb))
+        XCTAssertEqual(store.activeContextChips.map(\.kind), [.file, .pastedImage])
+        // A folder cannot go: it leaves the composer, and the user is told.
+        XCTAssertTrue(store.attachFiles([DeckAttachments.chip(forFile: home + "/projects")]))
+        try await Server.waitUntil("the folder refused") { store.activeContextChips.count == 2 }
+        XCTAssertEqual(store.toastMessage, "文件夹无法传到远端主机，请添加文件")
+
+        // Sent at once: it waits for the files, and goes by itself.
+        store.setDraftText("look at these", for: store.activeComposerKey)
+        store.sendComposerMessage()
+        try await Server.waitUntil("sent on") { store.draftText(for: DeckStore.draftComposerKey).isEmpty }
+        XCTAssertTrue(store.contextChipsByThread[DeckStore.draftComposerKey]?.isEmpty ?? true)
+        XCTAssertTrue(store.attachmentUploads.isEmpty)
+        let sent = try XCTUnwrap(store.shownOutgoingTurn?.text)
+        XCTAssertTrue(sent.hasSuffix("look at these"), sent)
+        XCTAssertFalse(sent.contains(home), "no path of this Mac: \(sent)")
+        let paths = DeckAttachments.mentionedImagePaths(in: sent)
+        XCTAssertEqual(paths.count, 1, sent)
+        XCTAssertEqual(paths.first.flatMap { FileManager.default.contents(atPath: $0) }, png)
+        let kept = try XCTUnwrap(sent.split(separator: " ").compactMap { word -> String? in
+            let path = word.trimmingCharacters(in: CharacterSet(charactersIn: "@\"\n"))
+            return path.hasSuffix("notes.md") ? path : nil
+        }.first, sent)
+        XCTAssertEqual(FileManager.default.contents(atPath: kept), text, "whole, sent in pieces")
+        for path in paths + [kept] { try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent()) }
+    }
+
+    /// A host whose server is older than that says so, and the prompt stays.
+    func testAnOlderServerTakesNoAttachments() async throws {
+        let (server, home) = try startRemote()
+        defer { server.stop(); try? FileManager.default.removeItem(atPath: home) }
+        let (store, remote) = try await attachedStore(server)
+        defer { store.shutdownAllTransports() }
+        store.directServerFeatures[remote]?.removeAll { $0 == "attachments.v1" }
+        let image = home + "/shot.png"
+        try DeckTestImages.png(width: 4, height: 4).write(to: URL(fileURLWithPath: image))
+        // Added for an agent on this Mac, then the draft moves to the host.
+        store.beginDraft(hostID: DeckHostConfig.localMac.id, cwd: home, agent: .claude)
+        XCTAssertTrue(store.attachFiles([DeckContextChip(path: image, kind: .image)]))
+        store.updateDraftHost(remote)
+        store.setDraftText("this one", for: store.activeComposerKey)
+        XCTAssertFalse(store.composerTakesAttachments)
+        store.sendComposerMessage()
+        XCTAssertEqual(store.toastMessage, "更新 devbox 上的 Fugue Server 后，那里的对话才能添加附件")
+        XCTAssertEqual(store.draftText(for: DeckStore.draftComposerKey), "this one")
+        XCTAssertEqual(store.activeContextChips.count, 1)
+    }
+
     /// The server refuses a folder that went missing after it was checked (`require_cwd`): no
     /// terminal in its home, and Deck knows why.
     func testTheServerRefusesAMissingFolderDeckAsksFor() async throws {

@@ -1,5 +1,6 @@
 //! Clipboard actions target the pane which received the gesture.
 use super::*;
+use crate::terminal::remote_attachment::{self, UploadError};
 use std::sync::Weak;
 use std::time::Instant;
 use unicode_segmentation::UnicodeSegmentation;
@@ -106,6 +107,28 @@ pub(super) fn dropped_paths(paths: &[std::path::PathBuf], program: &str) -> Opti
     (!text.is_empty()).then_some(text)
 }
 
+/// The picture of a clipboard entry without text.
+fn picture(item: &ClipboardItem) -> Option<gpui::Image> {
+    if item.text().is_some_and(|text| !text.is_empty()) {
+        return None;
+    }
+    item.entries().iter().find_map(|entry| match entry {
+        gpui::ClipboardEntry::Image(image) => Some(image.clone()),
+        _ => None,
+    })
+}
+
+/// A picture as PNG, which every agent reads; Windows puts bitmaps on the clipboard.
+fn png(image: gpui::Image) -> Option<Vec<u8>> {
+    if image.format() == gpui::ImageFormat::Png {
+        return Some(image.bytes().to_vec());
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    let decoded = image::load_from_memory(image.bytes()).ok()?;
+    decoded.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
 impl FugueWorkspace {
     pub(super) fn clipboard_text(&self, cx: &gpui::App) -> Option<String> {
         #[cfg(feature = "visual-tests")]
@@ -127,6 +150,7 @@ impl FugueWorkspace {
             return;
         }
         let Some(text) = self.clipboard_text(cx) else {
+            self.paste_remote_picture(window, cx);
             return;
         };
         if self.panel_open() || self.filter_editing() || !matches!(self.overlay, ActiveOverlay::None) {
@@ -148,6 +172,47 @@ impl FugueWorkspace {
         };
         self.request_paste(pane, text, window, cx);
     }
+    /// A picture alone on the clipboard, for a terminal on a remote host: its
+    /// server keeps the picture and its path there is pasted, which the agents
+    /// take as the picture. False when this is not such a paste.
+    pub(super) fn paste_remote_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.paste_prompt.is_some() || self.close_prompt.is_some() || self.footer.popup.is_some()
+            || self.panel_open() || self.filter_editing() || !matches!(self.overlay, ActiveOverlay::None)
+        {
+            return false;
+        }
+        let Some((pane, client)) = self.focused_pane().filter(|p| p.accepts_input())
+            .and_then(|pane| Some((pane.clone(), pane.remote_client()?)))
+        else {
+            return false;
+        };
+        let Some(image) = cx.read_from_clipboard().and_then(|item| picture(&item)) else {
+            return false;
+        };
+        if !self.prepare_terminal_input(window, cx) {
+            return true;
+        }
+        let job = crate::remote::runtime().spawn_blocking(move || {
+            let bytes = png(image).ok_or(UploadError::Failed)?;
+            remote_attachment::upload(&client, "pasted.png", &bytes)
+        });
+        cx.spawn(async move |view, cx| {
+            let sent = job.await.unwrap_or(Err(UploadError::Failed));
+            let _ = view.update(cx, |v, cx| {
+                match sent {
+                    Ok(path) => v.deliver_paste(&pane, &path, false),
+                    Err(error) => {
+                        let text = error.message(v.prefs.language.is_chinese());
+                        v.status_toast = Some((text.into(), Instant::now()));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        true
+    }
+
     // OLE uses screen coordinates while the source window owns the pointer.
     // Mirror GPUI occlusion in the same frame as each interactive surface.
     pub(super) fn block_terminal_drop<E: gpui::ParentElement>(&self, element: E) -> E {
@@ -516,4 +581,26 @@ fn multi_file_drag_quotes_for_the_destination_shell_or_rejects_everything() {
         assert!(dropped_paths(&[paths[0].clone(), invalid.into()], "pwsh").is_none());
     }
     assert!(dropped_paths(&[], "pwsh").is_none());
+}
+
+#[cfg(test)]
+mod picture_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_picture_without_text_is_pasted_as_one_and_it_goes_as_png() {
+        let mut bmp = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(3, 2).write_to(&mut bmp, image::ImageFormat::Bmp).unwrap();
+        let shot = gpui::Image::from_bytes(gpui::ImageFormat::Bmp, bmp.into_inner());
+        let item = ClipboardItem::new_image(&shot);
+        let found = png(picture(&item).unwrap()).unwrap();
+        assert_eq!(image::guess_format(&found).unwrap(), image::ImageFormat::Png);
+        let size = image::load_from_memory(&found).unwrap();
+        assert_eq!((size.width(), size.height()), (3, 2));
+        // PNG goes as it is.
+        let same = gpui::Image::from_bytes(gpui::ImageFormat::Png, found.clone());
+        assert_eq!(png(same), Some(found));
+        assert!(picture(&ClipboardItem::new_string("copied".into())).is_none());
+        assert!(png(gpui::Image::from_bytes(gpui::ImageFormat::Bmp, vec![1, 2])).is_none());
+    }
 }

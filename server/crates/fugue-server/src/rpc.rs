@@ -851,10 +851,9 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
             }
             Ok(reply)
         }
-        // What the agent in a terminal runs (`agent_status.v1`): agy's model, reasoning level and
-        // context from what it hands its status line command, else its transcript
-        // (`fugue_conversations::agent_status`; never the screen's text); the `service_tier` a Codex runs
-        // on (`fugue_conversations::codex_speed`); `{}` for another agent.
+        // What the agent in a terminal runs (`agent_status.v1`): its model, reasoning level and
+        // context, and the `service_tier` of a Codex (`fugue_conversations::agent_status`); `{}` for
+        // an agent that does not read.
         "agent.status" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
@@ -896,6 +895,8 @@ fn dispatch(state: &Arc<ServerState>, method: &str, params: &Value) -> anyhow::R
                 .ok_or_else(|| anyhow::anyhow!("image not found: {hash}"))?;
             Ok(json!({ "hash": hash, "media_type": media_type, "data": data }))
         }
+        // A file for an agent of this machine, from a client on another one (`attachments.v1`).
+        fugue_conversations::attachments::METHOD => fugue_conversations::attachments::answer(params),
         "block.git_status" => {
             let bid = str_arg(params, "block_id")
                 .ok_or_else(|| anyhow::anyhow!("block_id required"))?;
@@ -1155,12 +1156,15 @@ fn block_transcript_with(state: &Arc<ServerState>, bid: &str, composer: bool) ->
                 result["goal_state"] = json!(merged_goal_state(Some(goal), &plain));
             }
         }
-        let usage = transcript.source_path.as_deref().and_then(|p| {
-            fugue_conversations::usage::read_usage(&transcript.source, std::path::Path::new(p))
-        });
-        if let Some(usage) = usage {
+        let log = transcript.source_path.as_deref().map(std::path::Path::new);
+        let usage = log.and_then(|log| fugue_conversations::usage::read_usage(&transcript.source, log));
+        let status = running(state, &snap, &plain, log);
+        if usage.is_some() || status.is_some() {
+            let (usage, status) = (usage.unwrap_or_default(), status.unwrap_or_default());
             result["composer"] = json!({
-                "model": usage.model,
+                "model": status.model.or(usage.model),
+                "model_label": status.label,
+                "reasoning_effort": status.effort,
                 "used": usage.context_used_tokens,
                 "window": usage.context_window_tokens,
             });
@@ -1175,22 +1179,28 @@ fn block_transcript_with(state: &Arc<ServerState>, bid: &str, composer: bool) ->
     Ok(result)
 }
 
-/// `agent.status`: agy's model, level and context (`fugue_conversations::agent_status`), Codex's speed
-/// (`fugue_conversations::codex_speed`). Read-only; blocking (it reads the agent's transcript).
+/// `agent.status`: what the agent in a terminal runs (`fugue_conversations::agent_status`).
+/// Read-only; blocking (it reads the agent's log).
 pub(crate) fn agent_status(state: &Arc<ServerState>, bid: &str) -> anyhow::Result<Value> {
     let block = state.get_block(bid).ok_or_else(|| anyhow::anyhow!("block not found: {bid}"))?;
     let snap = block.snapshot();
-    if snap.agent.as_deref() != Some("agy") && !snap.program_name.eq_ignore_ascii_case("agy") {
-        let screen = block.format_viewport(false).unwrap_or_default();
-        if let Some(tier) = fugue_conversations::codex_speed::block_service_tier(&snap, &screen) {
-            return Ok(json!({ "agent": "codex", "service_tier": tier }));
-        }
-        return Ok(json!({}));
-    }
-    let log = fugue_conversations::agent_status::agy_log(&snap);
+    let screen = block.format_viewport(false).unwrap_or_default();
+    let log = fugue_conversations::agent_status::agent_log(&snap).or_else(|| {
+        let claude = fugue_conversations::agent_status::agent_of(&snap) == Some("claude");
+        let read = claude.then(|| fugue_conversations::dual_track::extract_structured_transcript(&snap, &screen))?;
+        read.source_path.map(std::path::PathBuf::from)
+    });
+    Ok(running(state, &snap, &screen, log.as_deref()).map_or_else(|| json!({}), |status| status.to_json()))
+}
+
+fn running(
+    state: &Arc<ServerState>,
+    snap: &fugue_protocol::BlockSnapshot,
+    screen: &str,
+    log: Option<&std::path::Path>,
+) -> Option<fugue_conversations::agent_status::AgentStatus> {
     let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    let status = fugue_conversations::agent_status::agy_status(Some(&state.statusline_dir), &snap, log.as_deref(), now_ms);
-    Ok(status.to_json())
+    fugue_conversations::agent_status::status(Some(&state.statusline_dir), snap, screen, log, now_ms)
 }
 
 /// `block.deck_transcript`: Fugue Agents' own reading of a tab's conversation (the Web Shell's Deck

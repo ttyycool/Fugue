@@ -426,6 +426,10 @@ public final class DeckStore {
     @ObservationIgnored var serverFeaturesByBlockID: [String: [String]?] = [:]
     /// The `features` of the servers Deck reaches itself, by host id.
     @ObservationIgnored var directServerFeatures: [String: [String]] = [:]
+    /// Attachments on their way to a remote host, or there (`DeckStore+RemoteAttachments.swift`).
+    @ObservationIgnored var attachmentUploads: [AttachmentUploadKey: AttachmentUpload] = [:]
+    /// Composers whose prompt goes once its attachments are on their host.
+    @ObservationIgnored var attachmentSendsWaiting: Set<String> = []
     /// Each remote host's home (`server.info`), for `~` typed for that host (`DeckHostFolders`).
     public internal(set) var hostHomes: [String: DeckHostHome] = [:]
     /// Each remote host's recent folders as its server reports them (`fs.recent_dirs`).
@@ -7357,15 +7361,25 @@ public final class DeckStore {
         let key = activeComposerKey
         let rawText = draftText(for: key)
         let chips = contextChipsByThread[key] ?? []
-        // Attached files are paths on this Mac: an agent on another host could not read them.
-        if chips.contains(where: \.isAttachment), !composerTakesAttachments {
-            showToast("附件只能发给本机上的对话，请先移除附件")
-            return
+        // An agent on a remote host reads attachments there, pasted images among them.
+        let attachmentHost = chips.contains(where: \.isAttachment) ? composerAttachmentHostID : nil
+        var promptChips = chips
+        if let attachmentHost {
+            if let there = self.chips(chips, on: attachmentHost) {
+                promptChips = there
+            } else if let refusal = attachmentRefusal(hostID: attachmentHost) {
+                showToast(refusal.localizedDescription)
+                return
+            } else {
+                sendOnceAttached(chips, hostID: attachmentHost, composerKey: key, folderChecked: folderChecked)
+                return
+            }
         }
         let quotes = quotesByThread[key] ?? []
-        let prompt = formatDeckPromptWithChips(text: rawText, chips: chips)
+        let prompt = formatDeckPromptWithChips(text: rawText, chips: promptChips)
         // Pasted images are not in the text: they go to the agent on their own way (`DeckImagePaste`).
-        let pastedImages = DeckPastedImages.shared.images(for: chips)
+        let composerImages = DeckPastedImages.shared.images(for: chips)
+        let pastedImages = attachmentHost == nil ? composerImages : []
         // A quote is what the prompt is about; it is not sent on its own.
         guard !prompt.isEmpty || !pastedImages.isEmpty else { return }
         // The folder of a new session is checked on its host before anything starts: a missing
@@ -7393,7 +7407,8 @@ public final class DeckStore {
         draftsByThread.removeValue(forKey: key)
         contextChipsByThread[key] = []
         // The images go with the prompt from here; the composer no longer holds them.
-        DeckPastedImages.shared.remove(pastedImages.map(\.id))
+        DeckPastedImages.shared.remove(composerImages.map(\.id))
+        if let attachmentHost { forgetAttachmentUploads(chips, hostID: attachmentHost) }
         quotesByThread.removeValue(forKey: key)
 
         // 1. Staged Cross-Agent Handoff from an existing thread
@@ -7511,7 +7526,7 @@ public final class DeckStore {
         let shownText = Self.pendingPromptText(formatted, imageCount: pastedImages.count)
         let shownImages = Self.turnImages(pastedImages)
         // What the composer held, for 编辑 on the prompt's bubble while it has not gone yet.
-        let draft = DeckPromptDraft(text: rawText, chips: chips, quotes: quotes, images: pastedImages)
+        let draft = DeckPromptDraft(text: rawText, chips: chips, quotes: quotes, images: composerImages)
         // The agents answer `/btw` at once, beside the running turn: it is not held for a model
         // switch, does not take the switch's commands, and does not start or restart "working".
         let sideQuestion = DeckPromptDelivery.sideQuestion(formatted, cli: composerCLI)

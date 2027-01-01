@@ -3585,6 +3585,14 @@ impl FugueWorkspace {
                     cx.stop_propagation();
                     return;
                 }
+                // An agent on a remote host would look for the picture on the
+                // clipboard of its own computer.
+                if chord == "ctrl-v" && !ev.is_held && self.focused_pane().is_some_and(|p| p.is_deck_agent())
+                    && self.paste_remote_picture(window, cx)
+                {
+                    cx.stop_propagation();
+                    return;
+                }
                 self.forward_terminal_key(ev, crate::shortcuts::shell_editing_key(&chord), cx);
             }
             ActiveOverlay::AppMenu(..)

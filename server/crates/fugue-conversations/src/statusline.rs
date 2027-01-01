@@ -186,7 +186,8 @@ fn normalize_antigravity_model_key(raw: &str) -> String {
     tokens.join(" ")
 }
 
-fn claude_model_family(raw: &str) -> Option<&'static str> {
+/// The family a Claude model's id or title names (`opus`), when it names one.
+pub(crate) fn claude_model_family(raw: &str) -> Option<&'static str> {
     let mut cleaned = raw.trim();
     if cleaned.ends_with(']') {
         if let Some(open) = cleaned.rfind('[') {

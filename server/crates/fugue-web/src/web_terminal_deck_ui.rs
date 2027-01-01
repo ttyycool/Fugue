@@ -22,9 +22,9 @@
 //!   AskUserQuestion answered in its picker (`DeckClaudeQuestion`); Cursor's, Codex's, TRAE's and
 //!   Antigravity's pickers through `deck_cards::answer_picker`.
 //! - `deckMentions {pane, query}`: files and folders for `@` (`DeckMentionIndex`).
-//! - `deckUpload {name, data}`: an attachment saved on this Mac, its path for `@path`. Saved in
-//!   the page's own folder (`uploads_dir`), kept a week: the conversation shows an image from
-//!   there (`deck_images`) for as long, also after a reload.
+//! - `deckUpload {pane|host, name, data}`: an attachment saved on the machine of its agent, its path
+//!   there for `@path`. Kept a week in a folder of its own (`attachments`): the conversation shows
+//!   an image from there (`deck_images`) for as long, also after a reload.
 //! - `deckGit`, `deckFiles {path}`, `deckFile {path}`: the side panel's Changes, Files, Preview
 //!   (`deckFile` also takes an absolute or `~/…` path, `file_target`). Web pages, HTML, PDF, SVG,
 //!   video and audio are previewed on the preview origin instead (`deckPreview`, `preview`).
@@ -37,6 +37,7 @@ use super::{remote, same_page_id, NavOutcome, WebTerminalState};
 use axum::http::StatusCode;
 use fugue_conversations::agent_screen::{agent_id, input_text, shown_rows, within_box};
 use fugue_conversations::dual_track;
+use fugue_conversations::attachments;
 use fugue_conversations::folder_wait::within;
 use fugue_protocol::{BlockSnapshot, SessionSnapshot};
 use serde_json::{json, Value};
@@ -46,9 +47,8 @@ use std::time::{Duration, Instant};
 
 /// The longest first prompt a launch takes, in characters (`deckSend`'s limit).
 const PROMPT_MAX: usize = 32_000;
-/// The largest attachment, in bytes (decoded), and the largest request body that carries one.
-const UPLOAD_MAX: usize = 12 * 1024 * 1024;
-pub(super) const BODY_MAX: usize = UPLOAD_MAX / 3 * 4 + 64 * 1024;
+/// The largest request body that carries an attachment.
+pub(super) const BODY_MAX: usize = attachments::MAX_BYTES / 3 * 4 + 64 * 1024;
 /// A prompt's request: 32,000 characters of up to 4 bytes, escaped.
 const PROMPT_BODY_MAX: usize = 192 * 1024;
 
@@ -86,7 +86,7 @@ pub(super) fn perform(state: &WebTerminalState, request: &Value) -> Option<NavOu
         "deckQueue" => queue(state, request),
         "deckAnswer" => answer(state, request),
         "deckMentions" => mentions(state, request),
-        "deckUpload" => upload(request),
+        "deckUpload" => upload(state, request),
         "deckGit" => at_folder(state, request, GIT_WAIT, git_changes),
         "deckFiles" => {
             let path = field(request, "path").to_string();
@@ -280,39 +280,11 @@ fn info(state: &WebTerminalState, request: &Value) -> NavOutcome {
     };
     let agent = agent_id(&block);
     let mut out = json!({ "agent": agent });
-    let transcript = state.bridge.block_transcript(&block.block_id).unwrap_or(Value::Null);
-    let log = transcript.get("source_path").and_then(Value::as_str).map(PathBuf::from);
     let local = !remote::is_remote_id(&block.block_id);
-    if let Some(log) = log.filter(|_| local) {
-        if agent == "agy" {
-            let status = agy_status(state, &block, Some(&log));
-            if let Some(model) = &status.model {
-                out["model"] = json!(model);
-            }
-            if let Some(effort) = &status.effort {
-                out["effort"] = json!(effort);
-            }
-            if let Some(context) = status.context_json() {
-                out["context"] = context;
-            }
-        }
-        let tail = if agent == "agy" { String::new() } else { read_tail(&log, 512 * 1024) };
-        let usage = match agent.as_str() {
-            "claude" => claude_usage(&tail),
-            "agy" => None,
-            _ => codex_usage(&tail),
-        };
-        if let Some(u) = usage {
-            if let Some(model) = u.model {
-                out["model"] = json!(model);
-            }
-            if let Some(effort) = u.effort {
-                out["effort"] = json!(effort);
-            }
-            if u.used > 0 {
-                out["context"] = json!({ "used": u.used, "window": u.window });
-            }
-        }
+    // A remote host whose server is older names less, or nothing.
+    if let Ok(Value::Object(status)) = state.bridge.agent_status(&block.block_id) {
+        let shown = ["model", "model_label", "effort", "context"];
+        out.as_object_mut().expect("an object").extend(status.into_iter().filter(|(key, _)| shown.contains(&key.as_str())));
     }
     if agent == "claude" {
         let screen = state.bridge.capture_viewport(&block.block_id, false).unwrap_or_default();
@@ -350,91 +322,6 @@ fn folder_info(agent: &str, dir: &Path) -> Value {
 
 pub(super) fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
-}
-
-pub(super) fn read_tail(path: &Path, max: u64) -> String {
-    use std::io::{Read, Seek, SeekFrom};
-    let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
-    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
-    let _ = f.seek(SeekFrom::Start(len.saturating_sub(max)));
-    let mut buf = Vec::new();
-    let _ = f.take(max).read_to_end(&mut buf);
-    let text = String::from_utf8_lossy(&buf).into_owned();
-    // The first line may be cut.
-    if len > max {
-        text.split_once('\n').map(|(_, rest)| rest.to_string()).unwrap_or_default()
-    } else {
-        text
-    }
-}
-
-#[derive(Debug, PartialEq)]
-struct Usage {
-    model: Option<String>,
-    effort: Option<String>,
-    used: u64,
-    window: u64,
-}
-
-/// Claude Code's context (`DeckLocalTrackAReader.contextUsage`): the newest assistant record of
-/// the main thread with `usage`, input and cache and output summed; its window 1M for a `[1m]`
-/// model, a model from Opus / Sonnet / Fable 5 on, or usage past 200K, else 200K.
-fn claude_usage(log: &str) -> Option<Usage> {
-    for line in log.lines().rev() {
-        let Ok(rec) = serde_json::from_str::<Value>(line) else { continue };
-        if rec.get("type").and_then(Value::as_str) != Some("assistant") || rec.get("isSidechain").and_then(Value::as_bool) == Some(true) {
-            continue;
-        }
-        let Some(usage) = rec.pointer("/message/usage") else { continue };
-        let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
-        let used = n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens") + n("output_tokens");
-        let model = rec.pointer("/message/model").and_then(Value::as_str).map(String::from).filter(|m| !m.starts_with('<'));
-        let window = fugue_conversations::usage::claude_context_window(model.as_deref(), used as i64) as u64;
-        return Some(Usage { model, effort: None, used, window });
-    }
-    None
-}
-
-
-/// Codex / TRAE rollouts: the last `token_count` (`last_token_usage.total_tokens` of
-/// `model_context_window`) and the last `turn_context`'s model and effort.
-fn codex_usage(log: &str) -> Option<Usage> {
-    let (mut model, mut effort, mut used, mut window) = (None, None, 0u64, 0u64);
-    for line in log.lines().rev() {
-        let Ok(rec) = serde_json::from_str::<Value>(line) else { continue };
-        let payload = rec.get("payload").unwrap_or(&Value::Null);
-        let kind = rec.get("type").and_then(Value::as_str).unwrap_or("");
-        if used == 0 && payload.get("type").and_then(Value::as_str) == Some("token_count") {
-            if let Some(info) = payload.get("info").filter(|i| !i.is_null()) {
-                used = info.pointer("/last_token_usage/total_tokens").and_then(Value::as_u64).unwrap_or(0);
-                window = info.get("model_context_window").and_then(Value::as_u64).unwrap_or(0);
-            }
-        }
-        if model.is_none() && kind == "turn_context" {
-            model = payload.get("model").and_then(Value::as_str).map(String::from);
-            effort = payload.get("effort").and_then(Value::as_str).map(String::from);
-        }
-        if used > 0 && model.is_some() {
-            break;
-        }
-    }
-    (model.is_some() || used > 0).then_some(Usage { model, effort, used, window })
-}
-
-/// What the agy in `block` runs (`agent_status`): its status line report, else its transcript
-/// (`log`, found from its process when None).
-pub(super) fn agy_status(state: &WebTerminalState, block: &BlockSnapshot, log: Option<&Path>) -> fugue_conversations::agent_status::AgyStatus {
-    let dir = state.statusline_dir.read().clone();
-    let found;
-    let log = match log {
-        Some(log) => Some(log),
-        None => {
-            found = fugue_conversations::agent_status::agy_log(block);
-            found.as_deref()
-        }
-    };
-    let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    fugue_conversations::agent_status::agy_status(dir.as_deref(), block, log, now_ms)
 }
 
 /// Claude Code's permission mode from its status line (`DeckPermissionModes.detect`); None when
@@ -1091,62 +978,27 @@ fn mentions_in(dir: &Path, query: &str) -> NavOutcome {
     NavOutcome::with(json!({ "items": items }))
 }
 
-/// An attachment from the page, saved under the temporary folder (as Deck's pasted images are),
-/// removed after an hour.
-fn upload(request: &Value) -> NavOutcome {
+/// A file from the page for the agent of `pane`, or for one about to start on `host`: kept on the
+/// machine that agent runs on (`fugue_conversations::attachments`).
+fn upload(state: &WebTerminalState, request: &Value) -> NavOutcome {
     use base64::Engine;
     let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(field(request, "data")) else { return bad("request") };
     if bytes.is_empty() {
         return bad("request");
     }
-    if bytes.len() > UPLOAD_MAX {
+    if bytes.len() > attachments::MAX_BYTES {
         return NavOutcome::failure("size", StatusCode::PAYLOAD_TOO_LARGE);
     }
-    let dir = uploads_dir();
-    if std::fs::create_dir_all(&dir).is_err() {
-        return NavOutcome::failure("save", StatusCode::CONFLICT);
-    }
-    prune(&dir, UPLOADS_KEPT);
-    let name = safe_name(field(request, "name"));
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    let sub = dir.join(format!("{stamp:x}-{:04x}", rand_u16()));
-    let path = sub.join(name);
-    if std::fs::create_dir_all(&sub).is_err() || std::fs::write(&path, &bytes).is_err() {
-        return NavOutcome::failure("save", StatusCode::CONFLICT);
-    }
-    NavOutcome::with(json!({ "path": path.to_string_lossy() }))
-}
-
-/// Where `deckUpload` saves the composer's attachments. Not Fugue Agents' FugueDeck-pasted, which
-/// the Mac app empties at launch and where its own pasted images last five minutes: the agent may
-/// read an `@path` again later in its turn, and the conversation shows the image from here.
-pub(super) fn uploads_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join("FugueWeb-pasted")
-}
-
-/// How long an upload stays (removed by the next upload after that).
-const UPLOADS_KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
-
-fn rand_u16() -> u16 {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
-    (nanos ^ std::process::id()) as u16
-}
-
-/// A file name with no folders and nothing a shell or `@path` would trip on.
-fn safe_name(name: &str) -> String {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
-    let clean: String = base.chars().map(|c| if c.is_alphanumeric() || "._-".contains(c) { c } else { '-' }).take(80).collect();
-    let clean = clean.trim_start_matches('.').to_string();
-    if clean.is_empty() { "pasted.png".into() } else { clean }
-}
-
-fn prune(dir: &Path, age: Duration) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d > age);
-        if old {
-            let _ = std::fs::remove_dir_all(e.path());
-        }
+    let host = match field(request, "pane") {
+        "" => Some(field(request, "host").to_string()).filter(|h| !h.is_empty() && h != "local"),
+        _ => match pane_block(state, request) {
+            Ok(block) => remote::host_of(&block.block_id).map(String::from),
+            Err(gone) => return gone,
+        },
+    };
+    match state.bridge.save_attachment(host.as_deref(), field(request, "name"), &bytes) {
+        Ok(path) => NavOutcome::with(json!({ "path": path })),
+        Err(err) => super::more::refusal(&err).unwrap_or_else(|| NavOutcome::failure("save", StatusCode::CONFLICT)),
     }
 }
 
@@ -1306,41 +1158,6 @@ mod tests {
     }
 
     #[test]
-    fn claude_usage_reads_the_newest_main_thread_record() {
-        let log = [
-            json!({ "type": "assistant", "message": { "model": "claude-sonnet-4-5", "usage": { "input_tokens": 10, "output_tokens": 5 } } }),
-            json!({ "type": "assistant", "message": { "model": "claude-opus-5-5", "usage": { "input_tokens": 1000, "cache_read_input_tokens": 50_000, "cache_creation_input_tokens": 2000, "output_tokens": 300 } } }),
-            json!({ "type": "assistant", "isSidechain": true, "message": { "model": "claude-haiku-4-5", "usage": { "input_tokens": 9 } } }),
-            json!({ "type": "user", "message": { "content": "hi" } }),
-        ]
-        .iter()
-        .map(Value::to_string)
-        .collect::<Vec<_>>()
-        .join("\n");
-        let u = claude_usage(&log).unwrap();
-        assert_eq!(u, Usage { model: Some("claude-opus-5-5".into()), effort: None, used: 53_300, window: 1_000_000 });
-        let small = json!({ "type": "assistant", "message": { "model": "claude-sonnet-4-5", "usage": { "input_tokens": 10 } } }).to_string();
-        assert_eq!(claude_usage(&small).unwrap().window, 200_000);
-        assert!(fugue_conversations::usage::claude_has_big_context("claude-sonnet-4-5[1m]"));
-        assert!(!fugue_conversations::usage::claude_has_big_context("claude-haiku-4-5"));
-        assert!(claude_usage("").is_none());
-    }
-
-    #[test]
-    fn codex_usage_reads_the_last_token_count_and_turn_context() {
-        let log = [
-            json!({ "type": "turn_context", "payload": { "model": "gpt-5.1-codex", "effort": "medium" } }),
-            json!({ "type": "event_msg", "payload": { "type": "token_count", "info": { "last_token_usage": { "total_tokens": 42_000 }, "model_context_window": 272_000 } } }),
-            json!({ "type": "event_msg", "payload": { "type": "token_count", "info": null } }),
-        ]
-        .iter()
-        .map(Value::to_string)
-        .collect::<Vec<_>>()
-        .join("\n");
-        assert_eq!(codex_usage(&log).unwrap(), Usage { model: Some("gpt-5.1-codex".into()), effort: Some("medium".into()), used: 42_000, window: 272_000 });
-    }
-
-    #[test]
     fn permission_mode_follows_claude_codes_status_line() {
         assert_eq!(permission_mode("> \n  ⏵⏵ bypass permissions on (shift+tab to cycle)"), Some("bypass"));
         assert_eq!(permission_mode("> \n  ⏸ plan mode on (shift+tab to cycle)"), Some("plan"));
@@ -1428,7 +1245,5 @@ mod tests {
         assert!(inside(&tmp, "../etc/passwd").is_none());
         assert!(inside(&tmp, "/etc/passwd").is_none());
         std::fs::remove_dir_all(&tmp).unwrap();
-        assert_eq!(safe_name("../../x y.png"), "x-y.png");
-        assert_eq!(safe_name(".."), "pasted.png");
     }
 }

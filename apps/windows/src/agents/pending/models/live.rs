@@ -84,6 +84,38 @@ fn footer(program: &str, screen: &str) -> Option<Reading> {
         _ => None,
     }
 }
+/// What runs, first as the agent's own line on the screen names it, then as its
+/// server reads it. agy's line is whatever the user's command prints, so its
+/// server's reading goes first once it names the level too (an older one does not).
+fn running(
+    selected: Preset,
+    screen: &str,
+    state: &crate::terminal::transcript::composer::Snapshot,
+    models: &[Model],
+    command: Option<&str>,
+) -> Option<Reading> {
+    let shown = || footer(selected.id, screen);
+    let served = || {
+        let id = state.model.as_ref()?;
+        // Claude Code's settings add `[1m]` to an id, its log does not.
+        let bare = |id: &str| id.split('[').next().unwrap_or(id).to_ascii_lowercase();
+        let offered = || models.iter().filter(|m| m.agent == selected && m.command_id() == command);
+        let known = offered()
+            .find(|m| m.id.eq_ignore_ascii_case(id))
+            .or_else(|| offered().find(|m| bare(&m.id) == bare(id)));
+        Some(Reading {
+            model: known
+                .map(|m| m.label.clone())
+                .or_else(|| state.model_label.clone())
+                .unwrap_or_else(|| id.clone()),
+            effort: state.effort.clone(),
+        })
+    };
+    if selected.id == "agy" && state.effort.is_some() {
+        return served().or_else(shown);
+    }
+    shown().or_else(served)
+}
 fn token(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 200
@@ -504,22 +536,8 @@ impl Agents {
         }
         let live = self.pending.running.get_mut(&key).unwrap();
         let state = &self.thread.snapshot;
-        let actual = footer(selected.id, &self.screen.text).or_else(|| {
-            state.model.as_ref().map(|id| {
-                let model = live
-                    .tab
-                    .options
-                    .models
-                    .iter()
-                    .find(|m| m.agent == selected && m.command_id() == live.tab.options.commands.running.as_deref()
-                        && m.id.eq_ignore_ascii_case(id))
-                    .map_or_else(|| id.clone(), |m| m.label.clone());
-                Reading {
-                    model,
-                    effort: state.effort.clone(),
-                }
-            })
-        });
+        let options = &live.tab.options;
+        let actual = running(selected, &self.screen.text, state, &options.models, options.commands.running.as_deref());
         if let Some(r) = actual {
             let changed = live.read.as_ref() != Some(&r);
             let expected = live.tab.options.selected(selected).is_some_and(|m| {
@@ -775,6 +793,40 @@ mod tests {
         let mut automatic = None;
         reconcile_tier(&mut automatic, &models[5]);
         assert!(automatic.is_none());
+    }
+
+    /// What a remote host's server reads stands for what the screen does not say:
+    /// Claude Code names neither its model nor its level there.
+    #[test]
+    fn a_servers_reading_is_named_as_the_models_are_and_keeps_its_level() {
+        let preset = |id: &str| PRESETS.into_iter().find(|p| p.id == id).unwrap();
+        let state = |model: &str, label: Option<&str>, effort: Option<&str>| {
+            crate::terminal::transcript::composer::Snapshot {
+                model: Some(model.into()),
+                model_label: label.map(Into::into),
+                effort: effort.map(Into::into),
+                ..Default::default()
+            }
+        };
+        let read = |id: &str, screen: &str, state: &_, models: &[Model]| {
+            running(preset(id), screen, state, models, None).map(|r| (r.model, r.effort))
+        };
+        let claude = state("claude-opus-9-1", Some("Opus 9.1"), Some("xhigh"));
+        assert_eq!(read("claude", "", &claude, &[]), Some(("Opus 9.1".into(), Some("xhigh".into()))));
+        // The list's own name goes first, also for an id that `[1m]` was added to.
+        let mut offered = Model::fallback(preset("claude"));
+        (offered.id, offered.label) = ("claude-opus-9-1[1m]".into(), "Opus 9.1 (1M)".into());
+        assert_eq!(read("claude", "", &claude, &[offered]).unwrap().0, "Opus 9.1 (1M)");
+        // An older server names only the id.
+        assert_eq!(read("claude", "", &state("claude-opus-9-1", None, None), &[]), Some(("claude-opus-9-1".into(), None)));
+        // agy's line is the user's own; its server knows better once it names the level.
+        let line = "─────────────\n> \n─────────────\nGemini Neon (High) | repo";
+        assert_eq!(read("agy", line, &state("Gemini Neon", None, Some("xhigh")), &[]).unwrap().1.as_deref(), Some("xhigh"));
+        assert_eq!(read("agy", line, &state("gemini-4-neon-xhigh", None, None), &[]).unwrap().1.as_deref(), Some("high"));
+        // Codex's footer follows a switch at once.
+        let codex = state("gpt-test", None, Some("low"));
+        assert_eq!(read("codex", "› \n────\n GPT Test xhigh · ~/repo", &codex, &[]), Some(("GPT Test".into(), Some("xhigh".into()))));
+        assert_eq!(read("codex", "", &codex, &[]), Some(("gpt-test".into(), Some("low".into()))));
     }
 
     #[test]

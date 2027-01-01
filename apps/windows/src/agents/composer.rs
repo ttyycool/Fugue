@@ -690,7 +690,7 @@ impl Composer {
         if dest.agent.is_some()
             || d.pending
             || d.line.composition_id().is_some()
-            || (!d.chips.is_empty() && !d.has_content(dest.key.host.is_none()))
+            || (!d.chips.is_empty() && !d.has_content(dest.key.host))
         {
             return None;
         }
@@ -917,13 +917,12 @@ impl Agents {
         };
         if !stop
             && !resume
-            && dest.key.host.is_some()
             && self
                 .composer
                 .draft()
-                .is_some_and(Draft::has_local_attachments)
+                .is_some_and(|d| d.has_attachments_elsewhere(dest.key.host))
         {
-            self.local_attachment_notice(cx);
+            self.attachments_elsewhere_notice(cx);
             return;
         }
         let Some(agent) = dest.agent.clone() else {
@@ -944,7 +943,7 @@ impl Agents {
         if !stop && d.held_text().is_some() {
             return;
         }
-        if !stop && !resume && !d.has_content(dest.key.host.is_none()) {
+        if !stop && !resume && !d.has_content(dest.key.host) {
             return;
         }
         if !stop && !resume && self.pending.switches.staged.is_some() {
@@ -1587,8 +1586,7 @@ impl Agents {
             && !d.side.writing()
             && !self.switching_permission()
             && !self.thread.terminal_blocked()
-            && (d.has_content(dest.key.host.is_none())
-                || (dest.key.host.is_some() && d.has_local_attachments()))
+            && (d.has_content(dest.key.host) || d.has_attachments_elsewhere(dest.key.host))
             && d.line.composition_id().is_none()
             && self.pending_tab().is_none_or(|t| t.can_send())
             && (switching.is_none() || (!self.thread.snapshot.gated

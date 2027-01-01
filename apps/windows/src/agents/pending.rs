@@ -141,7 +141,7 @@ pub(super) struct Tab {
     row: Row,
     pub(super) initial_draft: bool,
     custom_title: Option<String>,
-    client: Weak<FugueClient>,
+    pub(super) client: Weak<FugueClient>,
     session: Option<String>,
     pub(super) host_name: Option<String>,
     selected: Preset,

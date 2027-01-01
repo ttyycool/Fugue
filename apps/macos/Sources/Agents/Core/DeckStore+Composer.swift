@@ -138,20 +138,20 @@ extension DeckStore {
         return prompt.id
     }
 
-    /// Whether files on this Mac can go with the prompt: the conversation (or the new one) is
-    /// on this Mac, not on a remote host or a terminal Fugue runs there.
+    /// Whether files on this Mac can go with the prompt: its agent is on this Mac, or on a
+    /// connected remote host whose server keeps them (`DeckStore+RemoteAttachments.swift`).
     public var composerTakesAttachments: Bool {
-        guard effectiveComposerIsLocal else { return false }
-        return !hasActiveThread || activeThreadIsLocal
+        composerAttachmentHostID.map { attachmentRefusal(hostID: $0) == nil } ?? true
     }
 
     /// Adds pasted, dropped or picked files to the prompt. Returns false (nothing attached) when
-    /// the conversation is on another host; the caller then lets the paste through as text.
+    /// the conversation's host takes none; the caller then lets the paste through as text.
     @discardableResult
     public func attachFiles(_ chips: [DeckContextChip]) -> Bool {
         guard !chips.isEmpty else { return false }
-        guard composerTakesAttachments else {
-            showToast("远端主机上的对话暂不支持附件")
+        let host = composerAttachmentHostID
+        if let refusal = host.flatMap({ attachmentRefusal(hostID: $0) }) {
+            showToast(refusal.localizedDescription)
             return false
         }
         let key = activeComposerKey
@@ -160,6 +160,7 @@ extension DeckStore {
         guard !added.isEmpty else { return true }
         list.append(contentsOf: added)
         contextChipsByThread[key] = list
+        if let host { added.forEach { uploadAttachment($0, hostID: host, composerKey: key) } }
         composerFocusRequest &+= 1
         return true
     }

@@ -175,13 +175,13 @@ fn screen_facts(state: &WebTerminalState, request: &Value) -> NavOutcome {
     }
     // agy: what it hands its status line command, else its transcript (`agent_status`); never the
     // status line's text, which is whatever the user's command prints.
-    if agent == "agy" && !remote::is_remote_id(&block.block_id) {
-        let status = super::deck_ui::agy_status(state, &block, None);
-        if let Some(model) = status.model {
-            out["running"] = match status.effort {
-                Some(effort) => json!({ "model": model, "effort": effort }),
-                None => json!({ "model": model }),
-            };
+    if agent == "agy" {
+        let status = state.bridge.agent_status(&block.block_id).unwrap_or_default();
+        if status["model"].is_string() {
+            out["running"] = json!({ "model": status["model"] });
+            if status["effort"].is_string() {
+                out["running"]["effort"] = status["effort"].clone();
+            }
         }
     }
     if let Some(list) = block.activity.as_ref().and_then(|a| a.todos.as_ref()).filter(|t| t.total > 0) {

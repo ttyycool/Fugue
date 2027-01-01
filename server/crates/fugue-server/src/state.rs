@@ -108,6 +108,8 @@ pub const SERVER_FEATURES: &[&str] = &[
     fugue_conversations::agent_queue::FEATURE,
     // `block.read_bytes`: any file of this machine, in base64 pieces (`rpc::read_file_bytes`).
     "file_bytes.v1",
+    // `attachment.save`: a file another machine gives to an agent of this one.
+    fugue_conversations::attachments::FEATURE,
     // `agent.catalog`, `agent.launch`, `agent.integrations.*` (`agent_launch/`).
     crate::agent_launch::FEATURE,
     // `agent.resume_by_hand {block_id}` (`agent_launch/claude_setup`).
@@ -3890,6 +3892,10 @@ impl ServerBridge for StateBridge {
 
     fn deck_transcript(&self, block_id: &str, params: &serde_json::Value) -> Result<serde_json::Value> {
         crate::rpc::deck_transcript(&self.0, block_id, params)
+    }
+
+    fn agent_status(&self, block_id: &str) -> Result<serde_json::Value> {
+        crate::rpc::agent_status(&self.0, block_id)
     }
 
     fn capture_viewport(&self, block_id: &str, trim: bool) -> Result<String> {

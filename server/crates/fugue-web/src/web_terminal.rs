@@ -191,8 +191,6 @@ pub struct WebTerminalState {
     /// The installed agents the pane picker offers (`agents`).
     launchers: Mutex<agents::LauncherCache>,
     /// The Feishu bridge this web terminal belongs to, for the menus' Feishu items (`feishu`).
-    /// Where the agents' status line reports are kept (`agent_status`).
-    statusline_dir: RwLock<Option<PathBuf>>,
     feishu: OnceLock<std::sync::Weak<dyn feishu::FeishuItems>>,
     /// The relays the pages made and clients told of (`relay.note`), newest first (`relay`:
     /// Return Findings finds a pane's partner).
@@ -245,7 +243,6 @@ impl WebTerminalState {
             mobile_modes: Mutex::new(HashMap::new()),
             next_conn: AtomicU64::new(1),
             launchers: Mutex::new(agents::LauncherCache::default()),
-            statusline_dir: RwLock::new(None),
             feishu: OnceLock::new(),
             images: deck_images::Images::default(),
             relays: Mutex::new(Vec::new()),
@@ -256,10 +253,6 @@ impl WebTerminalState {
     /// The preview origin's state (its listener, the server's own ports, the relay's preview port).
     pub fn preview(&self) -> &preview::PreviewState {
         &self.preview
-    }
-
-    pub fn set_statusline_dir(&self, dir: Option<PathBuf>) {
-        *self.statusline_dir.write() = dir;
     }
 
     /// The Feishu bot whose items the pages show (set once, as the bot's service starts; the

@@ -32,6 +32,7 @@ mod alt_history;
 pub(crate) mod transcript;
 pub(crate) mod agent_prompt;
 pub(crate) mod workspace;
+pub(crate) mod remote_attachment;
 pub(crate) mod remote_file;
 use fugue_protocol::PtySizePayload;
 use crate::config::CursorStyle;

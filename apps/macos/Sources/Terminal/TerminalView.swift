@@ -1418,6 +1418,7 @@ final class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations,
             return action == .reset ? canResetTerminal : contextWorkspace != nil
         case #selector(copy(_:)): return selectionText().map { !$0.isEmpty } ?? false
         case #selector(paste(_:)): return pane.acceptsInput && (inputController.pasteboard.string(forType: .string).map { !$0.isEmpty } ?? false)
+            || inputController.canPasteRemotePicture
         case #selector(revealLinkInFinder(_:)), #selector(copyLinkAddress(_:)):
             guard let item = item as? NSMenuItem, inputController.canUseLink,
                   let context = item.representedObject as? TerminalInputController.MenuLink,

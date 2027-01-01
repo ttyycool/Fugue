@@ -903,7 +903,7 @@ var WEB_ZH={'Show more':'显示更多','Speed':'速度','Speed needs Codex on Fu
   'Close Pane':'关闭窗格','Close Session':'关闭会话','Close Session “{0}”':'关闭会话「{0}」','Close Tab':'关闭标签页',
   'Close This Tab':'关闭当前标签页','Commands…':'命令…','Commands… (clears the field first)':'命令…（先清空输入框）','Connect to a Remote Fugue Server':'连接远端 Fugue Server',
   'Connecting…':'正在连接…','Context handoff':'上下文交接','Context used {0} / {1} ({2}%)':'上下文已用 {0} / {1}（{2}%）','Context used {0} tokens':'上下文已用 {0} tokens',
-  'Conversations on a remote host take no attachments yet':'远端主机上的对话暂不支持附件','Copy Link':'复制链接','Copy Web Shell Link':'复制 Web Shell 链接','Copy Working Directory':'复制工作目录',
+  'Conversations on {0} take attachments once its Fugue Server is updated':'更新 {0} 上的 Fugue Server 后，那里的对话才能添加附件','Copy Link':'复制链接','Copy Web Shell Link':'复制 Web Shell 链接','Copy Working Directory':'复制工作目录',
   'Copy path':'复制路径','Could not read the changes':'读不到变更','Could not start the agent':'没能启动 Agent','Creates a new session and opens its first agent tab':'创建全新工作区 Session 并自动打开首个 Agent 选择标签',
   'Current':'当前','Default':'默认','Double-click to name the new tab':'双击可自定义新标签名称','Double-click to rename this conversation':'双击可重命名当前对话',
   'Edit':'编辑','Edit Host…':'编辑主机…','Enter a Path…':'输入路径…','Files':'Files',
@@ -5969,7 +5969,7 @@ function sentQuoteCard(q){
   draw();return card;
 }
 // An image the composer uploaded goes to the agent as `@<its temporary path>` (the server's
-// deck_ui::uploads_dir, …/FugueWeb-pasted/…): the prompt's bubble shows the image (imageStrip), not
+// attachments::dir, …/FugueWeb-pasted/…): the prompt's bubble shows the image (imageStrip), not
 // the path; the copied text keeps it.
 var UPLOAD_REF=/(^|\s)@(?:"([^"\n]*\/FugueWeb-pasted\/[^"\n]+)"|(\S*\/FugueWeb-pasted\/\S+))/g;
 function withoutUploads(text){
@@ -8252,7 +8252,9 @@ function effortOf(t,th,d,inf,noPending){
   else if(ap&&ap.effort&&Date.now()-ap.at<20000)cur0=ap.effort;
   else if(r&&r.effort)cur0=r.effort;
   else if(id==='claude'){var turns=t&&t.turns||[],pk=comp.picked&&comp.picked[pane];for(var i=turns.length-1;i>=0;i--){if(turns[i].effort){cur0=turns[i].effort;break;}}
-    if(pk&&pk.effort&&(!cur0||pk.after===lastTurn(t)))cur0=pk.effort;}
+    if(pk&&pk.effort&&(!cur0||pk.after===lastTurn(t)))cur0=pk.effort;
+    // None in the turns (a remote host's older log): what its server reads.
+    if(!cur0)cur0=inf.effort||null;}
   else cur0=inf.effort||null;
   var m=catalogModel(th,noPending?appliedModel(th,inf):curModelName(th,inf));
   if(!m)return cur0;if(!m.efforts||!m.efforts.length)return null;
@@ -8553,13 +8555,13 @@ function handoffPrompt(th,text,carry){
 // for an agent that has them, and not over a draft being typed.
 function plusMenu(){
   var inf=info(),changed=inf.changed||[],empty=!ta.value.trim(),th=threadOf(cur),d=pendingTab(cur);
-  var cmds=(inf.commands||[]).length||(d&&slashFor(d.agent).length),remote=th?!!th.s.host:!!(d&&d.host);
+  var cmds=(inf.commands||[]).length||(d&&slashFor(d.agent).length),none=!takesFiles(th,d);
   function it(g,label,run,extra){return Object.assign({icon:svg(g,13),label:T(label),run:run},extra||{});}
   var refs=changed.slice(0,40).map(function(f){return {label:f,run:function(){addRef(f,false);}};});
   if(changed.length)refs.unshift({label:fmt('Reference all ({0})',changed.length),run:function(){changed.forEach(function(f){addRef(f,false);});}},'-');
-  var items=ui.phone?[it('photo','Photo Library',function(){pickFiles('image/*');},{disabled:remote}),it('camera','Take Photo',function(){pickFiles('image/*','environment');},{disabled:remote}),
-    it('clip','Choose Files',function(){pickFiles();},{disabled:remote}),'-',it('at','Reference a File or Folder…',function(){insertTrigger('@');})]
-    :[it('at','Reference a File or Folder…',function(){insertTrigger('@');}),it('clip','Add Images or Files…',function(){pickFiles();},{disabled:remote})];
+  var items=ui.phone?[it('photo','Photo Library',function(){pickFiles('image/*');},{disabled:none}),it('camera','Take Photo',function(){pickFiles('image/*','environment');},{disabled:none}),
+    it('clip','Choose Files',function(){pickFiles();},{disabled:none}),'-',it('at','Reference a File or Folder…',function(){insertTrigger('@');})]
+    :[it('at','Reference a File or Folder…',function(){insertTrigger('@');}),it('clip','Add Images or Files…',function(){pickFiles();},{disabled:none})];
   if(changed.length)items.push(it('plusminus','Files Changed This Session',null,{submenu:refs}));
   if(cmds){items.push('-');items.push(it('slashc',empty?'Commands…':'Commands… (clears the field first)',function(){ta.value='';insertTrigger('/');},{disabled:!empty}));}
   return items;
@@ -8603,11 +8605,13 @@ function installDrop(){
   mainEl.addEventListener('dragover',function(e){if(!dragHasFiles(e)||e.defaultPrevented)return;e.preventDefault();try{e.dataTransfer.dropEffect='none';}catch(_e){P.log('deck:drop',_e);}});
   mainEl.addEventListener('drop',function(e){if(dragHasFiles(e)&&!e.defaultPrevented)e.preventDefault();});
 }
-// Attachments go up to the server's Mac and reach the agent as `@path` (DeckAttachments): a
-// conversation on a remote host takes none, as in Deck.
+// Attachments go to the machine the agent runs on and reach it as `@path` (DeckAttachments): this
+// server's, or a remote host's whose server takes them (the tree's host's `attachments`).
+function filesHost(th,d){var h=d?d.host:th&&th.s.host;return h&&h!=='local'?h:null;}
+function takesFiles(th,d){var id=filesHost(th,d);return !id||!!(hostOf(id)||{}).attachments;}
 function addFiles(list){
   var th=threadOf(cur),d=pendingTab(cur),pane=cur;if(!pane)return;
-  if((th&&th.s.host)||(d&&d.host)){toast(T('Conversations on a remote host take no attachments yet'),true);return;}
+  if(!takesFiles(th,d)){toast(fmt('Conversations on {0} take attachments once its Fugue Server is updated',(hostOf(filesHost(th,d))||{}).name||filesHost(th,d)),true);return;}
   Array.prototype.forEach.call(list,function(f){
     if(f.size>12*1024*1024){toast(fmt('{0} is larger than 12 MB',f.name),true);return;}
     var img=/^image\//.test(f.type),chip={img:img,label:f.name||T('Pasted image'),busy:true,url:img?URL.createObjectURL(f):null};chipsOf(pane).push(chip);renderChips();syncSend();
@@ -8615,7 +8619,7 @@ function addFiles(list){
       var url=String(rd.result),data=url.replace(/^data:[^,]*,/,'');
       // An image: the prompt's `@path` to the upload shows it in the conversation (imageStrip),
       // at once from what was pasted, later from the server (namedImage).
-      P.api('POST',{action:'deckUpload',pane:th?pane:undefined,name:f.name||'pasted.png',data:data}).then(function(j){chip.path=j.path;chip.busy=false;if(img)C.rememberUpload(j.path,url);if(pane===cur){renderChips();syncSend();}})
+      P.api('POST',{action:'deckUpload',pane:th?pane:undefined,host:th?undefined:filesHost(th,d)||undefined,name:f.name||'pasted.png',data:data}).then(function(j){chip.path=j.path;chip.busy=false;if(img)C.rememberUpload(j.path,url);if(pane===cur){renderChips();syncSend();}})
         .catch(function(e){var c=chipsOf(pane),i=c.indexOf(chip);if(i>=0)c.splice(i,1);if(pane===cur){renderChips();syncSend();}failToast(e);});
     };rd.readAsDataURL(f);
   });

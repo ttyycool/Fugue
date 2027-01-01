@@ -10,7 +10,7 @@
 //!
 //! - A reply shows a file once, and six at most. Tool output, thinking and code blocks do not count.
 //! - A prompt's own files show as before: inside the conversation's folder, or among the composer's
-//!   uploads (`deck_ui::uploads_dir`: an image pasted on a page goes to the agent as `@path`).
+//!   uploads (`fugue_conversations::attachments::dir`: an image pasted on a page goes to the agent as `@path`).
 //! - What a file is is told from its content, when it is found and again when it is sent. No SVG.
 //! - An `id` is for one file as it was (`Identity`), at the place its path led to then. A path may be
 //!   a link (`latest.png`); one put there later is not followed, and any other file there is not sent.
@@ -331,7 +331,7 @@ impl Images {
 
     /// Puts the images the texts of `read` name beside them (`named`), for the pane `block`.
     pub(super) fn name(&self, read: &mut Value, block: &str, cwd: &str) {
-        self.name_in(read, block, cwd, &fugue_conversations::named_images::home_dir(), &super::deck_ui::uploads_dir());
+        self.name_in(read, block, cwd, &fugue_conversations::named_images::home_dir(), &fugue_conversations::attachments::dir());
     }
 
     /// The same for a `/btw` answer read apart from the conversation (`side_question`): one from the

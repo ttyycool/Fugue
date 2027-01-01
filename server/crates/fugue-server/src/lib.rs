@@ -10,7 +10,6 @@ pub mod feishu_routes;
 pub mod fs_rpc;
 pub mod legacy_control;
 mod mesh;
-pub mod mobile_ui;
 pub mod peers;
 pub mod permissions_rpc;
 pub mod remote_hosts;

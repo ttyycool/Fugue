@@ -8,7 +8,8 @@
 //!   and pane picker. A session token is `<nonce>.<issuedAt>.<mac>`, with `mac` an HMAC-SHA256
 //!   keyed by the permanent token. It carries its own proof: a browser's session survives a
 //!   server restart, and rotating the permanent token (or turning Web Shell off) rejects every
-//!   session at once. The format is the one the Mac app's own web terminal used, so a session it
+//!   session it signed at once. The pairing link's sessions are the same, signed with the
+//!   server's own token. The format is the one the Mac app's own web terminal used, so a session it
 //!   issued still verifies after its token was handed over to the server.
 //! - A session lives 30 days from issue; a `/w` visit with a session older than a day gets a
 //!   fresh one (and cookie), so a browser that keeps coming back keeps a sliding 30 days.

@@ -1,6 +1,6 @@
 //! The server's web terminal: the page that opens one of the server's terminals in a browser,
-//! for Feishu's one-time links (`/s/<block>?ticket=…`) and for the permanent Web Shell link
-//! (`/w?token=…`, see `web_shell.rs`).
+//! for Feishu's one-time links (`/s/<block>?ticket=…`), for the permanent Web Shell link
+//! (`/w?token=…`, see `web_shell.rs`) and for the pairing link (`/mobile?token=…`).
 //!
 //! Every route is mounted at `/` and under `/t/<tunnel>` (behind `fugue_relay.py`); cookies are
 //! scoped to that mount prefix. The page and its xterm.js assets are the Mac app's
@@ -10,6 +10,9 @@
 //! - `GET /w?token=<permanent>[&pane=<id>]`: the permanent link. Issues (or keeps) a session in
 //!   the `fugue_wt_ws` cookie and redirects to a terminal page. `GET /w` with the cookie (the home
 //!   screen's icon, a bookmark) answers with that page at once, a round trip earlier.
+//! - `GET /mobile?token=<server token>`: the pairing link, which the QR codes of the menus and of
+//!   Settings hold. It opens the same pages, whether or not Web Shell is on: its token already
+//!   opens everything the server does.
 //! - `GET /manifest.json`: the PWA manifest (`start_url` `<prefix>/w`).
 //! - `GET /_assets/<name>`: the bundled page assets, the command palette the page loads on
 //!   first use (`fugue-palette.js`), the page's own styles and scripts (`web_terminal_parts.rs`),
@@ -179,6 +182,8 @@ pub struct WebTerminalState {
     /// Where `web-shell.json` is kept; `None` keeps Web Shell in memory (tests).
     state_dir: Option<PathBuf>,
     web_shell: RwLock<WebShellSettings>,
+    /// The server's own token: opens the pairing link and signs its sessions.
+    server_token: RwLock<String>,
     conns: Mutex<HashMap<u64, LiveConn>>,
     grids: Mutex<HashMap<String, BlockGrid>>,
     mobile_modes: Mutex<HashMap<String, &'static str>>,
@@ -233,6 +238,8 @@ impl WebTerminalState {
             grants: RwLock::new(HashMap::new()),
             state_dir,
             web_shell: RwLock::new(web_shell),
+            // Nobody knows this one: no pairing link opens until the server sets its own.
+            server_token: RwLock::new(web_shell::generate_permanent_token()),
             conns: Mutex::new(HashMap::new()),
             grids: Mutex::new(HashMap::new()),
             mobile_modes: Mutex::new(HashMap::new()),
@@ -334,7 +341,7 @@ impl WebTerminalState {
     }
 
     /// Turns Web Shell on (with a new token when there is none yet) or off. Off ends every
-    /// permanent session; the token is kept, so turning it on again revives the same link.
+    /// session its link opened; the token is kept, so turning it on again revives the same link.
     pub fn set_web_shell_enabled(&self, enabled: bool) -> anyhow::Result<()> {
         {
             let mut settings = self.web_shell.write();
@@ -349,7 +356,7 @@ impl WebTerminalState {
             }
         }
         if !enabled {
-            self.revoke_permanent_sessions();
+            self.end_unsigned_sessions();
         }
         Ok(())
     }
@@ -363,8 +370,15 @@ impl WebTerminalState {
             self.save_web_shell(&next)?;
             *settings = next;
         }
-        self.revoke_permanent_sessions();
+        self.end_unsigned_sessions();
         Ok(())
+    }
+
+    /// The server's own token, at start and whenever it changes: the old pairing link and every
+    /// session it opened stop working. A server without a token has no pairing link.
+    pub fn set_server_token(&self, token: Option<&str>) {
+        *self.server_token.write() = token.map_or_else(web_shell::generate_permanent_token, str::to_string);
+        self.end_unsigned_sessions();
     }
 
     /// The Mac app's own token (and on/off) when the server has none yet, so the links the
@@ -541,10 +555,25 @@ impl WebTerminalState {
             .len()
     }
 
-    fn revoke_permanent_sessions(&self) {
-        self.grants.write().retain(|_, g| !g.permanent);
+    /// The tokens that sign permanent sessions: the Web Shell's while it is on, and the server's.
+    fn session_keys(&self) -> Vec<String> {
+        self.active_permanent_token().into_iter().chain([self.server_token.read().clone()]).collect()
+    }
+
+    /// The token that signed `session`, and when; `None` once neither does any more.
+    fn signature(&self, session: &str, now: i64) -> Option<(String, i64)> {
+        signature(&self.session_keys(), session, now)
+    }
+
+    /// Ends the permanent sessions whose token was replaced or turned off.
+    fn end_unsigned_sessions(&self) {
+        let (keys, now) = (self.session_keys(), Utc::now().timestamp());
+        let ended = |session: &str| signature(&keys, session, now).is_none();
+        self.grants
+            .write()
+            .retain(|_, g| !g.permanent || !ended(g.session_token.as_deref().unwrap_or(&g.token)));
         self.images.forget();
-        for conn in self.conns.lock().values().filter(|c| c.permanent) {
+        for conn in self.conns.lock().values().filter(|c| c.permanent && ended(&c.token)) {
             let _ = conn.tx.send(ConnCommand::Close(CLOSE_POLICY));
         }
     }
@@ -552,7 +581,7 @@ impl WebTerminalState {
     // MARK: - Grants
 
     /// The grant for a token a browser presented. A permanent session issued before the server
-    /// restarted is not in `grants`; when it verifies against the current permanent token it is
+    /// restarted is not in `grants`; when a current token signed it (`session_keys`) it is
     /// restored here, so every check sees it the same way.
     fn presented_grant(&self, candidate: &str, now: i64) -> Option<Grant> {
         if candidate.is_empty() {
@@ -561,8 +590,7 @@ impl WebTerminalState {
         if let Some(grant) = self.grants.read().get(candidate).cloned() {
             return Some(grant);
         }
-        let key = self.active_permanent_token()?;
-        let issued_at = web_shell::verify_session_token(candidate, &key, now)?;
+        let (_, issued_at) = self.signature(candidate, now)?;
         let grant = permanent_session_grant(candidate, issued_at);
         self.insert_grant(grant.clone()).then_some(grant)
     }
@@ -591,19 +619,18 @@ impl WebTerminalState {
         self.workspace_session(candidate).filter(|g| g.permanent)
     }
 
-    /// The session for a `/w` visit: the browser's own while it is less than a day old, else a
-    /// newly issued one. `None` while Web Shell is off.
-    fn issue_or_reuse_permanent_session(&self, existing: Option<&str>) -> Option<String> {
-        let key = self.active_permanent_token()?;
+    /// The session for a visit by a permanent link: the browser's own while it is less than a day
+    /// old, else a newly issued one. `key` is the token the link held; a visit without one
+    /// (`/w` from the home screen) goes on with what signed the browser's session.
+    fn issue_or_reuse_permanent_session(&self, existing: Option<&str>, key: Option<String>) -> Option<String> {
         let now = Utc::now().timestamp();
-        if let Some(existing) = existing {
-            if let Some(grant) = self.live_permanent_session(existing) {
-                let issued_at = grant.expires_at - web_shell::SESSION_LIFETIME_SECS;
-                if now - issued_at < web_shell::SESSION_REFRESH_AGE_SECS {
-                    return Some(existing.to_string());
-                }
+        let signed = existing.and_then(|session| self.signature(session, now));
+        if let (Some(existing), Some((signer, issued_at))) = (existing, &signed) {
+            if key.as_ref().is_none_or(|k| k == signer) && now - issued_at < web_shell::SESSION_REFRESH_AGE_SECS {
+                return Some(existing.to_string());
             }
         }
+        let key = key.or(signed.map(|(signer, _)| signer))?;
         let token = web_shell::make_session_token(&key, now);
         self.insert_grant(permanent_session_grant(&token, now)).then_some(token)
     }
@@ -936,6 +963,11 @@ fn prefs_language(prefs: &Value) -> Option<bool> {
     }
 }
 
+/// Which of `keys` signed `session`, and when.
+fn signature(keys: &[String], session: &str, now: i64) -> Option<(String, i64)> {
+    keys.iter().find_map(|key| Some((key.clone(), web_shell::verify_session_token(session, key, now)?)))
+}
+
 fn permanent_session_grant(token: &str, issued_at: i64) -> Grant {
     Grant {
         token: token.to_string(),
@@ -1167,6 +1199,7 @@ struct TerminalQuery {
 pub fn build_web_terminal_router(state: Arc<WebTerminalState>) -> Router {
     Router::new()
         .route("/w", get(permanent_entry))
+        .route("/mobile", get(pairing_entry))
         .route("/manifest.json", get(serve_manifest))
         .route("/_assets/{name}", get(serve_asset))
         .route("/s/{block_id}", get(terminal_route))
@@ -1257,6 +1290,7 @@ fn plain_status(status: StatusCode) -> Response {
 #[derive(Clone, Copy)]
 enum ErrorPage {
     WebShellInvalid,
+    PairingInvalid,
     FeishuLinkExpired,
     FeishuTicketUsed,
     TerminalClosed,
@@ -1272,6 +1306,14 @@ impl ErrorPage {
             (ErrorPage::WebShellInvalid, true) => (
                 "Web Shell 链接无效或已关闭",
                 "请在 Fugue 设置中开启 Web Shell，或复制最新的永久访问链接。",
+            ),
+            (ErrorPage::PairingInvalid, false) => (
+                "Pairing Link Invalid",
+                "The server's token has changed. Scan the QR code in Fugue Server's menu or in Settings again.",
+            ),
+            (ErrorPage::PairingInvalid, true) => (
+                "配对链接无效",
+                "服务器的令牌已更换，请重新扫描 Fugue Server 菜单或设置里的二维码。",
             ),
             (ErrorPage::FeishuLinkExpired, false) => (
                 "Web Terminal Link Invalid or Expired",
@@ -1342,22 +1384,39 @@ async fn permanent_entry(
     OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
 ) -> Response {
+    let key = state.active_permanent_token();
+    owner_entry(&state, key, &q, &uri, &headers)
+        .unwrap_or_else(|| error_page(StatusCode::FORBIDDEN, ErrorPage::WebShellInvalid, &headers))
+}
+
+/// `GET /mobile?token=<server token>`: the pairing link.
+async fn pairing_entry(
+    State(state): State<Arc<WebTerminalState>>,
+    Query(q): Query<TerminalQuery>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+) -> Response {
+    let key = Some(state.server_token.read().clone());
+    owner_entry(&state, key, &q, &uri, &headers)
+        .unwrap_or_else(|| error_page(StatusCode::UNAUTHORIZED, ErrorPage::PairingInvalid, &headers))
+}
+
+/// Opens a terminal's page for who holds a link with `key` in it, or a session from an earlier
+/// visit; `None` for anyone else.
+fn owner_entry(
+    state: &Arc<WebTerminalState>,
+    key: Option<String>,
+    q: &TerminalQuery,
+    uri: &axum::http::Uri,
+    headers: &HeaderMap,
+) -> Option<Response> {
     let prefix = mount_prefix(uri.path());
-    let existing = cookie_values(&headers, web_shell::COOKIE_NAME)
+    let existing = cookie_values(headers, web_shell::COOKIE_NAME)
         .into_iter()
         .find(|t| state.live_permanent_session(t).is_some());
-    let by_token = match (q.token.as_deref(), state.active_permanent_token()) {
-        (Some(given), Some(expected)) if !given.is_empty() => web_shell::constant_time_eq(given, &expected),
-        _ => false,
-    };
-    let session = if by_token || existing.is_some() {
-        state.issue_or_reuse_permanent_session(existing.as_deref())
-    } else {
-        None
-    };
-    let Some(session) = session else {
-        return error_page(StatusCode::FORBIDDEN, ErrorPage::WebShellInvalid, &headers);
-    };
+    let given = q.token.as_deref().unwrap_or_default();
+    let key = key.filter(|k| !given.is_empty() && web_shell::constant_time_eq(given, k));
+    let session = state.issue_or_reuse_permanent_session(existing.as_deref(), key)?;
     let target = q
         .pane
         .as_deref()
@@ -1368,9 +1427,9 @@ async fn permanent_entry(
         // Nothing open (the Mac app is closed and every terminal was closed): start one.
         .or_else(|| state.bridge.create_session(None).ok().map(|b| b.block_id));
     let Some(target) = target else {
-        return error_page(StatusCode::SERVICE_UNAVAILABLE, ErrorPage::TerminalClosed, &headers);
+        return Some(error_page(StatusCode::SERVICE_UNAVAILABLE, ErrorPage::TerminalClosed, headers));
     };
-    let secure = if forwarded_https(&headers) { "; Secure" } else { "" };
+    let secure = if forwarded_https(headers) { "; Secure" } else { "" };
     let path = if prefix.is_empty() { "/".to_string() } else { prefix.clone() };
     let cookie = format!(
         "{}={session}; HttpOnly; SameSite=Lax{secure}; Path={path}; Max-Age={}",
@@ -1383,13 +1442,13 @@ async fn permanent_entry(
     let grant = if q.token.is_none() { state.workspace_session(&session) } else { None };
     let block = grant.is_some().then(|| remote::sync_scope(true, || state.resolve_block(&target))).flatten();
     let (Some(grant), Some(block)) = (grant, block) else {
-        return redirect(&address, Some(cookie));
+        return Some(redirect(&address, Some(cookie)));
     };
-    let mut resp = page_for(&state, &grant, &block, &headers, &prefix, Some(&address));
+    let mut resp = page_for(state, &grant, &block, headers, &prefix, Some(&address));
     if let Ok(v) = HeaderValue::from_str(&cookie) {
         resp.headers_mut().insert(header::SET_COOKIE, v);
     }
-    resp
+    Some(resp)
 }
 
 async fn serve_manifest(OriginalUri(uri): OriginalUri) -> Response {
@@ -1482,7 +1541,7 @@ fn authorize_page(
     if upgrade {
         return AuthOutcome::Denied(plain_status(StatusCode::FORBIDDEN));
     }
-    // A browser that came in through the permanent link, after the link was reset or Web Shell
+    // A browser that came in through a permanent link, after the link was reset or Web Shell
     // was turned off: Feishu has nothing to do with it.
     let page = if cookie_values(headers, web_shell::COOKIE_NAME).is_empty() {
         ErrorPage::FeishuLinkExpired
@@ -4429,6 +4488,55 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The pairing link's sessions are signed with the server's own token: Web Shell's switch and
+    /// link do not end them, a server restart does not either, a new server token does.
+    #[test]
+    fn a_pairing_session_lives_as_long_as_the_servers_token() {
+        let dir = prefs_dir();
+        let now = Utc::now().timestamp();
+        let state = WebTerminalState::with_state_dir(Arc::new(PrefsBridge), dir.clone());
+        state.set_server_token(Some("server-token"));
+        let paired = state.issue_or_reuse_permanent_session(None, Some("server-token".into())).unwrap();
+        assert!(state.live_permanent_session(&paired).is_some(), "Web Shell is off");
+        assert_eq!(state.issue_or_reuse_permanent_session(Some(&paired), None).as_ref(), Some(&paired));
+
+        state.set_web_shell_enabled(true).unwrap();
+        let linked = state.issue_or_reuse_permanent_session(None, state.active_permanent_token()).unwrap();
+        let ticket = state.issue_nav_ticket("block:A", &state.live_permanent_session(&linked).unwrap()).unwrap();
+        let page = |token: &str| {
+            let (tx, rx) = mpsc::unbounded_channel();
+            let id = state.next_conn.fetch_add(1, Ordering::Relaxed);
+            let conn = LiveConn { block_id: "block:A".into(), token: token.into(), permanent: true, writable: true, workspace: true, sub_id: id, tx };
+            state.conns.lock().insert(id, conn);
+            rx
+        };
+        let closed = |rx: &mut mpsc::UnboundedReceiver<ConnCommand>| matches!(rx.try_recv(), Ok(ConnCommand::Close(CLOSE_POLICY)));
+        let (mut paired_page, mut linked_page) = (page(&paired), page(&linked));
+        state.set_web_shell_enabled(false).unwrap();
+        assert!(closed(&mut linked_page) && !closed(&mut paired_page));
+        assert!(state.live_permanent_session(&linked).is_none() && state.peek_ticket(&ticket, "block:A").is_none());
+        assert!(state.live_permanent_session(&paired).is_some());
+
+        // A browser that has only the ended session gets none; the pairing link gives a new one.
+        assert!(state.issue_or_reuse_permanent_session(Some(&linked), None).is_none());
+        assert!(state.issue_or_reuse_permanent_session(Some(&linked), Some("server-token".into())).is_some());
+
+        let restarted = WebTerminalState::with_state_dir(Arc::new(PrefsBridge), dir.clone());
+        assert!(restarted.live_permanent_session(&paired).is_none(), "before the server has its token");
+        restarted.set_server_token(Some("server-token"));
+        assert!(restarted.live_permanent_session(&paired).is_some());
+
+        // An old session is renewed under the same token.
+        let old = web_shell::make_session_token("server-token", now - web_shell::SESSION_REFRESH_AGE_SECS - 1);
+        let renewed = state.issue_or_reuse_permanent_session(Some(&old), None).unwrap();
+        assert_ne!(renewed, old);
+        assert_eq!(state.signature(&renewed, now).unwrap().0, "server-token");
+
+        state.set_server_token(Some("another-token"));
+        assert!(closed(&mut paired_page) && state.live_permanent_session(&paired).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Prefer generated titles names the panes on the server: owner pages read their tree again
     /// when its value changes, from either layer.
     #[test]
@@ -4902,7 +5010,7 @@ mod tests {
         assert!(html.contains("<link rel=\"apple-touch-icon\" href=\"/t/mac-1/_assets/touch-icon.png\">"));
         assert!(html.contains("&lt;b&gt;__NAV_TOKEN__&lt;/b&gt;"), "the title is escaped and not substituted");
         assert!(html.contains("var NAV=\"abc\""));
-        assert!(html.contains("open the latest permanent link"), "Web Shell wording");
+        assert!(html.contains("scan the code again or open the latest link"), "Web Shell wording");
         for placeholder in PLACEHOLDERS {
             if *placeholder != "__NAV_TOKEN__" {
                 assert!(!html.contains(placeholder), "{placeholder} left in the page");

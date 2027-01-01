@@ -437,7 +437,7 @@ async fn uds_detach_reattach_ghostsnp_and_ws_mobile_client_and_legacy_cli() {
         assert_eq!(tree["tree"]["current"]["pane"], page_id.as_str());
     }
 
-    // --- 6. Mobile PWA (/mobile) + Token Auth on /v1/state and /v1/ws ---
+    // --- 6. The pairing link (/mobile) + Token Auth on /v1/state and /v1/ws ---
     {
         state.set_auth_token(Some("secret-mobile-tok".to_string()));
         let client = reqwest::Client::new();
@@ -467,15 +467,28 @@ async fn uds_detach_reattach_ghostsnp_and_ws_mobile_client_and_legacy_cli() {
             .unwrap();
         assert_eq!(ok_state.status(), 200);
 
-        let mobile_resp = client
-            .get(format!("{http_base}/mobile?token=secret-mobile-tok"))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(mobile_resp.status(), 200);
-        let mobile_html = mobile_resp.text().await.unwrap();
-        assert!(mobile_html.contains("Fugue Mobile"));
-        assert!(mobile_html.contains("/v1/ws"));
+        // It opens the Web Shell's page, here with Web Shell off, directly and through the relay;
+        // the token stays out of the address it lands on.
+        assert!(!state.feishu().web_terminal().web_shell_state().enabled);
+        let browser = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+        for prefix in ["", "/t/win-demo123456"] {
+            let wrong = browser.get(format!("{http_base}{prefix}/mobile?token=wrong")).send().await.unwrap();
+            assert_eq!((wrong.status().as_u16(), wrong.headers().get("set-cookie")), (401, None));
+            let opened = browser.get(format!("{http_base}{prefix}/mobile?token=secret-mobile-tok")).send().await.unwrap();
+            assert_eq!(opened.status(), 302);
+            let header = |name: &str| opened.headers()[name].to_str().unwrap().to_string();
+            let (location, cookie) = (header("location"), header("set-cookie"));
+            assert!(location.starts_with(&format!("{prefix}/s/")) && !location.contains("token"), "{location}");
+            let path = if prefix.is_empty() { "/" } else { prefix };
+            assert!(cookie.contains(&format!("; Path={path};")) && cookie.contains("HttpOnly"), "{cookie}");
+            let session = cookie.split(';').next().unwrap();
+            for page in [location.as_str(), &format!("{prefix}/mobile"), &format!("{prefix}/w")] {
+                let resp = browser.get(format!("{http_base}{page}")).header("Cookie", session).send().await.unwrap();
+                assert_eq!(resp.status(), 200, "{page}");
+                let html = resp.text().await.unwrap();
+                assert!(html.contains("var __TREE__={") && html.contains("/_assets/"), "{page}");
+            }
+        }
 
         // --- 7. Relayed prefix routes (/t/<tunnelId>/healthz, /v1/state, /v1/ws) ---
         let relay_health = client

@@ -484,7 +484,7 @@ impl ServerState {
         });
     }
 
-    /// Where a phone opens the mobile page (`mobile_pairing` in `server.info`). `mobile_url` is
+    /// Where a phone opens this server's pages (`mobile_pairing` in `server.info`). `mobile_url` is
     /// this Mac's own address (`http://127.0.0.1:…`), right for a browser here and useless in a
     /// QR code; this is the address another device can reach, or why there is none.
     pub fn mobile_pairing(&self) -> Value {

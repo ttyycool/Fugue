@@ -2389,8 +2389,11 @@ impl ServerState {
         let next = token.filter(|s| !s.trim().is_empty());
         let mut current = self.auth_token.write();
         if *current != next {
-            *current = next;
+            *current = next.clone();
             drop(current);
+            if let Some(feishu) = self.feishu.get() {
+                feishu.web_terminal().set_server_token(next.as_deref());
+            }
             if let Some(mesh) = self.mesh.get() {
                 mesh.token_changed();
             }

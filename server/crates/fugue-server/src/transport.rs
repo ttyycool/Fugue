@@ -1,10 +1,9 @@
-use crate::mobile_ui::render_mobile_pwa_html;
 use crate::rpc::handle_rpc;
 use crate::state::ServerState;
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{Query, State, WebSocketUpgrade};
 use axum::http::{header, HeaderMap, StatusCode};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use fugue_protocol::{
@@ -695,8 +694,7 @@ fn check_auth(state: &ServerState, headers: &HeaderMap, q: &AuthQuery) -> bool {
 /// - `/healthz`: health probe
 /// - `/v1/state`: JSON authoritative snapshot (token-protected when configured)
 /// - `/v1/ws`: unified 12-byte binary frame protocol over WebSocket (mobile & remote clients)
-/// - `/mobile`: self-contained mobile PWA terminal client speaking `/v1/ws`
-/// - `/s/:block_id`, `/ws/:block_id`, `/nav/*`: server-hosted Feishu Web Terminal
+/// - `/w`, `/mobile`, `/s/:block_id`, …: the Web Shell's pages (`fugue_web::web_terminal`)
 ///
 /// Every route is mounted both at `/` (direct LAN/loopback access) and under `/t/{tunnel_id}`
 /// (proxied through `fugue_relay.py`, which preserves the `/t/<tunnelId>` prefix).
@@ -707,7 +705,6 @@ pub fn build_http_router(state: Arc<ServerState>) -> Router {
         .route("/v1/state", get(get_state))
         .route("/v1/ws", get(ws_upgrade))
         .route("/v1/mesh", get(crate::mesh::link::upgrade))
-        .route("/mobile", get(serve_mobile))
         .with_state(state)
         .merge(web_terminal);
     Router::new()
@@ -747,21 +744,6 @@ async fn get_state(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     Json(state.snapshot()).into_response()
-}
-
-async fn serve_mobile(
-    State(state): State<Arc<ServerState>>,
-    headers: HeaderMap,
-    Query(q): Query<AuthQuery>,
-) -> Response {
-    if !check_auth(&state, &headers, &q) {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Html("<h1>401 Unauthorized</h1><p>Append <code>?token=...</code> to open Fugue Mobile.</p>"),
-        )
-            .into_response();
-    }
-    Html(render_mobile_pwa_html(q.token.as_deref())).into_response()
 }
 
 async fn ws_upgrade(

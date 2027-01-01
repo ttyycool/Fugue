@@ -78,12 +78,13 @@ server/
 | Route | What |
 | --- | --- |
 | `GET /w?token=<permanent>[&pane=<id>]` | The permanent Web Shell link: issues (or keeps) a session in the `fugue_wt_ws` cookie, scoped to the mount prefix, and redirects to `/s/<id>`. With nothing open it starts a terminal. |
+| `GET /mobile?token=<server token>` | The pairing link, in the QR codes of the menus and Settings: opens the same pages as `/w`, whether or not Web Shell is on. Pasted as a remote host's address, it adds this server. |
 | `GET /s/<id>` | The page (`?ticket=` for Feishu's one-time links, or a session by `?token=`/`?viewToken=` or cookie), or its WebSocket when it asks to upgrade. `<id>` is the block's UUID in lower case (`block:<UUID>` also works). |
 | `GET/POST /s/<id>/nav` | The owner's pane picker (`X-Fugue-Token`): sessions, tabs, panes and layout; open, new tab, new session, split, close. |
 | `GET /manifest.json`, `GET /_assets/<name>` | PWA manifest (`start_url` `<prefix>/w`) and the bundled xterm.js assets. |
 
 - **Settings**: `web-shell.json` in the persistent directory (on/off, the permanent token, the Mac app's theme catalog for the page). RPCs: `webshell.status`, `webshell.set_enabled`, `webshell.rotate`, `webshell.adopt_token` (the Mac app hands over its pre-server token, once), `webshell.set_appearance`; `fugue web url|status|rotate|on|off` on the control socket.
-- **Sessions** are `<nonce>.<issuedAt>.<hmac>` (HMAC-SHA256 keyed by the permanent token), so they survive server restarts; they live 30 days and a `/w` visit renews one older than a day. Rotating the token or turning Web Shell off rejects them everywhere and closes open pages with 1008.
+- **Sessions** are `<nonce>.<issuedAt>.<hmac>` (HMAC-SHA256 keyed by the token of the link that opened them: Web Shell's, or the server's for the pairing link), so they survive server restarts; they live 30 days and a `/w` visit renews one older than a day. Replacing that token, or turning Web Shell off for its own, rejects them everywhere and closes open pages with 1008.
 - **Terminal size**: the server owns the PTY size. A writable page sizes it only while it holds the grid: on connect when no other client streams the block (the Mac app is closed or does not show it), when its user types, or when they pick Auto-fit. A resize from another client (the Mac app's user) takes the grid back; the page then draws that size scaled ("Follow").
 
 ## 4b. A Remote Host's Local Web Pages

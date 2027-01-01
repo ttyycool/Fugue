@@ -480,11 +480,11 @@ pub const EN: &[(&str, &str)] = &[
 ];
 
 pub const ZH_PERMANENT: &[(&str, &str)] = &[
-    ("linkExpired", "Web Shell 链接已重置或已关闭，请重新打开最新的永久链接"),
+    ("linkExpired", "链接已重置或已关闭，请重新扫码或打开最新的链接"),
     ("msgForbidden", "Web Shell 链接已重置或已关闭，请重新打开最新的永久链接"),
 ];
 
 pub const EN_PERMANENT: &[(&str, &str)] = &[
-    ("linkExpired", "Web Shell link was reset or turned off — open the latest permanent link"),
+    ("linkExpired", "This link was reset or turned off — scan the code again or open the latest link"),
     ("msgForbidden", "Web Shell link was reset or turned off. Open the latest permanent link."),
 ];

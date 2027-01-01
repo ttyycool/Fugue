@@ -577,6 +577,48 @@ pub(super) async fn verify(
         assert!(quoted.contains("> Quoting part of Claude Code's reply (from this conversation with Claude Code, before the agent was switched):\n> Check the window"),"{quoted:?}");
         assert_eq!(order(&a.session_id), before);
         assert_eq!(order(&b.session_id), other);
+
+        // Connect over the real remote transport. The server owns the log
+        // and supplies an 80-turn tail followed by a single earlier page.
+        let (_sandbox, _pane, record, peer, info, session) = cx.background_executor()
+            .spawn(async {
+                let (sandbox, pane) = find_agent::server_pane_with_history(44);
+                let record = sandbox.sidebar_record();
+                let (peer, _) = FugueClient::connect_remote(&record).unwrap();
+                let info = peer.fetch_info().unwrap();
+                let snap = peer.fetch_state().unwrap().sessions.remove(0);
+                (sandbox, pane, record, peer, info, snap)
+            }).await;
+        let session = SessionModel::from_server_snapshot(&session, peer.clone()).unwrap();
+        assert_eq!(session.remote_host_id, Some(record.id));
+        view.update_in(cx, |v, _, cx| {
+            v.remote_hosts.push(RemoteHostRuntime {
+                record,
+                status: RemoteHostStatus::Connected(info),
+                client: Some(peer),
+            });
+            v.active_session = session.id;
+            v.sessions = vec![session];
+            cx.notify();
+        }).unwrap();
+        for _ in 0..100 {
+            if sample!().2.is_some() { break; }
+            wait!(100);
+        }
+        assert!(sample!().2.is_some(), "remote paging control missing: {:?}", location!());
+        scroll!(Some(0.));
+        shot!("read-remote-before");
+        let initial = location!().0;
+        let (x, y) = sample!().2.unwrap();
+        t.click(x, y);
+        for _ in 0..80 {
+            if location!().0 > initial && sample!().2.is_none() { break; }
+            wait!(100);
+        }
+        assert!(location!().0 > initial && sample!().2.is_none(), "remote page not prepended: {:?}", location!());
+        scroll!(Some(0.));
+        shot!("read-remote-after");
+        eprintln!("Remote earlier page passed: {} to {} turns", initial, location!().0);
         return;
     }
     if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-motion") {

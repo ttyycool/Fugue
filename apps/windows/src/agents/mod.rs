@@ -688,8 +688,10 @@ impl Agents {
         self.read_subagent(cx);
         let Some(target) = target else { return };
         #[cfg(all(windows, debug_assertions, feature = "visual-tests"))]
-        if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-reading") {
-            return; // The fixture controls the arrival of each transcript.
+        if std::env::var("FUGUE_GPUI_CAPTURE").as_deref() == Ok("agents-reading")
+            && self.selection.is_some_and(|key| key.host.is_none())
+        {
+            return; // Local deliveries are scripted. Remote paging uses the real server.
         }
         if self.thread.pending.is_some()
             || self

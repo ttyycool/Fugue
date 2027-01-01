@@ -4749,6 +4749,8 @@ def windows_agents_reading(directory):
         return sum(delta.histogram()[12:])
 
     body = (286, 77, 918, 650)
+    if changed(frame("remote-before"), frame("remote-after"), (286, 49, 918, 190)) < 250:
+        raise AssertionError("Loading older remote messages did not reveal the previous page")
     history, other = frame("history"), frame("other")
     if changed(history, other, body) < 3000:
         raise AssertionError("The alternate session still shows the review transcript")

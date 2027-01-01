@@ -518,11 +518,13 @@ impl Agents {
     }
     pub(super) fn has_earlier(&self) -> bool {
         let s = &self.thread.snapshot;
-        self.selection.is_some_and(|k| k.host.is_none())
-            && self.pending_tab().is_none()
-            && self.thread.reading.history.before.is_some()
+        self.thread.reading.history.before.is_some()
             && s.tail.source.starts_with("track_a_")
-            && s.source_path.is_some()
+            && s.source_path.as_deref().is_some_and(|path| !path.is_empty())
+            && self.pending_tab().is_none()
+            && self.selection.is_some_and(|key| {
+                self.thread.target.as_ref().is_some_and(|target| target.can_page_for(key.host))
+            })
     }
     fn load_earlier(&mut self, cx: &mut Context<Self>) {
         if !self.has_earlier() || self.thread.reading.loading.is_some() {

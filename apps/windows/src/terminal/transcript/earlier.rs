@@ -36,6 +36,15 @@ fn previous(from: u64, next: Option<u64>) -> Option<u64> {
 }
 
 impl Target {
+    // A server-backed pane reads its own block over the existing connection.
+    // Only a direct PTY uses the local filesystem.
+    pub(crate) fn can_page_for(&self, host: Option<Uuid>) -> bool {
+        match &self.origin {
+            Origin::Host(client, _) => client.host_id == host && client.is_connected(),
+            Origin::Local(_) => host.is_none(),
+        }
+    }
+
     pub(crate) fn earlier(&self, source: &str, path: &str, before: u64) -> Option<Page> {
         let mut data = match &self.origin {
             Origin::Host(client, block) => {
@@ -71,6 +80,13 @@ impl Target {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn direct_pty_history_is_never_used_for_a_remote_selection() {
+        let local = Target::fixture(Uuid::new_v4());
+        assert!(local.can_page_for(None));
+        assert!(!local.can_page_for(Some(Uuid::new_v4())));
+    }
+
     #[test]
     fn stationary_or_growing_offsets_end_paging() {
         assert_eq!(previous(9, Some(8)), Some(8));

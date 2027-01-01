@@ -8,6 +8,10 @@ fn long_record() -> String {
 }
 
 pub(super) fn server_pane() -> (host_roundtrip::Sandbox, Arc<TerminalPane>) {
+    server_pane_with_history(0)
+}
+
+pub(super) fn server_pane_with_history(rounds: usize) -> (host_roundtrip::Sandbox, Arc<TerminalPane>) {
     let mut server = host_roundtrip::Sandbox::new();
     let root = server.dir.path().to_owned();
     let sessions = root.join("sessions");
@@ -36,6 +40,16 @@ pub(super) fn server_pane() -> (host_roundtrip::Sandbox, Arc<TerminalPane>) {
                     .to_string(),
             );
             lines.push('\n');
+        }
+        for n in 0..rounds {
+            for payload in [
+                json!({"type":"user_message","message":format!("Review change {n}")}),
+                json!({"type":"agent_message","message":format!("Checked change {n}")}),
+                json!({"type":"task_complete","turn_id":format!("review-{n}"),"last_agent_message":format!("Checked change {n}")}),
+            ] {
+                lines.push_str(&json!({"type":"event_msg","timestamp":"2026-12-15T10:01:00Z","payload":payload}).to_string());
+                lines.push('\n');
+            }
         }
         std::fs::write(
             sessions.join(format!("rollout-2026-12-15T10-00-00-{id}.jsonl")),
